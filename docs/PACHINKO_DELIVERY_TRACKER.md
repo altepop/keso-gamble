@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 11の液晶・演出は検証済み、Phase 12の試作素材と音響はドラフト
+起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 12の素材と無音版は検証済み、Phase 13の隔離デモはドラフト
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -25,8 +25,8 @@
 | 09 | 筐体・操作系 | 3D筐体、ハンドル、停止・ボタン、PC/タッチ、表示の可読性 | R03,R06,R13 | VERIFIED |
 | 10 | 物理・抽選統合 | サーバー権威入賞の方式決定、改ざん拒否、結果順序と保留 | R04,R05,R09 | VERIFIED |
 | 11 | 液晶・演出エンジン | タイムライン、図柄、結果、ラウンド、RUSH、スキップ、単体プレビュー | R06,R07 | VERIFIED |
-| 12 | 役物・素材・音響 | オリジナル筐体・役物・短編、権利台帳、減光、無音、通話検証 | R06,R07,R15 | DRAFT_PR |
-| 13 | デモ | KP非接続で開始〜終了、全状態再現、鑑賞モード | R08,R13 | NOT_STARTED |
+| 12 | 役物・素材・音響 | オリジナル筐体・役物・短編、権利台帳、減光、無音、通話検証 | R06,R07,R15 | VERIFIED |
+| 13 | デモ | KP非接続で開始〜終了、全状態再現、鑑賞モード | R08,R13 | DRAFT_PR |
 | 14 | 本番API/精算 | 認証、セッション、原子性、冪等性、競合、切断、復元、停止 | R09,R10 | NOT_STARTED |
 | 15 | 統計/履歴 | 差分集計、確定収支、確率、時間、履歴、ページング | R11,R12,R13 | NOT_STARTED |
 | 16 | 既存カジノ統合 | 第8種目、ガイド、資産、フィード、既存7種回帰 | R01,R08,R11 | NOT_STARTED |
@@ -144,10 +144,11 @@ merge SHA:
 | 2026-11-29 | Phase 09 | [#922](https://github.com/altepop/keso-gamble/pull/922) | [筐体と操作](PACHINKO_PHASE09_CONTROLS.md)・[修正後の必須CI](https://github.com/altepop/keso-gamble/actions/runs/46233020163)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46233302694)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46233301933)。同一SHA `6018f17`。実機確認は後工程 | VERIFIED |
 | 2026-11-29 | Phase 10 | [#923](https://github.com/altepop/keso-gamble/pull/923) | [方式Cの隔離検証](PACHINKO_PHASE10_AUTHORITY.md)・[必須CI・workerd対照試験](https://github.com/altepop/keso-gamble/actions/runs/46233609378)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46234480046)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46234479611)。同一SHA `1a3c45e`。本番方式の確定と配備先CPU検証は後工程 | VERIFIED |
 | 2026-11-29 | Phase 11 | [#924](https://github.com/altepop/keso-gamble/pull/924) | [液晶・演出](PACHINKO_PHASE11_LCD.md)・[必須CI・両ブラウザー](https://github.com/altepop/keso-gamble/actions/runs/46234822851/attempts/2)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46236063694)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46236062995)。同一SHA `966297e` | VERIFIED |
-| 2026-11-29 | Phase 12 | 役物・素材・音響ドラフト | [筐体・短編・無音版・通話検証手順](PACHINKO_PHASE12_STAGE.md)。通話実測と素材の公開承認は未実施 | DRAFT_PR |
+| 2026-11-29 | Phase 12 | [#925](https://github.com/altepop/keso-gamble/pull/925) | [素材・無音版](PACHINKO_PHASE12_STAGE.md)・[必須CI・両ブラウザー](https://github.com/altepop/keso-gamble/actions/runs/46236404828)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46237409786)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46237409305)。同一SHA `5fb88d6`。公開条件と実機通話は未確認、無音を維持 | VERIFIED |
+| 2026-11-29 | Phase 13 | 隔離デモドラフト | [開始〜終了・18状態・鑑賞](PACHINKO_PHASE13_DEMO.md)。ブラウザーCIとDiscord実機は別途確認 | DRAFT_PR |
 
 ## 7. 次の一手
 
-Phase 12のブラウザーCIで役物・短編・減光・無音を確認する。Discord通話の実測まで音声再生は無効のままにする。
+Phase 13のブラウザーCIで試射、状態の見本、鑑賞、終了と通信隔離を確認する。Discord通話の実測まで音声再生は無効のままにする。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。

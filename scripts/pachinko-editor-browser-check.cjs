@@ -253,6 +253,54 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.deepEqual(errors, []);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     console.log('PACHINKO_STAGE_OK ' + engine.name() + ' shutters/skip/dim/reduced/no-audio');
+    const demoUrl = 'https://pachinko-editor.invalid/tools/pachinko-demo/index.html';
+    const requests = [];
+    page.on('request', request => requests.push([request.method(), new URL(request.url())]));
+    const startupErrors = [];
+    const onConsole = message => { if (message.type() === 'error') startupErrors.push(message.text()); };
+    page.on('console', onConsole);
+    await page.goto(demoUrl);
+    try {
+      await page.waitForFunction(() => !document.querySelector('#start').disabled, undefined, {timeout: 10000});
+    } catch (error) {
+      throw new Error('Pachinko demo initialization failed: ' + [...startupErrors, ...errors].join(' / '), {cause: error});
+    } finally {
+      page.off('console', onConsole);
+    }
+    await page.locator('#start').tap();
+    await page.locator('#shoot').tap();
+    assert.equal(await page.locator('#pending').textContent(), '1');
+    await page.locator('#step').tap();
+    assert.equal(await page.locator('#holds').textContent(), '1・0');
+    await page.locator('#step').tap();
+    assert.equal(await page.locator('#result').textContent(), '図柄変動中');
+    await page.locator('#step').tap();
+    assert.equal(await page.locator('#result').textContent(), 'はずれ');
+    await page.locator('#pause').tap();
+    assert.ok(await page.locator('#shoot').isDisabled());
+    await page.locator('#pause').tap();
+    await page.locator('[data-view="states"]').tap();
+    assert.equal(await page.locator('#scenario option').count(), 18);
+    await page.locator('#scenario').selectOption('residual');
+    assert.equal(await page.locator('#state-label').textContent(), '残保留');
+    await page.locator('[data-view="gallery"]').tap();
+    await page.locator('#film-play').tap();
+    assert.equal(await page.locator('#film-scene').textContent(), '街に灯が戻る');
+    await page.locator('[data-view="play"]').tap();
+    assert.equal(await page.locator('#fired').textContent(), '1');
+    assert.equal(await page.locator('#balls').textContent(), '11');
+    await page.locator('#end').tap();
+    assert.match(await page.locator('#notice').textContent(), /精算待ち/);
+    await page.locator('#confirm').tap();
+    assert.match(await page.locator('#summary').textContent(), /デモ終了.*差 -1玉/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const allowed = ['/tools/pachinko-demo/', '/tools/pachinko-preview/', '/pachinko/', '/tests/fixtures/pachinko/'];
+    assert.ok(requests.length > 1);
+    assert.ok(requests.every(([method, url]) => method === 'GET' && url.hostname === 'pachinko-editor.invalid' &&
+      (url.pathname === '/favicon.ico' || allowed.some(prefix => url.pathname.startsWith(prefix)))));
+    assert.equal(await page.evaluate(() => window.stageAudioCalls), 0);
+    assert.deepEqual(errors, []);
+    console.log('PACHINKO_DEMO_OK ' + engine.name() + ' start/trace/hold/result/pause/gallery/end/no-api');
   } finally {
     await browser.close();
     await rm(directory, {recursive:true,force:true});
