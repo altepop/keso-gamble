@@ -58,6 +58,14 @@ export async function smoke({fetchImpl=fetch,walletToken='',activityUrl=app,work
  check(statusResponse.ok,'Worker KP status failed: HTTP '+statusResponse.status);
  const status=await json(statusResponse);
  check(status?.enabled===true&&status?.currency==='KP'&&Number.isSafeInteger(status.registered),'KP backend is not ready');
+ // Verify the closed routes through the same origin the Activity uses.
+ for (const suffix of ['', '/spec', '/history', '/stats']) {
+  const path='/api/kp/pachinko'+suffix;
+  const response=await getWithRetry(workerUrl+path,{headers:{Origin:activity.origin}},fetchImpl);
+  check(response.status===404,'Pachinko must be OFF at '+path+': HTTP '+response.status);
+  const body=await response.json().catch(()=>null);
+  check(body?.error==='パチンコは利用できません。','Pachinko OFF response is missing at '+path);
+ }
  let wallet='not-configured';
  if(walletToken){
   check(/^[a-f0-9]{48}$/.test(walletToken),'Smoke wallet token is malformed');
@@ -67,7 +75,7 @@ export async function smoke({fetchImpl=fetch,walletToken='',activityUrl=app,work
   check(typeof state?.cash==='number'&&Number.isSafeInteger(state.cash),'KP balance missing from state');
   wallet='verified';
  }
- return {activity:'ok',bootstrap:'ok',duelNavigation:'ok',status:'ok',wallet};
+ return {activity:'ok',bootstrap:'ok',duelNavigation:'ok',status:'ok',pachinko:'off',wallet};
 }
 export async function notifyFailure({fetchImpl=fetch,webhookUrl='',runLink=''}={}){
  if(!webhookUrl){console.warn('Discord alert webhook not set; GitHub Actions failure is the alert');return false;}

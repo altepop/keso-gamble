@@ -58,7 +58,7 @@ export async function verifyPachinkoJourney(browser,engine,profile) {
 
     // A new app instance reads the committed session; it must not repeat the wager.
     await page.reload();
-    await press(page.locator('[data-action=restore-kp]'));
+    await press(page.getByRole('button',{name:/つづける/}));
     await page.locator('.home-summary').waitFor();
     await casino();
     await press(act('refresh'));
