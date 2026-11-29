@@ -9,7 +9,9 @@ const engine = process.argv.includes('webkit') ? webkit : chromium;
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
 
 (async () => {
-  const browser = await engine.launch();
+  const browser = await engine.launch(engine === chromium ? {
+    args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
+  } : {});
   const directory = await mkdtemp(resolve(tmpdir(), 'pachinko-editor-'));
   try {
     const page = await browser.newPage({viewport:{width:375,height:812},acceptDownloads:true});
@@ -81,6 +83,79 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('PACHINKO_EDITOR_OK ' + engine.name() + ' edit/validate/save/import/shot/first-board-routes');
+    const preview = 'https://pachinko-editor.invalid/tools/pachinko-preview/index.html';
+    let lazyRequests = 0;
+    page.on('request', request => {
+      if (/pachinko-preview\/renderer\.js|boards\/first-prototype\.json/.test(request.url())) lazyRequests++;
+    });
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.goto(preview);
+    await page.locator('#open').waitFor();
+    assert.equal(lazyRequests, 0);
+    await page.locator('#open').click();
+    const view = page.locator('#viewport');
+    await page.waitForFunction(() => Boolean(document.querySelector('#viewport').dataset.detail));
+    assert.equal(await view.getAttribute('data-detail'), 'compact');
+    assert.equal(lazyRequests, 2);
+    const selected = await view.getAttribute('data-renderer');
+    if (engine === chromium) assert.equal(selected, 'webgl');
+    await page.setViewportSize({width: 1200, height: 800});
+    await page.waitForFunction(() => document.querySelector('#viewport').dataset.detail === 'standard');
+    await page.locator('#mode').selectOption('compact');
+    assert.equal(await view.getAttribute('data-detail'), 'compact');
+    await page.locator('#mode').selectOption('auto');
+    if (selected === 'webgl') {
+      const canLose = await page.evaluate(() => {
+        const gl = document.querySelector('#gpu').getContext('webgl');
+        const extension = gl.getExtension('WEBGL_lose_context');
+        if (!extension) return false;
+        window.restorePachinkoContext = () => extension.restoreContext();
+        extension.loseContext();
+        return true;
+      });
+      if (engine === chromium) assert.equal(canLose, true);
+      if (canLose) {
+        await page.waitForFunction(() => document.querySelector('#viewport').dataset.renderer === 'canvas');
+        await page.evaluate(() => window.restorePachinkoContext());
+        await page.waitForFunction(() => document.querySelector('#viewport').dataset.renderer === 'webgl');
+      }
+    }
+    const samples = [];
+    const measure = () => page.evaluate(async () => {
+      for (let shot = 0; shot < 16; shot++) document.querySelector('#launch').click();
+      const values = [];
+      for (let i = 0; i < 12; i++) {
+        await new Promise(resolve => requestAnimationFrame(resolve));
+        const before = performance.now();
+        document.querySelector('#step').click();
+        values.push(performance.now() - before);
+      }
+      return values.sort((a, b) => a - b).at(-1);
+    });
+    samples.push('desktop-' + selected + '=' + await measure());
+    await page.addInitScript(() => {
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+        return kind === 'webgl' ? null : getContext.call(this, kind, ...options);
+      };
+    });
+    await page.setViewportSize({width: 375, height: 812});
+    await page.goto(preview);
+    await page.locator('#open').click();
+    await page.waitForFunction(() => document.querySelector('#viewport').dataset.renderer === 'canvas');
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const fallback = page.locator('#fallback');
+    assert.ok(await fallback.isVisible());
+    const boardImage = () => fallback.evaluate(canvas => canvas.toDataURL());
+    const beforeShot = await boardImage();
+    await page.locator('#launch').click();
+    const launched = await boardImage();
+    assert.notEqual(launched, beforeShot);
+    await page.locator('#step').click();
+    assert.notEqual(await boardImage(), launched);
+    samples.push('mobile-canvas=' + await measure());
+    assert.deepEqual(errors, []);
+    console.log('PACHINKO_RENDER_OK ' + engine.name() + ' LOD/lazy/fallback step_p95_ms ' + samples.join(' '));
   } finally {
     await browser.close();
     await rm(directory, {recursive:true,force:true});
