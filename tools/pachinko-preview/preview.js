@@ -135,7 +135,7 @@ async function openPreview() {
   button.disabled = true;
   byId('status').textContent = '盤面を読み込んでいます。';
   try {
-    const [drawModule, {createPhysicsProbe}, {createShotControl}, response] = await Promise.all([
+    const [drawModule, {createShotControl}, {createPhysicsProbe}, response] = await Promise.all([
       import('./renderer.js'),
       import('./shot-control.js'),
       import('../../pachinko/physics-probe.js'),
