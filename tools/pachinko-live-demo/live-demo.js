@@ -12,7 +12,7 @@ const board = data.board;
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const cabinet = byId('cabinet'), lcd = byId('lcd'), viewport = byId('viewport');
 const gpuCanvas = byId('gpu'), fallback = byId('fallback'), film = byId('film');
-const filmContext = film.getContext('2d'), staticCanvas = document.createElement('canvas');
+const staticCanvas = document.createElement('canvas');
 const start = byId('start'), stop = byId('stop'), power = byId('power'), powerValue = byId('power-value');
 const reels = [...lcd.querySelectorAll('.reels span')];
 const modes = {normal:'通常',st:'RUSH ／ ST', 'time-short':'時短', residual:'残保留'};
@@ -108,12 +108,12 @@ function paint(time) {
   setText('chain',chain);
   setText('award',game.awardedBalls);
   const filmTime = time-filmAt;
-  film.hidden = !filmContext || filmTime >= FILM_DURATION_MS;
+  film.hidden = filmTime >= FILM_DURATION_MS;
   if (!film.hidden) {
-    const image = filmFrame(filmTime,{still:reduced.matches});
-    paintFilm(filmContext,image);
-    cabinet.style.setProperty('--open',Math.min(86,filmTime/7)+'deg');
-    cabinet.toggleAttribute('data-opened',reduced.matches || filmTime>650);
+    const image = filmFrame(filmTime,reduced.matches);
+    paintFilm(film,image);
+    cabinet.style.setProperty('--open',image.opening * 90+'deg');
+    cabinet.toggleAttribute('data-opened',image.opening === 1);
   } else cabinet.setAttribute('data-opened','');
 }
 function wake() {
