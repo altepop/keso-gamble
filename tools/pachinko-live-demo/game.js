@@ -1,7 +1,7 @@
 import {createPachinkoEngine} from '../../pachinko/engine.js';
 import {DEMO_POLICY} from '../pachinko-demo/model.js';
 
-import {planPresentation} from './presentation.js';
+import {planPresentation} from './presentation.js?v=astra-1';
 
 export const roundCount = 2;
 const roundDuration = 2200;

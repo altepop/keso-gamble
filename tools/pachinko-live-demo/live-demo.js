@@ -3,13 +3,13 @@ import {spec, effects} from './spec-data.js';
 import {createPhysicsProbe} from '../../pachinko/physics-probe.js';
 import {createLcdTimeline} from '../../pachinko/lcd-timeline.js';
 import {filmFrame, paintFilm, FILM_DURATION_MS} from '../../pachinko/art/short-film.js';
-import {createShotControl} from '../pachinko-preview/shot-control.js';
+import {createShotControl} from '../pachinko-preview/shot-control.js?v=astra-1';
 import {renderProfile, boardMesh, createGpuRenderer, movingMesh, drawCanvas} from '../pachinko-preview/renderer.js';
-import {createDemoGame, roundCount} from './game.js';
+import {createDemoGame, roundCount} from './game.js?v=astra-1';
 
-import {fixedPower, createDisplayBoard, accentBoard, motionTrails} from './board-style.js';
-import {reelFaces} from './presentation.js';
-import {createAudio} from './audio.js';
+import {fixedPower, createDisplayBoard, accentBoard, motionTrails} from './board-style.js?v=astra-1';
+import {reelFaces} from './presentation.js?v=astra-1';
+import {createAudio} from './audio.js?v=astra-1';
 
 const byId = id => document.getElementById(id);
 const board = createDisplayBoard(data.board);
