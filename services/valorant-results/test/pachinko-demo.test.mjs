@@ -4,6 +4,8 @@ import test from 'node:test';
 import {createPachinkoDemo} from '../../../tools/pachinko-demo/model.js';
 import {makeDemoStates} from '../../../tools/pachinko-demo/states.js';
 
+import demoData from '../../../tools/pachinko-demo/demo-data.js';
+
 const json = path => JSON.parse(readFileSync(new URL('../../../' + path, import.meta.url), 'utf8'));
 const fixture = name => json('tests/fixtures/pachinko/' + name + '.json');
 const board = json('pachinko/boards/first-prototype.json');
@@ -71,4 +73,8 @@ test('Phase 13 scenario snapshots cover game and simulated operational states', 
   assert.equal(states.resumed.game.lifecycle, 'running');
   assert.equal(states.settling.game.lifecycle, 'ending');
   assert.equal(states.ended.game.lifecycle, 'ended');
+});
+
+test('Phase 13 static demo data matches the versioned definitions', () => {
+  assert.deepEqual(demoData, {machine: fixture('machine'), effects: fixture('effects'), assets: fixture('assets'), board, traces});
 });

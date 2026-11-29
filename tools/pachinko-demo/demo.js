@@ -1,14 +1,11 @@
-import machine from '../../tests/fixtures/pachinko/machine.json' with {type: 'json'};
-import effects from '../../tests/fixtures/pachinko/effects.json' with {type: 'json'};
-import assets from '../../tests/fixtures/pachinko/assets.json' with {type: 'json'};
-import board from '../../pachinko/boards/first-prototype.json' with {type: 'json'};
-import traces from '../../pachinko/boards/first-prototype-traces.json' with {type: 'json'};
+import demoData from './demo-data.js';
 import {readLcdReceipt} from '../../pachinko/lcd-timeline.js';
 import {FILM_DURATION_MS, filmFrame, paintFilm} from '../../pachinko/art/short-film.js';
 import {boardMesh, movingMesh, drawCanvas} from '../pachinko-preview/renderer.js';
 import {createPachinkoDemo} from './model.js';
 import {makeDemoStates} from './states.js';
 
+const {machine, effects, assets, board, traces} = demoData;
 const bundle = {machine: {...machine, board: traces.board}, effects, assets, board};
 const byId = id => document.getElementById(id);
 const power = byId('power');

@@ -256,8 +256,17 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     const demoUrl = 'https://pachinko-editor.invalid/tools/pachinko-demo/index.html';
     const requests = [];
     page.on('request', request => requests.push([request.method(), new URL(request.url())]));
+    const startupErrors = [];
+    const onConsole = message => { if (message.type() === 'error') startupErrors.push(message.text()); };
+    page.on('console', onConsole);
     await page.goto(demoUrl);
-    await page.waitForFunction(() => !document.querySelector('#start').disabled);
+    try {
+      await page.waitForFunction(() => !document.querySelector('#start').disabled, undefined, {timeout: 10000});
+    } catch (error) {
+      throw new Error('Pachinko demo initialization failed: ' + [...startupErrors, ...errors].join(' / '), {cause: error});
+    } finally {
+      page.off('console', onConsole);
+    }
     await page.locator('#start').tap();
     await page.locator('#shoot').tap();
     assert.equal(await page.locator('#pending').textContent(), '1');
