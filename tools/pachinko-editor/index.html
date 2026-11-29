@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>パチンコ盤面エディター</title>
+<link rel="stylesheet" href="./editor.css">
+<script type="module" src="./editor.js"></script>
+<main>
+<h1>パチンコ盤面エディター</h1>
+<p>開発用の試験盤です。編集内容はJSONで保存できます。</p>
+<p id="status" role="status" aria-live="polite">試験盤を読み込んでいます。</p>
+<fieldset id="editor" disabled>
+<legend>盤面を編集します</legend>
+<div class="panels">
+<section>
+<canvas id="board" width="540" height="600" aria-label="盤面プレビュー。座標は編集欄でも指定できます。"></canvas>
+<p>盤面を押すと、編集中の要素をその位置に置きます。反映ボタンで確定してください。</p>
+</section>
+<section>
+<label>種類<select id="kind"><option value="pins">釘</option><option value="rails">レール</option><option value="windmills">風車軸</option><option value="pockets">入賞口・センサー</option><option value="gates">ゲート</option></select></label>
+<label>編集対象<select id="item"></select></label>
+<label>要素のJSON<textarea id="object" rows="8" spellcheck="false"></textarea></label>
+<div class="actions"><button id="apply">編集を反映</button><button id="remove">選んだ要素を削除</button></div>
+<details><summary>盤面全体のJSON</summary>
+<label>盤面の幅・高さ、版、発射位置など<textarea id="json" rows="12" spellcheck="false"></textarea></label>
+<button id="apply-board">盤面全体を反映</button>
+</details>
+<div class="actions"><button id="save">盤面JSONを保存</button><label>盤面JSONを読み込み<input id="import" type="file" accept=".json,application/json"></label></div>
+</section>
+</div>
+</fieldset>
+<fieldset id="trial" disabled>
+<legend>試射します</legend>
+<div class="actions">
+<label>発射側<select id="route"><option value="left">左</option><option value="right">右</option></select></label>
+<label>強さ<input id="power" type="number" min="0" value="50" step="1"></label>
+<label>玉数（1〜16）<input id="balls" type="number" min="1" max="16" value="8" step="1"></label>
+<button id="shoot">試射を開始</button><button id="stop">試射を停止</button>
+</div>
+<pre id="result" aria-label="試射集計"></pre>
+</fieldset>
+</main>
+</html>
