@@ -1,0 +1,47 @@
+name: Pachinko isolated live demo
+on:
+  pull_request:
+    paths:
+      - 'tools/pachinko-live-demo/**'
+      - 'tools/pachinko-demo/**'
+      - 'tools/pachinko-preview/**'
+      - 'tools/pachinko-stage/stage.css'
+      - 'pachinko/**'
+      - 'scripts/pachinko-live-demo-browser.mjs'
+      - 'scripts/pachinko-live-demo-data.mjs'
+      - '.github/workflows/pachinko-live-demo.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/pachinko-live-demo/**'
+      - 'tools/pachinko-demo/**'
+      - 'tools/pachinko-preview/**'
+      - 'tools/pachinko-stage/stage.css'
+      - 'pachinko/**'
+      - 'scripts/pachinko-live-demo-browser.mjs'
+      - 'scripts/pachinko-live-demo-data.mjs'
+      - '.github/workflows/pachinko-live-demo.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    name: Isolated demo (${{ matrix.browser }})
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.63.0
+      - run: node --test tools/pachinko-live-demo/game.test.mjs
+      - run: node scripts/pachinko-live-demo-browser.mjs ${{ matrix.browser }}
