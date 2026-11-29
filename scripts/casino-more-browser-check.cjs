@@ -89,6 +89,19 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  assert.match(await page.locator('.bac-side.won').innerText(),/プレイヤー\s*8/);
  await noOverflow('baccarat');
 
+ before=await cash();
+ assert.deepEqual(await page.locator('.casino-games [data-casino-game]').evaluateAll(tabs=>tabs.map(t=>t.dataset.casinoGame)),
+  ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko']);
+ await game('pachinko');
+ assert.equal(await page.getByRole('link',{name:'デモを開く'}).getAttribute('href'),'./tools/pachinko-demo/');
+ assert.equal(await page.getByRole('link',{name:'暫定条件と精算例'}).getAttribute('href'),'./tools/pachinko-records/');
+ assert.equal(await page.locator('[data-action=pachinko-start]').count(),0);
+ await cashIs(before);
+ await noOverflow('pachinko');
+ await game('roulette');
+ await page.locator('#wheel').waitFor();
+ await cashIs(before);
+
  assert.deepEqual(errors,[]);
  console.log('More casino passed: mines safe picks, cash-out and a mine, slot 💎💎💎, three-altar temple bonus and GOLDEN WIN, video poker hold and draw, baccarat natural, 320/390/1280 widths.');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill()});
