@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 18は本番配備済み・ブラウザー総合試験の証跡待ち、Phase 19は既定OFFの配備ガードを準備
+起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 18は本番配備・ブラウザー総合試験済み、Discord実機は未確認、Phase 19は既定OFFの配備ガードを準備
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -150,11 +150,11 @@ merge SHA:
 | 2026-11-29 | Phase 15 | [#929](https://github.com/altepop/keso-gamble/pull/929) | [公開条件・収支](PACHINKO_PHASE15_RECORDS.md)・[PRの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46253684629)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46255092798)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46255091855)。同一SHA `01632c7`、APIは既定OFF | VERIFIED |
 | 2026-11-29 | Phase 16 | [#930](https://github.com/altepop/keso-gamble/pull/930) | [第8種目、ガイド、資産・共有フィード](PACHINKO_PHASE16_INTEGRATION.md)・[修正後CI](https://github.com/altepop/keso-gamble/actions/runs/46256810795)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46257161889)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46257161248)・[入門ガイド](https://github.com/altepop/keso-gamble/actions/runs/46257161931)。同一SHA `9e94b11`、APIは既定OFF | VERIFIED |
 | 2026-11-29 | Phase 17 | [#931](https://github.com/altepop/keso-gamble/pull/931) | [D1・Worker CPU・描画・長時間試験](PACHINKO_PHASE17_PERFORMANCE.md)・[PRの全必須CI](https://github.com/altepop/keso-gamble/actions/runs/46257562743)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46258103604)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46258102986)。同一SHA `185186f`。本番負荷と実機は未確認 | VERIFIED |
-| 2026-11-29 | Phase 18 | [#932](https://github.com/altepop/keso-gamble/pull/932) | [隔離総合試験手順](PACHINKO_PHASE18_E2E.md)・[PRの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46258770730)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46259915272/attempts/1)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46259914832)。同一SHA `a7f4913`。ブラウザー総合試験の呼び出し位置はPhase 19で修正。Discord実機・通話は未実施 | DEPLOYED |
-| 2026-11-29 | Phase 19 | 既定OFFの配備ガードとスモーク | [配備・停止・切り戻し手順](PACHINKO_PHASE19_DEPLOY.md)。本番設定とパチンコ用D1は変更前 | DRAFT_PR |
+| 2026-11-29 | Phase 18 | [#932](https://github.com/altepop/keso-gamble/pull/932) | [隔離総合試験手順](PACHINKO_PHASE18_E2E.md)・[PRの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46258770730)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46259915272/attempts/1)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46259914832)。同一SHA `a7f4913`。試験呼び出しをPhase 19で修正し、[Chromium 1280px・412px／WebKit 375pxのログ](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430)で復元・精算再送まで確認。Discord実機・通話は未実施 | DEPLOYED |
+| 2026-11-29 | Phase 19 | 既定OFFの配備ガードとスモーク | [配備・停止・切り戻し手順](PACHINKO_PHASE19_DEPLOY.md)。[実装HEADのCI](https://github.com/altepop/keso-gamble/actions/runs/46260426972)成功。本番設定とパチンコ用D1は未変更 | DRAFT_PR |
 
 ## 7. 次の一手
 
-Phase 19のCIで既定OFFの配備ガード、読み取りスモーク、Phase 18のブラウザー総合試験を確認する。Discord実機の証跡と候補Bの承認は未完了。
+Phase 19は既定OFFの配備ガードと読み取りスモークの実装をCIで検証。マージと本番でのOFFスモーク、Discord実機の証跡、候補Bの承認は未完了。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。
