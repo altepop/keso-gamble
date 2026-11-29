@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {CASINO_GAMES} from '../js/casino-view.js';
 import {CATEGORIES,TOPICS,TOUR,CASINO_GAME_IDS,topicById,guideTopicForScreen} from '../guide/activity-guide.js';
 
 const topicIds=new Set(TOPICS.map(t=>t.id));
@@ -9,7 +10,7 @@ test('all Activity screens and casino modes have a tutorial',()=>{
   assert.ok(topicIds.has(id),'missing guide: '+id);
  }
  assert.equal(topicIds.size,TOPICS.length,'duplicate topic IDs');
- assert.equal(CASINO_GAME_IDS.length,7);
+ assert.deepEqual(CASINO_GAME_IDS,CASINO_GAMES.map(([id])=>id));
 });
 test('each guide has actionable steps, warnings and a valid destination',()=>{
  const screens=new Set(['home','play','race','mleague','casino','market','directives','stable','shop','relics','assets']);

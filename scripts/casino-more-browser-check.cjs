@@ -29,7 +29,8 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  };
  await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').click();
  await page.locator('.nav-btn[data-screen=race]').click();await page.locator('.sub-tab[data-screen=casino]').click();
- assert.equal(await page.locator('[data-casino-game]').count(),7);
+ assert.deepEqual(await page.locator('.casino-games [data-casino-game]').evaluateAll(tabs=>tabs.map(t=>t.dataset.casinoGame)),
+  ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko']);
  const start=await cash();
 
  // マインズ: two safe cells, then cash out at the shown multiplier.
@@ -90,8 +91,6 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await noOverflow('baccarat');
 
  before=await cash();
- assert.deepEqual(await page.locator('.casino-games [data-casino-game]').evaluateAll(tabs=>tabs.map(t=>t.dataset.casinoGame)),
-  ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko']);
  await game('pachinko');
  assert.equal(await page.getByRole('link',{name:'デモを開く'}).getAttribute('href'),'./tools/pachinko-demo/');
  assert.equal(await page.getByRole('link',{name:'暫定条件と精算例'}).getAttribute('href'),'./tools/pachinko-records/');
