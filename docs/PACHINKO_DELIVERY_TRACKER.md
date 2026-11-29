@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 04の比較は配備済み・正式条件は承認待ち、Phase 05の隔離PoCは検証済み、Phase 06の盤面エディターはドラフト
+起案日: 2026-11-28 JST / 現在: Phase 04は候補B承認待ち、Phase 05の隔離PoCとPhase 06のエディターは検証済み、Phase 07の初号機試験盤はドラフト
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -19,8 +19,8 @@
 | 03 | 抽選・状態遷移エンジン | 純粋関数、通常/保留/時短/ST/RUSH/ラウンド/終了の網羅 | R05,R09 | VERIFIED |
 | 04 | 数学・経済検証 | 理論還元率と大量試行、純損益分布、上限、KP供給の報告、正式スペック承認 | R11,R13 | DEPLOYED |
 | 05 | 物理PoC | 固定ステップ、衝突、再現性、端末/Worker CPUとWASM互換 | R03,R04,R12 | VERIFIED |
-| 06 | 盤面エディター | 釘・レール・入賞口・センサー編集、保存、schema検証、試射 | R02,R04 | DRAFT_PR |
-| 07 | 初号機盤面 | 左右の遊技経路、風車、始動口、一般入賞口、アタッカーの試験 | R03,R04 | NOT_STARTED |
+| 06 | 盤面エディター | 釘・レール・入賞口・センサー編集、保存、schema検証、試射 | R02,R04 | VERIFIED |
+| 07 | 初号機盤面 | 左右の遊技経路、風車、始動口、一般入賞口、アタッカーの試験 | R03,R04 | DRAFT_PR |
 | 08 | 3D描画基盤 | 端末別性能、LOD、Canvas代替、GPU資源解放、遅延読込 | R06,R12 | NOT_STARTED |
 | 09 | 筐体・操作系 | 3D筐体、ハンドル、停止・ボタン、PC/タッチ、表示の可読性 | R03,R06,R13 | NOT_STARTED |
 | 10 | 物理・抽選統合 | サーバー権威入賞の方式決定、改ざん拒否、結果順序と保留 | R04,R05,R09 | NOT_STARTED |
@@ -135,13 +135,14 @@ merge SHA:
 
 | 2026-11-29 | Phase 03 | [#915](https://github.com/altepop/keso-gamble/pull/915) | [純粋エンジンの試験](https://github.com/altepop/keso-gamble/actions/runs/46204564099)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46205630380) | VERIFIED |
 
-| 2026-11-29 | Phase 04 | [#916](https://github.com/altepop/keso-gamble/pull/916) | [収支比較](PACHINKO_PHASE04_ECONOMY.md)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46207951819)。正式条件は承認待ち | DEPLOYED |
+| 2026-11-29 | Phase 04 | [#916](https://github.com/altepop/keso-gamble/pull/916) | [収支比較](PACHINKO_PHASE04_ECONOMY.md)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46207951819)。候補Bの正式採用は承認待ち | DEPLOYED |
 
 | 2026-11-29 | Phase 05 | [#917](https://github.com/altepop/keso-gamble/pull/917) | [固定ステップの測定](PACHINKO_PHASE05_PHYSICS.md)、[main配備・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46210658443)。端末実機・本番の物理CPUは別途検証 | VERIFIED |
-| 2026-11-29 | Phase 06 | [#919](https://github.com/altepop/keso-gamble/pull/919) | [編集・保存・検証・試射](PACHINKO_PHASE06_EDITOR.md) | DRAFT_PR |
+| 2026-11-29 | Phase 06 | [#919](https://github.com/altepop/keso-gamble/pull/919) | [編集・保存・検証・試射](PACHINKO_PHASE06_EDITOR.md) ・[PRの全必須CI](https://github.com/altepop/keso-gamble/actions/runs/46212296646)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46228717140)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46228717094)。同一SHA `e617968`。認証付きウォレット読み取りは未実行 | VERIFIED |
+| 2026-11-29 | Phase 07 | 初号機盤面ドラフト | [暫定盤面と左右202通りの試射](PACHINKO_PHASE07_BOARD.md)。CIと配備は別途記録 | DRAFT_PR |
 
 ## 7. 次の一手
 
-Phase 06のエディターで編集・保存・再読込・試射を検証する。Phase 07では左右ルートと釘・風車・入賞口・アタッカーを含む初号機の試験盤を作る。
+Phase 07の初号機試験盤で左右の試射と取り込みのCIを確認する。正式条件は候補Bの承認後に調整する。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。
