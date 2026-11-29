@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 09の筐体・操作系は検証済み、Phase 10の入賞判定統合はドラフト
+起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 10の入賞判定統合は隔離検証済み、Phase 11の液晶・演出はドラフト
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -23,8 +23,8 @@
 | 07 | 初号機盤面 | 左右の遊技経路、風車、始動口、一般入賞口、アタッカーの試験 | R03,R04 | VERIFIED |
 | 08 | 3D描画基盤 | 端末別性能、LOD、Canvas代替、GPU資源解放、遅延読込 | R06,R12 | VERIFIED |
 | 09 | 筐体・操作系 | 3D筐体、ハンドル、停止・ボタン、PC/タッチ、表示の可読性 | R03,R06,R13 | VERIFIED |
-| 10 | 物理・抽選統合 | サーバー権威入賞の方式決定、改ざん拒否、結果順序と保留 | R04,R05,R09 | DRAFT_PR |
-| 11 | 液晶・演出エンジン | タイムライン、図柄、結果、ラウンド、RUSH、スキップ、単体プレビュー | R06,R07 | NOT_STARTED |
+| 10 | 物理・抽選統合 | サーバー権威入賞の方式決定、改ざん拒否、結果順序と保留 | R04,R05,R09 | VERIFIED |
+| 11 | 液晶・演出エンジン | タイムライン、図柄、結果、ラウンド、RUSH、スキップ、単体プレビュー | R06,R07 | DRAFT_PR |
 | 12 | 役物・素材・音響 | オリジナル筐体・役物・短編、権利台帳、減光、無音、通話検証 | R06,R07,R15 | NOT_STARTED |
 | 13 | デモ | KP非接続で開始〜終了、全状態再現、鑑賞モード | R08,R13 | NOT_STARTED |
 | 14 | 本番API/精算 | 認証、セッション、原子性、冪等性、競合、切断、復元、停止 | R09,R10 | NOT_STARTED |
@@ -142,10 +142,11 @@ merge SHA:
 | 2026-11-29 | Phase 07 | [#920](https://github.com/altepop/keso-gamble/pull/920) | [左右202通りの試射](PACHINKO_PHASE07_BOARD.md)・[PRの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46229075994)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46230165473)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46230165126)。同一SHA `c0c01b6`。入門ガイドは対象パス変更なし | VERIFIED |
 | 2026-11-29 | Phase 08 | [#921](https://github.com/altepop/keso-gamble/pull/921) | [描画基盤](PACHINKO_PHASE08_RENDERER.md)・[Chromium／WebKitと必須CI](https://github.com/altepop/keso-gamble/actions/runs/46230483269)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46231652172)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46231652102)。同一SHA `e8e09bf`。端末実機の性能計測は後工程 | VERIFIED |
 | 2026-11-29 | Phase 09 | [#922](https://github.com/altepop/keso-gamble/pull/922) | [筐体と操作](PACHINKO_PHASE09_CONTROLS.md)・[修正後の必須CI](https://github.com/altepop/keso-gamble/actions/runs/46233020163)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46233302694)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46233301933)。同一SHA `6018f17`。実機確認は後工程 | VERIFIED |
-| 2026-11-29 | Phase 10 | 入賞判定統合ドラフト | [方式Cの隔離検証](PACHINKO_PHASE10_AUTHORITY.md)。初号機の202軌道と既存の抽選・保留を接続。配備先CPUと本番方式の確定は後工程 | DRAFT_PR |
+| 2026-11-29 | Phase 10 | [#923](https://github.com/altepop/keso-gamble/pull/923) | [方式Cの隔離検証](PACHINKO_PHASE10_AUTHORITY.md)・[必須CI・workerd対照試験](https://github.com/altepop/keso-gamble/actions/runs/46233609378)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46234480046)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46234479611)。同一SHA `1a3c45e`。本番方式の確定と配備先CPU検証は後工程 | VERIFIED |
+| 2026-11-29 | Phase 11 | 液晶・演出ドラフト | [演出定義・単体プレビュー・試験手順](PACHINKO_PHASE11_LCD.md)。実機と映像・音声素材は後工程 | DRAFT_PR |
 
 ## 7. 次の一手
 
-Phase 10の隔離workerdで結果順序と入賞判定を検証する。正式条件は候補Bの承認後に調整する。
+Phase 11のブラウザーCIで確定結果・スキップ・静止版を確認する。正式条件は候補Bの承認後に調整する。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。
