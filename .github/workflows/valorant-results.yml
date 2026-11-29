@@ -83,8 +83,7 @@ jobs:
   check:
     outputs:
       review_changed: ${{ steps.review_paths.outputs.changed }}
-    # Keep the offline ffmpeg install on the Ubuntu 24.04 package archive.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: services/valorant-results

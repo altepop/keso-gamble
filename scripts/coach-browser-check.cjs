@@ -706,7 +706,14 @@ const server=spawn('python3',['-m','http.server','18784','--bind','127.0.0.1'],{
     if(url.pathname.endsWith('/summary')){await new Promise(resolve=>releaseSummary=resolve);return route.fulfill({json:sharedFixture(otherSubject)}).catch(()=>{});}
     return route.fulfill({json:{...state,report:projectCoachSelfReport(makeMember('神戸'))}});
    });
-   const sp=await sc.newPage(),errors=[];sp.on('pageerror',e=>errors.push(e.message));await sp.goto('http://127.0.0.1:18784/coach.html');await sp.locator('[data-quick-start]').waitFor();await sp.locator('[data-full-coach]').evaluate(el=>el.open=true);await sp.locator('[data-primary-mission]').waitFor();
+   const sp=await sc.newPage(),errors=[];sp.on('pageerror',e=>errors.push(e.message));await sp.goto('http://127.0.0.1:18784/coach.html');await sp.locator('[data-quick-start]').waitFor();await sp.waitForFunction(()=>{
+    const detail=document.querySelector('[data-full-coach]');
+    const mission=document.querySelector('[data-primary-mission]');
+    if(!detail||!mission)return false;
+    // Authentication can replace the panel while the fixture finishes loading.
+    detail.open=true;
+    return mission.getClientRects().length>0;
+   });
    if(scenario==='late-summary'){
     await sp.locator('[data-sharing-browse] > summary').click();await sp.locator('[data-directory-load]').click();await sp.locator('[name="sharedSubject"]').check();await sp.locator('[data-summary-open]').click();while(!releaseSummary)await new Promise(r=>setTimeout(r,20));
     await sp.evaluate(()=>{localStorage.setItem('keso-kp-session-v1','b'.repeat(48));window.dispatchEvent(new Event('focus'));});await sp.getByRole('alert').filter({hasText:'まだ連携'}).first().waitFor();releaseSummary();await sp.waitForTimeout(100);
