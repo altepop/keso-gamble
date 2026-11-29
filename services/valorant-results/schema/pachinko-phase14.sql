@@ -40,10 +40,11 @@ BEGIN
       AND status='open' AND version=NEW.expected_version;
   SELECT CASE WHEN NEW.action!='start' AND changes()!=1 THEN RAISE(ABORT,'pachinko_version_conflict') END;
 
-  UPDATE kp_wallets SET balance=balance+NEW.delta, version=version+1
-    WHERE NEW.delta!=0 AND guild=NEW.guild AND user=NEW.user
-      AND balance+NEW.delta BETWEEN 0 AND 9007199254740991;
-  SELECT CASE WHEN NEW.delta!=0 AND changes()!=1 THEN RAISE(ABORT,'pachinko_wallet_balance') END;
+  -- kp_ledger_apply updates the wallet once, in this same statement.
+  SELECT CASE WHEN NEW.delta!=0 AND NOT EXISTS(
+    SELECT 1 FROM kp_wallets WHERE guild=NEW.guild AND user=NEW.user
+      AND balance+NEW.delta BETWEEN 0 AND 9007199254740991
+  ) THEN RAISE(ABORT,'pachinko_wallet_balance') END;
   INSERT INTO kp_ledger(id,guild,user,delta,kind,at)
     SELECT 'pachinko:'||NEW.session_id||':'||NEW.action,NEW.guild,NEW.user,NEW.delta,
       'pachinko-'||NEW.action,NEW.at
