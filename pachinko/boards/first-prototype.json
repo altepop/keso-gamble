@@ -1,0 +1,336 @@
+{
+  "schemaVersion": 1,
+  "id": "first-prototype-board",
+  "version": 1,
+  "widthUm": 450000,
+  "heightUm": 500000,
+  "coordinates": "top-left-x-right-y-down",
+  "physics": {
+    "stepUs": 10000,
+    "ballRadiusUm": 5500,
+    "maxActiveBalls": 16,
+    "maxLifetimeMs": 15000,
+    "inputSteps": 101
+  },
+  "launch": {
+    "left": {
+      "xUm": 24000,
+      "yUm": 350000
+    },
+    "right": {
+      "xUm": 426000,
+      "yUm": 350000
+    }
+  },
+  "pins": [
+    {
+      "id": "pin-left-1-1",
+      "center": {
+        "xUm": 58000,
+        "yUm": 285000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-1-2",
+      "center": {
+        "xUm": 67000,
+        "yUm": 285000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-1-3",
+      "center": {
+        "xUm": 82000,
+        "yUm": 285000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-1-4",
+      "center": {
+        "xUm": 99000,
+        "yUm": 285000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-1-5",
+      "center": {
+        "xUm": 120000,
+        "yUm": 285000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-2-1",
+      "center": {
+        "xUm": 86000,
+        "yUm": 315000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-2-2",
+      "center": {
+        "xUm": 102000,
+        "yUm": 315000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-2-3",
+      "center": {
+        "xUm": 119000,
+        "yUm": 315000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-2-4",
+      "center": {
+        "xUm": 137000,
+        "yUm": 315000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-2-5",
+      "center": {
+        "xUm": 157000,
+        "yUm": 315000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-3-1",
+      "center": {
+        "xUm": 112000,
+        "yUm": 345000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-3-2",
+      "center": {
+        "xUm": 130000,
+        "yUm": 345000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-3-3",
+      "center": {
+        "xUm": 149000,
+        "yUm": 345000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-3-4",
+      "center": {
+        "xUm": 168000,
+        "yUm": 345000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-left-3-5",
+      "center": {
+        "xUm": 189000,
+        "yUm": 345000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-1-1",
+      "center": {
+        "xUm": 354000,
+        "yUm": 275000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-1-2",
+      "center": {
+        "xUm": 376000,
+        "yUm": 275000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-1-3",
+      "center": {
+        "xUm": 398000,
+        "yUm": 275000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-2-1",
+      "center": {
+        "xUm": 324000,
+        "yUm": 304000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-2-2",
+      "center": {
+        "xUm": 349000,
+        "yUm": 304000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-2-3",
+      "center": {
+        "xUm": 371000,
+        "yUm": 304000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-3-1",
+      "center": {
+        "xUm": 295000,
+        "yUm": 333000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-3-2",
+      "center": {
+        "xUm": 325000,
+        "yUm": 333000
+      },
+      "radiusUm": 2000
+    },
+    {
+      "id": "pin-right-3-3",
+      "center": {
+        "xUm": 352000,
+        "yUm": 333000
+      },
+      "radiusUm": 2000
+    }
+  ],
+  "rails": [
+    {
+      "id": "left-return",
+      "points": [
+        {
+          "xUm": 3000,
+          "yUm": 388000
+        },
+        {
+          "xUm": 34000,
+          "yUm": 441000
+        }
+      ]
+    },
+    {
+      "id": "right-return",
+      "points": [
+        {
+          "xUm": 447000,
+          "yUm": 380000
+        },
+        {
+          "xUm": 410000,
+          "yUm": 440000
+        }
+      ]
+    },
+    {
+      "id": "drain-left",
+      "points": [
+        {
+          "xUm": 88000,
+          "yUm": 388000
+        },
+        {
+          "xUm": 218000,
+          "yUm": 500000
+        }
+      ]
+    },
+    {
+      "id": "drain-right",
+      "points": [
+        {
+          "xUm": 363000,
+          "yUm": 389000
+        },
+        {
+          "xUm": 232000,
+          "yUm": 500000
+        }
+      ]
+    }
+  ],
+  "windmills": [
+    {
+      "id": "wheel-left",
+      "center": {
+        "xUm": 109000,
+        "yUm": 365000
+      },
+      "radiusUm": 11000
+    },
+    {
+      "id": "wheel-right",
+      "center": {
+        "xUm": 340000,
+        "yUm": 370000
+      },
+      "radiusUm": 11000
+    }
+  ],
+  "pockets": [
+    {
+      "id": "starter",
+      "type": "starter",
+      "center": {
+        "xUm": 145000,
+        "yUm": 420000
+      },
+      "payoutBalls": 1
+    },
+    {
+      "id": "general",
+      "type": "general",
+      "center": {
+        "xUm": 77000,
+        "yUm": 413000
+      },
+      "payoutBalls": 3
+    },
+    {
+      "id": "attacker",
+      "type": "attacker",
+      "center": {
+        "xUm": 351000,
+        "yUm": 426000
+      },
+      "payoutBalls": 5
+    },
+    {
+      "id": "drain",
+      "type": "drain",
+      "center": {
+        "xUm": 225000,
+        "yUm": 493000
+      },
+      "payoutBalls": 0
+    }
+  ],
+  "gates": [
+    {
+      "id": "gate-a",
+      "pocketId": "attacker",
+      "openMs": 3500
+    }
+  ]
+}
