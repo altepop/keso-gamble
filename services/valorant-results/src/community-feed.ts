@@ -22,9 +22,14 @@ export const feedIndex=`CREATE INDEX IF NOT EXISTS kp_public_activity_recent ON 
  * just cause an extra full refresh; false negatives are avoided for inserts.
  * The client also forces a full refresh every 60 seconds for changed aliases.
  */
+function pachinkoFeedEnabled(env:KpEnv){
+ return Boolean(env.KP_PACHINKO_CONFIG&&(env.KP_PACHINKO_MODE==='active'||env.KP_PACHINKO_MODE==='drain'));
+}
 export async function feedRevision(env:KpEnv):Promise<number>{
  const row=await env.DB.prepare('SELECT MAX(rowid) AS latest FROM kp_operations').first<{latest:number|null}>();
- return row?.latest??0;
+ if(!pachinkoFeedEnabled(env))return row?.latest??0;
+ const pachinko=await env.DB.prepare('SELECT MAX(rowid) AS latest FROM pachinko_operations').first<{latest:number|null}>();
+ return (row?.latest??0)+(pachinko?.latest??0);
 }
 // An optional account-scoped time window only filters public stock entries. Receipts, lots and ledgers remain immutable.
 // The interval applies to trade timestamps, so ending it does not republish those trades.
@@ -38,9 +43,23 @@ export async function communityFeed(env:KpEnv,guild:string,names:Map<string,stri
   ELSE 0 END)
  ELSE 1 END
  ORDER BY at DESC,user,id LIMIT 40`).bind(guild).all<{id:string;user:string;at:number;activity:string|null;stock:string|null}>()).results;
- return {entries:rows.map(r=>{
+ const entries=rows.map(r=>{
   const stock=r.stock?JSON.parse(r.stock):null,activity:PublicTrade=r.activity?JSON.parse(r.activity):{label:stock.side==='buy'?'株を購入':'株を売却',detail:`${stock.symbol} · ${stock.quantity}株`,amount:0};
   if(stock){activity.detail=`${stock.symbol} · ${stock.quantity}株 × ${stock.price.toLocaleString('ja-JP')} KP`;activity.amount=stock.gross??stock.quantity*stock.price;}
   return {id:r.user+':'+r.id,name:names.get(r.user)??'メンバー '+r.user.slice(-4),time:r.at,...activity};
- })};
+ });
+ if(!pachinkoFeedEnabled(env))return {entries};
+ const settled=(await env.DB.prepare(`SELECT recent.rowid AS event_id,recent.user,recent.at,
+  -opening.delta AS loan, recent.delta AS exchange
+  FROM (SELECT rowid,guild,user,session_id,at,delta FROM pachinko_operations
+    WHERE guild=? AND action='settle' ORDER BY at DESC,user,session_id LIMIT 40) AS recent
+  JOIN pachinko_operations AS opening ON opening.guild=recent.guild AND opening.user=recent.user
+    AND opening.session_id=recent.session_id AND opening.action='start'`).bind(guild)
+   .all<{event_id:number;user:string;at:number;loan:number;exchange:number}>()).results;
+ for(const row of settled){
+  entries.push({id:'pachinko:'+row.event_id,name:names.get(row.user)??'メンバー '+row.user.slice(-4),time:row.at,
+   label:'パチンコ',detail:'精算済み',amount:row.loan,payout:row.exchange,net:row.exchange-row.loan});
+ }
+ entries.sort((a,b)=>b.time-a.time);
+ return {entries:entries.slice(0,40)};
 }

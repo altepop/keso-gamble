@@ -14,7 +14,7 @@ export const CATEGORIES=[
   },
   {
     "id": "casino",
-    "label": "カジノ7種"
+    "label": "カジノ8種"
   },
   {
     "id": "spend",
@@ -342,9 +342,9 @@ export const TOPICS=[
   },
   {
     "id": "casino",
-    "title": "カジノ：7つのゲーム",
+    "title": "カジノ：8つのゲーム",
     "group": "play",
-    "lead": "ルーレット、チンチロ、ブラックジャック、マインズ、スロット、ポーカー、バカラから選ぶ。",
+    "lead": "ルーレット、チンチロ、ブラックジャック、マインズ、スロット、ポーカー、バカラ、パチンコから選ぶ。",
     "steps": [
       "「遊ぶ」→「カジノ」を開く。",
       "画面上のゲーム切替ボタンから遊びたいものを選ぶ。",
@@ -498,6 +498,24 @@ export const TOPICS=[
     "game": "baccarat"
   },
   {
+    "id": "pachinko",
+    "title": "パチンコ",
+    "group": "casino",
+    "lead": "試射デモで初号機を操作し、保留・図柄・精算の流れを確認できます。",
+    "steps": [
+      "「遊ぶ」→「カジノ」→「パチンコ」を開く。",
+      "「デモを開く」からデモ玉で試射する。強さ25の左打ちで始動口を確認する。",
+      "「次の状態へ」で保留から結果へ進む。終わるときは残玉を精算する。"
+    ],
+    "tip": "暫定条件と精算例から、支出・時間上限と権利台帳を確認できます。",
+    "cautions": [
+      "デモではKPは増減しません。本番は既定で準備中です。",
+      "本番の条件は暫定です。追加貸出はなく、停止後も精算できます。"
+    ],
+    "screen": "casino",
+    "game": "pachinko"
+  },
+  {
     "id": "market",
     "title": "株：架空銘柄の売買",
     "group": "play",
@@ -638,7 +656,7 @@ export const TOUR=[
   }
 ];
 
-export const CASINO_GAME_IDS = ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat'];
+export const CASINO_GAME_IDS = ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko'];
 export function topicById(id){return TOPICS.find(t=>t.id===id)||TOPICS[0];}
 export function guideTopicForScreen(screen,casinoGame='roulette'){
  if(screen==='casino')return CASINO_GAME_IDS.includes(casinoGame)?casinoGame:'casino';
