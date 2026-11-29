@@ -24,8 +24,11 @@ permissions:
 jobs:
   browser:
     name: Isolated demo (${{ matrix.browser }})
-    runs-on: ubuntu-latest
-    timeout-minutes: 6
+    runs-on: ubuntu-24.04
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
@@ -37,12 +40,6 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Bound dependency download waits
-        run: |
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-          fi
-          printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
-      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: npm install --no-save playwright@1.63.0
       - run: node --test tools/pachinko-live-demo/game.test.mjs
       - run: node scripts/pachinko-live-demo-browser.mjs ${{ matrix.browser }}

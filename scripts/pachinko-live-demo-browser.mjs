@@ -61,6 +61,9 @@ try {
   assert.ok(requests.every(r=>r.origin===origin&&r.method==='GET'&&!r.path.startsWith('/api/kp')&&r.path!=='/forbidden'));
   assert.deepEqual(errors,[]);
   console.log('PACHINKO_LIVE_DEMO '+engine.name()+' 375px touch/route/power/spin/reach/round/ST60/2-hit/stop/CSP');
+} catch (error) {
+  console.error('Pachinko demo page errors:', errors);
+  throw error;
 } finally {
   await browser.close();
 }
