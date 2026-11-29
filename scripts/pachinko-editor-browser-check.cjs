@@ -287,6 +287,13 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' provisional-spec/limits/settled-history/rights');
+    const {verifyPachinkoJourney}=await import('./pachinko-phase18-browser.mjs');
+    if (engine===chromium) {
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:1280,height:900},touch:false});
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:412,height:915},touch:true});
+    } else {
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:375,height:812},touch:true});
+    }
   } finally {
       page.off('console', onConsole);
     }
