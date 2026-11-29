@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>パチンコ初号機 デモ</title>
+  <link rel="stylesheet" href="./demo.css">
+  <script type="module" src="./demo.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>パチンコ初号機 デモ</h1>
+      <p>固定の試験シナリオをデモ玉で遊べます。KPの増減はありません。</p>
+    </header>
+    <nav class="controls" aria-label="デモのモード">
+      <button type="button" data-view="play" aria-pressed="true">試射</button>
+      <button type="button" data-view="states" aria-pressed="false">状態の見本</button>
+      <button type="button" data-view="gallery" aria-pressed="false">鑑賞</button>
+    </nav>
+
+    <section id="play-view" aria-labelledby="play-title">
+      <h2 id="play-title">試射</h2>
+      <button id="start" type="button" disabled>デモを開始</button>
+      <div id="session" hidden>
+        <div class="cabinet">
+          <div class="screen">
+            <p id="mode" class="status"></p>
+            <p id="symbols" class="symbols" aria-hidden="true">― ― ―</p>
+            <p id="result" role="status"></p>
+          </div>
+          <canvas id="board" role="img" aria-label="初号機の暫定盤面"></canvas>
+        </div>
+        <dl class="counters">
+          <div><dt>デモ玉</dt><dd id="balls">12</dd></div>
+          <div><dt>発射済み</dt><dd id="fired">0</dd></div>
+          <div><dt>到達待ち</dt><dd id="pending">0</dd></div>
+          <div><dt>左・右の保留</dt><dd id="holds">0・0</dd></div>
+        </dl>
+        <p id="notice" role="status"></p>
+        <div class="controls" id="shoot-controls">
+          <label for="route">発射側</label>
+          <select id="route"><option value="left">左打ち</option><option value="right">右打ち</option></select>
+          <label for="power">強さ <output id="power-value" for="power">25</output></label>
+          <input id="power" type="range" min="0" max="100" value="25">
+          <button id="shoot" type="button">1玉発射</button>
+          <button id="step" type="button">次の状態へ</button>
+        </div>
+        <div class="controls">
+          <button id="pause" type="button">中断</button>
+          <button id="end" type="button">終了手続き</button>
+          <button id="confirm" type="button" hidden>終了を確定</button>
+        </div>
+        <p id="summary" role="status" hidden></p>
+      </div>
+    </section>
+
+    <section id="states-view" aria-labelledby="states-title" hidden>
+      <h2 id="states-title">状態の見本</h2>
+      <p>切断やメンテナンスも含め、試験用の状態を表示します。</p>
+      <label for="scenario">状態</label>
+      <select id="scenario"></select>
+      <div class="screen">
+        <p id="state-symbols" class="symbols" aria-hidden="true"></p>
+        <p id="state-label" role="status"></p>
+        <p id="state-detail"></p>
+      </div>
+    </section>
+
+    <section id="gallery-view" aria-labelledby="gallery-title" hidden>
+      <h2 id="gallery-title">鑑賞</h2>
+      <p>短編「街に灯が戻る」を無音で再生します。</p>
+      <div class="screen">
+        <canvas id="film" role="img" aria-label="工房と街の短編"></canvas>
+        <p id="film-scene" role="status"></p>
+      </div>
+      <div class="controls">
+        <button id="film-play" type="button">短編を再生</button>
+        <button id="film-skip" type="button">最後の場面へ</button>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
