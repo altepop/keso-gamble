@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>初号機 条件と精算記録</title>
+  <link rel="stylesheet" href="./records.css">
+  <script type="module" src="./records.js"></script>
+</head>
+<body>
+<main>
+  <h1>初号機 条件と精算記録</h1>
+  <p>開発用の表示例です。候補Bの正式採用は承認待ちです。</p>
+  <section aria-labelledby="spec-title">
+    <h2 id="spec-title">暫定スペックと上限</h2>
+    <dl id="spec"></dl>
+    <p>追加貸出はありません。時間上限に達すると発射が止まり、残玉は精算できます。過去の結果で次回の抽選確率は変わりません。</p>
+  </section>
+  <section aria-labelledby="records-title">
+    <h2 id="records-title">確定済みの収支</h2>
+    <p>デモ用の見本です。開始から精算までの経過を時間上限内で集計します。</p>
+    <dl id="totals"></dl>
+    <h3>精算履歴</h3>
+    <ol id="history"></ol>
+    <button type="button" id="next" hidden>次の記録を表示</button>
+    <p id="status" role="status"></p>
+  </section>
+  <section aria-labelledby="rights-title">
+    <h2 id="rights-title">素材の出所</h2>
+    <ul id="rights"></ul>
+    <p><a href="../../pachinko/art/rights-ledger.json">素材の権利台帳</a></p>
+  </section>
+</main>
+</body>
+</html>

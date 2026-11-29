@@ -264,7 +264,18 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
       await page.waitForFunction(() => !document.querySelector('#start').disabled, undefined, {timeout: 10000});
     } catch (error) {
       throw new Error('Pachinko demo initialization failed: ' + [...startupErrors, ...errors].join(' / '), {cause: error});
-    } finally {
+      await page.goto('https://pachinko-editor.invalid/tools/pachinko-records/index.html');
+    await page.waitForFunction(() => document.querySelector('#spec').textContent.includes('1 / 10'));
+    assert.match(await page.locator('#totals').textContent(), /確定純損益-3 KP/);
+    assert.equal(await page.locator('#history li').count(), 1);
+    await page.locator('#next').tap();
+    assert.equal(await page.locator('#history li').count(), 2);
+    assert.ok(await page.locator('#next').isHidden());
+    assert.match(await page.locator('#rights').textContent(), /公開条件確認待ち/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' provisional-spec/limits/settled-history/rights');
+  } finally {
       page.off('console', onConsole);
     }
     await page.locator('#start').tap();
