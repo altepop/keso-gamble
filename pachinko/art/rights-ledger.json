@@ -1,0 +1,84 @@
+{
+  "schemaVersion": 1,
+  "status": "prototype",
+  "assets": [
+    {
+      "assetId": "cabinet-and-shutters",
+      "version": 1,
+      "path": "tools/pachinko-stage/stage.css",
+      "bytes": 2490,
+      "sha256": "f05698a15f9ff7879d26650647cacb7b8887c53f1f958472cbd44d6018136249",
+      "source": "このリポジトリ向けにコードで新規制作",
+      "author": "Codex (OpenAI)",
+      "license": "プロジェクトの公開条件確認待ち",
+      "consent": "第三者素材・肖像・声を使用していない",
+      "attribution": "外部クレジットなし",
+      "format": "CSS/CSS 3D",
+      "resolution": null,
+      "fps": null,
+      "durationMs": null,
+      "fallbackAssetId": null,
+      "approvedAt": null
+    },
+    {
+      "assetId": "short-film",
+      "version": 1,
+      "path": "pachinko/art/short-film.js",
+      "bytes": 4896,
+      "sha256": "9e6d1f8216925e21815e3558953d3ea51c4b92df1e507c2ff0cd7b0d50af9f44",
+      "source": "このリポジトリ向けにコードで新規制作",
+      "author": "Codex (OpenAI)",
+      "license": "プロジェクトの公開条件確認待ち",
+      "consent": "第三者素材・肖像・声を使用していない",
+      "attribution": "外部クレジットなし",
+      "format": "Canvas 2D",
+      "resolution": {
+        "width": 640,
+        "height": 360
+      },
+      "fps": null,
+      "durationMs": 6000,
+      "fallbackAssetId": "town-still",
+      "approvedAt": null
+    },
+    {
+      "assetId": "town-still",
+      "version": 1,
+      "path": "pachinko/art/short-film.js",
+      "bytes": 4896,
+      "sha256": "9e6d1f8216925e21815e3558953d3ea51c4b92df1e507c2ff0cd7b0d50af9f44",
+      "source": "このリポジトリ向けにコードで新規制作",
+      "author": "Codex (OpenAI)",
+      "license": "プロジェクトの公開条件確認待ち",
+      "consent": "第三者素材・肖像・声を使用していない",
+      "attribution": "外部クレジットなし",
+      "format": "Canvas 2D static final frame",
+      "resolution": {
+        "width": 640,
+        "height": 360
+      },
+      "fps": null,
+      "durationMs": 0,
+      "fallbackAssetId": null,
+      "approvedAt": null
+    },
+    {
+      "assetId": "offline-cue-recipe",
+      "version": 1,
+      "path": "pachinko/art/cues.js",
+      "bytes": 1623,
+      "sha256": "412a0000f16227894ea4b5d37833104a23159e90d9ef2e5b50e16f809ebd5ff1",
+      "source": "このリポジトリ向けにコードで新規制作",
+      "author": "Codex (OpenAI)",
+      "license": "プロジェクトの公開条件確認待ち",
+      "consent": "第三者素材・肖像・声を使用していない",
+      "attribution": "外部クレジットなし",
+      "format": "PCM WAV generator",
+      "resolution": null,
+      "fps": null,
+      "durationMs": null,
+      "fallbackAssetId": null,
+      "approvedAt": null
+    }
+  ]
+}

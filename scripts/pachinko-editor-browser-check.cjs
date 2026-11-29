@@ -217,6 +217,42 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
     console.log('PACHINKO_LCD_OK ' + engine.name() + ' jackpot/skip/miss/round/rush/reduced-motion');
+    const stage = 'https://pachinko-editor.invalid/tools/pachinko-stage/index.html';
+    const audioRequests = [];
+    page.on('request', request => {
+      if (/\.(?:wav|mp3|ogg|m4a)(?:[?#]|$)|\/pachinko\/art\/cues\.js/.test(request.url())) audioRequests.push(request.url());
+    });
+    await page.addInitScript(() => {
+      window.stageAudioCalls = 0;
+      const attempted = function () { window.stageAudioCalls++; throw new Error('Unexpected audio request'); };
+      window.AudioContext = attempted;
+      window.webkitAudioContext = attempted;
+      window.Audio = attempted;
+      HTMLMediaElement.prototype.play = attempted;
+    });
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await page.goto(stage);
+    const cabinet = page.locator('#cabinet');
+    await page.waitForFunction(() => document.querySelector('#cabinet').dataset.status === 'ready');
+    assert.equal(await cabinet.getAttribute('data-scene'), '工房の灯');
+    await page.locator('#play').tap();
+    await page.waitForFunction(() => document.querySelector('#progress').value > 100);
+    await page.locator('#skip').tap();
+    assert.equal(await cabinet.getAttribute('data-scene'), '街に灯が戻る');
+    assert.equal(await cabinet.getAttribute('data-status'), 'complete');
+    const image = () => page.locator('#film').evaluate(canvas => canvas.toDataURL());
+    const normalStage = await image();
+    await page.locator('#dim').check();
+    assert.notEqual(await image(), normalStage);
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.locator('#play').tap();
+    assert.equal(await cabinet.getAttribute('data-status'), 'complete');
+    assert.equal(await page.evaluate(() => window.stageAudioCalls), 0);
+    assert.equal(await page.locator('audio,video').count(), 0);
+    assert.deepEqual(audioRequests, []);
+    assert.deepEqual(errors, []);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    console.log('PACHINKO_STAGE_OK ' + engine.name() + ' shutters/skip/dim/reduced/no-audio');
   } finally {
     await browser.close();
     await rm(directory, {recursive:true,force:true});
