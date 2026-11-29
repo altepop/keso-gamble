@@ -660,6 +660,18 @@ test('community feed contains only committed guild trades; retries, rejection an
  const roulette=feed.entries.find(e=>e.name==='Two')!;assert.equal(roulette.amount,100);assert.match(roulette.detail,/3番 →/);
  const text=JSON.stringify(feed);for(const secret of ['request_hash','holdings','blackjack','cash','balance','session'])assert.ok(!text.includes(secret),secret);
  assert.equal((await communityFeed(f.env,'other-guild',names)).entries.length,0);
+ const privacyKey='stock-feed-private:'+guild+':'+one;
+ const receiptBefore=f.sql.prepare('SELECT response FROM kp_operations WHERE guild=? AND user=? AND id=?').get(guild,one,'feed-trade-operation-1');
+ f.sql.prepare('INSERT INTO kp_settings(key,value) VALUES(?,?)').run(privacyKey,JSON.stringify({from:Date.now(),until:Date.now()+60000}));
+ const hidden=await communityFeed(f.env,guild,names);
+ assert.deepEqual(hidden.entries.map(e=>e.name),['Two']);
+ assert.deepEqual(f.sql.prepare('SELECT response FROM kp_operations WHERE guild=? AND user=? AND id=?').get(guild,one,'feed-trade-operation-1'),receiptBefore);
+ f.sql.prepare('UPDATE kp_settings SET value=? WHERE key=?').run(JSON.stringify({from:Date.now()+1,until:Date.now()+60000}),privacyKey);
+ assert.equal((await communityFeed(f.env,guild,names)).entries.length,2,'outside interval remains public');
+ f.sql.prepare('UPDATE kp_settings SET value=? WHERE key=?').run('invalid-json',privacyKey);
+ assert.equal((await communityFeed(f.env,guild,names)).entries.length,2,'invalid settings do not hide trades');
+ f.sql.prepare('DELETE FROM kp_settings WHERE key=?').run(privacyKey);
+
  f.sql.exec("CREATE TRIGGER feed_fail BEFORE INSERT ON kp_ledger BEGIN SELECT RAISE(ABORT,'feed rollback'); END");
  await assert.rejects(operateKp(f.env,mapping,one,'feed-rollback-operation','trade',buy));
  assert.equal((await communityFeed(f.env,guild,names)).entries.length,2);

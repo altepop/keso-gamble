@@ -26,8 +26,18 @@ export async function feedRevision(env:KpEnv):Promise<number>{
  const row=await env.DB.prepare('SELECT MAX(rowid) AS latest FROM kp_operations').first<{latest:number|null}>();
  return row?.latest??0;
 }
+// An optional account-scoped time window only filters public stock entries. Receipts, lots and ledgers remain immutable.
+// The interval applies to trade timestamps, so ending it does not republish those trades.
 export async function communityFeed(env:KpEnv,guild:string,names:Map<string,string>){
- const rows=(await env.DB.prepare(`SELECT id,user,at,json_extract(response,'$.activity') AS activity,json_extract(response,'$.stockTrade') AS stock FROM kp_operations WHERE guild=? AND (json_extract(response,'$.activity') IS NOT NULL OR json_extract(response,'$.stockTrade') IS NOT NULL) ORDER BY at DESC,user,id LIMIT 40`).bind(guild).all<{id:string;user:string;at:number;activity:string|null;stock:string|null}>()).results;
+ const rows=(await env.DB.prepare(`SELECT id,user,at,json_extract(response,'$.activity') AS activity,json_extract(response,'$.stockTrade') AS stock FROM kp_operations AS o WHERE guild=? AND (json_extract(response,'$.activity') IS NOT NULL OR json_extract(response,'$.stockTrade') IS NOT NULL)
+ AND CASE WHEN json_extract(response,'$.stockTrade') IS NOT NULL OR json_extract(response,'$.activity.label') IN ('株を購入','株を売却')
+ THEN NOT EXISTS(SELECT 1 FROM kp_settings AS s WHERE s.key='stock-feed-private:'||o.guild||':'||o.user
+  AND CASE WHEN json_valid(s.value) THEN
+   json_type(s.value,'$.from')='integer' AND json_type(s.value,'$.until')='integer'
+   AND o.at>=json_extract(s.value,'$.from') AND o.at<json_extract(s.value,'$.until')
+  ELSE 0 END)
+ ELSE 1 END
+ ORDER BY at DESC,user,id LIMIT 40`).bind(guild).all<{id:string;user:string;at:number;activity:string|null;stock:string|null}>()).results;
  return {entries:rows.map(r=>{
   const stock=r.stock?JSON.parse(r.stock):null,activity:PublicTrade=r.activity?JSON.parse(r.activity):{label:stock.side==='buy'?'株を購入':'株を売却',detail:`${stock.symbol} · ${stock.quantity}株`,amount:0};
   if(stock){activity.detail=`${stock.symbol} · ${stock.quantity}株 × ${stock.price.toLocaleString('ja-JP')} KP`;activity.amount=stock.gross??stock.quantity*stock.price;}
