@@ -28,6 +28,21 @@ export function boardMesh(board, sides) {
   const gold = [0.88, 0.68, 0.31];
   const point = (x, y, z = 0) => [x, y, z];
   const tile = (a, b, c, d, colour) => triangles.push([a, b, c, colour], [a, c, d, colour]);
+  // Raised bezel, side wall and lower control console.
+  const left = -27000, right = w + 27000, top = -30000, bottom = h + 90000;
+  const rim = [0.13, 0.27, 0.33];
+  tile(point(left, top, -4000), point(right, top, -4000),
+    point(right, bottom, -4000), point(left, bottom, -4000), rim);
+  tile(point(right, top, -4000), point(right, bottom, -4000),
+    point(right, bottom, -28000), point(right, top, -28000), [0.08, 0.15, 0.21]);
+  tile(point(left, bottom, -4000), point(right, bottom, -4000),
+    point(right, bottom, -28000), point(left, bottom, -28000), [0.06, 0.11, 0.16]);
+  tile(point(-13000, -16000, -1700), point(w + 13000, -16000, -1700),
+    point(w + 13000, h + 12500, -1700), point(-13000, h + 12500, -1700), [0.05, 0.15, 0.19]);
+  tile(point(18000, -19000, 1000), point(w - 18000, -19000, 1000),
+    point(w - 18000, -15000, 1000), point(18000, -15000, 1000), cyan);
+  tile(point(-10000, h + 22500, 1500), point(w + 10000, h + 22500, 1500),
+    point(w + 10000, h + 72000, 1500), point(-10000, h + 72000, 1500), [0.07, 0.18, 0.23]);
   tile(point(0, 0), point(w, 0), point(w, h), point(0, h), dark);
   tile(point(0, h), point(w, h), point(w, h, -14000), point(0, h, -14000), [0.04, 0.15, 0.19]);
   tile(point(w, 0), point(w, h), point(w, h, -14000), point(w, 0, -14000), [0.06, 0.21, 0.25]);
@@ -50,7 +65,10 @@ export function boardMesh(board, sides) {
     disc(triangles, center, board.physics.ballRadiusUm + 3000, 2200, pocketColours[type], sides);
     disc(triangles, center, 4900, 2300, [0.02, 0.07, 0.09], sides);
   }
-  const span = Math.max(w, h);
+  const handle = {xUm: w - 45000, yUm: h + 46000};
+  disc(triangles, handle, 20000, 9000, [0.24, 0.39, 0.43], sides);
+  disc(triangles, handle, 15300, 10400, [0.075, 0.16, 0.20], sides);
+  const span = Math.max(w + 70000, h + 145000);
   return {triangles, w, h, span};
 }
 
@@ -73,8 +91,9 @@ function disc(out, {xUm, yUm}, radius, z, colour, sides) {
 
 function project([x, y, z], mesh, tilted) {
   const {w, h, span} = mesh;
-  return [1.76 * (x - w / 2 + (tilted ? (y - h / 2) * 0.10 + z * 0.48 : 0)) / span,
-    -1.76 * (y - h / 2 - (tilted ? z * 0.72 : 0)) / span, -z / 40000];
+  const centredY = y - h / 2 - 30000;
+  return [1.85 * (x - w / 2 + (tilted ? centredY * 0.10 + z * 0.48 : 0)) / span,
+    -1.85 * (centredY - (tilted ? z * 0.72 : 0)) / span, -z / 40000];
 }
 
 function vertexData(triangles, mesh) {
@@ -155,9 +174,18 @@ export function createGpuRenderer(canvas) {
   };
 }
 
-export function ballMesh(balls, radius, sides) {
+export function movingMesh(balls, board, sides, power) {
   const triangles = [];
-  for (const {x, y} of balls) disc(triangles, {xUm: x, yUm: y}, radius, 18000, [0.94, 0.96, 1], sides);
+  for (const {x, y} of balls) disc(triangles, {xUm: x, yUm: y}, board.physics.ballRadiusUm, 18000, [0.94, 0.96, 1], sides);
+  const angle = (power / (board.physics.inputSteps - 1) - 0.5) * 1.5 * Math.PI - Math.PI / 2;
+  const x = board.widthUm - 45000;
+  const y = board.heightUm + 46000;
+  const point = (distance, offset) => [x + Math.cos(angle) * distance - Math.sin(angle) * offset,
+    y + Math.sin(angle) * distance + Math.cos(angle) * offset, 12100];
+  const a = point(4000, -2200), b = point(4000, 2200);
+  const c = point(14000, 2200), d = point(14000, -2200);
+  const gold = [0.99, 0.77, 0.33];
+  triangles.push([a, b, c, gold], [a, c, d, gold]);
   return triangles;
 }
 
