@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>初号機 連チャン型 | KESO PLAY</title>
+  <title>星環機関 | KESO PLAY</title>
   <link rel="stylesheet" href="../pachinko-stage/stage.css">
   <link rel="stylesheet" href="./live-demo.css">
   <script type="module" src="./live-demo.js"></script>
@@ -12,37 +12,38 @@
 <body>
 <main>
   <header class="game-heading">
-    <h1>初号機 <span>連チャン型デモ</span></h1>
-    <p>玉は無制限。発射を始めると、入賞から抽選まで自動で進みます。</p>
+    <h1>星環機関 <span>連チャン型デモ</span></h1>
+    <button type="button" id="sound" aria-pressed="true">音あり</button>
   </header>
   <div class="cabinet" id="cabinet" data-opened>
     <section class="screen lcd" id="lcd" aria-label="液晶">
+      <div class="orbital" aria-hidden="true"><i></i><i></i><i></i></div>
       <canvas id="film" width="640" height="360" hidden aria-hidden="true"></canvas>
       <i class="shutter shutter-left" aria-hidden="true"></i>
       <i class="shutter shutter-right" aria-hidden="true"></i>
       <div class="lcd-content">
         <p id="mode">通常</p>
-        <div class="reels" aria-hidden="true"><span>―</span><span>―</span><span>―</span></div>
+        <div class="reels" aria-hidden="true"><span>◆</span><span>◆</span><span>◆</span></div>
         <p id="notice" role="status" aria-atomic="true">発射を押してください</p>
+        <div class="hold-lights" id="hold-lights" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
       </div>
     </section>
     <div class="play-area">
       <div class="viewport" id="viewport" aria-label="初号機の盤面">
         <canvas id="gpu" hidden aria-hidden="true"></canvas>
         <canvas id="fallback" aria-hidden="true"></canvas>
+        <span class="portal-label" aria-hidden="true">対流盤</span>
       </div>
       <div class="controls" aria-label="発射操作">
+        <fieldset id="direction">
+          <legend>打ち方</legend>
+          <label><input type="radio" name="route" value="left" checked><span>左打ち</span></label>
+          <label><input type="radio" name="route" value="right"><span>右打ち</span></label>
+        </fieldset>
         <div class="triggers">
           <button id="start" disabled>発射する</button>
           <button id="stop" disabled>止める</button>
         </div>
-        <fieldset id="direction">
-          <legend>打ち方</legend>
-          <label><input type="radio" name="route" value="left" checked>左打ち</label>
-          <label><input type="radio" name="route" value="right">右打ち</label>
-        </fieldset>
-        <label class="handle" for="power"><span>ハンドルの強さ</span><output id="power-value" for="power">25</output>
-          <input id="power" type="range" min="0" max="100" value="25"></label>
       </div>
     </div>
     <dl class="score">
@@ -52,13 +53,22 @@
       <div><dt>賞球</dt><dd id="award">0</dd></div>
     </dl>
   </div>
-  <p class="help">左25は始動口、右10はST・時短中の抽選口を狙えます。操作中でも発射を停止できます。</p>
   <details>
-    <summary>確率とデモの遊び方</summary>
+    <summary>確率と遊び方</summary>
     <p id="rules"></p>
-    <p>試作盤を使ったデモです。通常は左の始動口、ST・時短中は右の入賞口でも抽選します。大当たり360玉は、2ラウンドに分けて自動で表示します。</p>
-    <p>無音で動作し、端末の「視差効果を減らす」設定に対応します。KP取引や保存はありません。</p>
+    <p>玉は無制限です。ST・時短では自動で右打ちに切り替わります。強さは左25・右10です。</p>
+    <p>ST・時短中はデモ用の右の入賞口でも抽選します。大当たりの360玉は2ラウンドで加算されます。音は上のボタンで切り替えられます。</p>
   </details>
+  <aside id="ceremony" class="ceremony" hidden aria-label="演出">
+    <div class="ceremony-orbit" aria-hidden="true"></div>
+    <div class="ceremony-content" aria-hidden="true">
+      <p id="ceremony-kicker"></p>
+      <strong id="ceremony-title"></strong>
+      <p id="ceremony-detail"></p>
+      <div id="round-meter" class="round-meter" hidden><i></i></div>
+    </div>
+    <button type="button" id="dismiss">演出を縮小</button>
+  </aside>
 </main>
 </body>
 </html>

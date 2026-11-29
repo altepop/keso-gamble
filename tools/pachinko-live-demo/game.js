@@ -1,10 +1,12 @@
 import {createPachinkoEngine} from '../../pachinko/engine.js';
 import {DEMO_POLICY} from '../pachinko-demo/model.js';
 
+import {planPresentation} from './presentation.js';
+
 export const roundCount = 2;
 const roundDuration = 2200;
 
-export function createDemoGame({machine, board, effects, assets}, spec, sample) {
+export function createDemoGame({machine, board, effects, assets}, spec, sample, visualRandom = Math.random) {
   const bundle = structuredClone({machine, board, effects, assets});
   bundle.machine.board = {id:board.id,version:board.version};
   const lottery = bundle.machine.lottery;
@@ -20,7 +22,7 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
   const engine = createPachinkoEngine(bundle, DEMO_POLICY);
 
   let game = engine.start();
-  let stage = 'idle', stageAt = 0, until = 0, chain = 0, hits = 0;
+  let stage = 'idle', stageAt = 0, until = 0, chain = 0, hits = 0, show = null, priorMiss = [];
   function apply(type, atMs, details = {}) {
     game = engine.transition(game, {type, atMs, seq:game.eventSeq+1, ...details});
   }
@@ -37,8 +39,11 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
   function advance(atMs, {starter = 0, attacker: right = 0} = {}) {
     if (atMs >= until) {
       switch (stage) {
+        case 'preview':
+          present('spin', atMs, show.spinMs);
+          break;
         case 'spin':
-          if (game.pending.outcome === 'jackpot') present('reach', atMs, 1250);
+          if (game.pending.outcome === 'jackpot') present('reach', atMs, 1050);
           else present('miss', atMs, 230);
           break;
         case 'miss': {
@@ -49,9 +54,12 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
           break;
         }
         case 'reach':
+          present('super', atMs, 1500);
+          break;
+        case 'super':
           hits++;
           chain++;
-          present('jackpot', atMs, 1750);
+          present('jackpot', atMs, 3200);
           break;
         case 'jackpot':
           apply('resolve', atMs, {holdId:game.pending.holdId});
@@ -66,7 +74,7 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
           apply('attacker-entry', creditedAt, {round, holdId, pocketId:attacker.id});
           apply('close-round', creditedAt, {round, holdId});
           if (game.round) present('round', creditedAt, roundDuration-1);
-          else present(game.mode === 'st' ? 'rush' : 'short', atMs, 1000);
+          else present(game.mode === 'st' ? 'rush' : 'short', atMs, game.mode === 'st' ? 2100 : 1200);
           break;
         }
         case 'rush':
@@ -79,7 +87,10 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
           const hitSample = sample(ready.hitDomain);
           const rushSample = hitSample === 0 && ready.rushDomainOnHit !== null ? sample(ready.rushDomainOnHit) : undefined;
           apply('draw', atMs, {holdId:ready.holdId, hitSample, rushSample});
-          present('spin', atMs, 510);
+          const hit = game.pending.outcome === 'jackpot';
+          show = planPresentation(hit, game.mode === 'st', visualRandom, priorMiss);
+          if (!hit) priorMiss = show.stops;
+          present(show.previewMs ? 'preview' : 'spin', atMs, show.previewMs || show.spinMs);
           break;
         }
       }
@@ -92,7 +103,7 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample) 
   }
 
   function snapshot() {
-    return {game, stage, stageAt, chain, hits};
+    return {game, stage, stageAt, chain, hits, show};
   }
 
   return {advance, snapshot};

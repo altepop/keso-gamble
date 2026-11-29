@@ -1,6 +1,6 @@
 // Keep the firing cadence in physics ticks, independent of display refresh.
-export function createShotControl(world, {stepUs}) {
-  const interval = Math.ceil(600000 / stepUs);
+export function createShotControl(world, {stepUs}, intervalUs = 600000) {
+  const interval = Math.max(1, Math.ceil(intervalUs / stepUs));
   let untilShot = 0;
 
   function start(route, power) {
