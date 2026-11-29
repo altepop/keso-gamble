@@ -185,6 +185,38 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     console.log('PACHINKO_CONTROLS_OK ' + engine.name() + ' keyboard/touch/repeat/stop/blur');
     assert.deepEqual(errors, []);
     console.log('PACHINKO_RENDER_OK ' + engine.name() + ' LOD/lazy/fallback step_p95_ms ' + samples.join(' '));
+    await page.goto('https://pachinko-editor.invalid/tools/pachinko-effects/index.html');
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    const scene = page.locator('#scene');
+    const playEffect = page.locator('#play');
+    const readout = page.locator('#result');
+    const status = page.locator('#display');
+    await scene.selectOption('jackpot');
+    await page.waitForFunction(() => !document.querySelector('#play').disabled);
+    const skipped = await page.evaluate(() => {
+      document.querySelector('#play').click();
+      const before = document.querySelector('#display').dataset.status;
+      document.querySelector('#skip').click();
+      return [before, document.querySelector('#result').textContent, document.querySelector('#symbols').textContent];
+    });
+    assert.deepEqual(skipped, ['playing', '大当たり', '7 7 7']);
+    assert.equal(await status.getAttribute('data-status'), 'complete');
+    await scene.selectOption('miss');
+    await playEffect.click();
+    await page.waitForFunction(() => document.querySelector('#result').textContent === 'はずれ');
+    assert.equal(await page.locator('#symbols').textContent(), '2 5 8');
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await scene.selectOption('round');
+    await playEffect.tap();
+    assert.equal(await readout.textContent(), 'ラウンド進行');
+    assert.match(await page.locator('#detail').textContent(), /ラウンド 2/);
+    await scene.selectOption('rush');
+    await playEffect.tap();
+    assert.equal(await readout.textContent(), 'RUSH');
+    assert.match(await page.locator('#detail').textContent(), /残り 4回/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    console.log('PACHINKO_LCD_OK ' + engine.name() + ' jackpot/skip/miss/round/rush/reduced-motion');
   } finally {
     await browser.close();
     await rm(directory, {recursive:true,force:true});
