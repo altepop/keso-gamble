@@ -4,8 +4,10 @@ const canvas = byId('fallback');
 const staticCanvas = document.createElement('canvas');
 const viewport = byId('viewport');
 const mode = byId('mode');
+const power = byId('power');
+const route = byId('route');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-let renderer, board, world, mesh, gpu, profile;
+let renderer, board, world, firing, mesh, gpu, profile;
 let graphicsUnavailable = false;
 let animation = 0, last, elapsed = 0;
 
@@ -30,12 +32,18 @@ function draw() {
     gpu?.load(mesh);
   }
   profile = next;
-  const balls = renderer.ballMesh(world.snapshot().balls, board.physics.ballRadiusUm, profile.sides);
+  const state = world.snapshot();
+  const moving = renderer.movingMesh(state.balls, board, profile.sides, power.valueAsNumber);
+  byId('launched').textContent = state.counts.launched;
+  byId('on-board').textContent = state.balls.length;
+  byId('starter').textContent = state.pockets.starter;
+  byId('general').textContent = state.pockets.general;
+  byId('attacker').textContent = state.pockets.attacker;
   if (gpu) {
     if (gpuCanvas.width !== size) gpuCanvas.width = gpuCanvas.height = size;
-    gpu.draw(mesh, balls);
+    gpu.draw(mesh, moving);
   } else {
-    renderer.drawCanvas(canvas, mesh, balls, staticCanvas);
+    renderer.drawCanvas(canvas, mesh, moving, staticCanvas);
   }
   viewport.dataset.detail = profile.sides === 8 ? 'compact' : 'standard';
 }
@@ -69,16 +77,16 @@ function frame(now) {
   const steps = Math.floor(elapsed / step);
   if (steps) {
     elapsed -= steps * step;
-    world.advance(steps);
+    firing.advance(steps, route.value, power.valueAsNumber);
     draw();
   }
-  if (world.snapshot().balls.length) animation = requestAnimationFrame(frame);
+  if (firing.firing || world.snapshot().balls.length) animation = requestAnimationFrame(frame);
   else stopClock();
 }
 
 function resume() {
   stopClock();
-  if (!document.hidden && !reduced.matches && world?.snapshot().balls.length) animation = requestAnimationFrame(frame);
+  if (!document.hidden && !reduced.matches && (firing?.firing || world?.snapshot().balls.length)) animation = requestAnimationFrame(frame);
   draw();
 }
 
@@ -91,13 +99,34 @@ gpuCanvas.addEventListener('webglcontextrestored', () => {
   graphicsUnavailable = false;
   selectRenderer();
 });
-document.addEventListener('visibilitychange', resume);
+function updateControls() {
+  byId('start').disabled = reduced.matches || firing.firing;
+  byId('stop').disabled = !firing.firing;
+  byId('step').disabled = firing.firing;
+  const status = firing.firing ? '連続発射中' : '連続発射は停止中';
+  if (byId('firing').textContent !== status) byId('firing').textContent = status;
+  byId('motion-help').hidden = !reduced.matches;
+}
+
+function stopFiring() {
+  if (!firing) return;
+  firing.stop();
+  updateControls();
+  resume();
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) stopFiring();
+  else resume();
+});
+window.addEventListener('blur', stopFiring);
 window.addEventListener('pagehide', event => {
+  stopFiring();
   stopClock();
   if (!event.persisted) gpu?.dispose();
 });
 window.addEventListener('pageshow', resume);
-reduced.addEventListener('change', resume);
+reduced.addEventListener('change', stopFiring);
 new ResizeObserver(draw).observe(viewport);
 mode.addEventListener('change', selectRenderer);
 
@@ -106,8 +135,9 @@ async function openPreview() {
   button.disabled = true;
   byId('status').textContent = '盤面を読み込んでいます。';
   try {
-    const [drawModule, {createPhysicsProbe}, response] = await Promise.all([
+    const [drawModule, {createPhysicsProbe}, {createShotControl}, response] = await Promise.all([
       import('./renderer.js'),
+      import('./shot-control.js'),
       import('../../pachinko/physics-probe.js'),
       fetch('../../pachinko/boards/first-prototype.json'),
     ]);
@@ -115,8 +145,10 @@ async function openPreview() {
     board = await response.json();
     renderer = drawModule;
     world = createPhysicsProbe(board);
-    byId('controls').hidden = false;
-    viewport.hidden = false;
+    firing = createShotControl(world, board.physics);
+    power.max = board.physics.inputSteps - 1;
+    updateControls();
+    byId('cabinet').hidden = false;
     button.hidden = true;
     selectRenderer();
   } catch (error) {
@@ -128,11 +160,22 @@ async function openPreview() {
 
 byId('open').addEventListener('click', openPreview);
 byId('launch').addEventListener('click', () => {
-  const route = byId('route').value;
-  world.launch(route, route === 'left' ? 25 : 10);
+  world.launch(route.value, power.valueAsNumber);
   resume();
 });
+byId('start').addEventListener('click', () => {
+  if (reduced.matches || document.hidden) return;
+  firing.start(route.value, power.valueAsNumber);
+  updateControls();
+  resume();
+});
+byId('stop').addEventListener('click', stopFiring);
 byId('step').addEventListener('click', () => {
+  if (firing.firing) return;
   world.advance(8);
+  draw();
+});
+power.addEventListener('input', () => {
+  byId('power-value').value = power.value;
   draw();
 });

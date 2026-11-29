@@ -3,37 +3,60 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>パチンコ盤面の描画試験</title>
-  <style>
-    :root { color-scheme:dark; font:16px/1.65 system-ui,sans-serif; background:#08131b; color:#edf6f7; }
-    body { margin:0; }
-    main { max-width:720px; padding:20px; margin:auto; }
-    h1 { font-size:clamp(1.35rem,4vw,2rem); margin:0 0 14px; }
-    p { margin:10px 0; }
-    button,select { font:inherit; color:inherit; background:#15313c; border:1px solid #4a727a; border-radius:8px; padding:8px 12px; min-height:44px; }
-    button:enabled { cursor:pointer; }
-    button:focus-visible,select:focus-visible { outline:2px solid #59e0de; outline-offset:2px; }
-    .controls { display:flex; flex-wrap:wrap; gap:8px 14px; margin-bottom:12px; align-items:center; }
-    [hidden] { display:none!important; }
-    .viewport { width:100%; aspect-ratio:1; background:#04090e; border-radius:12px; overflow:hidden; }
-    canvas { width:100%; height:100%; display:block; }
-  </style>
+  <title>初号機の操作試験</title>
+  <link rel="stylesheet" href="./preview.css">
   <script type="module" src="./preview.js"></script>
 </head>
 <body>
   <main>
-    <h1>パチンコ盤面の描画試験</h1>
+    <header>
+      <h1>初号機の操作試験</h1>
+      <p>開発用の試射です。KPは増減しません。</p>
+    </header>
     <button type="button" id="open">盤面を読み込む</button>
     <p id="status" role="status"></p>
-    <div id="controls" class="controls" hidden>
-      <label>描画 <select id="mode"><option value="auto">自動</option><option value="compact">軽量3D</option><option value="canvas">2D</option></select></label>
-      <label>発射側 <select id="route"><option value="left">左</option><option value="right">右</option></select></label>
-      <button type="button" id="launch">1玉を発射</button>
-      <button type="button" id="step">8ステップ進める</button>
-    </div>
-    <div id="viewport" class="viewport" hidden>
-      <canvas id="gpu" role="img" aria-label="初号機の試験盤の3D表示" hidden></canvas>
-      <canvas id="fallback" role="img" aria-label="初号機の試験盤の2D表示" hidden></canvas>
+
+    <div id="cabinet" class="cabinet" hidden>
+      <div id="viewport" class="viewport">
+        <canvas id="gpu" role="img" aria-label="初号機の筐体と盤面の3D表示" hidden></canvas>
+        <canvas id="fallback" role="img" aria-label="初号機の筐体と盤面の2D表示" hidden></canvas>
+      </div>
+      <section class="panel" aria-labelledby="controls">
+        <h2 id="controls">発射操作</h2>
+        <p id="firing" role="status"></p>
+        <div class="handle">
+          <label for="power">ハンドルの強さ</label>
+          <output id="power-value" for="power">25</output>
+          <input id="power" type="range" min="0" max="100" value="25" step="1">
+          <span>弱</span><span>強</span>
+        </div>
+        <label class="setting">発射側
+          <select id="route"><option value="left">左</option><option value="right">右</option></select>
+        </label>
+        <div class="actions">
+          <button type="button" id="launch">1玉を発射</button>
+          <button type="button" id="start">連続発射</button>
+          <button type="button" id="stop" class="stop">発射停止</button>
+        </div>
+        <details>
+          <summary>描画と試射の設定</summary>
+          <label class="setting">描画
+            <select id="mode"><option value="auto">自動</option><option value="compact">軽量3D</option><option value="canvas">2D</option></select>
+          </label>
+          <button type="button" id="step">8ステップ進める</button>
+        </details>
+        <p id="motion-help" hidden>動き軽減中です。発射後は「描画と試射の設定」から手動で進められます。</p>
+      </section>
+      <section class="panel" aria-labelledby="counter-title">
+        <h2 id="counter-title">この試射の記録</h2>
+        <dl>
+          <div><dt>発射した玉</dt><dd id="launched">0</dd></div>
+          <div><dt>盤面の玉</dt><dd id="on-board">0</dd></div>
+          <div><dt>始動口</dt><dd id="starter">0</dd></div>
+          <div><dt>一般入賞口</dt><dd id="general">0</dd></div>
+          <div><dt>アタッカー</dt><dd id="attacker">0</dd></div>
+        </dl>
+      </section>
     </div>
   </main>
 </body>

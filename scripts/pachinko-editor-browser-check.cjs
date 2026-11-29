@@ -14,7 +14,7 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
   } : {});
   const directory = await mkdtemp(resolve(tmpdir(), 'pachinko-editor-'));
   try {
-    const page = await browser.newPage({viewport:{width:375,height:812},acceptDownloads:true});
+    const page = await browser.newPage({viewport:{width:375,height:812},acceptDownloads:true,hasTouch:true});
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
     await page.route('**/*', async route => {
@@ -101,6 +101,7 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     if (engine === chromium) assert.equal(selected, 'webgl');
     await page.setViewportSize({width: 1200, height: 800});
     await page.waitForFunction(() => document.querySelector('#viewport').dataset.detail === 'standard');
+    await page.locator('summary').click();
     await page.locator('#mode').selectOption('compact');
     assert.equal(await view.getAttribute('data-detail'), 'compact');
     await page.locator('#mode').selectOption('auto');
@@ -147,13 +148,41 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     const fallback = page.locator('#fallback');
     assert.ok(await fallback.isVisible());
     const boardImage = () => fallback.evaluate(canvas => canvas.toDataURL());
+    await page.locator('summary').tap();
+    const slider = page.getByRole('slider', {name: 'ハンドルの強さ'});
+    const beforeHandle = await boardImage();
+    await slider.focus();
+    for (let i = 0; i < 5; i++) await slider.press('ArrowRight');
+    assert.equal(await slider.inputValue(), '30');
+    assert.equal(await page.locator('#power-value').textContent(), '30');
+    assert.notEqual(await boardImage(), beforeHandle);
+    assert.ok(await page.locator('#start').isDisabled());
     const beforeShot = await boardImage();
-    await page.locator('#launch').click();
+    await page.locator('#launch').tap();
+    assert.equal(await page.locator('#launched').textContent(), '1');
     const launched = await boardImage();
     assert.notEqual(launched, beforeShot);
     await page.locator('#step').click();
     assert.notEqual(await boardImage(), launched);
+    await page.emulateMedia({reducedMotion: 'no-preference'});
+    await page.locator('#start').tap();
+    const launchCount = () => page.locator('#launched').textContent().then(Number);
+    const first = await launchCount();
+    await page.waitForFunction(count => Number(document.querySelector('#launched').textContent) > count, first);
+    await page.locator('#stop').tap();
+    const stopped = await launchCount();
+    assert.equal(await page.locator('#firing').textContent(), '連続発射は停止中');
+    await page.waitForTimeout(750);
+    assert.equal(await launchCount(), stopped);
+
+    await page.locator('#start').tap();
+    assert.equal(await page.locator('#firing').textContent(), '連続発射中');
+    await page.evaluate(() => window.dispatchEvent(new Event('blur')));
+    assert.equal(await page.locator('#firing').textContent(), '連続発射は停止中');
+    await page.emulateMedia({reducedMotion: 'reduce'});
+    await page.waitForFunction(() => document.querySelector('#start').disabled);
     samples.push('mobile-canvas=' + await measure());
+    console.log('PACHINKO_CONTROLS_OK ' + engine.name() + ' keyboard/touch/repeat/stop/blur');
     assert.deepEqual(errors, []);
     console.log('PACHINKO_RENDER_OK ' + engine.name() + ' LOD/lazy/fallback step_p95_ms ' + samples.join(' '));
   } finally {
