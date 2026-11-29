@@ -13,7 +13,7 @@ test('Phase 18 browser fixture applies the real settlement, then replays the com
     const {session}=await (await send('pachinko',{action:'start',operationId:'isolated-phase18-start'})).response.json();
     assert.equal(host.balance(),90);
     await send('pachinko',{action:'play',operationId:'isolated-phase18-shoot',sessionId:session.sessionId,
-      version:session.version,shots:[{route:'left',power:25}]});
+      version:session.version,shots:[{route:'left',power:26}]});
     const saved=(await (await send('pachinko')).response.json()).session;
     assert.equal(saved.balls,9);
     assert.equal(saved.version,2);

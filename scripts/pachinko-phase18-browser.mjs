@@ -52,13 +52,15 @@ export async function verifyPachinkoJourney(browser,engine,profile) {
     await press(act('start'));
     await has('持ち玉 10玉');
     assert.equal(fixture.balance(),90);
+    // Left power 26 follows a trace without an entry or a lottery draw.
+    await page.locator('#pachinko-power').fill('26');
     await press(act('shoot'));
     await has('到達待ち 1玉');
     fixture.advance(2100);
 
     // A new app instance reads the committed session; it must not repeat the wager.
     await page.reload();
-    await press(page.locator('[data-action=restore-kp]'));
+    await press(page.getByRole('button',{name:/つづける/}));
     await page.locator('.home-summary').waitFor();
     await casino();
     await press(act('refresh'));

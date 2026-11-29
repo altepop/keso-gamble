@@ -276,25 +276,7 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
       await page.waitForFunction(() => !document.querySelector('#start').disabled, undefined, {timeout: 10000});
     } catch (error) {
       throw new Error('Pachinko demo initialization failed: ' + [...startupErrors, ...errors].join(' / '), {cause: error});
-      await page.goto('https://pachinko-editor.invalid/tools/pachinko-records/index.html');
-    await page.waitForFunction(() => document.querySelector('#spec').textContent.includes('1 / 10'));
-    assert.match(await page.locator('#totals').textContent(), /確定純損益-3 KP/);
-    assert.equal(await page.locator('#history li').count(), 1);
-    await page.locator('#next').tap();
-    assert.equal(await page.locator('#history li').count(), 2);
-    assert.ok(await page.locator('#next').isHidden());
-    assert.match(await page.locator('#rights').textContent(), /公開条件確認待ち/);
-    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    assert.deepEqual(errors, []);
-    console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' provisional-spec/limits/settled-history/rights');
-    const {verifyPachinkoJourney}=await import('./pachinko-phase18-browser.mjs');
-    if (engine===chromium) {
-      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:1280,height:900},touch:false});
-      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:412,height:915},touch:true});
-    } else {
-      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:375,height:812},touch:true});
-    }
-  } finally {
+    } finally {
       page.off('console', onConsole);
     }
     await page.locator('#start').tap();
@@ -331,6 +313,24 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.equal(await page.evaluate(() => window.stageAudioCalls), 0);
     assert.deepEqual(errors, []);
     console.log('PACHINKO_DEMO_OK ' + engine.name() + ' start/trace/hold/result/pause/gallery/end/no-api');
+    await page.goto('https://pachinko-editor.invalid/tools/pachinko-records/index.html');
+    await page.waitForFunction(() => document.querySelector('#spec').textContent.includes('1 / 10'));
+    assert.match(await page.locator('#totals').textContent(), /確定純損益-3 KP/);
+    assert.equal(await page.locator('#history li').count(), 1);
+    await page.locator('#next').tap();
+    assert.equal(await page.locator('#history li').count(), 2);
+    assert.ok(await page.locator('#next').isHidden());
+    assert.match(await page.locator('#rights').textContent(), /公開条件確認待ち/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.deepEqual(errors, []);
+    console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' provisional-spec/limits/settled-history/rights');
+    const {verifyPachinkoJourney}=await import('./pachinko-phase18-browser.mjs');
+    if (engine===chromium) {
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:1280,height:900},touch:false});
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:412,height:915},touch:true});
+    } else {
+      await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:375,height:812},touch:true});
+    }
   } finally {
     await browser.close();
     await rm(directory, {recursive:true,force:true});

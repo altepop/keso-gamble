@@ -53,6 +53,10 @@ export function deploymentConfig(settings,schedules,worker) {
   const bindings=settings.bindings;
   if (!Array.isArray(bindings)) throw Error('Missing live bindings');
   for (const binding of bindings) {
+    if (binding.name==='KP_PACHINKO_MODE'
+      && (binding.type!=='plain_text' || !['', 'off'].includes(binding.text))) {
+      throw Error('Pachinko must remain OFF for the production deployment');
+    }
     if(binding.type==='durable_object_namespace'&&binding.name==='VOICE_GATEWAY'&&binding.class_name==='VoiceGateway'&&(!binding.script_name||binding.script_name===worker))continue;
     if(binding.type==='durable_object_namespace'&&binding.name==='RACE_BROADCAST'&&binding.class_name==='RaceBroadcaster'&&(!binding.script_name||binding.script_name===worker))continue;
     if(binding.type==='durable_object_namespace'&&binding.name==='MUSIC_SESSION'&&binding.class_name==='MusicSession'&&(!binding.script_name||binding.script_name===worker))continue;
