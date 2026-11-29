@@ -6,6 +6,9 @@ import effects from '../../pachinko/effects/first-prototype-lcd.json' with {type
 import {spec as browserSpec, effects as browserEffects} from './spec-data.js';
 import {formalEconomy} from '../../pachinko/economy-model.js';
 import {createDemoGame} from './game.js';
+import {planPresentation} from './presentation.js';
+import {fixedPower,createDisplayBoard} from './board-style.js';
+import {createPhysicsProbe} from '../../pachinko/physics-probe.js';
 
 const spec = formalEconomy(config);
 function setup(samples) {
@@ -55,4 +58,39 @@ test('missing ST enters eight time-short draws at normal odds, then returns to n
 test('static demo assets match the approved spec and LCD source',()=>{
   assert.deepEqual(browserSpec,spec);
   assert.deepEqual(browserEffects,effects);
+});
+
+test('visual entropy varies misses without a payline or any extra draw calls',()=>{
+  let prior = [], seen = new Set();
+  for (let i=0;i<27;i++) {
+    const show = planPresentation(false,false,()=>i/27,prior);
+    assert.notEqual(show.stops[0],show.stops[2]);
+    assert.notDeepEqual(show.stops,prior);
+    seen.add(show.stops.join(''));
+    prior = show.stops;
+  }
+  assert.ok(seen.size>=9);
+  const miss = planPresentation(false,true,()=>.99);
+  assert.equal(miss.spinMs,530);
+  assert.equal(miss.cue,'signal');
+  const hit=planPresentation(true,false,()=>.5);
+  assert.equal(new Set(hit.stops).size,1);
+  assert.equal(hit.cue,'flare');
+});
+
+test('the display board keeps both fixed admission routes and a denser ball stream',()=>{
+  const board = createDisplayBoard(data.board);
+  assert.ok(board.pins.length>=90);
+  for (const [route,pocket] of [['left','starter'],['right','attacker']]) {
+    const world = createPhysicsProbe(board);
+    for(let i=0;i<10;i++) {
+      assert.ok(world.launch(route,fixedPower[route]));
+      world.advance(17);
+    }
+    const moving = world.snapshot();
+    assert.ok(moving.counts.peakActive>=6);
+    world.advance(300);
+    assert.equal(world.snapshot().pockets[pocket],10);
+    if(route==='right')assert.ok(world.snapshot().counts.pins>0);
+  }
 });
