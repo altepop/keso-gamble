@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import config from '../../pachinko/economy-candidates.json' with {type:'json'};
 import data from '../pachinko-demo/demo-data.js';
+import effects from '../../pachinko/effects/first-prototype-lcd.json' with {type:'json'};
+import {spec as browserSpec, effects as browserEffects} from './spec-data.js';
 import {formalEconomy} from '../../pachinko/economy-model.js';
 import {createDemoGame} from './game.js';
 
@@ -48,4 +50,9 @@ test('missing ST enters eight time-short draws at normal odds, then returns to n
   const end = drive(s=>s.stage==='idle');
   assert.equal(end.game.mode,'normal');
   assert.equal(end.chain,0);
+});
+
+test('static demo assets match the approved spec and LCD source',()=>{
+  assert.deepEqual(browserSpec,spec);
+  assert.deepEqual(browserEffects,effects);
 });

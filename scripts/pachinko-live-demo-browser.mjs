@@ -9,10 +9,11 @@ const root = fileURLToPath(new URL('../',import.meta.url)).replace(/[/\\]$/,'');
 const origin = 'https://pachinko-live-demo.invalid';
 const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.json':'application/json'};
 const browser = await engine.launch(engine===chromium ? {args:['--use-angle=swiftshader','--enable-unsafe-swiftshader']} : {});
-const errors = [], requests = [];
+const errors = [], requests = [], consoleErrors = [];
 try {
   const page = await browser.newPage({viewport:{width:375,height:812},hasTouch:true,reducedMotion:'reduce'});
   page.on('pageerror',e=>errors.push(e.message));
+  page.on('console',e=>{if(e.type()==='error')consoleErrors.push(e.text());});
   await page.addInitScript(()=>{
     const samples=[0,0,0];
     crypto.getRandomValues=target=>{target[0]=samples.shift()??1;return target;};
@@ -62,7 +63,7 @@ try {
   assert.deepEqual(errors,[]);
   console.log('PACHINKO_LIVE_DEMO '+engine.name()+' 375px touch/route/power/spin/reach/round/ST60/2-hit/stop/CSP');
 } catch (error) {
-  console.error('Pachinko demo page errors:', errors);
+  console.error('Pachinko demo diagnostics:', {errors,consoleErrors,requests});
   throw error;
 } finally {
   await browser.close();

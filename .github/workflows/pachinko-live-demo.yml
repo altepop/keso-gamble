@@ -8,6 +8,7 @@ on:
       - 'tools/pachinko-stage/stage.css'
       - 'pachinko/**'
       - 'scripts/pachinko-live-demo-browser.mjs'
+      - 'scripts/pachinko-live-demo-data.mjs'
       - '.github/workflows/pachinko-live-demo.yml'
   push:
     branches: [main]
@@ -18,6 +19,7 @@ on:
       - 'tools/pachinko-stage/stage.css'
       - 'pachinko/**'
       - 'scripts/pachinko-live-demo-browser.mjs'
+      - 'scripts/pachinko-live-demo-data.mjs'
       - '.github/workflows/pachinko-live-demo.yml'
 permissions:
   contents: read

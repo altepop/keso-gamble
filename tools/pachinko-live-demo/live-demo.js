@@ -1,7 +1,5 @@
 import data from '../pachinko-demo/demo-data.js';
-import config from '../../pachinko/economy-candidates.json' with {type:'json'};
-import effects from '../../pachinko/effects/first-prototype-lcd.json' with {type:'json'};
-import {formalEconomy} from '../../pachinko/economy-model.js';
+import {spec, effects} from './spec-data.js';
 import {createPhysicsProbe} from '../../pachinko/physics-probe.js';
 import {createLcdTimeline} from '../../pachinko/lcd-timeline.js';
 import {filmFrame, paintFilm, FILM_DURATION_MS} from '../../pachinko/art/short-film.js';
@@ -11,7 +9,6 @@ import {createDemoGame, roundCount} from './game.js';
 
 const byId = id => document.getElementById(id);
 const board = data.board;
-const spec = formalEconomy(config);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const cabinet = byId('cabinet'), lcd = byId('lcd'), viewport = byId('viewport');
 const gpuCanvas = byId('gpu'), fallback = byId('fallback'), film = byId('film');
