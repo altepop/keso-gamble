@@ -149,3 +149,12 @@ summary { cursor: pointer; min-height: 44px; line-height: 44px; }
   .reels span { transform: none; }
   .ceremony-orbit, .ceremony[data-stage="super"] .ceremony-content { animation: none; }
 }
+
+.lcd[data-stage="reach"][data-tier="3"] .orbital i { opacity: .62; }
+.ceremony[data-stage="super"][data-beat="1"] .ceremony-orbit { opacity: .57; }
+.ceremony[data-stage="super"][data-beat="2"] .ceremony-orbit { opacity: .73; border-style: solid; }
+.ceremony[data-stage="super"][data-beat="3"] {
+  --accent: #ffe7a0;
+  background: radial-gradient(ellipse at 50% 48%,#8e4e68ef,#392353f5 51%,#100b26 90%);
+}
+.ceremony[data-stage="super"][data-beat="3"] .ceremony-orbit { opacity: .86; border-style: double; }
