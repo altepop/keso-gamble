@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 01 基準調査・隔離計測を確認、Phase 02 ドラフト
+起案日: 2026-11-28 JST / 現在: Phase 02の定義検証とmain配備を確認、Phase 03を開発中
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -15,8 +15,8 @@
 | Phase | 内容 | 受入条件・成果物 | 要件 | 状態 |
 |---|---|---|---|---|
 | 01 | 現行カジノ境界と基準値 | 実コードの入口・既存精算・デモ分離・CI/D1基準・依存とテスト範囲を記録 | R01,R08,R09,R12 | VERIFIED |
-| 02 | 機種・盤面・演出schema | 型、単位、version、互換性、バリデーターとfixture | R02,R15 | DRAFT_PR |
-| 03 | 抽選・状態遷移エンジン | 純粋関数、通常/保留/時短/ST/RUSH/ラウンド/終了の網羅 | R05,R09 | NOT_STARTED |
+| 02 | 機種・盤面・演出schema | 型、単位、version、互換性、バリデーターとfixture | R02,R15 | VERIFIED |
+| 03 | 抽選・状態遷移エンジン | 純粋関数、通常/保留/時短/ST/RUSH/ラウンド/終了の網羅 | R05,R09 | DRAFT_PR |
 | 04 | 数学・経済検証 | 理論還元率と大量試行、純損益分布、上限、KP供給の報告、正式スペック承認 | R11,R13 | NOT_STARTED |
 | 05 | 物理PoC | 固定ステップ、衝突、再現性、端末/Worker CPUとWASM互換 | R03,R04,R12 | NOT_STARTED |
 | 06 | 盤面エディター | 釘・レール・入賞口・センサー編集、保存、schema検証、試射 | R02,R04 | NOT_STARTED |
@@ -131,10 +131,10 @@ merge SHA:
 | 2026-11-28 | 設計資料初版 | 資料追加PR参照 | マスター計画、演出仕様、実装台帳を作成 | 設計資料のみ |
 
 | 2026-11-28 | Phase 01 | [#913](https://github.com/altepop/keso-gamble/pull/913) | [境界とD1・CI基準](PACHINKO_PHASE01_BASELINE.md)、[mainの検証と配備](https://github.com/altepop/keso-gamble/actions/runs/46154030287) | VERIFIED |
-| 2026-11-28 | Phase 02 | [#914](https://github.com/altepop/keso-gamble/pull/914) | [静的定義と旧版解決](PACHINKO_PHASE02_DEFINITIONS.md) | DRAFT_PR |
+| 2026-11-28 | Phase 02 | [#914](https://github.com/altepop/keso-gamble/pull/914) | [静的定義と旧版解決](PACHINKO_PHASE02_DEFINITIONS.md)、[mainの検証と配備](https://github.com/altepop/keso-gamble/actions/runs/46204167164) | VERIFIED |
 
 ## 7. 次の一手
 
-Phase 02では検証用の機種・盤面・演出・素材台帳の型と旧版の解決を確認する。次はPhase 03で、保留・時短・ST・RUSH・ラウンドの状態遷移を、固定入力で検証できる純粋関数として実装する。正式スペックの選定はPhase 04で行う。
+Phase 03のドラフトで抽選・保留・時短・ST・ラウンドの状態遷移を検証する。次はPhase 04で、抽選と賞球・上限・交換の候補を数学モデルと大量試行で比較する。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。
