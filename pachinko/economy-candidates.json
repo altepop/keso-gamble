@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "status": "comparison-only",
+  "shared": {
+    "loanKp": 100,
+    "loanBalls": 100,
+    "spinBalls": 5,
+    "normalDenominator": 99,
+    "stDenominator": 45,
+    "entryNumerator": 50,
+    "shortSpins": 8,
+    "maxBalls": 2000,
+    "spinLimit": 120,
+    "exchangeKpNumerator": 1,
+    "exchangeBallDenominator": 1
+  },
+  "candidates": [
+    {
+      "id": "a-short",
+      "stSpins": 30,
+      "jackpotBalls": 350
+    },
+    {
+      "id": "b-st45",
+      "stSpins": 45,
+      "jackpotBalls": 360
+    },
+    {
+      "id": "c-legacy-st",
+      "stSpins": 70,
+      "jackpotBalls": 400
+    }
+  ]
+}
