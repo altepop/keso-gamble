@@ -18,7 +18,7 @@
 | ☑ | PK-R08 | デモとKP遊技の分離 | 達成（隔離） | [デモと鑑賞](PACHINKO_PHASE13_DEMO.md) はCSPで通信を閉じて開始・再現・終了を検証。[統合試験](../services/valorant-results/test/pachinko-integration.test.mjs) で未接続・OFFのときにKP操作が発生しないことを確認。 | 正式公開版でも同じ分離テストを実行する。 | T16・T23 | 
 | ☑ | PK-R09 | サーバー権威の入賞・抽選・精算 | 達成（隔離） | [API・精算](PACHINKO_PHASE14_API.md)、[負荷・安全](PACHINKO_PHASE17_PERFORMANCE.md)、[総合試験](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430) で偽入賞・別人操作の拒否、再送、競合、ロールバック、残高と台帳の一致を確認。 | 正式な機種設定と承認された配備先で再検証する。本番でのKP精算は未実施。 | T07・T08・T09・T10 | 
 | ☐ | PK-R10 | 中断・復元・機種更新・停止 | 未達 | [総合試験](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430) で再読込、停止中の精算、精算直後に応答を失った場合の同一操作再送を確認。[停止手順](PACHINKO_PHASE19_DEPLOY.md) を記録。 | 実機で発射・変動・当選それぞれの中断と復帰を確認する。旧セッションを維持する機種更新・復旧訓練を行う。 | T11・T12・T24 | 
-| ☐ | PK-R11 | 公開スペック・純損益・時間・履歴 | 未達 | [理論と大量試行](PACHINKO_PHASE04_ECONOMY.md) の3候補比較。[暫定条件・収支](PACHINKO_PHASE15_RECORDS.md) と [総合試験](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430) で表示と精算を確認。 | 候補Bまたは代替案の正式承認を得る。盤面で得た入賞・消費分布から収支を再計算し、機種定義・公開表示・精算履歴が一致することを確認する。 | T02・T04・T26 | 
+| ☐ | PK-R11 | 公開スペック・純損益・時間・履歴 | 未達 | [理論と大量試行](PACHINKO_PHASE04_ECONOMY.md) の3候補比較。[暫定条件・収支](PACHINKO_PHASE15_RECORDS.md) と [総合試験](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430) で表示と精算を確認。 | 候補BのST60回転版は承認済みで、理論計算と20万試行を再検証済み。正式盤面で得た入賞・消費分布による再計算と、稼働機種・公開表示・精算の一致確認は未達。 | T02・T04・T26 | 
 | ☐ | PK-R12 | D1・Worker・端末・CIの軽量性 | 未達 | [Phase 17](PACHINKO_PHASE17_PERFORMANCE.md) の隔離10人試験で最大27読取行/人、60セッション/日で1,620行/日の試算。[main CI](https://github.com/altepop/keso-gamble/actions/runs/46258103604/attempts/2) とPhase 16の同名ジョブを比較。 | 正式盤面と実利用想定でD1全体・増分とクエリ計画を確認する。配備先のCPU/メモリ・エラー率、端末のFPS・温度・バッテリー・長時間メモリを測る。 | T17・T18・T19・T20・T22 | 
 | ☐ | PK-R13 | 遊技の予算・休憩・任意終了 | 未達 | [収支画面](PACHINKO_PHASE15_RECORDS.md) と [API](PACHINKO_PHASE14_API.md) で暫定の支出・時間上限、追加貸出なし、任意精算、純損益表示を確認。休止は[デモ](PACHINKO_PHASE13_DEMO.md) で確認。 | KP遊技でも残り時間と予算を把握できること、休憩・途中終了が選べること、正式確率と確定純損益の表示で誤認を招かないことを確認する。 | T08・T14・T26 | 
 | ☑ | PK-R14 | 本番配備と証跡 | 達成（既定OFF） | [#933](https://github.com/altepop/keso-gamble/pull/933) の最終HEAD CI、[同一SHAのPages](https://github.com/altepop/keso-gamble/actions/runs/46261532214) と [Worker・OFFスモーク](https://github.com/altepop/keso-gamble/actions/runs/46261532662/job/141344192737)。4経路のOFF応答を確認。 | 正式有効化は別の判定。承認後は状態・精算・停止のスモークを記録する。既存の認証付きウォレット読取は試験用設定がなく未確認。 | T22・T24 | 
@@ -37,7 +37,8 @@ Phase 19の本番確認はmain SHA `fde8fd374c1bfa5cc8093eedc2dc5d3fc48ae966`、
 
 ## 正式有効化に必要な判断と証跡
 
-- [ ] **正式スペックを承認する**。候補Bの試算は還元率86.91%、中央値−100 KP、全玉消費87.94%で、1回転5玉消費などの仮定を置いています。正式盤面で測った分布による再計算を照合し、採用候補と上限を決めます。 [Phase 04の比較](PACHINKO_PHASE04_ECONOMY.md)
+- [x] **正式スペックを承認する**。ST60回転版をユーザーが承認しました。理論還元率94.56%、中央値−100 KP、全損率87.55%です。 [Phase 04の正式スペックと20万試行](PACHINKO_PHASE04_ECONOMY.md#正式スペック連チャン型)
+- [ ] **正式盤面の実測値で収支を再計算する**。連射での入賞、消費、賞球分布を計測し、5玉/回転を固定したモデルの結果と照合します。 [Phase 04の盤面検証範囲](PACHINKO_PHASE04_ECONOMY.md#盤面を使った再計算)
 - [ ] **未達の要件を再判定する**。公開版の機種定義・公開表示・精算結果の一致、DiscordのPC・iPhone・Androidでの操作・復帰・通話、負荷、素材の公開条件を確認します。実機では機種・OS・Discord版・日時・検証SHAと画面または動画を記録します。 [実機確認手順](PACHINKO_PHASE18_E2E.md)
 - [ ] **本番での有効化を別途承認する**。適用するスキーマ、初期設定、対象範囲と精算時の切り戻し方針を確定した上で、`active → drain → off` を隔離環境で再検証します。承認後は別PRで作業し、同一SHAの配備と、認証・試射・精算・停止のスモークを記録します。 [配備と停止の手順](PACHINKO_PHASE19_DEPLOY.md)
 

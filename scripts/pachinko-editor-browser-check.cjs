@@ -314,7 +314,8 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.deepEqual(errors, []);
     console.log('PACHINKO_DEMO_OK ' + engine.name() + ' start/trace/hold/result/pause/gallery/end/no-api');
     await page.goto('https://pachinko-editor.invalid/tools/pachinko-records/index.html');
-    await page.waitForFunction(() => document.querySelector('#spec').textContent.includes('1 / 10'));
+    await page.waitForFunction(() => document.querySelector('#spec').textContent.includes('1 / 99'));
+    assert.match(await page.locator('#spec').textContent(), /1 \/ 45.*8回 \/ 60回.*360玉/);
     assert.match(await page.locator('#totals').textContent(), /確定純損益-3 KP/);
     assert.equal(await page.locator('#history li').count(), 1);
     await page.locator('#next').tap();
@@ -323,7 +324,7 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.match(await page.locator('#rights').textContent(), /公開条件確認待ち/);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.deepEqual(errors, []);
-    console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' provisional-spec/limits/settled-history/rights');
+    console.log('PACHINKO_RECORDS_OK ' + engine.name() + ' formal-spec/limits/settled-history/rights');
     const {verifyPachinkoJourney}=await import('./pachinko-phase18-browser.mjs');
     if (engine===chromium) {
       await verifyPachinkoJourney(browser,engine.name(),{viewport:{width:1280,height:900},touch:false});

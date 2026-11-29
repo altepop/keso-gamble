@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "status": "comparison-only",
+  "status": "formal-spec-defined",
   "shared": {
     "loanKp": 100,
     "loanBalls": 100,
@@ -30,5 +30,10 @@
       "stSpins": 70,
       "jackpotBalls": 400
     }
-  ]
+  ],
+  "formal": {
+    "id": "b-st60",
+    "baseCandidateId": "b-st45",
+    "stSpins": 60
+  }
 }
