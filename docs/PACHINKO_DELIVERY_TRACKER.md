@@ -1,6 +1,6 @@
 # KESO PACHINKO 実装・検証台帳
 
-起案日: 2026-11-28 JST / 現在: Phase 04は候補Bの正式採用待ち、Phase 19は既定OFFで本番検証済み、Phase 20の完成判定はドラフト
+起案日: 2026-11-28 JST / 現在: 連チャン型の正式スペック承認済み、正式盤面の収支再計算は未達、Phase 20の判定資料は公開済み、本番遊技は既定OFF
 正本: [マスター計画](PACHINKO_MASTER_PLAN.md) / [演出仕様](PACHINKO_EFFECTS_SPEC.md)
 対象: altepop/keso-gamble のみ。定期監視や新規スケジュールをこの台帳のために追加しない。
 
@@ -33,9 +33,9 @@
 | 17 | 性能・安全検証 | 隔離D1、Workers CPU、FPS、CI、改ざん、長時間、同時接続 | R09,R12,R13 | VERIFIED |
 | 18 | 隔離総合試験 | Discord、PC/iPhone/Android、復旧、権利、全受入テスト | R01〜R15 | DEPLOYED |
 | 19 | 本番配備（既定OFF） | 全必須CI・SHA固定マージ・Pages/Worker同一SHA・スモーク・停止手順 | R10,R14 | VERIFIED |
-| 20 | 正式有効化・完成判定 | 承認、要件証跡、実機確認、公開スペック一致、最終結論 | R01〜R15 | DRAFT_PR |
+| 20 | 正式有効化・完成判定 | 承認、要件証跡、実機確認、公開スペック一致、最終結論 | R01〜R15 | DEPLOYED |
 
-注: Rxxはマスター計画のPK-Rxxを指す。Phase 05の結果によってPhase 10の方式を決め、負荷に収まらない場合は本番実装へ進まない。Phase 04のスペックは正式承認まで暫定。Phase 12の音声は通話共存が確認できなければ無音運用とし、その判断を記録。
+注: Rxxはマスター計画のPK-Rxxを指す。Phase 05の結果によってPhase 10の方式を決め、負荷に収まらない場合は本番実装へ進まない。Phase 04のST60回転版は正式承認済み。正式盤面からの収支再計算は未達。Phase 12の音声は通話共存が確認できなければ無音運用とし、その判断を記録。
 
 ## 3. テストマトリクス
 
@@ -137,7 +137,7 @@ merge SHA:
 
 | 2026-11-29 | Phase 03 | [#915](https://github.com/altepop/keso-gamble/pull/915) | [純粋エンジンの試験](https://github.com/altepop/keso-gamble/actions/runs/46204564099)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46205630380) | VERIFIED |
 
-| 2026-11-29 | Phase 04 | [#916](https://github.com/altepop/keso-gamble/pull/916) | [収支比較](PACHINKO_PHASE04_ECONOMY.md)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46207951819)。候補Bの正式採用は承認待ち | DEPLOYED |
+| 2026-11-29 | Phase 04 | [#916](https://github.com/altepop/keso-gamble/pull/916) | [収支比較](PACHINKO_PHASE04_ECONOMY.md)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46207951819)。ST60回転版の承認と固定条件の再計算は後日の証跡を参照 | DEPLOYED |
 
 | 2026-11-29 | Phase 05 | [#917](https://github.com/altepop/keso-gamble/pull/917) | [固定ステップの測定](PACHINKO_PHASE05_PHYSICS.md)、[main配備・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46210658443)。端末実機・本番の物理CPUは別途検証 | VERIFIED |
 | 2026-11-29 | Phase 06 | [#919](https://github.com/altepop/keso-gamble/pull/919) | [編集・保存・検証・試射](PACHINKO_PHASE06_EDITOR.md) ・[PRの全必須CI](https://github.com/altepop/keso-gamble/actions/runs/46212296646)・[mainのCI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46228717140)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46228717094)。同一SHA `e617968`。認証付きウォレット読み取りは未実行 | VERIFIED |
@@ -154,10 +154,11 @@ merge SHA:
 | 2026-11-29 | Phase 17 | [#931](https://github.com/altepop/keso-gamble/pull/931) | [D1・Worker CPU・描画・長時間試験](PACHINKO_PHASE17_PERFORMANCE.md)・[PRの全必須CI](https://github.com/altepop/keso-gamble/actions/runs/46257562743)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46258103604)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46258102986)。同一SHA `185186f`。本番負荷と実機は未確認 | VERIFIED |
 | 2026-11-29 | Phase 18 | [#932](https://github.com/altepop/keso-gamble/pull/932) | [隔離総合試験手順](PACHINKO_PHASE18_E2E.md)・[PRの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46258770730)・[main CI・Worker・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46259915272/attempts/1)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46259914832)。同一SHA `a7f4913`。試験呼び出しをPhase 19で修正し、[Chromium 1280px・412px／WebKit 375pxのログ](https://github.com/altepop/keso-gamble/actions/runs/46260426972/job/141338667430)で復元・精算再送まで確認。Discord実機・通話は未実施 | DEPLOYED |
 | 2026-11-29 | Phase 19 | [#933](https://github.com/altepop/keso-gamble/pull/933) | [配備・停止・切り戻し](PACHINKO_PHASE19_DEPLOY.md)・[最終HEADの必須CI](https://github.com/altepop/keso-gamble/actions/runs/46260789826)・[main CI・Worker・OFFスモーク](https://github.com/altepop/keso-gamble/actions/runs/46261532662/attempts/2)・[Pages公開](https://github.com/altepop/keso-gamble/actions/runs/46261532214)。同一SHA `fde8fd3` でOFF専用の4経路を確認 | VERIFIED |
-| 2026-11-29 | Phase 20 | 完成判定ドラフト | [PK-R01〜R15の証跡](PACHINKO_PHASE20_COMPLETION.md)。隔離・OFF配備の条件達成4件、未達11件。正式スペック・有効化は承認待ち | DRAFT_PR |
+| 2026-11-29 | Phase 20 | 完成判定ドラフト | [PK-R01〜R15の証跡](PACHINKO_PHASE20_COMPLETION.md)。隔離・OFF配備の条件達成4件、未達11件。判定時点で正式スペック・有効化は承認待ち | DEPLOYED |
+| 2026-11-30 | Phase 04・20 | 連チャン型の正式スペック承認 | [正式定義と20万試行](PACHINKO_PHASE04_ECONOMY.md#正式スペック連チャン型)。固定条件で理論還元率94.56%。正式盤面の再計算は未達。正式有効化は別途承認 | VERIFIED |
 
 ## 7. 次の一手
 
-Phase 20の要件照合はドラフト。正式スペックと公開表示の一致、Discord実機、負荷、素材権利などの未達を解消し、正式有効化を別途判断する。
+正式スペックの承認と固定条件の再計算は完了。正式盤面の実測収支、Discord実機、負荷、素材権利などは未達。本番での有効化は別途判断する。
 
 全体完成の宣言はマスター計画の要件と上記チェックの確認後に限定する。

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {exactEconomy, simulateEconomy} from '../../../pachinko/economy-model.js';
+import {exactEconomy, formalEconomy, simulateEconomy} from '../../../pachinko/economy-model.js';
 import {createPachinkoEngine} from '../../../pachinko/engine.js';
 
 const config = JSON.parse(readFileSync(new URL('../../../pachinko/economy-candidates.json', import.meta.url), 'utf8'));
@@ -59,4 +59,15 @@ test('Phase 04 seeded trials corroborate exact probabilities and reject invalid 
   }
   assert.throws(() => exactEconomy({...base, spinBalls: 0}), /spinBalls/);
   assert.throws(() => simulateEconomy(base, 0, 0), /simulation controls/);
+});
+
+test('the approved B profile only extends ST and reproduces its 200,000-session report', () => {
+  const profile = formalEconomy(config);
+  assert.deepEqual(profile, {...base, id:'b-st60', stSpins:60});
+  const exact = exactEconomy(profile);
+  const trial = simulateEconomy(profile, 200000, 20261130);
+  closeTo(exact.returnPct, 94.55665717769465);
+  assert.deepEqual([exact.q95, exact.q99], [840, 1560]);
+  assert.ok(Math.abs(exact.meanNetKp - trial.meanNetKp) <= 1.96 * trial.meanStandardError);
+  console.log('PACHINKO_FORMAL_ECONOMY ' + JSON.stringify({id:profile.id, exact, trial}));
 });

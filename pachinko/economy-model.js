@@ -1,4 +1,12 @@
 // Offline Phase 04 model. Each step consumes one completed draw.
+export function formalEconomy(config) {
+  const {id, baseCandidateId, stSpins} = config.formal;
+  const candidate = config.candidates.find(item => item.id === baseCandidateId);
+  if (!candidate) throw new RangeError('Unknown formal economy baseline: ' + baseCandidateId);
+  const profile = {...config.shared, ...candidate, id, stSpins};
+  check(profile);
+  return profile;
+}
 const MAX_PROFILES_SPINS = 500;
 const integer = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max;
 

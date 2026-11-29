@@ -1,8 +1,9 @@
+import {formalEconomy} from '../../pachinko/economy-model.js';
+
 const byId = id => document.getElementById(id);
 const time = new Intl.DateTimeFormat('ja-JP', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tokyo'});
 const signed = value => (value > 0 ? '+' : '') + value + ' KP';
 const duration = ms => Math.floor(ms / 60000) + '分' + Math.floor(ms / 1000) % 60 + '秒';
-const odds = ({numerator, denominator}) => numerator + ' / ' + denominator;
 const node = (name, text) => Object.assign(document.createElement(name), {textContent: text});
 function metrics(id, rows) {
   byId(id).replaceChildren(...rows.flatMap(([name, value]) => [node('dt', name), node('dd', value)]));
@@ -31,17 +32,24 @@ async function load(path) {
 }
 
 Promise.all([
-  load('../../tests/fixtures/pachinko/machine.json'),
+  load('../../pachinko/economy-candidates.json'),
   load('../../pachinko/art/rights-ledger.json'),
-]).then(([machine, ledger]) => {
-  const {lottery, economy} = machine;
-  metrics('spec', [['通常時の大当たり', odds(lottery.normal)], ['ST中の大当たり', odds(lottery.high)],
-    ['初当たりからのRUSH突入抽選', odds(lottery.rushEntry)], ['時短 / ST', lottery.timeShortSpins + '回 / ' + lottery.stSpins + '回'],
-    ['貸出・支出上限', economy.loanKp + ' KP ／ ' + economy.ballsPerLoan + '玉'],
-    ['残玉1玉の交換率', odds(economy.kpPerBall) + ' KP'],
-    ['時間上限', duration(economy.sessionTimeMs)], ['持ち玉上限', economy.maxBalls + '玉']]);
+]).then(([config, ledger]) => {
+  const spec = formalEconomy(config);
+  metrics('spec', [
+    ['通常・時短の大当たり', '1 / ' + spec.normalDenominator],
+    ['ST中の大当たり', '1 / ' + spec.stDenominator],
+    ['初当たりからのST突入', spec.entryNumerator + '%'],
+    ['時短 / ST', spec.shortSpins + '回 / ' + spec.stSpins + '回'],
+    ['大当たり賞球', spec.jackpotBalls + '玉'],
+    ['貸玉・支出上限', spec.loanKp + ' KP ／ ' + spec.loanBalls + '玉'],
+    ['1回転の消費', spec.spinBalls + '玉'],
+    ['残玉の交換', spec.exchangeBallDenominator + '玉につき ' + spec.exchangeKpNumerator + ' KP'],
+    ['回転上限', spec.spinLimit + '回'],
+    ['持ち玉上限', spec.maxBalls.toLocaleString('ja-JP') + '玉'],
+  ]);
   byId('rights').replaceChildren(...ledger.assets.map(asset =>
     node('li', asset.assetId + ' ／ ' + asset.source + (asset.approvedAt ? '' : ' ／ 公開条件確認待ち'))));
 }).catch(() => {
-  byId('status').textContent = '暫定スペックと素材情報を読み込めませんでした。';
+  byId('status').textContent = '正式スペックと素材情報を読み込めませんでした。';
 });
