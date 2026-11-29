@@ -2,15 +2,22 @@ import {createPachinkoAuthority} from '../../../pachinko/authority.js';
 import type {AuthoritySnapshot, Route} from '../../../pachinko/authority.js';
 import {allowedKpOperation} from './kp-operation-limit.ts';
 
+interface Probability {numerator: number; denominator: number}
 interface Economy {
   loanKp: number;
   ballsPerLoan: number;
-  kpPerBall: {numerator: number; denominator: number};
+  kpPerBall: Probability;
   sessionTimeMs: number;
   maxBalls: number;
 }
 interface Definition {
-  bundle: {machine: {id: string; version: number; economy: Economy}; board: {physics: {inputSteps: number; stepUs: number}}};
+  bundle: {
+    machine: {
+      id: string; version: number; displayName: string; economy: Economy;
+      lottery: {normal: Probability; high: Probability; rushEntry: Probability; stSpins: number; timeShortSpins: number};
+    };
+    board: {physics: {inputSteps: number; stepUs: number}};
+  };
   policy: unknown;
   traces: unknown;
 }
@@ -174,6 +181,20 @@ function view(id: string, version: number, status: SessionRow['status'], state: 
     remaining: game.remaining, holds: {left: game.holds.left.length, right: game.holds.right.length},
     lastResult: game.lastResult && {holdId: game.lastResult.holdId, outcome: game.lastResult.outcome},
     round: game.round, exchangeKp: state.exchangeKp};
+}
+
+export async function pachinkoSpecApi(env: PachinkoEnv,
+  reply: (body: unknown, status?: number) => Response): Promise<Response> {
+  const {bundle} = await configuration(env);
+  const {machine, board} = bundle;
+  const {lottery, economy} = machine;
+  const probability = ({numerator, denominator}: Probability) => ({numerator, denominator});
+  return reply({status: 'provisional', machine: {id: machine.id, version: machine.version, name: machine.displayName},
+    lottery: {normal: probability(lottery.normal), high: probability(lottery.high), rushEntry: probability(lottery.rushEntry),
+      stSpins: lottery.stSpins, timeShortSpins: lottery.timeShortSpins},
+    limits: {loanKp: economy.loanKp, ballsPerLoan: economy.ballsPerLoan, kpPerBall: probability(economy.kpPerBall),
+      sessionTimeMs: economy.sessionTimeMs, maxBalls: economy.maxBalls, maxSpendKp: economy.loanKp, additionalLoans: false},
+    board: {powerSteps: board.physics.inputSteps}, canStart: env.KP_PACHINKO_MODE === 'active'});
 }
 
 export async function pachinkoApi(request: Request, env: PachinkoEnv, owner: Owner,
