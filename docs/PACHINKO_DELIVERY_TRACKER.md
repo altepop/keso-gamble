@@ -138,7 +138,7 @@ merge SHA:
 | 2026-11-29 | Phase 04 | [#916](https://github.com/altepop/keso-gamble/pull/916) | [収支比較](PACHINKO_PHASE04_ECONOMY.md)、[main配備](https://github.com/altepop/keso-gamble/actions/runs/46207951819)。正式条件は承認待ち | DEPLOYED |
 
 | 2026-11-29 | Phase 05 | [#917](https://github.com/altepop/keso-gamble/pull/917) | [固定ステップの測定](PACHINKO_PHASE05_PHYSICS.md)、[main配備・スモーク](https://github.com/altepop/keso-gamble/actions/runs/46210658443)。端末実機・本番の物理CPUは別途検証 | VERIFIED |
-| 2026-11-29 | Phase 06 | 盤面エディターのドラフト | [編集・保存・検証・試射](PACHINKO_PHASE06_EDITOR.md) | DRAFT_PR |
+| 2026-11-29 | Phase 06 | [#919](https://github.com/altepop/keso-gamble/pull/919) | [編集・保存・検証・試射](PACHINKO_PHASE06_EDITOR.md) | DRAFT_PR |
 
 ## 7. 次の一手
 
