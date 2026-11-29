@@ -176,7 +176,7 @@ export async function chooseAdder(runtime = globalThis.WebAssembly) {
 }
 
 export function physicsFixture(board, {balls = 16, seed = 46205, add = addInteger} = {}) {
-  const world = createPhysicsProbe(board, add);
+  const world = createPhysicsProbe({...board, physics: {...board.physics, maxActiveBalls: balls}}, add);
   let random = seed >>> 0;
   function power() {
     random ^= random << 13;
@@ -205,6 +205,7 @@ export async function benchmarkProbe(board) {
   for (const balls of [1, 8, 16]) {
     const reference = physicsFixture(benchmarkBoard, {balls});
     const measured = physicsFixture(benchmarkBoard, {balls, add: kernel.add});
+    if (reference.counts.peakActive !== balls) throw Error('Fixture did not reach its active-ball target');
     if (JSON.stringify(reference) !== JSON.stringify(measured)) throw Error('WASM integration changed the trajectory');
     const durations = {};
     for (const [name, add] of [['js', undefined], ...(kernel.kind === 'wasm' ? [['wasm', kernel.add]] : [])]) {
