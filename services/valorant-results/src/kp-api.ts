@@ -82,6 +82,7 @@ import { racingView, raceSeed } from './racing-kp.ts';
 import { defaultRoastLevel, validRoastLevel } from './racing-crowns.ts';
 import { buyHorse, sellHorse, ownedHorses, raceEntries } from './racing-horses.ts';
 import {allowedKpOperation} from './kp-operation-limit.ts';
+import {pachinkoApi} from './pachinko-api.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,DEBT_MAX,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
@@ -422,10 +423,12 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
  };
  if(request.method==='GET'&&new URL(request.url).pathname==='/api/kp/commands')return response({applicationId:discord.applicationId,version:KP_COMMAND_VERSION,commands:kpCommands});
  if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
+ const path=new URL(request.url).pathname;
+ if(path==='/api/kp/pachinko'&&(!env.KP_PACHINKO_CONFIG||(env.KP_PACHINKO_MODE!=='active'&&env.KP_PACHINKO_MODE!=='drain')))
+  return response({error:'パチンコは利用できません。'},404);
  try{
   if(request.method==='GET'&&new URL(request.url).pathname==='/api/kp/steam/callback')return steamCallback(request,env);
   const mapping=await initializeKp(env,override);if(!mapping)return response({error:'口座はまだ準備中です。'},503);
-  const path=new URL(request.url).pathname;
   if(path.startsWith('/api/kp/voice/'))return voiceControl(request,env);
   if(request.method==='POST'&&path==='/api/kp/loop/reward')return receiveLoopKp(request,env,mapping);
   if(request.method==='POST'&&path==='/api/kp/quiz/reward')return receiveQuizKp(request,env,mapping);
@@ -455,6 +458,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
   const owner=token?await kpSession(env,token):null;
   if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant(env,mapping,owner.user))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
+  if(path==='/api/kp/pachinko')return pachinkoApi(request,env,owner,response);
   // The report remains read-only. Operational reactivation is an explicit
   // one-time user action restricted to the server-linked Dolly KP account.
   // Do not infer permission from a Riot ID typed by the browser.

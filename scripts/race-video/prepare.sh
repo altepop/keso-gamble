@@ -12,10 +12,17 @@ python3 -m venv "$RUNNER_TEMP/video-python"
 venv_ms=$(ms)
 "$RUNNER_TEMP/video-python/bin/pip" -q install Pillow==12.0.0
 pip_ms=$(ms)
-if ! command -v ffmpeg >/dev/null; then
-  sudo apt-get update -qq
-  sudo apt-get install -y ffmpeg
+if ! command -v ffmpeg >/dev/null || ! command -v ffprobe >/dev/null; then
+  # Use exact Linux build packages from the same registry as the CI npm install.
+  # Disable lifecycle scripts and verify the actual render and metadata later.
+  video_tools="${RUNNER_TEMP:?}/video-tools"
+  npm install --prefix "$video_tools" --no-audit --no-fund --ignore-scripts --save-exact \
+    @ffmpeg-installer/linux-x64@4.1.0 @ffprobe-installer/linux-x64@5.2.0
+  sudo install -m 0755 "$video_tools/node_modules/@ffmpeg-installer/linux-x64/ffmpeg" /usr/local/bin/ffmpeg
+  sudo install -m 0755 "$video_tools/node_modules/@ffprobe-installer/linux-x64/ffprobe" /usr/local/bin/ffprobe
 fi
+ffmpeg -version | sed -n '1p'
+ffprobe -version | sed -n '1p'
 ffmpeg_ms=$(ms)
 font_preexisting=0
 if test -s "$RUNNER_TEMP/race-font.otf"; then font_preexisting=1; fi
