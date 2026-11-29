@@ -17,7 +17,7 @@ function setup(samples) {
   const game = createDemoGame(data,spec,domain=>{
     domains.push(domain);
     return samples.shift() ?? 1;
-  });
+  },()=>.5);
   function drive(until, arrivals = {}) {
     let state = game.advance(time,arrivals);
     for (let ticks = 0; ticks < 1000 && !until(state); ticks++) {
@@ -71,26 +71,36 @@ test('visual entropy varies misses without a payline or any extra draw calls',()
   }
   assert.ok(seen.size>=9);
   const miss = planPresentation(false,true,()=>.99);
-  assert.equal(miss.spinMs,530);
+  assert.equal(miss.spinMs + miss.previewMs + miss.stopMs,1850);
   assert.equal(miss.cue,'signal');
   const hit=planPresentation(true,false,()=>.5);
   assert.equal(new Set(hit.stops).size,1);
   assert.equal(hit.cue,'flare');
 });
 
-test('the display board keeps both fixed admission routes and a denser ball stream',()=>{
+test('fixed launch routes reach their pockets at the 600 ms firing cadence',()=>{
   const board = createDisplayBoard(data.board);
   assert.ok(board.pins.length>=90);
   for (const [route,pocket] of [['left','starter'],['right','attacker']]) {
     const world = createPhysicsProbe(board);
     for(let i=0;i<10;i++) {
       assert.ok(world.launch(route,fixedPower[route]));
-      world.advance(17);
+      world.advance(60);
     }
     const moving = world.snapshot();
-    assert.ok(moving.counts.peakActive>=6);
+    assert.ok(moving.counts.peakActive<=4);
     world.advance(300);
     assert.equal(world.snapshot().pockets[pocket],10);
     if(route==='right')assert.ok(world.snapshot().counts.pins>0);
   }
+});
+
+test('tempo includes preview and stopped reels, and higher reach tiers get more time',()=>{
+  const duration = show => show.previewMs+show.spinMs+show.stopMs;
+  const choices = [0,.5,.99];
+  assert.deepEqual(choices.map(value=>duration(planPresentation(false,false,()=>value))),[2400,3100,3800]);
+  assert.deepEqual(choices.map(value=>duration(planPresentation(false,false,()=>value,[],3))),[2000,2250,2500]);
+  assert.deepEqual(choices.map(value=>duration(planPresentation(false,true,()=>value))),[1150,1450,1850]);
+  const reaches = choices.map(value=>planPresentation(true,false,()=>value,[],3));
+  assert.deepEqual(reaches.map(show=>show.reachMs+show.superMs),[10000,16000,25000]);
 });

@@ -1,10 +1,10 @@
 import {createPachinkoEngine} from '../../pachinko/engine.js';
 import {DEMO_POLICY} from '../pachinko-demo/model.js';
 
-import {planPresentation} from './presentation.js?v=astra-1';
+import {planPresentation} from './presentation.js?v=astra-2';
 
 export const roundCount = 2;
-const roundDuration = 2200;
+const roundDuration = 3600;
 
 export function createDemoGame({machine, board, effects, assets}, spec, sample, visualRandom = Math.random) {
   const bundle = structuredClone({machine, board, effects, assets});
@@ -43,8 +43,8 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample, 
           present('spin', atMs, show.spinMs);
           break;
         case 'spin':
-          if (game.pending.outcome === 'jackpot') present('reach', atMs, 1050);
-          else present('miss', atMs, 230);
+          if (game.pending.outcome === 'jackpot') present('reach', atMs, show.reachMs);
+          else present('miss', atMs, show.stopMs);
           break;
         case 'miss': {
           const wasSpecial = game.mode === 'st' || game.mode === 'time-short';
@@ -54,12 +54,12 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample, 
           break;
         }
         case 'reach':
-          present('super', atMs, 1500);
+          present('super', atMs, show.superMs);
           break;
         case 'super':
           hits++;
           chain++;
-          present('jackpot', atMs, 3200);
+          present('jackpot', atMs, 4200);
           break;
         case 'jackpot':
           apply('resolve', atMs, {holdId:game.pending.holdId});
@@ -88,7 +88,9 @@ export function createDemoGame({machine, board, effects, assets}, spec, sample, 
           const rushSample = hitSample === 0 && ready.rushDomainOnHit !== null ? sample(ready.rushDomainOnHit) : undefined;
           apply('draw', atMs, {holdId:ready.holdId, hitSample, rushSample});
           const hit = game.pending.outcome === 'jackpot';
-          show = planPresentation(hit, game.mode === 'st', visualRandom, priorMiss);
+          const special = game.mode === 'st' || game.mode === 'time-short';
+          const queued = game.holds.left.length + game.holds.right.length;
+          show = planPresentation(hit, special, visualRandom, priorMiss, queued);
           if (!hit) priorMiss = show.stops;
           present(show.previewMs ? 'preview' : 'spin', atMs, show.previewMs || show.spinMs);
           break;

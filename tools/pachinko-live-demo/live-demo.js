@@ -5,10 +5,10 @@ import {createLcdTimeline} from '../../pachinko/lcd-timeline.js';
 import {filmFrame, paintFilm, FILM_DURATION_MS} from '../../pachinko/art/short-film.js';
 import {createShotControl} from '../pachinko-preview/shot-control.js?v=astra-1';
 import {renderProfile, boardMesh, createGpuRenderer, movingMesh, drawCanvas} from '../pachinko-preview/renderer.js';
-import {createDemoGame, roundCount} from './game.js?v=astra-1';
+import {createDemoGame, roundCount} from './game.js?v=astra-2';
 
 import {fixedPower, createDisplayBoard, accentBoard, motionTrails} from './board-style.js?v=astra-1';
-import {reelFaces} from './presentation.js?v=astra-1';
+import {reelFaces} from './presentation.js?v=astra-2';
 import {createAudio} from './audio.js?v=astra-1';
 
 const byId = id => document.getElementById(id);
@@ -30,7 +30,7 @@ const sample = domain => {
 };
 const model = createDemoGame(data, spec, sample);
 const world = createPhysicsProbe(board);
-const firing = createShotControl(world, board.physics, 170000);
+const firing = createShotControl(world, board.physics);
 const route = () => document.querySelector('[name="route"]:checked').value;
 const stepMs = board.physics.stepUs / 1000;
 let frameId, lastFrame, clock = 0, carry = 0, gpu, mesh, profile, previousPockets = {};
@@ -86,6 +86,7 @@ function present(state, audible = false) {
   timeline = createLcdTimeline(effects,view,{now:state.stageAt,reduced:reduced.matches});
   lcd.dataset.stage = stage;
   lcd.dataset.cue = show?.cue ?? 'plain';
+  lcd.dataset.tier = show?.tier ?? 0;
   if (audible) audio.play(stage === 'preview' ? 'signal' : stage);
 }
 function paint(time) {
@@ -116,7 +117,8 @@ function paint(time) {
   const messages = {
     idle:!hasFired ? '発射を押してください' : firing.firing ? '入賞で図柄が回ります' : '発射停止中',
     preview:current.show?.cue==='flare' ? '星環予告' : '観測予告',
-    spin:'図柄変動中',reach:'リーチ',super:'発展 ／ 星環解放',miss:'はずれ',
+    spin:'図柄変動中',reach:at >= current.show?.reachMs*.55 ? 'リーチ ／ 中図柄が減速' : 'リーチ ／ 外側停止',
+    super:'発展 ／ 星環解放',miss:'はずれ',
     jackpot:chain > 1 ? '大当たり ／ '+chain+'連チャン！' : '大当たり ／ '+spec.jackpotBalls+'玉',
     round:game.round ? 'ラウンド '+game.round.number+' / '+roundCount : '',
     rush:(chain > 1 ? 'ST継続' : 'RUSH突入')+' ／ ST '+spec.stSpins+'回',short:'時短 '+spec.shortSpins+'回',
@@ -142,8 +144,12 @@ function paintCeremony(stage,game,chain,at) {
   ceremony.hidden = !visible || dismissedDraw === draw;
   if (ceremony.hidden) return;
   ceremony.dataset.stage = stage;
+  const tier = current.show?.tier ?? 0;
+  const beat = stage==='super' ? Math.min(tier,Math.floor(at/current.show.superMs*(tier+1))) : 0;
+  ceremony.dataset.tier = tier;
+  ceremony.dataset.beat = beat;
   const headlines = {
-    super:['スーパーリーチ','星環解放','中図柄が減速'],
+    super:['スーパーリーチ','星環解放',['中図柄が減速','星環が起動','光が収束','最終図柄へ'][beat]],
     jackpot:[chain > 1 ? chain+'連チャン' : '星環解放','大当たり','大当たり賞球 '+spec.jackpotBalls+'玉'],
     round:['大当たり','ラウンド '+(game.round?.number ?? 1)+' / '+roundCount,'賞球 '+game.awardedBalls+'玉'],
     rush:[chain > 1 ? chain+'連チャン' : '大当たり',chain > 1 ? 'ST 継続' : 'RUSH 突入','ST 残り '+game.remaining+'回'],
@@ -154,7 +160,10 @@ function paintCeremony(stage,game,chain,at) {
   setText('ceremony-title',title);
   setText('ceremony-detail',detail);
   meter.hidden = stage!=='round';
-  if (!meter.hidden) meter.style.setProperty('--progress',Math.min(100,at/22)+'%');
+  if (!meter.hidden) {
+    const duration = game.round.closesAtMs - current.stageAt;
+    meter.style.setProperty('--progress',Math.min(100,100*at/duration)+'%');
+  }
 }
 function wake() {
   if (!frameId && !document.hidden) frameId = requestAnimationFrame(frame);
