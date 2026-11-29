@@ -11,3 +11,15 @@
 再現手順は `node --test services/valorant-results/test/pachinko-physics.test.mjs`（Miniflare依存をインストール済み）と、`node scripts/pachinko-physics-browser-check.cjs` および同コマンドの末尾に `webkit` を指定した実行です。結果は `PACHINKO_PHYSICS_BROWSER` と `PACHINKO_PHYSICS_WORKER` で出力します。
 
 方式の推奨は、まず数値と速度の上限を保ったJavaScriptを比較の基準とし、盤面が大きくなった段階でブラウザー実機とWorkerに同じ負荷をかけ、WASMの採否を比較することです。次の判定材料は、風車・ゲートを含む盤面の再現性、iPhone／Android／PC実機、Workerのデプロイ先CPU制限です。Phase 10の入賞検証方式とPhase 04の収支条件はそれぞれ実測を持って判断します。
+
+## 初回の実測
+
+[CI run 46208359271](https://github.com/altepop/keso-gamble/actions/runs/46208359271) のブラウザー群とworkerdのPoC試験で、3環境の各600 tick×3ケースのスナップショットがNodeの基準結果と一致しました。3ケースを連結したSHA-256は `39f909a24ee5d15257d679d27e5cadb84d494e26242392c4dcc02a5f5a736354` です。
+
+| 環境 | 600 tick・16玉 JS p50／p95 | 600 tick・16玉 WASM加算 p50／p95 | CPU値 |
+| --- | ---: | ---: | --- |
+| Chromium 153 | 2.2／4.5 ms | 2.2／2.3 ms | レンダラー103.2 ms（全ケース・準備込み） |
+| WebKit 26.6 | 2／10 ms | 2／3 ms | 経過時間を測定 |
+| ローカルworkerd | 5／14 ms | JSフォールバック | 40 ms（16玉・600 tickを15回、受信処理込みのプロセスCPU） |
+
+各p95は7回試行の最大値です。ブラウザーのCPUとworkerdのCPUは測定範囲が違います。WASMは加算関数の互換性試験であり、経過時間の差から演算全体の高速化は判断できません。Cloudflareの本番環境、iPhone・Android実機、描画を含むFPS、回転する風車や高密度盤面は後続試験の対象です。
