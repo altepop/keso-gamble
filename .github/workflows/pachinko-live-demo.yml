@@ -1,0 +1,48 @@
+name: Pachinko isolated live demo
+on:
+  pull_request:
+    paths:
+      - 'tools/pachinko-live-demo/**'
+      - 'tools/pachinko-demo/**'
+      - 'tools/pachinko-preview/**'
+      - 'tools/pachinko-stage/stage.css'
+      - 'pachinko/**'
+      - 'scripts/pachinko-live-demo-browser.mjs'
+      - '.github/workflows/pachinko-live-demo.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/pachinko-live-demo/**'
+      - 'tools/pachinko-demo/**'
+      - 'tools/pachinko-preview/**'
+      - 'tools/pachinko-stage/stage.css'
+      - 'pachinko/**'
+      - 'scripts/pachinko-live-demo-browser.mjs'
+      - '.github/workflows/pachinko-live-demo.yml'
+permissions:
+  contents: read
+jobs:
+  browser:
+    name: Isolated demo (${{ matrix.browser }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Bound dependency download waits
+        run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tools/pachinko-live-demo/game.test.mjs
+      - run: node scripts/pachinko-live-demo-browser.mjs ${{ matrix.browser }}
