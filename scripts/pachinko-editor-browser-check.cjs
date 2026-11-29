@@ -124,16 +124,23 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     const samples = [];
     const measure = () => page.evaluate(async () => {
       for (let shot = 0; shot < 16; shot++) document.querySelector('#launch').click();
-      const values = [];
-      for (let i = 0; i < 12; i++) {
-        await new Promise(resolve => requestAnimationFrame(resolve));
+      const work = [], intervals = [];
+      let previous;
+      for (let i = 0; i < 31; i++) {
+        const at = await new Promise(resolve => requestAnimationFrame(resolve));
+        if (previous !== undefined) intervals.push(at - previous);
+        previous = at;
         const before = performance.now();
         document.querySelector('#step').click();
-        values.push(performance.now() - before);
+        work.push(performance.now() - before);
       }
-      return values.sort((a, b) => a - b).at(-1);
+      const p95 = values => values.sort((a,b) => a-b)[Math.ceil(values.length*0.95)-1];
+      const duration = intervals.reduce((sum, value) => sum + value, 0);
+      return {frames: intervals.length, fps: intervals.length*1000/duration,
+        frameP95Ms:p95(intervals),stepP95Ms:p95(work),heapBytes:performance.memory?.usedJSHeapSize??null};
+
     });
-    samples.push('desktop-' + selected + '=' + await measure());
+    samples.push({profile:'desktop-'+selected,...await measure()});
     await page.addInitScript(() => {
       const getContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
@@ -181,10 +188,15 @@ const types = {'.html':'text/html','.css':'text/css','.js':'text/javascript','.j
     assert.equal(await page.locator('#firing').textContent(), '連続発射は停止中');
     await page.emulateMedia({reducedMotion: 'reduce'});
     await page.waitForFunction(() => document.querySelector('#start').disabled);
-    samples.push('mobile-canvas=' + await measure());
+    samples.push({profile:'375px-canvas',...await measure()});
     console.log('PACHINKO_CONTROLS_OK ' + engine.name() + ' keyboard/touch/repeat/stop/blur');
     assert.deepEqual(errors, []);
-    console.log('PACHINKO_RENDER_OK ' + engine.name() + ' LOD/lazy/fallback step_p95_ms ' + samples.join(' '));
+    for (const sample of samples) {
+      assert.equal(sample.frames,30);
+      assert.ok(Number.isFinite(sample.fps) && sample.fps>0 && Number.isFinite(sample.frameP95Ms));
+    }
+    console.log('PACHINKO_RENDER_OK ' + engine.name() + ' LOD/lazy/fallback');
+    console.log('PACHINKO_PHASE17_RENDER ' + JSON.stringify({engine:engine.name(),samples}));
     await page.goto('https://pachinko-editor.invalid/tools/pachinko-effects/index.html');
     await page.emulateMedia({reducedMotion: 'no-preference'});
     const scene = page.locator('#scene');
