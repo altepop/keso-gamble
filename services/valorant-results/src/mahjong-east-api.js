@@ -29,6 +29,15 @@ async function command(request){
  return {action:x.action,operationId:x.operationId,matchId:x.matchId,sequence:x.sequence,choice:x.choice};
 }
 async function hash(x){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');}
+async function requireReadyC3(env){
+ const unavailable=()=>new ApiError(503,'AIの準備ができていません。参加費は徴収されません。');
+ try{
+  const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/health',{method:'GET',signal:AbortSignal.timeout(5000)});
+  if(!response.ok)throw unavailable();
+  const body=await response.json();
+  if(body?.ready!==true||body.version!==C3_VERSION)throw unavailable();
+ }catch{throw unavailable();}
+}
 function boundCpu(env){
  return createC3EastCpu(async input=>{
   const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
@@ -60,6 +69,8 @@ export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date
   let session,matchId,expectedSeq=0;
   if(cmd.action==='start'){
    if(await load(null))throw stale();
+   // East 1 starts with the human dealer: without preflight no model call happens before escrow.
+   if(!chooseCpu)await requireReadyC3(env);
    matchId=crypto.randomUUID();
    const seed=newEastSecret();
    session=await createEastSession({seed,entry:cmd.entry,chooseCpu:cpu});

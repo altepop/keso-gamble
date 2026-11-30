@@ -37,6 +37,14 @@ test('isolated Miniflare: auth, atomic start, restore, owner and stale move chec
   const balance=async()=>(await DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(guild,user).first()).balance;
   const start={action:'start',operationId:op(1),entry:1000000,terms:'east-boss-v1'};
   assert.equal((await req({...start,seed:1})).status,400);
+  // Use the real binding path, not the injected CPU: unavailable and wrong-version services must never charge.
+  const actualStart=()=>mahjongEastApi(new Request(endpoint,{method:'POST',body:JSON.stringify(start)}),env,owner,reply);
+  assert.equal((await actualStart()).status,503);
+  env.MAHJONG_EAST_C3={fetch:async()=>Response.json({ready:true,version:'wrong-model'})};
+  assert.equal((await actualStart()).status,503);
+  assert.equal(await balance(),2000000);
+  assert.equal((await DB.prepare("SELECT COUNT(*) n FROM mahjong_east_matches").first()).n,0);
+  assert.equal((await DB.prepare("SELECT available FROM mahjong_east_pool WHERE guild=?").bind(guild).first()).available,2000000);
   const initial=await req(start);assert.equal(initial.status,200);
   const a=await initial.json(),id=a.session.matchId;
   assert.equal(a.session.status,'playing');assert.equal(a.session.seed,undefined);assert.equal(a.session.checkpoint,undefined);
