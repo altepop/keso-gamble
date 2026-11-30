@@ -1,0 +1,41 @@
+name: Mahjong East real C3 match
+on:
+  pull_request:
+    paths:
+      - 'js/mahjong-east/**'
+      - 'services/valorant-results/src/mahjong-east-*'
+      - 'services/valorant-results/scripts/mahjong-east-c3-*'
+      - '.github/workflows/mahjong-east-c3-match.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mahjong-east-c3-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  match:
+    if: github.repository == 'altepop/keso-gamble' && (github.event_name == 'workflow_dispatch' || (github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'feat/mahjong-east-boss-engine-20261130'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: services/valorant-results
+    env:
+      C3_ASSETS_ROOT: ${{ github.workspace }}/services/valorant-results/.cache/c3-model
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pinned model cache
+        uses: actions/cache@v4
+        with:
+          path: services/valorant-results/.cache/c3-model
+          key: equal-review-c3-5b30a83de3ab9523
+      - name: Verify all five model assets
+        run: node scripts/mahjong-c3-download.mjs
+      - name: Complete East match with three real C3 CPUs
+        run: node --experimental-strip-types scripts/mahjong-east-c3-match.mjs "$C3_ASSETS_ROOT" 1
