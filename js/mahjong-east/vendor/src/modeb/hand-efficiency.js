@@ -1,6 +1,6 @@
 // 自分の手と公開牌だけから、閉じた一向聴の2回のツモの形のつながりを数える。
 // 相手の打牌/鳴き/和了、点数、実際の山の位置は予測しない。確率は一様な未見牌抽出を仮定。
-import { shanten, ukeire, decompose } from './shanten.js?v=web-f0b77717bf0bb772';
+import { shanten, ukeire, decompose } from './shanten.js?v=web-ed434cb2c7273efb';
 
 /**
  * 13枚の一向聴→1回ツモして聴牌を取る→次のツモで和了形、の順序つき組合せ。
