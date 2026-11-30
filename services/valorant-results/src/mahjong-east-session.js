@@ -17,23 +17,22 @@ export function legalActions(q){
  if(!a.length)throw Error('missing legal action');
  return a;
 }
-export async function createEastSession({seed,entry,chooseCpu}){
+export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  entry=entryKP(entry);
  if(typeof chooseCpu!=='function')throw Error('configured CPU required');
  const game=newEast(seed),iterator=playEast(game);
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
+ const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
+ const record=(seat,action)=>{if(++count>20000)throw Error('action limit');journal.push({seat,action:structuredClone(action)});step=iterator.next(action);};
  const advance=async()=>{
   while(!step.done&&step.value.seat!==0){
-   if(++count>20000)throw Error('action limit');
    const req=step.value;
    const decision=await chooseCpu(structuredClone(req),game.current);
    // AI output must match a legal engine action (property order irrelevant).
-   const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
    const legal=legalActions(req).find(a=>same(a,decision));
    if(!legal)throw Error('illegal CPU decision');
-   journal.push({seat:req.seat,action:structuredClone(legal)});
-   step=iterator.next(legal);
+   record(req.seat,legal);
   }
  };
  const snapshot=()=>{
@@ -50,13 +49,28 @@ export async function createEastSession({seed,entry,chooseCpu}){
   if(!legal)throw Error('invalid choice');
   busy=true;
   try{
-   if(++count>20000)throw Error('action limit');
-   journal.push({seat:0,action:structuredClone(legal)});
-   step=iterator.next(legal);await advance();seq++;
+   record(0,legal);await advance();seq++;
    const response=snapshot();last={sequence,choice,response:structuredClone(response)};return response;
   }catch(e){failed=true;throw e;}finally{busy=false;}
  };
- await advance();
- return {snapshot,move};
+ if(checkpoint!==null){
+  if(checkpoint.version!==TERMS_VERSION||checkpoint.entry!==entry||checkpoint.seed!==seed||!Array.isArray(checkpoint.journal)||checkpoint.journal.length>20000||!Number.isSafeInteger(checkpoint.seq)||checkpoint.seq<0)throw Error('invalid checkpoint');
+  for(const row of checkpoint.journal){
+   if(step.done||row?.seat!==step.value.seat)throw Error('checkpoint seat mismatch');
+   const legal=legalActions(step.value).find(x=>same(x,row.action));
+   if(!legal)throw Error('invalid checkpoint action');
+   record(row.seat,legal);
+   if(row.seat===0)seq++;
+  }
+  if(seq!==checkpoint.seq||(!step.done&&step.value.seat!==0))throw Error('incomplete checkpoint');
+  if(seq>0){
+   const previous=checkpoint.last;
+   const playerActions=journal.filter(x=>x.seat===0);
+   if(previous?.sequence!==seq-1||!Number.isSafeInteger(previous.choice)||previous.choice<0||!same(playerActions.at(-1).action,previous.action))throw Error('invalid checkpoint retry');
+   last={sequence:previous.sequence,choice:previous.choice,response:snapshot()};
+  }
+ }else await advance();
+ const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
+ return {snapshot,move,exportCheckpoint};
 }
 export const baselineEastCpu=()=>{const agent=createBossAgent();return req=>agent(req);};
