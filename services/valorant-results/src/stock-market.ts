@@ -46,6 +46,16 @@ export function godoChristmasQuote(before:number,normal:number,initial:number,be
  const adjustment=Math.max(-limit,Math.min(limit,Math.round((reference-normal)*0.12)));
  return Math.max(20,Math.min(10000000,normal+adjustment));
 }
+// Temporary fictional market stabilization; shared by all holders of these symbols.
+export const STOCK_STABILITY_START=Date.UTC(2026,10,30,3);
+export const STOCK_STABILITY_END=GODO_CHRISTMAS_END;
+export function stabilizeStockTick(guild:string,symbol:string,before:number,normal:number,now:number):number{
+ if(guild!==GODO_EVENT_GUILD||now<STOCK_STABILITY_START||now>=STOCK_STABILITY_END||!['godo','koba'].includes(symbol))return normal;
+ // Keep the existing final GODO event target band authoritative.
+ if(symbol==='godo'&&now>=GODO_CHRISTMAS_END-GODO_FINAL_WINDOW)return normal;
+ // Bound only regular downward ticks, not trade execution or operator shocks.
+ return Math.max(normal,Math.ceil(before*995/1000));
+}
 export interface Market {guild:string;version:number;prices:Record<string,number>;history:Record<string,number[]>;at:number;startedAt:number;token:string}
 export interface StockBenefits {eligibleValue:number;percent:number;heldHours:number}
 interface RawMarket {guild:string;version:number;prices:string;history:string;at:number;started_at:number;token:string}
@@ -287,6 +297,7 @@ export async function tickStocks(env:KpEnv,market:Market,now=Date.now(),draw:()=
  const godoTable=godoPhase2?'stock_godo_event_20261225':'stock_godo_event_20261125';
  const godoStart=godoActive?await env.DB.prepare(`SELECT begin_at,start_price FROM ${godoTable} WHERE guild=?`).bind(market.guild).first<{begin_at:number;start_price:number}>():null;
  if(godoActive)prices.godo=(godoPhase2?godoChristmasQuote:godoEventQuote)(market.prices.godo,prices.godo,godoStart?.start_price??market.prices.godo,godoStart?.begin_at??now,now);
+ for(const symbol of ['godo','koba'])prices[symbol]=stabilizeStockTick(market.guild,symbol,market.prices[symbol],prices[symbol],now);
  // Remember the real starting quote from the first active 5-minute tick.
  if(now>=VDK_CRASH_START){
   await env.DB.prepare('INSERT OR IGNORE INTO stock_vdk_bankruptcy(guild,begin_at,start_price) VALUES(?,?,?)')
