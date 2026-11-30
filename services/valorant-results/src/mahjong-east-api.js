@@ -1,6 +1,7 @@
 // Isolated prototype. Production deploy guard rejects this mode and binding.
 // Authenticated owner comes only from kpApi. No client seed, rank, score, payout or checkpoint.
 import {createEastSession} from './mahjong-east-session.js';
+import {newEastSecret} from './mahjong-east-random.js';
 import {createC3EastCpu} from './mahjong-east-c3.js';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 const identifier=v=>typeof v==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(v);
@@ -60,8 +61,7 @@ export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date
   if(cmd.action==='start'){
    if(await load(null))throw stale();
    matchId=crypto.randomUUID();
-   // 32-bit legacy seed is acceptable only for isolated testing, not competitive KP.
-   const seed=crypto.getRandomValues(new Uint32Array(1))[0];
+   const seed=newEastSecret();
    session=await createEastSession({seed,entry:cmd.entry,chooseCpu:cpu});
   }else{
    matchId=cmd.matchId;

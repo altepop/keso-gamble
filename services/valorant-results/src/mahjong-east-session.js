@@ -1,6 +1,7 @@
 // Server-side domain only. Transport must bind ownership, serialize commands, and persist journal/escrow.
 // Do not expose the seed, game, iterator, or raw journal to a player.
 import {newEast,playEast,createBossAgent} from '../../../js/mahjong-east/east.js';
+import {secureEastGame} from './mahjong-east-random.js';
 import {entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export function legalActions(q){
  const o=q.options,a=[];
@@ -20,7 +21,7 @@ export function legalActions(q){
 export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  entry=entryKP(entry);
  if(typeof chooseCpu!=='function')throw Error('configured CPU required');
- const game=newEast(seed),iterator=playEast(game);
+ const game=typeof seed==='string'?await secureEastGame(seed):newEast(seed),iterator=playEast(game);
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
  const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);

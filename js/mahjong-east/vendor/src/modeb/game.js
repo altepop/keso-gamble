@@ -26,7 +26,7 @@ const meldTiles = (m) => m.tiles;
 
 function newRound(g) {
   const dealer = g.round % 4;
-  const wall = buildWall(deriveSeed(g.seed, 'modeb', g.log.length));
+  const wall = g.wallForRound ? g.wallForRound(g.log.length) : buildWall(deriveSeed(g.seed, 'modeb', g.log.length));
   const { hands, next } = deal(wall, dealer);
   return {
     dealer, wall, next, kans: 0, rinshanUsed: 0, doraShown: 1,
