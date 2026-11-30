@@ -1,3 +1,4 @@
+import {stabilizeStockTick,STOCK_STABILITY_START,STOCK_STABILITY_END} from '../src/stock-market.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -589,4 +590,20 @@ test('GODO Christmas phase includes pullbacks, bounded nudges and automatic rele
  assert.ok(price>=20000&&price<=20200);
  assert.equal(godoChristmasQuote(price,19500,initial,begin,GODO_CHRISTMAS_END),19500);
  assert.equal(godoChristmasQuote(price,19500,initial,begin,begin-1),19500);
+});
+
+
+test('temporary stock stabilization limits ordinary downside only in its stated market and window',()=>{
+ const start=STOCK_STABILITY_START,end=STOCK_STABILITY_END;
+ for(const symbol of ['godo','koba']){
+  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,start),9950);
+  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9990,start),9990);
+  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,10300,start),10300);
+  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,start-1),9000);
+  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,end),9000);
+  assert.equal(stabilizeStockTick(guild,symbol,10000,9000,start),9000);
+ }
+ assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'riso',10000,9000,start),9000);
+ assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'godo',21000,20200,end-1),20200);
+ assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'koba',10000,9000,end-1),9950);
 });
