@@ -25,8 +25,8 @@ export class MahjongEastMatch{
    return reply({session});
   }catch(error){
    const message=String(error?.message??error);
-   if(/invalid start|invalid move/.test(message))return reply({error:'操作を確認してください。'},400);
    if(/operation conflict|active match|stale or invalid move/.test(message))return reply({error:'対局の状態を更新してください。'},409);
+   if(/invalid start|invalid move/.test(message))return reply({error:'操作を確認してください。'},400);
    if(/owner mismatch|match unavailable/.test(message))return reply({error:'対局が見つかりません。'},404);
    return reply({error:'対局を処理できませんでした。同じ操作で再試行してください。'},503);
   }

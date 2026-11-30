@@ -66,6 +66,7 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},cl
    }
    await ready();
    const matchId=await matchKey(owner,operationId);
+   if(typeof escrow.read==='function'&&await escrow.read(owner,matchId))throw Error('operation conflict');
    const session=await createEastSession({seed:newEastSecret(),entry,chooseCpu});
    s=await save({owner:ownerKey(owner),matchId,startId:operationId,entry,phase:'starting',createdAt:clock(),checkpoint:session.exportCheckpoint(),snapshot:session.snapshot(),last:null});
    return result(await recover(owner,s));
