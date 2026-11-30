@@ -1,8 +1,8 @@
 // モードB：役の判定・符・点数（Mリーグルール）。
 // 切り上げ満貫あり、数え役満なし（三倍満止まり）、役満の複合あり、喰いタンあり。
 // 責任払い（包）は対局の進行側（game.js の paoDelta）で扱う（ここでは支払い者を変えない）。
-import { KIND_COUNT, isYaochu, isHonor, isTerminal, doraFromIndicator } from './tiles.js';
-import { decompose } from './shanten.js';
+import { KIND_COUNT, isYaochu, isHonor, isTerminal, doraFromIndicator } from './tiles.js?v=web-ba1f1a1a1056e0e1';
+import { decompose } from './shanten.js?v=web-ba1f1a1a1056e0e1';
 
 const DRAGONS = [31, 32, 33];
 const WINDS = [27, 28, 29, 30];
