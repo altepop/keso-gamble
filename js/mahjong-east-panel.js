@@ -1,4 +1,4 @@
-import {ENTRY_OPTIONS,payoutFor} from './mahjong-east/terms.js?v=web-ed434cb2c7273efb';
+import {ENTRY_OPTIONS,payoutFor} from './mahjong-east/terms.js?v=web-952d6077da774e06';
 // Practice only: no wallet, network settlement or account-specific outcomes.
 export function createMahjongPanel({render}){
  let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=1000000;
@@ -47,7 +47,7 @@ export function createMahjongPanel({render}){
   try{
    if(type==='start'){
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{newEast,playEast,createBossAgent},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-ed434cb2c7273efb'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-ed434cb2c7273efb')]);
+    const [{newEast,playEast,createBossAgent},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-952d6077da774e06'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-952d6077da774e06')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     game=newEast(crypto.getRandomValues(new Uint32Array(1))[0]);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{if(++steps>20000)throw Error('action limit');step=it.next(actions[Number(index)][1]);}

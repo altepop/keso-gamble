@@ -1,5 +1,5 @@
-import { hydrateState } from './engine.js?v=web-ed434cb2c7273efb';
-import { loadState, saveState } from './storage.js?v=web-ed434cb2c7273efb';
+import { hydrateState } from './engine.js?v=web-952d6077da774e06';
+import { loadState, saveState } from './storage.js?v=web-952d6077da774e06';
 
 // Read, modify and save under the same origin-wide lock. Never save a stale view.
 // localStorage alone is not enough across tabs: another tab's cached copy can still be the old value after the lock

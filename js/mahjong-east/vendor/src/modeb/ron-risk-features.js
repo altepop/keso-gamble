@@ -1,6 +1,6 @@
 // 学習/推論で共通の公開特徴量。相手の手牌・山・内部フリテンは受け取らない。
-import {kindOf,isHonor,doraFromIndicator} from './tiles.js?v=web-ed434cb2c7273efb';
-import {visibleCounts,waitShapeSupport} from './wait-shapes.js?v=web-ed434cb2c7273efb';
+import {kindOf,isHonor,doraFromIndicator} from './tiles.js?v=web-952d6077da774e06';
+import {visibleCounts,waitShapeSupport} from './wait-shapes.js?v=web-952d6077da774e06';
 export const RON_FEATURE_SCHEMA='public-ron-features/1';
 export const RON_FEATURE_NAMES=Object.freeze(['bias','honor','terminal','rank28','rank37','rank46','seen2','seen3','seen4','tanki','shanpon','ryanmen1','ryanmen2','kanchan','penchan','kokushi','dora','dealer','wall32','wall12','age4','age8','river12','passed12','ankan']);
 export function ronRiskFeatures(v,k,s,visible=visibleCounts(v)){
