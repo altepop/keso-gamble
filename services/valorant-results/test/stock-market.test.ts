@@ -1,4 +1,4 @@
-import {stabilizeStockTick,STOCK_STABILITY_START,STOCK_STABILITY_END} from '../src/stock-market.ts';
+import {stockGrowthNoise,STOCK_STABILITY_START,STOCK_STABILITY_END} from '../src/stock-market.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -593,17 +593,21 @@ test('GODO Christmas phase includes pullbacks, bounded nudges and automatic rele
 });
 
 
-test('temporary stock stabilization limits ordinary downside only in its stated market and window',()=>{
+test('temporary stock growth retains declines, adds positive drift and respects its market and window',()=>{
  const start=STOCK_STABILITY_START,end=STOCK_STABILITY_END;
  for(const symbol of ['godo','koba']){
-  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,start),9950);
-  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9990,start),9990);
-  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,10300,start),10300);
-  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,start-1),9000);
-  assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,symbol,10000,9000,end),9000);
-  assert.equal(stabilizeStockTick(guild,symbol,10000,9000,start),9000);
+  assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,symbol,-160,start),-19);
+  assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,symbol,160,start),21);
+  assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,symbol,0,start),1);
+  assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,symbol,-160,start-1),-160);
+  assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,symbol,-160,end),-160);
+  assert.equal(stockGrowthNoise(guild,symbol,-160,start),-160);
  }
- assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'riso',10000,9000,start),9000);
- assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'godo',21000,20200,end-1),20200);
- assert.equal(stabilizeStockTick(GODO_EVENT_GUILD,'koba',10000,9000,end-1),9950);
+ assert.equal(stockGrowthNoise(GODO_EVENT_GUILD,'riso',-160,start),-160);
+ const initial=Object.fromEntries(['keso','riso','yuya','yano','msum','tnkn','komi','ishi','vdk','vdkc','godo','ngya','koba'].map(s=>[s,10000]));
+ let prices=initial;
+ for(let i=0;i<288;i++)prices=nextStockPrices(prices,[],()=>i%2===0?0:0.999999,GODO_EVENT_GUILD,start+i*STOCK_INTERVAL);
+ for(const symbol of ['godo','koba'])assert.ok(prices[symbol]>initial[symbol]);
+ const down=nextStockPrices(initial,[{symbol:'koba',bps:-200}],()=>0.5,GODO_EVENT_GUILD,start);
+ assert.ok(down.koba<initial.koba,'bad news can still cause a decline');
 });
