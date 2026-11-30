@@ -23,10 +23,18 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},cl
  // Store intent BEFORE calling D1. Never acknowledge a settled result until its D1 receipt is durable.
  async function recover(owner,s){
   if(s.phase==='starting'){
-   const row=await escrow.start(owner,{operationId:'start-'+s.matchId,matchId:s.matchId,entry:s.entry,at:s.createdAt});
+   let row;
+   try{row=await escrow.start(owner,{operationId:'start-'+s.matchId,matchId:s.matchId,entry:s.entry,at:s.createdAt});}
+   catch(error){
+    // An ambiguous network failure preserves the intent. Only a definitive atomic SQL rejection can clear it.
+    if(/mahjong pool insufficient|mahjong debt|CHECK constraint failed|mahjong_east_matches.guild/.test(String(error?.message??error))&&typeof escrow.read==='function'&&!await escrow.read(owner,s.matchId)){
+     return save({...s,phase:'closed',checkpoint:null,snapshot:{status:'rejected',entry:s.entry,seq:0,version:TERMS_VERSION}});
+    }
+    throw error;
+   }
    if(row.status!=='open'){
     // An expired/replayed start must never create a second charge or a playable hand.
-    await storage.delete('match');throw Error('match already closed');
+    return save({...s,phase:'closed',checkpoint:null,snapshot:{status:'rejected',entry:s.entry,seq:0,version:TERMS_VERSION}});
    }
    s=await save({...s,phase:'playing'});
   }
@@ -67,6 +75,7 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},cl
    let s=await read(owner);
    if(!s||s.matchId!==matchId)throw Error('match unavailable');
    s=await recover(owner,s);
+   if(operationId===s.startId)throw Error('operation conflict');
    if(s.last?.id===operationId){
     if(!equal(s.last.command,[sequence,choice]))throw Error('operation conflict');
     return result(s);

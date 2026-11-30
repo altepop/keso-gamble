@@ -10,9 +10,9 @@ const C3_VERSION='c3-v1.0-observation-1';
 class ApiError extends Error{constructor(status,message){super(message);this.status=status;}}
 const bad=()=>new ApiError(400,'麻雀の操作が不正です。');
 const stale=()=>new ApiError(409,'対局の状態を更新してください。');
-export const mahjongEastAvailable=env=>env.KP_MAHJONG_EAST_MODE==='isolated'&&typeof env.MAHJONG_EAST_C3?.fetch==='function';
+export const mahjongEastAvailable=env=>typeof env.MAHJONG_EAST_C3?.fetch==='function'&&(env.KP_MAHJONG_EAST_MODE==='isolated'||(env.KP_MAHJONG_EAST_MODE==='durable-isolated'&&typeof env.MAHJONG_EAST_MATCH?.idFromName==='function'));
 function exact(input,keys){if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))throw bad();}
-async function command(request){
+async function command(request,durable=false){
  const reader=request.body?.getReader();if(!reader)throw bad();
  let text='',size=0;const decoder=new TextDecoder();
  try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>2048){await reader.cancel();throw new ApiError(413,'操作が大きすぎます。');}text+=decoder.decode(value,{stream:true});}}finally{reader.releaseLock();}
@@ -25,11 +25,11 @@ async function command(request){
  }
  if(x.action!=='move')throw bad();
  exact(x,['action','operationId','matchId','sequence','choice']);
- if(!uuid(x.matchId)||!Number.isSafeInteger(x.sequence)||x.sequence<0||!Number.isSafeInteger(x.choice)||x.choice<0||x.choice>200)throw bad();
+ if(!(durable?typeof x.matchId==='string'&&/^[a-f0-9]{64}$/.test(x.matchId):uuid(x.matchId))||!Number.isSafeInteger(x.sequence)||x.sequence<0||!Number.isSafeInteger(x.choice)||x.choice<0||x.choice>200)throw bad();
  return {action:x.action,operationId:x.operationId,matchId:x.matchId,sequence:x.sequence,choice:x.choice};
 }
 async function hash(x){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');}
-async function requireReadyC3(env){
+export async function requireReadyC3(env){
  const unavailable=()=>new ApiError(503,'AIの準備ができていません。参加費は徴収されません。');
  try{
   const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/health',{method:'GET',signal:AbortSignal.timeout(5000)});
@@ -38,7 +38,7 @@ async function requireReadyC3(env){
   if(body?.ready!==true||body.version!==C3_VERSION)throw unavailable();
  }catch{throw unavailable();}
 }
-function boundCpu(env){
+export function boundCpu(env){
  return createC3EastCpu(async input=>{
   const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('C3 unavailable');
@@ -50,6 +50,13 @@ function boundCpu(env){
 export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date.now()}={}){
  try{
   if(!mahjongEastAvailable(env))return reply({error:'麻雀の正式卓は準備中です。'},404);
+  if(env.KP_MAHJONG_EAST_MODE==='durable-isolated'){
+   if(request.method!=='GET'&&request.method!=='POST')throw new ApiError(405,'操作できません。');
+   const cmd=request.method==='GET'?{action:'get'}:await command(request,true);
+   const stub=env.MAHJONG_EAST_MATCH.get(env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user));
+   const response=await stub.fetch('https://mahjong-east-match.internal/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner,cmd})});
+   return reply(await response.json(),response.status);
+  }
   const db=env.DB,{guild,user}=owner;
   const load=matchId=>db.prepare('SELECT m.id,m.status,m.entry,m.payout,p.seq,p.checkpoint,p.response FROM mahjong_east_matches m JOIN mahjong_east_progress p ON p.match_id=m.id AND p.guild=m.guild AND p.user=m.user WHERE m.guild=? AND m.user=? '+(matchId?'AND m.id=?':"AND m.status='open'")).bind(guild,user,...(matchId?[matchId]:[])).first();
   if(request.method==='GET'){
