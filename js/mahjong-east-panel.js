@@ -27,7 +27,7 @@ export function createMahjongPanel({render}){
  }
  function button(action,title,choice=''){return '<button type="button" class="action-btn" data-action="mahjong-'+action+'" data-mahjong-choice="'+choice+'" '+(busy?'disabled':'')+'>'+title+'</button>';}
  function display(){
-  const top='<div class="asset-card"><h2 class="panel-title">🀄 麻雀・鬼神卓</h2><p class="helper">四人東風戦・CPU3人。練習対局（KP増減なし）。C3対戦AI・本番精算は準備中。</p>';
+  const top='<div class="asset-card"><h2 class="panel-title">🀄 麻雀・鬼神卓</h2><p class="helper">四人東風戦・CPU3人。正式卓の最大参加費100万KP（予定）。現在は練習対局のみでKP増減なし。</p>';
   if(error)return top+'<p role="alert">対局を中断しました。KPの変更はありません。</p>'+button('start','新しい練習対局')+'</div>';
   if(!game||!step)return top+button('start',busy?'読み込み中…':'練習対局を開始')+'</div>';
   if(step.done)return top+'<h3>終局</h3>'+game.scores.map((s,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+s.toLocaleString('ja-JP')+'</strong></div>').join('')+button('start','もう一局')+'</div>';

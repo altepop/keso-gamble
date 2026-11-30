@@ -1,0 +1,21 @@
+// A live inference runtime must implement decide({seat,events}, request).
+// Full hidden round state is used only by the local masker, never passed to the inference runtime.
+import {makeComparisonCase} from '../../../js/mahjong-east/vendor/scripts/lib/modeb-mjai.mjs';
+import {c3DecisionToAction,guardedIndex} from '../../../js/mahjong-east/vendor/scripts/lib/modeb-c3-action.mjs';
+import {baselineEastCpu} from './mahjong-east-session.js';
+export function createC3EastCpu(infer){
+ if(typeof infer!=='function')throw Error('C3 runtime required');
+ const fallback=baselineEastCpu();
+ return async (req,round)=>{
+  const c=makeComparisonCase(round,req,'live');
+  if(c.unsupported)return fallback(req);
+  const o=req.options;
+  if(req.type==='turn'&&req.view.riichi[req.seat]&&o.discard.length===1&&o.discard[0]===req.drawn&&!o.tsumo&&!o.ankan.length&&!o.kakan.length&&!o.riichi.length)return {type:'discard',id:req.drawn};
+  const input={seat:c.seat,events:c.mjai};
+  const primary=await infer(input),index=guardedIndex(primary);
+  if(index===44)return fallback(req);
+  const kan=index===42&&req.type==='turn'?await infer({...input,at_kan_select:true}):null;
+  const afterReach=index===37?await infer({...input,after_reach:true}):null;
+  return c3DecisionToAction(c.request,primary,{kan,afterReach});
+ };
+}

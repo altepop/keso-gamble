@@ -143,7 +143,7 @@ function shouldWin(req, score, tsumo) {
   const v = req.view;
   // ラスで、ロンでは着順が変わらずツモなら変わる場合だけ、早い巡目にツモを目指す。
   // 見逃しは同巡内フリテンになる。リーチ後と残り少ない局では見逃さない。
-  if (tsumo || v.round !== 7 || v.seat === v.dealer || rank(v.scores, v.seat) !== 4 || v.riichi[v.seat] || v.wallLeft < 12) return true;
+  if (tsumo || v.round !== (v.lastRound??7) || v.seat === v.dealer || rank(v.scores, v.seat) !== 4 || v.riichi[v.seat] || v.wallLeft < 12) return true;
   if (rank(scoresAfterWin(v, score, req.from), v.seat) < 4) return true;
   const c = toCounts([...v.hand, req.tile].map(kindOf));
   const t = scoreAt({ ...v, hand: [...v.hand, req.tile] }, c, kindOf(req.tile), true);
@@ -166,7 +166,7 @@ function candidates(v, ids, policy = {}, lastDiscard = false) {
     if (u.shanten === 1 && (policy.oneShantenPush ?? 1) !== 1) riskWeight *= policy.oneShantenPush;
     // 待ちが少ない/フリテンの聴牌を、広いロン可能な聴牌と同じ押しにしない。
     if (access) riskWeight *= Math.max(1, 8 / Math.max(2, access.effectiveOuts));
-    if (v.round === 7) {
+    if (v.round === (v.lastRound??7)) {
       const place = rank(v.scores, v.seat);
       if (place === 1) riskWeight *= 1.7;
       if (place === 4) riskWeight *= 0.65;
@@ -188,7 +188,7 @@ function candidates(v, ids, policy = {}, lastDiscard = false) {
   }
   const first = out[0];
   // 攻撃中の相手/副露/終局条件には触れず、従来なら実物IDで決めた同評価だけを比較。
-  if (first?.u.shanten === 1 && ownMelds(v).length === 0 && !threats(v).length && v.round < 7 && v.wallLeft >= 8) {
+  if (first?.u.shanten === 1 && ownMelds(v).length === 0 && !threats(v).length && v.round < (v.lastRound??7) && v.wallLeft >= 8) {
     const tied = out.filter(c => c.u.shanten === 1 && Math.abs(c.score - first.score) < 1e-9 && c.u.total === first.u.total && c.val.points === first.val.points && c.danger === first.danger);
     if (tied.length > 1) {
       for (const c of tied) c.twoDraw = twoDrawShape(c.c, visible);
@@ -204,7 +204,7 @@ function candidates(v, ids, policy = {}, lastDiscard = false) {
  * NAGAのモデル/解析出力から推定した確率ではない。
  */
 export function canFinishFirstWithoutRiichi(v, counts, acceptance) {
-  if (v.round !== 7 || v.seat === v.dealer || v.furiten || acceptance.shanten !== 0) return false;
+  if (v.round !== (v.lastRound??7) || v.seat === v.dealer || v.furiten || acceptance.shanten !== 0) return false;
   const live = acceptance.tiles.filter(t => t.left > 0);
   if (!live.length) return false;
   // フリテンは待ち全体で判定（残り0枚の待ちを自分が切っていた場合も含む）。
@@ -261,7 +261,7 @@ function decide(req, policy) {
   if (req.type === 'draw') {
     // 自分-3000/相手+1000、または自分-1000/相手+3000で、最大4000点差が縮む。
     const lead = v.scores[v.seat] - Math.max(...v.scores.filter((_, s) => s !== v.seat));
-    return { type: v.round === 7 && v.seat === v.dealer && !v.riichi[v.seat] && lead > 4000 ? 'noten' : 'tenpai' };
+    return { type: v.round === (v.lastRound??7) && v.seat === v.dealer && !v.riichi[v.seat] && lead > 4000 ? 'noten' : 'tenpai' };
   }
   if (req.type === 'call') {
     if (o.ron && shouldWin(req, o.ron, false)) return { type: 'ron' };
@@ -286,8 +286,8 @@ function decide(req, policy) {
     // 既に押す打牌を選んだ広い役なし聴牌は、一軒リーチへ追いついたとき立直でロンを可能にする。
     if (policy.pressure && !furiten && !best.val.ron && best.u.total >= 6 && best.danger <= 1 && v.wallLeft >= 12 && v.riichi.filter((r,s) => r && s !== v.seat).length === 1) riichi = true;
     // 最終局の先行時、役あり・打点十分の手はダマで和了を拾えるようにする。
-    if (v.round === 7 && rank(v.scores, v.seat) === 1 && best.val.ron && best.val.points >= 3900) riichi = false;
-    if (v.round === 7 && rank(v.scores, v.seat) === 4 && best.u.total >= 2 && best.danger < 1.5) riichi = !furiten;
+    if (v.round === (v.lastRound??7) && rank(v.scores, v.seat) === 1 && best.val.ron && best.val.points >= 3900) riichi = false;
+    if (v.round === (v.lastRound??7) && rank(v.scores, v.seat) === 4 && best.u.total >= 2 && best.danger < 1.5) riichi = !furiten;
     // 安い手でも終局の目的を達成できるなら、リーチでロンの機会を狭めない。
     if (canFinishFirstWithoutRiichi(best.view, best.c, best.u)) riichi = false;
   }

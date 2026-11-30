@@ -32,7 +32,7 @@ export function terminalDominates(a,b){
  return a.payments.every((pay,i)=>corners.every(([la,lb])=>(1-a.p)*pay-a.p*la-((1-b.p)*b.payments[i]-b.p*lb)>1e-9));
 }
 export function chooseTerminalEV(v,choices,baseline){
- if(v.wallLeft!==0||v.round>=7||v.seat===v.dealer||v.riichi[v.seat])return baseline;
+ if(v.wallLeft!==0||v.round>=(v.lastRound??7)||v.seat===v.dealer||v.riichi[v.seat])return baseline;
  const targets=v.riichi.flatMap((r,p)=>r&&p!==v.seat?[p]:[]);
  if(targets.length!==1||v.melds.some((ms,p)=>p!==v.seat&&ms.length>0))return baseline;
  const target=targets[0],visible=visibleCounts(v);
