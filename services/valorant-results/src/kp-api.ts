@@ -66,6 +66,7 @@ import { hydrateCasino, playChinchiro, bjStart, bjHit, bjStand, bjDouble, crypto
 // @ts-expect-error Shared pure browser module.
 import { hydrateMoreCasino, minesStart, minesPick, minesCashout, playSlot, vpDeal, vpDraw, playBaccarat, VP_NAMES } from '../../../js/casino-more.js';
 import {jackpotOf} from './casino-jackpot.ts';
+import {ordinaryLiveSlotRng} from './slot-ordinary-odds.ts';
 import { enqueue, ensurePosts } from './racing-posts.ts';
 import {transcendentGodPullPost} from './relic-god-pull.ts';
 // @ts-expect-error Shared browser engine.
@@ -269,7 +270,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   else if(action==='mines-start')result=minesStart(state,args.amount,args.mines);
   else if(action==='mines-pick')result=minesPick(state,args.cell,cryptoInt);
   else if(action==='mines-cashout')result=minesCashout(state,cryptoInt);
-  else if(action==='slot')result=playSlot(state,args.amount,cryptoInt,{amount:state.jackpot.amount,version:state.jackpot.version});
+  else if(action==='slot')result=playSlot(state,args.amount,ordinaryLiveSlotRng(cryptoInt),{amount:state.jackpot.amount,version:state.jackpot.version});
   else if(action==='vp-deal')result=vpDeal(state,args.amount,cryptoInt);
   else if(action==='vp-draw')result=vpDraw(state,args.hold,cryptoInt);
   else if(action==='baccarat')result=playBaccarat(state,args.amount,args.side,cryptoCard);
