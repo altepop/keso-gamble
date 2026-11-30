@@ -43,3 +43,33 @@ BEGIN
  SELECT 'mahjong-east:'||NEW.match_id||':close',NEW.guild,NEW.user,payout,'mahjong-east-'||NEW.action,NEW.at
  FROM mahjong_east_matches WHERE NEW.action!='start' AND id=NEW.match_id AND payout>0;
 END;
+
+-- Prototype journal persistence: only isolated database; not for production move traffic.
+CREATE TABLE IF NOT EXISTS mahjong_east_progress (
+ match_id TEXT PRIMARY KEY, guild TEXT NOT NULL,user TEXT NOT NULL,
+ seq INTEGER NOT NULL CHECK(seq>=0), checkpoint TEXT NOT NULL,response TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS mahjong_east_commands (
+ guild TEXT NOT NULL,user TEXT NOT NULL,id TEXT NOT NULL,match_id TEXT NOT NULL,
+ action TEXT NOT NULL CHECK(action IN ('start','move')),
+ expected_seq INTEGER NOT NULL CHECK(expected_seq>=0),
+ entry INTEGER NOT NULL CHECK(entry IN (10000,100000,500000,1000000)),
+ rank INTEGER CHECK(rank BETWEEN 1 AND 4),
+ request_hash TEXT NOT NULL,checkpoint TEXT NOT NULL,response TEXT NOT NULL,at INTEGER NOT NULL,
+ PRIMARY KEY(guild,user,id),
+ CHECK(action!='start' OR (expected_seq=0 AND rank IS NULL))
+);
+CREATE TRIGGER IF NOT EXISTS mahjong_east_command_commit AFTER INSERT ON mahjong_east_commands
+BEGIN
+ INSERT INTO mahjong_east_ops(guild,user,id,match_id,action,entry,rank,at)
+ SELECT NEW.guild,NEW.user,'api-start:'||NEW.id,NEW.match_id,'start',NEW.entry,NULL,NEW.at WHERE NEW.action='start';
+ INSERT INTO mahjong_east_progress(match_id,guild,user,seq,checkpoint,response)
+ SELECT NEW.match_id,NEW.guild,NEW.user,0,NEW.checkpoint,NEW.response WHERE NEW.action='start';
+ UPDATE mahjong_east_progress SET seq=seq+1,checkpoint=NEW.checkpoint,response=NEW.response
+ WHERE NEW.action='move' AND match_id=NEW.match_id AND guild=NEW.guild AND user=NEW.user AND seq=NEW.expected_seq
+ AND EXISTS(SELECT 1 FROM mahjong_east_matches m WHERE m.id=NEW.match_id AND m.guild=NEW.guild AND m.user=NEW.user AND m.entry=NEW.entry AND m.status='open');
+ SELECT CASE WHEN NEW.action='move' AND changes()!=1 THEN RAISE(ABORT,'mahjong stale move') END;
+ INSERT INTO mahjong_east_ops(guild,user,id,match_id,action,entry,rank,at)
+ SELECT NEW.guild,NEW.user,'api-close:'||NEW.match_id,NEW.match_id,'settle',NEW.entry,NEW.rank,NEW.at
+ WHERE NEW.action='move' AND NEW.rank IS NOT NULL;
+END;
