@@ -15,11 +15,11 @@ function hit(reels:number[]){
  const [a,b,c]=reels.map(symbol);
  return a===b&&b===c||[a,b,c].filter(x=>x===0).length===2||[a,b,c].filter(x=>x===5).length===2;
 }
-test('ordinary slot reduces only ordinary hits at exact six-percent boundary',()=>{
- assert.equal(SLOT_ORDINARY_HIT_REDUCTION_PERCENT,6);
+test('ordinary slot reduces only ordinary hits at exact fifteen-percent boundary',()=>{
+ assert.equal(SLOT_ORDINARY_HIT_REDUCTION_PERCENT,15);
  for(const reels of [[0,0,0],[0,6,0],[6,6,6],[11,11,11],[15,15,15],[18,18,18]]){
-  assert.deepEqual(drawReels([...reels,6]),reels);
-  assert.equal(hit(drawReels([...reels,5,0])),false);
+  assert.deepEqual(drawReels([...reels,15]),reels);
+  assert.equal(hit(drawReels([...reels,14,0])),false);
  }
  assert.deepEqual(drawReels([20,20,20]),[20,20,20]);
  const temple=ordinaryLiveSlotRng(sequence([20,0,20,999]));
@@ -45,8 +45,8 @@ test('all replacement outcomes are distinct losing reel stops and all natural wi
   normalPayout+=s.every(x=>x===s[0])?pays[s[0]]:1.5;
  }
  assert.equal(hits,2060);assert.equal(features,61);
- const expectedHit=(hits*.94+features)/9261;
- assert.ok(expectedHit>.215&&expectedHit<.216);
- const reduction=normalPayout*.06/9261;
- assert.ok(reduction>.051&&reduction<.052);
+ const expectedHit=(hits*.85+features)/9261;
+ assert.ok(expectedHit>.195&&expectedHit<.196);
+ const reduction=normalPayout*.15/9261;
+ assert.ok(reduction>.128&&reduction<.129);
 });
