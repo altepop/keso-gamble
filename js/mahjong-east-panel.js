@@ -43,7 +43,7 @@ export function createMahjongPanel({render}){
   busy=true;error=false;render();
   try{
    if(type==='start'){
-    const [{newEast,playEast,createBossAgent},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-ba1f1a1a1056e0e1'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-ba1f1a1a1056e0e1')]);
+    const [{newEast,playEast,createBossAgent},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-f0b77717bf0bb772'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-f0b77717bf0bb772')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     game=newEast(crypto.getRandomValues(new Uint32Array(1))[0]);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{if(++steps>20000)throw Error('action limit');step=it.next(actions[Number(index)][1]);}

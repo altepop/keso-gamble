@@ -1,6 +1,6 @@
 // 未聴牌の比較用の概算。完成前の手の価値であり、実戦の期待値や確定打点ではない。
-import { kindOf, isRed, isYaochu, doraFromIndicator } from './tiles.js?v=web-ba1f1a1a1056e0e1';
-import { winPayments } from '../engine/scoring.js?v=web-ba1f1a1a1056e0e1';
+import { kindOf, isRed, isYaochu, doraFromIndicator } from './tiles.js?v=web-f0b77717bf0bb772';
+import { winPayments } from '../engine/scoring.js?v=web-f0b77717bf0bb772';
 
 export function projectedHandValue(v, counts, hasOpenYaku = false) {
   const melds = v.melds[v.seat], menzen = melds.every(m => m.type === 'ankan');
