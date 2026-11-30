@@ -13,6 +13,9 @@ export function createC3EastCpu(infer){
   if(req.type==='turn'&&req.view.riichi[req.seat]&&o.discard.length===1&&o.discard[0]===req.drawn&&!o.tsumo&&!o.ankan.length&&!o.kakan.length&&!o.riichi.length)return {type:'discard',id:req.drawn};
   const input={seat:c.seat,events:c.mjai};
   const primary=await infer(input),index=guardedIndex(primary);
+  const counts=Array(34).fill(0),reds=[false,false,false];
+  for(const id of req.view.hand){counts[id>>2]++;if([16,52,88].includes(id))reds[Math.floor((id>>2)/9)]=true;}
+  if(JSON.stringify(counts)!==JSON.stringify(primary.metadata?.ownCounts)||JSON.stringify(reds)!==JSON.stringify(primary.metadata?.ownReds))throw Error('C3 hand mismatch');
   if(index===44)return fallback(req);
   const kan=index===42&&req.type==='turn'?await infer({...input,at_kan_select:true}):null;
   const afterReach=index===37?await infer({...input,after_reach:true}):null;

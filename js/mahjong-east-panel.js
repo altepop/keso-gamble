@@ -1,6 +1,7 @@
+import {ENTRY_OPTIONS,payoutFor} from './mahjong-east/terms.js';
 // Practice only: no wallet, network settlement or account-specific outcomes.
 export function createMahjongPanel({render}){
- let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0;
+ let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=1000000;
  const names=['あなた','白虎','玄武','朱雀'];
  const label=id=>tileLabel(id);
  function choices(q){
@@ -26,15 +27,17 @@ export function createMahjongPanel({render}){
   actions=step.done?[]:choices(step.value);
  }
  function button(action,title,choice=''){return '<button type="button" class="action-btn" data-action="mahjong-'+action+'" data-mahjong-choice="'+choice+'" '+(busy?'disabled':'')+'>'+title+'</button>';}
+ const format=n=>n.toLocaleString('ja-JP');
+ const lobby=()=>'<div class="mahjong-lobby">'+ENTRY_OPTIONS.map(n=>button('start',format(n)+' KP 練習卓',n)).join('')+'</div><p class="helper">正式卓の純収支：1位＋参加費、2位＋25%、3位−25%、4位−参加費。練習中はKP移動なし。</p>';
  function display(){
   const top='<div class="asset-card"><h2 class="panel-title">🀄 麻雀・鬼神卓</h2><p class="helper">四人東風戦・CPU3人。正式卓の最大参加費100万KP（予定）。現在は練習対局のみでKP増減なし。</p>';
-  if(error)return top+'<p role="alert">対局を中断しました。KPの変更はありません。</p>'+button('start','新しい練習対局')+'</div>';
-  if(!game||!step)return top+button('start',busy?'読み込み中…':'練習対局を開始')+'</div>';
-  if(step.done)return top+'<h3>終局</h3>'+game.scores.map((s,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+s.toLocaleString('ja-JP')+'</strong></div>').join('')+button('start','もう一局')+'</div>';
+  if(error)return top+'<p role="alert">対局を中断しました。KPの変更はありません。</p>' +lobby()+'</div>';
+  if(!game||!step)return top+lobby()+'</div>';
+  if(step.done){const p=payoutFor(entry,game.scores);return top+'<h3>終局・'+p.rank+'位</h3><p>練習精算例 '+(p.net>=0?'+':'')+format(p.net)+' KP（実際の増減なし）</p>'+game.scores.map((s,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(s)+'</strong></div>').join('')+lobby()+'</div>';}
   const q=step.value,v=q.view;
   if(busy||q.seat!==0)return top+'<p role="status">CPU思考中…</p></div>';
-  const seats=v.scores.map((s,i)=>'<div class="asset-line"><span>'+names[i]+(i===v.dealer?'（親）':'')+(v.riichi[i]?' リーチ':'')+'</span><strong>'+s.toLocaleString('ja-JP')+'</strong></div><p class="helper">河：'+v.discards[i].map(d=>label(d.id)).join(' ')+'<br>副露：'+v.melds[i].map(m=>m.tiles.map(label).join(' ')).join(' / ')+'</p>').join('');
-  return top+'<h3>'+v.roundName+' '+v.honba+'本場</h3><p>残り '+v.wallLeft+'枚 / ドラ表示 '+v.doraIndicators.map(label).join('・')+'</p>'+seats+'<h3>手牌</h3><p>'+v.hand.map(label).join('・')+'</p>'+(q.type==='call'?'<p>他家の打牌：'+label(q.tile)+'</p>':'')+'<div class="action-row" style="flex-wrap:wrap">'+actions.map(([title],i)=>button('choose',title,i)).join('')+'</div>'+button('start','練習をやり直す')+'</div>';
+  const seats=v.scores.map((s,i)=>'<section class="mahjong-seat seat-'+i+'"><strong>'+names[i]+(i===v.dealer?'（親）':'')+(v.riichi[i]?' リーチ':'')+' '+format(s)+'</strong><div class="mahjong-river">'+v.discards[i].map(d=>'<span class="mahjong-tile">'+label(d.id)+'</span>').join('')+'</div><small>副露：'+v.melds[i].map(m=>m.tiles.map(label).join(' ')).join(' / ')+'</small></section>').join('');
+  return top+'<div class="mahjong-table">'+seats+'<div class="mahjong-center"><strong>'+v.roundName+' '+v.honba+'本場</strong><small>残り '+v.wallLeft+'枚 / 供託 '+v.kyotaku+'</small><small>ドラ '+v.doraIndicators.map(label).join('・')+'</small></div></div><h3>手牌</h3><div class="mahjong-hand">'+v.hand.map(id=>'<span class="mahjong-tile">'+label(id)+'</span>').join('')+'</div>'+(q.type==='call'?'<p>他家の打牌：'+label(q.tile)+'</p>':'')+'<div class="action-row" style="flex-wrap:wrap">'+actions.map(([title],i)=>button('choose',title,i)).join('')+'</div>'+button('start','練習をやり直す',entry)+'</div>';
  }
  async function action(type,index){
   if(busy)return;
@@ -43,6 +46,7 @@ export function createMahjongPanel({render}){
   busy=true;error=false;render();
   try{
    if(type==='start'){
+    if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
     const [{newEast,playEast,createBossAgent},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-f0b77717bf0bb772'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-f0b77717bf0bb772')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     game=newEast(crypto.getRandomValues(new Uint32Array(1))[0]);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
