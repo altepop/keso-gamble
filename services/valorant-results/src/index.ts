@@ -94,6 +94,8 @@ export interface Env {
   MUSIC_SESSION?:DurableObjectNamespace;
   KP_MAHJONG_EAST_MODE?:string;
   MAHJONG_EAST_C3?:Fetcher;
+  MAHJONG_C3_ORIGIN?:string;
+  MAHJONG_C3_SERVICE_TOKEN?:string;
   MAHJONG_EAST_MATCH?:DurableObjectNamespace;
   DISCORD_CLIENT_SECRET?: string;
   MUSIC_VOICE_URL?: string;

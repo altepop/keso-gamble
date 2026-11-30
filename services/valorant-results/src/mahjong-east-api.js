@@ -3,6 +3,7 @@
 import {createEastSession} from './mahjong-east-session.js';
 import {newEastSecret} from './mahjong-east-random.js';
 import {createC3EastCpu} from './mahjong-east-c3.js';
+import {c3Transport} from './mahjong-east-c3-transport.js';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 const identifier=v=>typeof v==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(v);
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
@@ -10,7 +11,7 @@ const C3_VERSION='c3-v1.0-observation-1';
 class ApiError extends Error{constructor(status,message){super(message);this.status=status;}}
 const bad=()=>new ApiError(400,'麻雀の操作が不正です。');
 const stale=()=>new ApiError(409,'対局の状態を更新してください。');
-export const mahjongEastAvailable=env=>typeof env.MAHJONG_EAST_C3?.fetch==='function'&&(env.KP_MAHJONG_EAST_MODE==='isolated'||(env.KP_MAHJONG_EAST_MODE==='durable-isolated'&&typeof env.MAHJONG_EAST_MATCH?.idFromName==='function'));
+export const mahjongEastAvailable=env=>Boolean(c3Transport(env))&&(env.KP_MAHJONG_EAST_MODE==='isolated'||(env.KP_MAHJONG_EAST_MODE==='durable-isolated'&&typeof env.MAHJONG_EAST_MATCH?.idFromName==='function'));
 function exact(input,keys){if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))throw bad();}
 async function command(request,durable=false){
  const reader=request.body?.getReader();if(!reader)throw bad();
@@ -32,7 +33,7 @@ async function hash(x){return Array.from(new Uint8Array(await crypto.subtle.dige
 export async function requireReadyC3(env){
  const unavailable=()=>new ApiError(503,'AIの準備ができていません。参加費は徴収されません。');
  try{
-  const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/health',{method:'GET',signal:AbortSignal.timeout(5000)});
+  const response=await c3Transport(env)('/health',{method:'GET',signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw unavailable();
   const body=await response.json();
   if(body?.ready!==true||body.version!==C3_VERSION)throw unavailable();
@@ -40,7 +41,7 @@ export async function requireReadyC3(env){
 }
 export function boundCpu(env){
  return createC3EastCpu(async input=>{
-  const response=await env.MAHJONG_EAST_C3.fetch('https://mahjong-east-c3.internal/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+  const response=await c3Transport(env)('/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
   if(!response.ok)throw Error('C3 unavailable');
   const result=await response.json();
   if(result.version!==C3_VERSION)throw Error('C3 version mismatch');

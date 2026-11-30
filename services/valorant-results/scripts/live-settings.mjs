@@ -54,7 +54,7 @@ export function deploymentConfig(settings,schedules,worker) {
   if (!Array.isArray(bindings)) throw Error('Missing live bindings');
   for (const binding of bindings) {
     if (binding.name==='KP_MAHJONG_EAST_MODE' && (binding.type!=='plain_text' || !['','off'].includes(binding.text))) throw Error('Mahjong east must remain OFF for production deployment');
-    if (binding.name==='MAHJONG_EAST_C3'||binding.name==='MAHJONG_EAST_MATCH') throw Error('Mahjong inference binding requires isolated provisioning');
+    if (['MAHJONG_EAST_C3','MAHJONG_EAST_MATCH','MAHJONG_C3_ORIGIN','MAHJONG_C3_SERVICE_TOKEN'].includes(binding.name)) throw Error('Mahjong inference binding requires isolated provisioning');
     if (binding.name==='KP_PACHINKO_MODE'
       && (binding.type!=='plain_text' || !['', 'off'].includes(binding.text))) {
       throw Error('Pachinko must remain OFF for the production deployment');
