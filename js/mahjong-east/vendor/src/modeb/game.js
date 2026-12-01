@@ -1,15 +1,15 @@
-import { postRiichiSafeDiscards } from './public-safety.js?v=web-227c57a2b6d9be82';
+import { postRiichiSafeDiscards } from './public-safety.js?v=web-e25dfa7662a6cd13';
 // モードB：半荘の進行（Mリーグルール）。画面とAIからは独立したジェネレーター。
 // 判断が必要なところで {type:'turn'|'call'|'draw', seat, options, view} をyieldし、選んだ行動をnext()で受け取る。
 // viewには自分の手牌と公開情報だけを入れる（他家の手牌と山は渡さない）。
 // カンドラは全てのカンで即時にめくる（公式ルール第4章第5条）。搶槓されたカンではめくらない。
 // リーチ後の暗槓は、面子構成が変わらないときだけ（同条）。責任払い（包）は第8章どおり（大三元・大四喜・四槓子）。
-import { buildWall, deal } from './wall.js?v=web-227c57a2b6d9be82';
-import { kindOf, isRed, toCounts } from './tiles.js?v=web-227c57a2b6d9be82';
-import { shanten, waits, decompose } from './shanten.js?v=web-227c57a2b6d9be82';
-import { scoreHand } from './score.js?v=web-227c57a2b6d9be82';
-import { scoreHanchan, leftoverKyotakuShares, notenPayments } from '../engine/scoring.js?v=web-227c57a2b6d9be82';
-import { deriveSeed } from '../engine/rng.js?v=web-227c57a2b6d9be82';
+import { buildWall, deal } from './wall.js?v=web-e25dfa7662a6cd13';
+import { kindOf, isRed, toCounts } from './tiles.js?v=web-e25dfa7662a6cd13';
+import { shanten, waits, decompose } from './shanten.js?v=web-e25dfa7662a6cd13';
+import { scoreHand } from './score.js?v=web-e25dfa7662a6cd13';
+import { scoreHanchan, leftoverKyotakuShares, notenPayments } from '../engine/scoring.js?v=web-e25dfa7662a6cd13';
+import { deriveSeed } from '../engine/rng.js?v=web-e25dfa7662a6cd13';
 
 export const ROUND_NAMES = ['東1局', '東2局', '東3局', '東4局', '南1局', '南2局', '南3局', '南4局'];
 const LIVE = 122;
