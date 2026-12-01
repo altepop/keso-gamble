@@ -6,7 +6,7 @@ const owner={guild:'100000000000000100',user:'100000000000000101'};
 const start={operationId:'start-op-0000000001',entry:1000000,terms:'east-boss-v1'};
 function fixture(){
  const data=new Map(),matches=new Map();
- let starts=0,settles=0,failSave=false;
+ let starts=0,settles=0,failSave=false,allowStart=true;
  const storage={
   async get(key){return structuredClone(data.get(key));},
   async put(key,value){if(failSave){failSave=false;throw Error('simulated storage outage');}data.set(key,structuredClone(value));},
@@ -16,8 +16,8 @@ function fixture(){
   async start(o,x){starts++;if(!matches.has(x.matchId))matches.set(x.matchId,{status:'open',entry:x.entry});return structuredClone(matches.get(x.matchId));},
   async settle(o,x){settles++;const row=matches.get(x.matchId);if(row.status==='open'){row.status='settled';row.payout=x.session.snapshot().settlement.payout;}return structuredClone(row);}
  };
- const open=()=>createDurableEast({storage,escrow,chooseCpu:baselineEastCpu(),clock:()=>1});
- return {open,counts:()=>({starts,settles}),storage,matches,fail:()=>{failSave=true;}};
+ const open=()=>createDurableEast({storage,escrow,chooseCpu:baselineEastCpu(),clock:()=>1,canStart:()=>allowStart});
+ return {open,counts:()=>({starts,settles}),storage,matches,fail:()=>{failSave=true;},pause:()=>{allowStart=false;}};
 }
 const same=(a,b)=>a.type===b.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
 test('complete match persists through recreation with no escrow IO per ordinary move',async()=>{
@@ -54,4 +54,13 @@ test('concurrent commands on one coordinator serialize and reject stale sequence
  const out=await Promise.allSettled([service.move(owner,cmd),service.move(owner,{...cmd,operationId:'move-op-000000000002'})]);
  assert.deepEqual(out.map(x=>x.status),['fulfilled','rejected']);
  assert.deepEqual(f.counts(),{starts:1,settles:0});
+});
+
+test('drain rejects new entries, preserves existing start receipt and legal moves',async()=>{
+ const empty=fixture();empty.pause();await assert.rejects(empty.open().start(owner,start),/new matches paused/);assert.deepEqual(empty.counts(),{starts:0,settles:0});
+ const f=fixture();let service=f.open();const s=await service.start(owner,start);f.pause();service=f.open();
+ assert.deepEqual(await service.start(owner,start),s);
+ assert.deepEqual(await service.get(owner),s);
+ const next=await service.move(owner,{operationId:'move-op-000000000001',matchId:s.matchId,sequence:0,choice:0});
+ assert.equal(next.seq,1);assert.deepEqual(f.counts(),{starts:1,settles:0});
 });

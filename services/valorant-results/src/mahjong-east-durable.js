@@ -9,7 +9,7 @@ async function matchKey(owner,id){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('mahjong-east-v1:'+ownerKey(owner)+':'+id));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
 }
-export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},clock=Date.now}){
+export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},canStart=()=>true,clock=Date.now}){
  let tail=Promise.resolve();
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next;};
  const save=async s=>{await storage.put('match',structuredClone(s));return s;};
@@ -64,7 +64,9 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},cl
     s=await recover(owner,s);
     if(s.phase!=='closed')throw Error('active match');
    }
+   if(!canStart())throw Error('new matches paused');
    await ready();
+   if(!canStart())throw Error('new matches paused');
    const matchId=await matchKey(owner,operationId);
    if(typeof escrow.read==='function'&&await escrow.read(owner,matchId))throw Error('operation conflict');
    const session=await createEastSession({seed:newEastSecret(),entry,chooseCpu});

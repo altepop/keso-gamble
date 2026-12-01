@@ -33,5 +33,8 @@ test('durable actor route binds owner and keeps GET/retry off D1',async()=>{
   assert.equal((await request(null,{...owner,user:'100000000000000102'})).status,404);
   const move={action:'move',operationId:'move-op-0000000001',matchId:s.session.matchId,sequence:1,choice:0};
   assert.equal((await request(move)).status,409);assert.deepEqual([reads,writes],io);
+  env.KP_MAHJONG_EAST_MODE='durable-drain';actor=open();
+  const drained=await (await request(null)).json();assert.equal(drained.canStart,false);assert.deepEqual(drained.session,s.session);
+  assert.deepEqual(await (await request(start)).json(),s);assert.deepEqual([reads,writes],io);
  }finally{sql.close();}
 });

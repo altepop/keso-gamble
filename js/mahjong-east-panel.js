@@ -4,7 +4,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=1000000;
  const names=['あなた','白虎','玄武','朱雀'];
  let formal=null;
- const current=()=>{const c=context(),owner=c.live&&c.owner?c.owner:null;if(!formal||formal.owner!==owner)formal={owner,loaded:false,session:null,busy:false,pending:null,selected:null,message:''};return formal;};
+ const current=()=>{const c=context(),owner=c.live&&c.owner?c.owner:null;if(!formal||formal.owner!==owner)formal={owner,loaded:false,canStart:false,session:null,busy:false,pending:null,selected:null,message:''};return formal;};
  const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const label=id=>tileLabel(id);
  function choices(q){
@@ -59,7 +59,8 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   const btn=(name,title,n='',off=false)=>'<button type="button" class="action-btn" data-action="mahjong-'+name+'" data-mahjong-choice="'+escape(n)+'"'+(ui.busy||off?' disabled':'')+'>'+escape(title)+'</button>';
   let h='<section class="asset-card" aria-label="正式卓・鬼神卓"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">最大参加費100万KP・C3 AI3席。ルール確認後に開始します。</p>';
   h+=btn('formal-refresh','利用状況・対局を確認','',Boolean(ui.pending));
-  if(ui.loaded&&!ui.pending&&s?.status!=='playing'){
+  if(ui.loaded&&!ui.canStart)h+='<p class="helper">新規参加停止中。進行中の対局は再開できます。</p>';
+  if(ui.loaded&&ui.canStart&&!ui.pending&&s?.status!=='playing'){
    h+='<div class="mahjong-lobby">'+ENTRY_OPTIONS.map(n=>btn('formal-select',format(n)+' KP 卓',n)).join('')+'</div>';
    if(ui.selected!==null){
     const n=ui.selected;
@@ -82,10 +83,10 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   const ui=current();
   if(!ui.owner||!wallet||ui.busy)return;
   if(ui.pending&&type!=='formal-retry')return;
-  if(type==='formal-select'){const n=Number(index);if(ui.loaded&&ui.session?.status!=='playing'&&ENTRY_OPTIONS.includes(n))ui.selected=n;render();return;}
+  if(type==='formal-select'){const n=Number(index);if(ui.loaded&&ui.canStart&&ui.session?.status!=='playing'&&ENTRY_OPTIONS.includes(n))ui.selected=n;render();return;}
   if(type==='formal-cancel'){ui.selected=null;render();return;}
   if(type==='formal-start'){
-   const n=Number(index);if(!ui.loaded||ui.selected!==n||!ENTRY_OPTIONS.includes(n)||ui.session?.status==='playing')return;
+   const n=Number(index);if(!ui.loaded||!ui.canStart||ui.selected!==n||!ENTRY_OPTIONS.includes(n)||ui.session?.status==='playing')return;
    ui.pending={action:'start',entry:n,terms:TERMS_VERSION,operationId:crypto.randomUUID()};
   }else if(type==='formal-move'){
    const n=Number(index),s=ui.session;if(s?.status!=='playing'||!Number.isInteger(n)||!s.choices[n])return;
@@ -97,7 +98,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    await loadTiles();if(current()!==ui)return;
    if(type==='formal-refresh'){
     const response=await wallet.mahjongEastState();if(current()!==ui)return;
-    ui.loaded=true;ui.session=response.session;ui.selected=null;
+    ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
     ui.message=response.isolated?'隔離検証用の正式卓です。':'';
    }else{
     const pending=ui.pending,response=await wallet.mahjongEastOperation(pending);if(current()!==ui)return;
@@ -106,9 +107,10 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    }
   }catch(e){
    if(current()!==ui)return;
-   if(e.status===404&&type==='formal-refresh'){ui.loaded=false;ui.session=null;ui.selected=null;ui.message='正式卓は準備中です。';}
+   if(e.status===404&&type==='formal-refresh'){ui.loaded=false;ui.canStart=false;ui.session=null;ui.selected=null;ui.message='正式卓は準備中です。';}
    else{
     if(Number.isInteger(e.status)&&e.status<500)ui.pending=null;
+    if(e.status===423){ui.canStart=false;ui.selected=null;}
     ui.message=ui.pending?'通信結果が未確認です。同じ操作で確認してください。':'状態を確認して再試行してください。';
    }
   }finally{ui.busy=false;if(current()===ui)render();}
