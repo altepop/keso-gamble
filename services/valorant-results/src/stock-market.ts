@@ -46,6 +46,15 @@ export function godoChristmasQuote(before:number,normal:number,initial:number,be
  const adjustment=Math.max(-limit,Math.min(limit,Math.round((reference-normal)*0.12)));
  return Math.max(20,Math.min(10000000,normal+adjustment));
 }
+// Time-limited fictional growth event, common to all holders in this guild.
+export const STOCK_STABILITY_START=Date.UTC(2026,10,30,3);
+export const STOCK_STABILITY_END=GODO_CHRISTMAS_END;
+export function stockGrowthNoise(guild:string,symbol:string,noise:number,now:number):number{
+ if(guild!==GODO_EVENT_GUILD||now<STOCK_STABILITY_START||now>=STOCK_STABILITY_END||!['godo','koba'].includes(symbol))return noise;
+ // Keep symmetric ups and downs; positive expected drift is 1 bp per regular tick.
+ // News, real order quotes and the existing GODO reference path are separate.
+ return noise/8+1;
+}
 export interface Market {guild:string;version:number;prices:Record<string,number>;history:Record<string,number[]>;at:number;startedAt:number;token:string}
 export interface StockBenefits {eligibleValue:number;percent:number;heldHours:number}
 interface RawMarket {guild:string;version:number;prices:string;history:string;at:number;started_at:number;token:string}
@@ -262,11 +271,11 @@ export function fictionNews(draw:()=>number){
  }
  return out;
 }
-export function nextStockPrices(prices:Record<string,number>,news:Array<{symbol:string;bps:number}>,draw:()=>number){
+export function nextStockPrices(prices:Record<string,number>,news:Array<{symbol:string;bps:number}>,draw:()=>number,guild='',now=0){
  const volatility:Record<string,number>={keso:120,riso:200,yuya:400,yano:100,msum:80,tnkn:80,komi:300,ishi:160,vdk:500,vdkc:160,godo:160,ngya:300,koba:120};
  return Object.fromEntries(IDS.map(id=>{
   const impact=Math.max(-250,Math.min(250,news.filter(n=>n.symbol===id).reduce((sum,n)=>sum+n.bps,0)));
-  const noise=Math.round((draw()*2-1)*volatility[id]);
+  const noise=stockGrowthNoise(guild,id,Math.round((draw()*2-1)*volatility[id]),now);
   return [id,Math.max(20,Math.min(10000000,Math.round(prices[id]*Math.exp((impact+noise)/10000))))];
  }));
 }
@@ -280,7 +289,7 @@ export async function tickStocks(env:KpEnv,market:Market,now=Date.now(),draw:()=
  const used=(await env.DB.prepare("SELECT symbol,SUM(ABS(applied_bps)) AS total,SUM(CASE WHEN id LIKE 'trades:%' THEN ABS(applied_bps) ELSE 0 END) AS trades FROM stock_news INDEXED BY stock_news_daily_used WHERE guild=? AND applied_at>=? AND applied_bps!=0 AND id NOT LIKE 'admin:%' GROUP BY symbol").bind(market.guild,Math.floor(now/STOCK_HOLD)*STOCK_HOLD).all<{symbol:string;total:number;trades:number}>()).results;
  const budgets=new Map(IDS.map(id=>[id,{day:(DAY_BUDGET[id]??300)-(used.find(r=>r.symbol===id)?.total??0),tick:250,trades:30-(used.find(r=>r.symbol===id)?.trades??0)}]));
  const effective=pending.map(n=>{const b=budgets.get(n.symbol);if(!b)return {...n,bps:0};const trading=n.id.startsWith('trades:');const size=Math.max(0,Math.min(Math.abs(n.bps),b.day,b.tick,trading?b.trades:Infinity));b.day-=size;b.tick-=size;if(trading)b.trades-=size;return {...n,bps:Math.sign(n.bps)*size};});
- const prices=nextStockPrices(market.prices,effective,draw);
+ const prices=nextStockPrices(market.prices,effective,draw,market.guild,now);
  const godoActive=market.guild===GODO_EVENT_GUILD&&now>=GODO_EVENT_START&&now<GODO_CHRISTMAS_END;
  const godoPhase2=now>=GODO_EVENT_END;
  // The table name is selected from two internal constants, never client input.
