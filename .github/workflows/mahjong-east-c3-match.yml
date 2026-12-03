@@ -39,3 +39,9 @@ jobs:
         run: node scripts/mahjong-c3-download.mjs
       - name: Complete East match with three real C3 CPUs
         run: node --experimental-strip-types scripts/mahjong-east-c3-match.mjs "$C3_ASSETS_ROOT" 1
+      - name: Install locked test dependencies
+        run: |
+          npm ci --prefix ../..
+          npm ci
+      - name: Real Miniflare SQLite DO and D1 with pinned C3
+        run: node --experimental-strip-types scripts/mahjong-east-miniflare-smoke.mjs "$C3_ASSETS_ROOT"
