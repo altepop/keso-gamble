@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {DatabaseSync} from 'node:sqlite';
 import {fileURLToPath} from 'node:url';
-import {Miniflare} from 'miniflare';
+import {Miniflare,Response as MfResponse} from 'miniflare';
 import {build} from 'esbuild';
 import {createC3Reviewer} from './mahjong-c3-infer.mjs';
 import {initializeKp,createKpSession} from '../src/kp.ts';
@@ -19,26 +19,36 @@ try{
  const bundle=await build({entryPoints:[fileURLToPath(new URL('./fixtures/mahjong-east-miniflare-worker.js',import.meta.url))],bundle:true,platform:'browser',format:'esm',target:'es2022',write:false});
  const worker=bundle.outputFiles[0].text;
  // Actual workerd SQLite Durable Object and D1. No credentials or remote bindings.
- mf=new Miniflare({
-  name:'east-real-do',compatibilityDate:'2026-10-24',modules:true,script:worker,
-  bindings:{KP_MAHJONG_EAST_MODE:'durable-isolated'},
-  durableObjects:{MAHJONG_EAST_MATCH:{className:'MahjongEastMatch',useSQLite:true}},
-  d1Databases:['DB'],
-  serviceBindings:{MAHJONG_EAST_C3:async request=>{
-   if(offline)return new Response(null,{status:503});
-   const path=new URL(request.url).pathname;
-   if(path==='/health')return Response.json({ready:true,version:runtime.version});
-   if(path!=='/infer')return new Response(null,{status:404});
-   const input=await request.json();inferences++;
-   return Response.json({version:runtime.version,result:await runtime.infer(input)});
-  }}
- });
- const DB=await mf.getD1Database('DB'),ns=await mf.getDurableObjectNamespace('MAHJONG_EAST_MATCH');
+ // Miniflare 5.20261019.2-beta uses workers[].config, a module manifest,
+ // typed env bindings and explicit DO exports (not the legacy v4 options).
+ const workerName='east-real-do';
+ mf=new Miniflare({workers:[{config:{
+  name:workerName,compatibilityDate:'2026-10-24',
+  manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:worker}}},
+  exports:{MahjongEastMatch:{type:'durable-object',storage:'sqlite'}},
+  env:{
+   DB:{type:'d1'},
+   KP_MAHJONG_EAST_MODE:{type:'text',value:'durable-isolated'},
+   MAHJONG_EAST_MATCH:{type:'durable-object',worker:workerName,exportName:'MahjongEastMatch'},
+   MAHJONG_EAST_C3:{type:'fetcher',handler:async request=>{
+    if(offline)return new MfResponse(null,{status:503});
+    const path=new URL(request.url).pathname;
+    if(path==='/health')return MfResponse.json({ready:true,version:runtime.version});
+    if(path!=='/infer')return new MfResponse(null,{status:404});
+    const input=await request.json();inferences++;
+    return MfResponse.json({version:runtime.version,result:await runtime.infer(input)});
+   }}
+  }
+ }}]});
+ const DB=await mf.getD1Database('DB',workerName),ns=await mf.getDurableObjectNamespace('MAHJONG_EAST_MATCH',workerName);
+ console.log('MAHJONG_EAST_MF5_BINDINGS_OK');
  const env={DB,KP_MAHJONG_EAST_MODE:'durable-isolated',
   MAHJONG_EAST_C3:{fetch:async()=>new Response(null,{status:503})},
   MAHJONG_EAST_MATCH:{idFromName:name=>ns.idFromName(name),get:id=>({fetch:async(url,init)=>{
    const response=await ns.get(id).fetch(url,init);
-   metrics=JSON.parse(response.headers.get('x-east-fixture-metrics'));
+   const header=response.headers.get('x-east-fixture-metrics');
+   assert.ok(header,'missing actor metrics: status '+response.status);
+   metrics=JSON.parse(header);
    return response;
   }})}
  };
@@ -57,12 +67,14 @@ try{
  const balance=async()=>(await DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(owner.guild,owner.user).first()).balance;
  const pool=async()=>(await DB.prepare('SELECT available FROM mahjong_east_pool WHERE guild=?').bind(owner.guild).first()).available;
  assert.equal((await req(null,false)).status,401);
+ console.log('MAHJONG_EAST_MF5_AUTH_OK');
  const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-boss-v1'};
  offline=true;
  assert.equal((await req(start)).status,503);assert.equal(await balance(),2*entry);
  offline=false;
  let s=(await ok(start)).session;assert.equal(s.status,'playing');assert.equal(s.seed,undefined);assert.equal(await balance(),entry);
  const startMetrics=structuredClone(metrics);
+ console.log('MAHJONG_EAST_MF5_ESCROW_OK '+JSON.stringify(startMetrics));
  assert.deepEqual((await ok(start)).session,s);
  assert.deepEqual((await ok()).session,s);
  assert.deepEqual([metrics.reads,metrics.writes,metrics.statements],[startMetrics.reads,startMetrics.writes,startMetrics.statements]);

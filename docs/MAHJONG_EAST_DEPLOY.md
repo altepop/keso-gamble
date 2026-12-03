@@ -20,3 +20,7 @@
 
 ## 実DO統合試験
 - 実モデルCIに、ローカルworkerdのSQLite Durable Object・D1・既存KP認証・C3実モデルを接続する試験を追加。100万KPの隔離口座で完走、推論停止からの再送、重複精算、原資保存、D1メタデータのrows_read/written、DO保存回数と最大チェックポイントサイズを確認する。測定は試験用ラッパーから取得し、認証のD1読み取りを含まない。CI実行結果が確認されるまで成功とは扱わない。
+
+## 2026-12-03: 統合試験の初回失敗修正
+- 固定Miniflare 5.20261019.2-betaで旧v4形式がERR_VALIDATIONとなった。Cloudflare upstreamのconfig/schema・v4-convertと既存の成功したD1試験を照合し、workers[].config、manifest、型付きenv、SQLite DO exports、fetcher handlerに置換。起動・認証・開始精算の段階ログを追加。旧形式に戻すためのダウングレードはしない。
+- npm ciのHigh警告はroot 2件・worker 3件。件数だけではパッケージや脆弱性ID、修正版、実行時到達性を特定できない。CIでnpm audit JSONから依存名・GHSA等の情報・修正候補を出力し、別途評価する。強制アップグレード・自動監査修正は行わない。監査の取得自体が失敗したらCI失敗とする。

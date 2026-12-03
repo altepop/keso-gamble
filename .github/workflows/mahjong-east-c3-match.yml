@@ -4,7 +4,10 @@ on:
     paths:
       - 'js/mahjong-east/**'
       - 'services/valorant-results/src/mahjong-east-*'
-      - 'services/valorant-results/scripts/mahjong-east-c3-*'
+      - 'services/valorant-results/scripts/mahjong-east-*'
+      - 'services/valorant-results/scripts/fixtures/mahjong-east-*'
+      - 'services/valorant-results/package-lock.json'
+      - 'package-lock.json'
       - '.github/workflows/mahjong-east-c3-match.yml'
   workflow_dispatch:
 permissions:
@@ -43,5 +46,14 @@ jobs:
         run: |
           npm ci --prefix ../..
           npm ci
+      - name: Record dependency advisory evidence (no automatic upgrades)
+        run: |
+          mkdir -p "$RUNNER_TEMP/mahjong-audit"
+          for scope in root worker; do
+            if [ "$scope" = root ]; then target=../..; else target=.; fi
+            result="$RUNNER_TEMP/mahjong-audit/$scope.json"
+            npm audit --prefix "$target" --json > "$result" || true
+            node -e 'const fs=require("node:fs");const x=JSON.parse(fs.readFileSync(process.argv[1],"utf8"));if(x.error||!x.metadata?.vulnerabilities)throw Error("audit unavailable");console.log(JSON.stringify({scope:process.argv[2],counts:x.metadata.vulnerabilities,packages:Object.entries(x.vulnerabilities||{}).filter(([,v])=>["high","critical"].includes(v.severity)).map(([name,v])=>({name,severity:v.severity,range:v.range,isDirect:v.isDirect,via:v.via.map(a=>typeof a==="string"?a:{source:a.source,title:a.title,url:a.url,range:a.range}),fixAvailable:v.fixAvailable}))}));' "$result" "$scope"
+          done
       - name: Real Miniflare SQLite DO and D1 with pinned C3
         run: node --experimental-strip-types scripts/mahjong-east-miniflare-smoke.mjs "$C3_ASSETS_ROOT"

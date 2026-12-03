@@ -18,7 +18,7 @@ export class MahjongEastMatch {
    async get(k){m.storageGets++;return ctx.storage.get(k);},
    async put(k,v){m.storagePuts++;m.checkpointBytes=Math.max(m.checkpointBytes,new TextEncoder().encode(JSON.stringify(v)).length);return ctx.storage.put(k,v);},
    async delete(k){return ctx.storage.delete(k);}
-  }},{...env,DB:{prepare:q=>statement(db.prepare(q))}});
+  }},{KP_MAHJONG_EAST_MODE:env.KP_MAHJONG_EAST_MODE,MAHJONG_EAST_MATCH:env.MAHJONG_EAST_MATCH,MAHJONG_EAST_C3:env.MAHJONG_EAST_C3,DB:{prepare:q=>statement(db.prepare(q))}});
  }
  async fetch(request){
   const response=await this.actor.fetch(request);
