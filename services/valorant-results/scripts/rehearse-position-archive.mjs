@@ -68,17 +68,18 @@ export default {async fetch(request,env){
   const r=await readPositionPage(env.ARCHIVE,[id],cursor?JSON.parse(cursor):null);
   return Response.json({count:r.items.length,queries:r.queries,rowsRead:r.rowsRead,cursor:r.nextCursor});
  }
- if(mode==='report'||mode==='report-base'){
+ if(mode.startsWith('report')){
+  const limit=Number(mode.slice(6))||250;
   const stats={queries:0,rowsRead:0};
   const wrap=(db,replace)=>({prepare(sql){
    const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):sql;
-   return {bind(...params){const stmt=db.prepare(adjusted).bind(...params);return {
+   return {bind(...params){if(replace&&adjusted.includes('ORDER BY r.ended_at DESC LIMIT ?'))params[params.length-1]=limit;const stmt=db.prepare(adjusted).bind(...params);return {
     async all(){const r=await stmt.all();stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;},
     async first(){const r=await this.all();return r.results[0]??null;}
    };}};
   }});
   const full=await readCoachMemberReport(wrap(env.PRIMARY,true),'VDK',{people:[],enabled:true},
-   [{riotId:'Dolly#SDGs',puuid:id}],mode==='report'?wrap(env.ARCHIVE,false):undefined,mode==='report');
+   [{riotId:'Dolly#SDGs',puuid:id}],mode==='report-base'?undefined:wrap(env.ARCHIVE,false),mode!=='report-base');
   const output=projectCoachSelfReport(full);
   return Response.json({count:full.archivedMatches,...stats,bytes:JSON.stringify(output).length});
  }
@@ -275,7 +276,7 @@ try{
   return response.json();
  }
  const measurements=[];
- for(const size of [250,520])for(const mode of ['rollup','page','report-base','report']){
+ for(const size of [250,520])for(const mode of ['rollup','page','report-base','report','report10','report25','report50']){
   let cursor=null;
   for(let i=0;i<6;i++)await call(size,mode);
   const samples=[];
@@ -283,11 +284,12 @@ try{
    const t0=cpu();const result=await call(size,mode,cursor);const delta=cpu()-t0;
    if(mode==='page')cursor=result.cursor;
    if(mode==='rollup')assert.equal(result.count,size);
-   if(mode.startsWith('report'))assert.equal(result.count,250);
+   if(mode.startsWith('report'))assert.equal(result.count,Number(mode.slice(6))||250);
    assert.ok(delta>=0);
    samples.push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
   }
   const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
+  assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
   measurements.push({size,mode,samples:samples.length,cpuP50Ms:sorted[29],cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
