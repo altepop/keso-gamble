@@ -1,0 +1,50 @@
+name: KESO PLAY login read-only diagnostics
+on:
+  push:
+    branches: [ops/kp-login-read-check-20261207]
+permissions: {}
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Inspect production Worker bindings and D1 aggregates without writes
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const account=process.env.CF_ACCOUNT,token=process.env.CF_TOKEN;
+          if (!account || !token) throw Error('Cloudflare credential unavailable');
+          const base='https://api.cloudflare.com/client/v4';
+          const request=async(path,body)=>{
+            const response=await fetch(base+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:body&&JSON.stringify(body),signal:AbortSignal.timeout(15000)});
+            const data=await response.json();
+            return {status:response.status,success:data.success,result:data.result,data:data.data,codes:data.errors?.map(x=>x.code).filter(Boolean)};
+          };
+          const accountPath='/accounts/'+account;
+          const cfg=await request(accountPath+'/workers/scripts/valorant-results/settings');
+          const db=cfg.result?.bindings?.find(b=>b.name==='DB'&&b.type==='d1')?.id;
+          console.log('Worker binding check',JSON.stringify({status:cfg.status,dbPresent:!!db,activitySecretPresent:cfg.result?.bindings?.some(b=>b.name==='DISCORD_CLIENT_SECRET'),observability:cfg.result?.observability?.enabled??null}));
+          if (!db) throw Error('Production DB binding unavailable');
+          const path=accountPath+'/d1/database/'+db;
+          const day=new Date().toISOString().slice(0,10);
+          const query='query Daily($account: String!, $day: Date!) { viewer { accounts(filter:{accountTag:$account}) { d1AnalyticsAdaptiveGroups(limit:100,filter:{date_geq:$day,date_leq:$day},orderBy:[date_DESC]) { sum { rowsRead rowsWritten } } } } }';
+          const sqls={
+            tables:"SELECT name FROM sqlite_master WHERE type='table' AND name IN ('kp_codes','kp_sessions','kp_activity_challenges','kp_activity_limits','kp_wallets') ORDER BY name",
+            latest_code:"SELECT MAX(expires)-600000 AS lastIssued,COUNT(*) AS entries FROM kp_codes",
+            challenge:"SELECT MAX(expires)-300000 AS lastIssued,COUNT(*) AS entries FROM kp_activity_challenges",
+          };
+          const tasks=[['database', request(path)],['analytics',request('/graphql',{query,variables:{account,day}})],...Object.entries(sqls).map(([label,sql])=>[label,request(path+'/query',{sql})])];
+          const results=await Promise.allSettled(tasks.map(x=>x[1]));
+          for(const [i,r] of results.entries()) {
+            const label=tasks[i][0];
+            if(r.status!=='fulfilled'){console.log(label,'request_failed');continue;}
+            const d=r.value;
+            let value;
+            if(label==='database')value={bytes:d.result?.file_size??null,version:d.result?.version??null};
+            else if(label==='analytics')value=d.data?.viewer?.accounts?.[0]?.d1AnalyticsAdaptiveGroups?.map(x=>x.sum);
+            else value=d.result?.[0]?.results;
+            console.log(label,JSON.stringify({status:d.status,ok:d.success??!!d.data,codes:d.codes,value}));
+          }
+          JS
