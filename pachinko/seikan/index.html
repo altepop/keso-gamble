@@ -6029,31 +6029,71 @@ const INITIAL_BALLS = (()=>{ try{ const n=parseInt(new URLSearchParams(location.
 window.__seikanBalls=()=>S.balls;
 /* サーバー抽選モード（kesoplay連携）：?server=1 で有効。抽選・ST突入判定・確定残高はサーバーが正。
    API契約（Codex実装側）:
-   POST {api}/draw  {mode, fired} -> {hit, lv, bare, hintRed, stEntry, balls, seq}
-     mode: normal|st|jitan|zan（抽選時点のモード）/ fired: 前回draw以降の発射玉数
-     balls: 賞球+3と発射分を反映したサーバー確定残高 / stEntry: hit時のみ（通常大当たり50%判定。全回転は台側で確定突入）
-   POST {api}/payout {type:"jackpot"} -> {balls}  大当たり360玉のサーバー確定
-   POST {api}/settle {} -> {balls}  精算（確定残高の取得）
+   全POSTに idem（冪等キー）を含む。再送時は同一キー（サーバーは重複実行しない）。
+   POST {api}/draw  {fired, idem} -> {hit, lv, bare, hintRed, zenkai, stEntry, balls, seq, mode, modeLeft}
+     fired: 前回確定以降の発射玉数（サーバーが残高から差し引く）
+     zenkai: 全回転の発生（サーバー確定。当選の1.5%）。stEntry: 最終判定（全回転=true、通常大当たり50%）
+     mode/modeLeft: この保留の変動開始時に台が同期するサーバー確定の遊技モード・残り回転数
+       （サーバーは保留のFIFO順でモード遷移をシミュレーションし、ST突入・残り回転・終了遷移まで確定する）
+     balls: 賞球+3と発射分を反映したサーバー確定残高 / seq: この抽選の通し番号
+   POST {api}/payout {type:"jackpot", seq, fired, idem} -> {balls, mode, modeLeft}
+     大当たり360玉のサーバー確定。seqは当たり抽選のseq。mode/modeLeftは大当たり後の確定モード（st/60 または jitan/8）
+   POST {api}/sync {fired, idem} -> {balls}  発射分の確定（定期・精算前）
+   POST {api}/settle {fired, idem} -> {balls}  精算（未確定の発射分を含めて確定残高を返す）
+   通信失敗時：台はローカル残高で進めず、発射を止めて停止する
    api既定: /pachinko/api（?api= で上書き可） */
 const SERVER_MODE = (()=>{ try{ return new URLSearchParams(location.search).get("server")==="1"; }catch(e){ return false; } })();
 const SEIKAN_API = (()=>{ try{ return new URLSearchParams(location.search).get("api") || "/pachinko/api"; }catch(e){ return "/pachinko/api"; } })();
 let _firedSinceDraw = 0;
 let _drawChain = Promise.resolve();
+function _idemKey(){ return "seikan-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10); }
 function _serverPost(path, body){
   return fetch(SEIKAN_API+path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})})
     .then(r=>{ if(!r.ok) throw new Error("api "+r.status); return r.json(); });
 }
+/* 冪等キー付き再送：同一操作の再送は同じ idem キーを使う（サーバーは重複実行しない） */
+function _serverCall(path, body, idem){
+  const payload = Object.assign({}, body||{}, {idem: idem || _idemKey()});
+  let attempt = 0;
+  const tryOnce = ()=>_serverPost(path, payload).catch(err=>{
+    attempt++;
+    if(attempt>=3) throw err;
+    return new Promise(r=>setTimeout(r, 600*attempt)).then(tryOnce);
+  });
+  return tryOnce();
+}
+function _serverHalt(msg){
+  stopFiring();
+  setMsg(msg || "サーバーと通信できません ― 遊技を停止しました", "max");
+  if(window.__seikanServerError) window.__seikanServerError(msg||"server halt");
+}
 function serverDraw(){
   const fired = _firedSinceDraw; _firedSinceDraw = 0;
-  const mode = S.mode;
-  _drawChain = _drawChain.then(()=>_serverPost("/draw",{mode:mode, fired:fired})).then(res=>{
+  const idem = _idemKey();
+  _drawChain = _drawChain.then(()=>_serverCall("/draw",{fired:fired}, idem)).then(res=>{
     if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
-    const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed, stEntry: res.stEntry };
+    const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed,
+      zenkai:!!res.zenkai, stEntry: res.stEntry, seq: res.seq, mode: res.mode, modeLeft: res.modeLeft };
     addHold(h);
-  }).catch(err=>{ _firedSinceDraw += fired; if(window.__seikanServerError) window.__seikanServerError(String(err)); });
+  }).catch(err=>{ _firedSinceDraw += fired; _serverHalt("抽選サーバーと通信できません ― 遊技を停止しました"); });
   return _drawChain;
 }
-window.__seikanSettle = function(){ if(!SERVER_MODE) return Promise.resolve(S.balls); return _serverPost("/settle",{}).then(res=>{ if(typeof res.balls==="number"){ S.balls=res.balls; refreshStats(); } return S.balls; }); };
+/* 発射分の確定：定期syncと精算・払い出し時に未確定の発射分を必ず送る */
+function serverSync(){
+  if(!SERVER_MODE) return Promise.resolve(S.balls);
+  const fired = _firedSinceDraw; _firedSinceDraw = 0;
+  return _serverCall("/sync",{fired:fired}).then(res=>{
+    if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
+    return S.balls;
+  }).catch(err=>{ _firedSinceDraw += fired; throw err; });
+}
+if(SERVER_MODE){ setInterval(()=>{ if(_firedSinceDraw>0) serverSync().catch(()=>{}); }, 5000); }
+window.__seikanSettle = function(){
+  if(!SERVER_MODE) return Promise.resolve(S.balls);
+  const fired = _firedSinceDraw; _firedSinceDraw = 0;
+  return _serverCall("/settle",{fired:fired}).then(res=>{ if(typeof res.balls==="number"){ S.balls=res.balls; refreshStats(); } return S.balls; })
+    .catch(err=>{ _firedSinceDraw += fired; _serverHalt("精算サーバーと通信できません"); throw err; });
+};
 window.__seikanServerMode = ()=>SERVER_MODE;
  window.__seikanSetBalls=(n)=>{ n=Math.floor(Number(n)); if(Number.isFinite(n)&&n>=0){ S.balls=n; if(typeof refreshStats==="function") refreshStats(); } };
 const S = {
@@ -13474,7 +13514,7 @@ async function maybeSpin(){
   if(S.spinning || S.holds.length===0) return;
   S.spinning=true;
   const sess = sessionId;
-  const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry;
+  const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry; S._curZenkai = !!hold.zenkai; S._curSeq = hold.seq;
   try{
     await runSpin(hold, sess);
     if(sess===sessionId){
@@ -13519,7 +13559,9 @@ async function runSpin(hold, sess){
   const fast = (S.mode==="st" || S.mode==="jitan" || S.mode==="zan");
   /* 回転数・モード残り管理 */
   S.spins++; S.sinceHit++;
-  if(S.mode==="st" || S.mode==="jitan" || S.mode==="zan"){
+  if(SERVER_MODE && hold && hold.mode!==undefined){
+    S.mode = hold.mode; S.modeLeft = hold.modeLeft|0;
+  } else if(S.mode==="st" || S.mode==="jitan" || S.mode==="zan"){
     S.modeLeft--;
     if(S.modeLeft<0) S.modeLeft=0;
   }
@@ -13530,6 +13572,10 @@ async function runSpin(hold, sess){
   /* 演出プラン：信頼度テーブルから選ぶ（designPerf） */
   const perf = designPerf(isHit, fast);
   let plan = perf.plan;
+  if(SERVER_MODE && isHit && !fast){
+    if(hold && hold.zenkai) plan = "zenkai";
+    else if(plan==="zenkai") plan = "hitHyper";
+  }
   /* 保留色による演出補正は「底上げ」だけを行う（格下げは絶対にしない）：
      決定済みの当選プラン（hitHyper／hitSuper／zenkai／ippatsu）と
      ST等の高速プラン（hitFast／missFast／ippatsuFast）には一切触れない。
@@ -14031,7 +14077,14 @@ async function jackpotSequence(zenkai, fromZan, sess){
     await sleep(500);
   }
   $("ovSub").textContent="星玉360、獲得";
-  if(SERVER_MODE){ try{ const pr = await _serverPost("/payout",{type:"jackpot"}); if(typeof pr.balls==="number"){ S.balls = pr.balls - 360; } }catch(e){} }
+  if(SERVER_MODE){
+    const firedP = _firedSinceDraw; _firedSinceDraw = 0;
+    try{
+      const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:firedP});
+      if(typeof pr.balls==="number"){ S.balls = pr.balls - 360; }
+      S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft;
+    }catch(e){ _firedSinceDraw += firedP; _serverHalt("払い出しサーバーと通信できません ― 遊技を停止しました"); return; }
+  }
   $("ovRound").textContent="累計 "+S.totalWon+" 玉";
   await sleep(1100);
   S.inBonus = false;
@@ -14041,7 +14094,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
      突入可否はここで抽選する（正式スペック 50%・全回転時は確定）。
      見せ方の配分だけを変える：成功の約10%は「失敗に見せてから
      エンディング昇格で拾う」形で告知する */
-  const stEntry = zenkai ? true : (S._curStEntry!==undefined && S._curStEntry!==null ? !!S._curStEntry : (rngLottery()<0.5));   /* 【第9次§73】ST突入判定：通常大当たりは50%。全回転（zenkai）は確定突入（仕様解釈は仕様書に明示） */
+  const stEntry = SERVER_MODE ? !!S._curStEntry : (zenkai ? true : (rngLottery()<0.5));   /* 【第9次§73】ST突入判定：通常大当たりは50%。全回転（zenkai）は確定突入（仕様解釈は仕様書に明示） */
   const fakeFail = stEntry && !zenkai && Math.random()<0.10;
   if(zenkai){
     await enterST("全回転 ― 確定突入");
@@ -14061,7 +14114,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
     } else if(stEntry){
       await enterST("星環、開門");
     } else {
-      S.mode="jitan"; S.modeLeft=8;
+      S.mode = (SERVER_MODE && S._srvMode) ? S._srvMode : "jitan"; S.modeLeft = (SERVER_MODE && S._srvModeLeft!==undefined) ? S._srvModeLeft : 8;
       stopOverlayMovie();
       sexPlay("echoStart");   /* EX-10：残響の刻 開始の専用SE */
       showOverlay("残響の刻 8巡", "ここで当たれば連星へ", "約99巡に1度 × 8巡", "");
@@ -14166,7 +14219,7 @@ async function enterST(reason){
   flowLog("st.enterStart", reason || "");
   if(window.__achMark) window.__achMark("st");   /* 図鑑：連星の刻 突入の記録 */
   await stGateScene();   /* 開門の専用シーンを挟んでから連星の刻へ */
-  S.mode="st"; S.modeLeft=60; S.lastZone=false;
+  S.mode = (SERVER_MODE && S._srvMode) ? S._srvMode : "st"; S.modeLeft = (SERVER_MODE && S._srvModeLeft!==undefined) ? S._srvModeLeft : 60; S.lastZone=false;
   flowLog("st.entered", "mode=st modeLeft=60");
   S.stEntries++;   /* データカウンター：連星の刻 突入回数 */
   gimmickSet("st");
