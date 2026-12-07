@@ -57,6 +57,28 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
         run: npm exec --yes --package=wrangler@4.152.0 -- wrangler deploy --keep-vars
+      - name: Provision the existing KESO PLAY OAuth secret only on the Seikan test Worker
+        if: contains(github.event.head_commit.message, '[seikan-oauth-bootstrap]')
+        working-directory: services/seikan-test
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          SEIKAN_SOURCE_SECRET: ${{ secrets.DISCORD_CLIENT_SECRET }}
+          WRANGLER_SEND_METRICS: 'false'
+        shell: bash
+        run: |
+          if [[ -z "$SEIKAN_SOURCE_SECRET" ]]; then
+            echo 'KESOPLAY repository OAuth secret is unavailable.'
+            exit 1
+          fi
+          bindings=$(npm exec --yes --package=wrangler@4.152.0 -- wrangler secret list --name keso-seikan-test --format json)
+          jq -e 'type == "array"' <<<"$bindings" >/dev/null
+          if jq -e 'any(.[]; .name == "SEIKAN_DISCORD_CLIENT_SECRET")' <<<"$bindings" >/dev/null; then
+            echo 'Seikan OAuth secret already exists; retained.'
+          else
+            printf '%s' "$SEIKAN_SOURCE_SECRET" |
+              npm exec --yes --package=wrangler@4.152.0 -- wrangler secret put SEIKAN_DISCORD_CLIENT_SECRET --name keso-seikan-test
+          fi
       - name: Verify the unauthenticated paths return 404
         run: |
           origin=https://keso-seikan-test.tealeaforest.workers.dev
