@@ -1,7 +1,7 @@
 export {SeikanTestRoom} from './room.js';
 
 const owner = '606119536697278464';
-const sha = '8b4c19eebcd4cbc164e3d4bb697865d1f55e0f75';
+const sha = '00537e91cebe413594c8fe1fd576a052cc12e3c4';
 const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
 const authPath = '/seikan-auth';
 const sessionName = '__Host-seikan';
