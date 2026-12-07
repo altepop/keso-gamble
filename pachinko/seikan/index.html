@@ -4197,6 +4197,24 @@ body.layout-kabd .stats .stat .k{font-size:8.5px; letter-spacing:.06em; white-sp
 body.layout-kabd .stats .stat .v{font-size:16px;}
 body.layout-kabd .modebar{box-sizing:border-box; left:8px; right:8px; width:auto; transform:none;}
 body.layout-kabd .totalbar{box-sizing:border-box; left:8px; right:8px; width:auto; transform:none;}
+/* Safari実機是正（2026-12-08 実機録画で確認）：
+   ①テスト配置の「ホール」ボタンが統計右端に重なり星玉数が読めない → サーバーモードでは右に逃がす
+   ②モード帯右文がプレート縁で切れる → 右余白と字詰め
+   ③表示高が短いとセリフがリールに重なる → 短高ではリール縮小＋セリフ2行に圧縮
+   ④虚蝕メーターが右図柄に重なる → 液晶右上へ
+   ⑤盤面ラベルが枠下端で切れる → JS側で下端クランプ＋折り返し禁止 */
+body.server-mode.layout-kabd .stats{right:98px;}
+body.layout-kabd .modebar .left{font-size:10.5px; letter-spacing:.02em; white-space:nowrap;}
+body.layout-kabd .voidmeter{top:10px; right:8px;}
+body.layout-kabd .pocket-lbl{white-space:nowrap;}
+@media (max-height:760px){
+  body.layout-kabd .lcd .reels{transform:scale(.66); transform-origin:top center;}
+  body.layout-kabd .guide{bottom:2px;}
+  body.layout-kabd .guide .g-face{width:36px; height:36px;}
+  body.layout-kabd .guide .g-line{max-height:60px;}
+  body.layout-kabd .guide .g-text{font-size:11px; line-height:1.35; -webkit-line-clamp:2;}
+  body.layout-kabd .guide .g-name{font-size:10px;}
+}
 @media (min-width:900px){
   body.layout-kabd .stats, body.layout-kabd .modebar, body.layout-kabd .totalbar{left:50%; right:auto; transform:translateX(-50%); width:min(97vw, 1560px);}
 }
@@ -4208,7 +4226,7 @@ body.layout-kabd .stats .stat{
 }
 body.layout-kabd .modebar{
   background-image:url(assets/modebar-plate.webp) !important; background-size:100% 100% !important; background-position:center !important; background-repeat:no-repeat !important;
-  border:none !important; box-shadow:0 4px 10px rgba(0,0,0,.5) !important; padding:5px 18px 7px;
+  border:none !important; box-shadow:0 4px 10px rgba(0,0,0,.5) !important; padding:5px 34px 7px;
 }
 /* 全操作箇所の造形統一：残りの象牙ボタン・連打・タイトル開始・モーダル主ボタンを生成ピルへ */
 .splash .tap-start, .splash .help-btn, .chbtn,
@@ -6049,6 +6067,7 @@ window.__seikanBalls=()=>S.balls;
    通信失敗時：台はローカル残高で進めず、発射を止めて停止する
    api既定: /pachinko/api（?api= で上書き可） */
 const SERVER_MODE = (()=>{ try{ return new URLSearchParams(location.search).get("server")==="1"; }catch(e){ return false; } })();
+if(SERVER_MODE){ const _smCls=()=>{ if(document.body) document.body.classList.add("server-mode"); }; if(document.body) _smCls(); else document.addEventListener("DOMContentLoaded", _smCls); }
 const SEIKAN_API = (()=>{ try{ return new URLSearchParams(location.search).get("api") || "/pachinko/api"; }catch(e){ return "/pachinko/api"; } })();
 let _firedSinceDraw = 0;
 let _drawChain = Promise.resolve();
@@ -12995,8 +13014,9 @@ function drawBoard(now){
 (function posLabels(){
   function place(){
     const bw = cv.clientWidth || 358, sx = bw/W, sy = (cv.clientHeight || bw*H/W)/H;
-    const l1=$("lblStart"); l1.style.left=(START.x*sx-16)+"px"; l1.style.top=((START.y+19)*sy)+"px";
-    const l2=$("lblRight"); l2.style.left=(RIGHTP.x*sx-18)+"px"; l2.style.top=((RIGHTP.y+19)*sy)+"px";
+    const ch = cv.clientHeight || bw*H/W;
+    const l1=$("lblStart"); l1.style.left=Math.max(0, Math.min(START.x*sx-16, bw-72))+"px"; l1.style.top=Math.min((START.y+19)*sy, ch-26)+"px";
+    const l2=$("lblRight"); l2.style.left=Math.max(0, Math.min(RIGHTP.x*sx-18, bw-72))+"px"; l2.style.top=Math.min((RIGHTP.y+19)*sy, ch-26)+"px";
   }
   window.__placeBoardLabels = place;
   place(); window.addEventListener("resize", place);
@@ -18695,7 +18715,7 @@ function voidSync(){
             try{ stopFiring(); }catch(e){}
             $("resetBtn").click(); await wait(500);
             rep.checks.initDuringSt = { done:true, mode:S.mode, balls:S.balls, holds:S.holds.length, boardBalls:balls.length,
-              clean:(S.mode==="normal" && S.balls===500 && S.holds.length===0 && balls.length===0) };
+              clean:(S.mode==="normal" && S.balls===INITIAL_BALLS && S.holds.length===0 && balls.length===0) };
             ev("init.duringSt", JSON.stringify(rep.checks.initDuringSt));
             break;
           }
@@ -18759,7 +18779,7 @@ function voidSync(){
           mode: S.mode, modeLeft: S.modeLeft, spinning: S.spinning, firing: S.firing,
           resultShown: document.getElementById("resultCard").classList.contains("show") };
         out.pageErrors = errs;
-        out.ok = reached && S.balls===500 && S.holds.length===0 && balls.length===0 &&
+        out.ok = reached && S.balls===INITIAL_BALLS && S.holds.length===0 && balls.length===0 &&
                  S.mode==="normal" && !S.spinning && !out.stateAfterReset.resultShown && errs.length===0;
       }
     }catch(e){ out.error = String(e && e.message || e); }
