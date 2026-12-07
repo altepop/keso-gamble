@@ -6023,12 +6023,16 @@ function randomFace(){
 randomFace();
 
 /* ---------- 状態 ---------- */
+/* 外部からの初期玉数受け取り（kesoplay連携用）：?balls=NNN があればその玉数で開始。無ければ500。
+   連携口：window.__seikanBalls() 現在玉数取得 / window.__seikanSetBalls(n) 玉数設定（精算同期用） */
+const INITIAL_BALLS = (()=>{ try{ const n=parseInt(new URLSearchParams(location.search).get("balls"),10); return Number.isFinite(n)&&n>=0? n:500; }catch(e){ return 500; } })();
+window.__seikanBalls=()=>S.balls; window.__seikanSetBalls=(n)=>{ n=Math.floor(Number(n)); if(Number.isFinite(n)&&n>=0){ S.balls=n; if(typeof refreshStats==="function") refreshStats(); } };
 const S = {
   firing:false, spinning:false,
   mode:"normal",           // normal | st | jitan | zan（残保留）
   modeLeft:0,              // ST/時短の残り回転
   holds:[],                // 保留配列（入賞時に当落まで確定したオブジェクト）
-  balls:500, spins:0, hits:0, chain:0, inChain:false,
+  balls:INITIAL_BALLS, spins:0, hits:0, chain:0, inChain:false,
   sinceHit:0,              // データカウンター用：前回大当たりからの回転数
   stEntries:0,             // データカウンター用：連星の刻への突入回数
   maxChain:0,              // データカウンター用：最大連チャン数
@@ -11613,7 +11617,7 @@ window.__verifyStructSwitch = async function(target){
     if(window.__setLayout) window.__setLayout("legacy", true);
     await sleep2(300);
     /* 保留と残高の初期状態を作る：残高は直接そろえ、保留は通常入賞で貯まるのを待つ */
-    S.balls = 500; refreshStats();
+    S.balls = INITIAL_BALLS; refreshStats();
     startFiring();
     const t0 = Date.now();
     while(balls.length < 4 && Date.now()-t0 < 15000) await sleep2(120);
@@ -14292,7 +14296,7 @@ $("resetBtn").addEventListener("click", ()=>{
   setReachLayer(0);   /* リーチ用のBGMレイヤーも通常へ戻す（残ると初期化後の通常時BGMにリーチの楽器が混ざる・§51） */
   allVideoEls().forEach(v=>{ try{ v.pause(); v.classList.remove("on"); }catch(e){} });   /* 全動画要素を確実に停止（§51：初期化時の解放）。【第2弾】対象を4要素から全10要素へ拡張し、セイラ層・巡航・全回転・結果・覚醒のデコード残留も初期化で止める */
   lastRecordSpins = 0; lampFxStop();
-  Object.assign(S,{holds:[],balls:500,spins:0,hits:0,chain:0,inChain:false,mode:"normal",modeLeft:0,totalWon:0,totalGet:0,inBonus:false,fever:false,spinning:false,lastZone:false,sinceHit:0,stEntries:0,maxChain:0});
+  Object.assign(S,{holds:[],balls:INITIAL_BALLS,spins:0,hits:0,chain:0,inChain:false,mode:"normal",modeLeft:0,totalWon:0,totalGet:0,inBonus:false,fever:false,spinning:false,lastZone:false,sinceHit:0,stEntries:0,maxChain:0});
   camEnd();   /* カメラワーク・レターボックスも必ず素の構図へ戻す */
   balls.length=0; confetti.length=0;
   refreshStats(); refreshHolds();
