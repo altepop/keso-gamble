@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
-import {readFileSync,readdirSync} from 'node:fs';
+import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
 import {attachArchivedPositions,attachArchivedProjections} from '../src/coach-position-archive-read.ts';
 import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6} from '../src/coach-competitive-map-pool.ts';
 import {buildPositionRollup,positionOwnerKey,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
@@ -130,11 +130,54 @@ export default {async fetch(request,env){
  return new Response('invalid',{status:400});
 }};`;
 const bundle=await build({stdin:{contents:sourceEntry,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
-const runtime=new Miniflare({workers:[{config:{
- name:workerName,compatibilityDate:'2026-10-24',
- env:{PRIMARY:{type:'d1'},ARCHIVE:{type:'d1'}},
- manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:bundle.outputFiles[0].text}}}
-}}]});
+function createRuntime(){
+ return new Miniflare({workers:[{config:{
+  name:workerName,compatibilityDate:'2026-10-24',
+  env:{PRIMARY:{type:'d1'},ARCHIVE:{type:'d1'}},
+  manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:bundle.outputFiles[0].text}}}
+ }}]});
+}
+function workerdPids(){
+ return readdirSync('/proc').filter(pid=>/^\d+$/.test(pid)).filter(pid=>{
+  try{
+   const info=readFileSync('/proc/'+pid+'/stat','utf8');
+   return Number(info.slice(info.lastIndexOf(')')+2).split(' ')[1])===process.pid&&info.includes('(workerd)');
+  }catch{return false;}
+ });
+}
+function cpu(pid){
+ const tasks='/proc/'+pid+'/task';
+ return readdirSync(tasks).reduce((sum,id)=>{
+  try{return sum+Number(readFileSync(tasks+'/'+id+'/schedstat','utf8').split(' ')[0]);}
+  catch{return sum;}
+ },0)/1e6;
+}
+// Replay only local fixture writes into both databases. Remote SQL stays
+// restricted to the existing allowlisted reads; both Workerd copies are ephemeral.
+function mirrorFixture(original,copy){
+ function compare(left,right){
+  assert.equal(left.success,right.success);
+  assert.equal(left.meta?.changes,right.meta?.changes);
+  return left;
+ }
+ function prepared(left,right){
+  return {left,right,bind:(...params)=>prepared(left.bind(...params),right.bind(...params)),
+   all:()=>left.all(),first:(...args)=>left.first(...args),
+   async run(){return compare(...await Promise.all([left.run(),right.run()]));}};
+ }
+ return {
+  prepare:sql=>prepared(original.prepare(sql),copy.prepare(sql)),
+  async exec(sql){return compare(...await Promise.all([original.exec(sql),copy.exec(sql)]));},
+  async batch(statements){
+   const [left,right]=await Promise.all([original.batch(statements.map(q=>q.left)),copy.batch(statements.map(q=>q.right))]);
+   assert.equal(left.length,right.length);
+   return left.map((r,i)=>compare(r,right[i]));
+  }
+ };
+}
+const runtime=createRuntime();
+let lightRuntime;
+
 try{
  const inventory=await cloud(path+'?per_page=100');
  const archives=inventory.filter(d=>d.name==='keso-coach-position-archive');
@@ -169,7 +212,15 @@ try{
  const [manifest]=await selectArchive(BASELINE_MANIFEST,[EXPECTED_RECOVERY]);
  assert.equal(manifest?.digest,EXPECTED_RECOVERY);
  assert.equal(manifest?.rows,520);
- const a=await runtime.getD1Database('ARCHIVE',workerName),p=await runtime.getD1Database('PRIMARY',workerName);
+ const firstArchive=await runtime.getD1Database('ARCHIVE',workerName),firstPrimary=await runtime.getD1Database('PRIMARY',workerName);
+ const [coLocatedPid,...unexpected]=workerdPids();
+ assert.ok(coLocatedPid&&unexpected.length===0,'Expected exactly one initial Workerd process');
+ lightRuntime=createRuntime();
+ const lightArchive=await lightRuntime.getD1Database('ARCHIVE',workerName),lightPrimary=await lightRuntime.getD1Database('PRIMARY',workerName);
+ const additional=workerdPids().filter(pid=>pid!==coLocatedPid);
+ assert.equal(additional.length,1,'Expected exactly one separate lightweight Workerd process');
+ const [lightPid]=additional;
+ const a=mirrorFixture(firstArchive,lightArchive),p=mirrorFixture(firstPrimary,lightPrimary);
  await a.exec('CREATE TABLE archived_positions (id TEXT PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL, at INTEGER NOT NULL, coordinates INTEGER NOT NULL, bytes INTEGER NOT NULL)');
  const rows=[];let cursor='',rawBytes=0,packedBytes=0;
  for(let page=0;page<66;page++){
@@ -321,96 +372,95 @@ try{
   assert.equal(await prepareOwnedCoachReportSections(db,'VDK',[{riotId:'Dolly#SDGs',puuid:id}],{people:[],enabled:true}),true);
  }
  stage='workerd-cpu';
- const workerProcesses=readdirSync('/proc').filter(p=>/^\d+$/.test(p)).map(pid=>{
-  try{
-   const f=readFileSync('/proc/'+pid+'/stat','utf8');
-   return Number(f.slice(f.lastIndexOf(')')+2).split(' ')[1])===process.pid&&f.includes('(workerd)')?pid:null;
-  }catch{return null;}
- }).filter(Boolean);
- assert.equal(workerProcesses.length,1);
- const tasks='/proc/'+workerProcesses[0]+'/task';
- function cpu(){
-  return readdirSync(tasks).reduce((sum,id)=>{
-   try{return sum+Number(readFileSync(tasks+'/'+id+'/schedstat','utf8').split(' ')[0]);}
-   catch{return sum;}
-  },0)/1e6;
- }
- async function call(size,mode,cursor=null){
-  const url=new URL('http://cpu.local/');url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
+ const repetitions=Number(env.COACH_BENCH_REPETITION??1);
+ assert.ok([1,2,3].includes(repetitions));
+ const modes=['section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
+ const trials=[];
+ const cursors=new Map();
+ async function call(target,size,mode,cursor=null){
+  const url=new URL('http://cpu.local/');
+  url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
   if(cursor)url.searchParams.set('cursor',cursor);
-  const response=await runtime.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
+  const response=await target.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
   if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
   const body=await response.json();
+  if(mode==='rollup')assert.equal(body.count,size);
+  if(mode.startsWith('report'))assert.equal(body.count,250);
   if(!mode.startsWith('section-'))return body;
   assert.equal(body.section,mode.slice(8));
   assert.ok(typeof body.revision==='string'&&body.data&&typeof body.data==='object');
   if(mode==='section-overview')assert.ok(!('roundContribution' in body.data)&&!('matchFeedback' in body.data)&&!Array.isArray(body.data.performance?.timeline));
   if(mode==='section-rounds')assert.ok(body.data.roundContribution&&!('fullDiagnosis' in body.data)&&!('matchFeedback' in body.data));
   if(mode==='section-round-detail')assert.ok(body.data.fullDiagnosis&&!('roundContribution' in body.data));
-  return {count:250,queries:Number(response.headers.get('X-Bench-Queries')),rowsRead:Number(response.headers.get('X-Bench-Rows')),bytes:Buffer.byteLength(JSON.stringify(body.data))};
+  return {queries:Number(response.headers.get('X-Bench-Queries')),rowsRead:Number(response.headers.get('X-Bench-Rows')),
+   payload:body.data,revision:body.revision};
  }
- const repetition=Number(env.COACH_BENCH_REPETITION??1);
- assert.ok(Number.isSafeInteger(repetition)&&repetition>=1);
- const modes=['report-main','report','report-base','section-overview','section-rounds','section-round-detail','section-details','candidate','analysis','json','auth','rollup','page'];
- const measurements=[];
- const sectionOnly=[];
- const samplesByKey=new Map();
- const cursors=new Map();
- const sizes=repetition%2?[250,520]:[520,250];
- const isolatedModes=['section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
- for(const size of sizes){
-  const byMode=new Map(isolatedModes.map(mode=>[mode,[]]));
-  let cursor=null;
-  for(const mode of isolatedModes)for(let warm=0;warm<6;warm++)await call(size,mode);
-  for(let round=0;round<60;round++){
-   const order=(round+repetition)%2?isolatedModes:[...isolatedModes].reverse();
+ const sizes=repetitions%2?[250,520]:[520,250];
+ // The two processes have byte-identical response data, the same SQL
+ // schema and inputs, and matching rows_read and query counts before timing.
+ for(const size of sizes)for(const mode of [...modes,'report']){
+  const left=await call(runtime,size,mode),right=await call(lightRuntime,size,mode);
+  assert.ok(JSON.stringify(left)===JSON.stringify(right),'Fixture responses differ between processes');
+ }
+ const suites=['light-only','co-located','separated'];
+ async function measure(target,pid,size,mode,cursor){
+  const before=cpu(pid),started=performance.now();
+  const result=await call(target,size,mode,cursor);
+  const finished=performance.now(),cpuMs=cpu(pid)-before;
+  assert.ok(cpuMs>=0);
+  return {result,started,finished,cpuMs};
+ }
+ for(let round=0;round<60;round++){
+  const order=(round+repetitions)%2?modes:[...modes].reverse();
+  const suiteOffset=(round+repetitions-1)%suites.length;
+  const suiteOrder=(round%2?suites.slice().reverse():suites).slice();
+  suiteOrder.push(...suiteOrder.splice(0,suiteOffset));
+  for(const size of (round%2?[...sizes].reverse():sizes))for(const suite of suiteOrder){
    for(const mode of order){
-    const before=cpu(),result=await call(size,mode,mode==='page'?cursor:null),delta=cpu()-before;
-    assert.ok(delta>=0);
-    if(mode==='page')cursor=result.cursor;
-    if(mode==='rollup')assert.equal(result.count,size);
-    if(mode.startsWith('section-'))assert.equal(result.count,250);
-    byMode.get(mode).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead,bytes:result.bytes??0});
+    const key=suite+':'+size, cursor=cursors.get(key)??null;
+    let light,report=null,overlap=0;
+    const reportFirst=(round+repetitions)%2===1;
+    if(suite==='separated'){
+     const requestLight=()=>measure(lightRuntime,lightPid,size,mode,cursor);
+     const requestReport=()=>measure(runtime,coLocatedPid,size,'report',null);
+     if(reportFirst)[report,light]=await Promise.all([requestReport(),requestLight()]);
+     else [light,report]=await Promise.all([requestLight(),requestReport()]);
+     overlap=Math.max(0,Math.min(light.finished,report.finished)-Math.max(light.started,report.started));
+     assert.ok(overlap>0,'Separated load requests did not overlap');
+    }else if(suite==='co-located'){
+     // Match the prior alternating sequential workload: charging both
+     // simultaneous requests to one PID would not be a per-request control.
+     if(reportFirst)report=await measure(runtime,coLocatedPid,size,'report',null);
+     light=await measure(runtime,coLocatedPid,size,mode,cursor);
+     if(!reportFirst)report=await measure(runtime,coLocatedPid,size,'report',null);
+    }else{
+     light=await measure(lightRuntime,lightPid,size,mode,cursor);
+    }
+    const {result,cpuMs}=light;
+    if(mode==='page')cursors.set(key,result.cursor);
+    trials.push({suite,size,mode,round:round+1,reportFirst:suite==='light-only'?null:reportFirst,
+     cpuMs,rowsRead:result.rowsRead,queries:result.queries,reportCpuMs:report?.cpuMs??null,overlapMs:overlap});
    }
   }
-  for(const [mode,samples] of byMode){
-   const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
-   sectionOnly.push({size,mode,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
-    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
-    bytes:Math.max(...samples.map(s=>s.bytes)),queriesMax:Math.max(...samples.map(s=>s.queries))});
-  }
  }
- for(const size of sizes){
-  await call(size,'prime');
-  for(const mode of modes){samplesByKey.set(size+':'+mode,[]);for(let i=0;i<6;i++)await call(size,mode);}
- }
- // Pair the baseline and candidate within each round, reverse the order
- // on every other pass, and alternate which cohort is measured first.
- for(let round=0;round<60;round++){
-  const order=(round+repetition)%2?modes:[...modes].reverse();
-  for(const size of (round%2?[...sizes].reverse():sizes))for(const mode of order){
-   const key=size+':'+mode,t0=cpu();
-   const result=await call(size,mode,cursors.get(key)??null),delta=cpu()-t0;
-   if(mode==='page')cursors.set(key,result.cursor);
-   if(mode==='rollup')assert.equal(result.count,size);
-   if(mode.startsWith('report')||mode.startsWith('section-')||['candidate','analysis','json'].includes(mode))assert.equal(result.count,250);
-   assert.ok(delta>=0);
-   samplesByKey.get(key).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead,bytes:result.bytes??0});
-  }
- }
- for(const size of [250,520])for(const mode of modes){
-  const samples=samplesByKey.get(size+':'+mode),sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
+ const measurements=[];
+ for(const size of [250,520])for(const suite of suites)for(const mode of modes){
+  const samples=trials.filter(x=>x.size===size&&x.suite===suite&&x.mode===mode),sorted=samples.map(s=>s.cpuMs).sort((a,b)=>a-b);
   assert.equal(samples.length,60);assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
-  measurements.push({size,mode,samples:samples.length,cpuP50Ms:sorted[29],cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
+  measurements.push({size,suite,mode,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
-   bytes:Math.max(...samples.map(s=>s.bytes)),queriesMax:Math.max(...samples.map(s=>s.queries))});
+   queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
- console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({repetition,order:'alternating within each paired round; no outlier removal',measurements,sectionOnly,
-  scope:'Local Workerd CPU including D1. Position and saved sections include Ed25519 and one indexed D1 session/identity/optional-policy lookup. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
+ const meta={repetition:repetitions,fixtureManifest:EXPECTED_RECOVERY,fixtureCopies:2,processesDistinct:coLocatedPid!==lightPid,
+  remoteWrites,
+  scope:'Workerd process CPU including its local D1; Ed25519 and indexed KP session/ownership checks included. Separated report and private requests overlap. No production deployment or outlier removal.'};
+ writeFileSync(env.COACH_BENCH_OUTPUT??'coach-separation-trials.json',JSON.stringify({...meta,trials,measurements},null,2)+'\n');
+ console.log('ARCHIVE_SEPARATION_WORKER '+JSON.stringify({...meta,measurements,trialCount:trials.length,
+  overlapping:trials.filter(x=>x.overlapMs>0).length}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
   (safe.includes(error?.message)?' failure='+error.message:'')+
   (typeof error?.message==='string'&&error.message.match(/\b(?:D1_(?:EXEC_)?ERROR|SQLITE_[A-Z_]+|incomplete input|too many SQL variables|no such table|constraint failed)\b/i)?.[0]||''));
  process.exitCode=1;
-}finally{await runtime.dispose();}
+}finally{await Promise.all([runtime.dispose(),...(lightRuntime?[lightRuntime.dispose()]:[])]);}
