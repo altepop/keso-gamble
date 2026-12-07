@@ -1,0 +1,27 @@
+name: Coach position archive read-only rehearsal
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths:
+      - '.github/workflows/coach-position-archive-dry-run.yml'
+      - 'services/valorant-results/scripts/rehearse-position-archive.mjs'
+      - 'services/valorant-results/src/coach-position*'
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: npm ci
+        working-directory: services/valorant-results
+      - name: Read verified originals and rehearse entirely in ephemeral D1
+        working-directory: services/valorant-results
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node --experimental-strip-types scripts/rehearse-position-archive.mjs
