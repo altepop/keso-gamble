@@ -1,0 +1,21 @@
+name = "keso-seikan-test"
+main = "worker.js"
+compatibility_date = "2026-12-07"
+workers_dev = true
+preview_urls = false
+
+[vars]
+SEIKAN_PUBLIC_ORIGIN = "https://keso-seikan-test.tealeaforest.workers.dev"
+
+[assets]
+directory = "hall"
+binding = "HALL"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "SEIKAN_ROOMS"
+class_name = "SeikanTestRoom"
+
+[[migrations]]
+tag = "seikan-test-v1"
+new_sqlite_classes = ["SeikanTestRoom"]
