@@ -604,7 +604,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
               if(!res.ok)throw new Error('henrik_mmr_'+res.status);
               return res.json();
             };
-            deferPostCommit(ensureCoachMmr(env.DB,identity.accounts,fetcher,now).catch(()=>{}));
+            deferPostCommit(ensureCoachMmr(env.DB,identity.accounts,fetcher,now).then(()=>{},()=>{}));
           }
         }catch{/* MMR is additive; the report renders without it */}
         return projectCoachSelfReport(raw);

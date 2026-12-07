@@ -1,6 +1,15 @@
 // Installed only by the explicitly approved report preparation, not the deploy workflow.
 export const COACH_REPORT_VERSION=1;
 const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
+function roundOpenings(kills:string){
+ return `(SELECT json_group_array(json_array(round_id,killer,victim,time))
+  FROM (SELECT json_extract(value,'$.r') AS round_id,json_extract(value,'$.t') AS time,
+   json_extract(value,'$.killer') AS killer,json_extract(value,'$.victim') AS victim,
+   row_number() OVER (PARTITION BY json_extract(value,'$.r') ORDER BY json_extract(value,'$.t'),CAST(key AS INTEGER)) AS position
+   FROM json_each(CASE WHEN json_valid(${kills}) THEN ${kills} ELSE '[]' END)
+   WHERE type='object' AND json_type(value,'$.r')='integer' AND json_type(value,'$.t')='integer'
+    AND json_type(value,'$.victim')='text') WHERE position=1)`;
+}
 export const COACH_REPORT_SCHEMA=[
  `CREATE TABLE IF NOT EXISTS ${candidates}(puuid TEXT NOT NULL,match_id TEXT NOT NULL,ended_at INTEGER NOT NULL,
    PRIMARY KEY(puuid,match_id))`,
@@ -8,7 +17,7 @@ export const COACH_REPORT_SCHEMA=[
  `CREATE INDEX IF NOT EXISTS coach_report_match_owners ON ${candidates}(match_id,puuid)`,
  `CREATE TABLE IF NOT EXISTS ${revisions}(puuid TEXT PRIMARY KEY,revision INTEGER NOT NULL)`,
  `CREATE TABLE IF NOT EXISTS ${facts}(match_id TEXT NOT NULL,version INTEGER NOT NULL,events_recorded_at INTEGER NOT NULL,
-   rounds INTEGER,kills INTEGER, PRIMARY KEY(match_id,version))`,
+   rounds INTEGER,kills INTEGER,openings_json TEXT NOT NULL CHECK(json_valid(openings_json)), PRIMARY KEY(match_id,version))`,
  `CREATE TABLE IF NOT EXISTS coach_report_sections(scope TEXT NOT NULL,version INTEGER NOT NULL,
    stamp TEXT NOT NULL,overview TEXT NOT NULL,rounds TEXT NOT NULL,details TEXT NOT NULL,
    PRIMARY KEY(scope,version))`,
@@ -30,11 +39,11 @@ export const COACH_REPORT_SCHEMA=[
    DELETE FROM ${candidates} WHERE match_id=OLD.match_id;
  END`,
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_report_events_${op.toLowerCase()} AFTER ${op} ON valorant_match_round_events BEGIN
-   INSERT INTO ${facts}(match_id,version,events_recorded_at,rounds,kills)
+   INSERT INTO ${facts}(match_id,version,events_recorded_at,rounds,kills,openings_json)
     VALUES(NEW.match_id,${COACH_REPORT_VERSION},NEW.recorded_at,
       CASE WHEN json_valid(NEW.rounds_json) THEN json_array_length(NEW.rounds_json) END,
-      CASE WHEN json_valid(NEW.kills_json) THEN json_array_length(NEW.kills_json) END)
-    ON CONFLICT(match_id,version) DO UPDATE SET events_recorded_at=excluded.events_recorded_at,rounds=excluded.rounds,kills=excluded.kills;
+      CASE WHEN json_valid(NEW.kills_json) THEN json_array_length(NEW.kills_json) END,${roundOpenings('NEW.kills_json')})
+    ON CONFLICT(match_id,version) DO UPDATE SET events_recorded_at=excluded.events_recorded_at,rounds=excluded.rounds,kills=excluded.kills,openings_json=excluded.openings_json;
    INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
     ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
  END`),
@@ -48,10 +57,10 @@ export const REBUILD_COACH_CANDIDATES_SQL=`INSERT OR IGNORE INTO ${candidates}(p
  SELECT json_extract(p.value,'$.puuid'),r.match_id,r.ended_at
  FROM valorant_match_rosters r JOIN json_each(CASE WHEN json_valid(r.players_json) AND json_array_length(r.players_json)<=10 THEN r.players_json ELSE '[]' END) p
  WHERE p.type='object' AND json_type(p.value,'$.puuid')='text' AND length(json_extract(p.value,'$.puuid')) BETWEEN 1 AND 128 AND r.ended_at IS NOT NULL`;
-export const REBUILD_COACH_FACTS_SQL=`INSERT OR IGNORE INTO ${facts}(match_id,version,events_recorded_at,rounds,kills)
+export const REBUILD_COACH_FACTS_SQL=`INSERT OR IGNORE INTO ${facts}(match_id,version,events_recorded_at,rounds,kills,openings_json)
  SELECT match_id,${COACH_REPORT_VERSION},recorded_at,
  CASE WHEN json_valid(rounds_json) THEN json_array_length(rounds_json) END,
- CASE WHEN json_valid(kills_json) THEN json_array_length(kills_json) END
+ CASE WHEN json_valid(kills_json) THEN json_array_length(kills_json) END,${roundOpenings('kills_json')}
  FROM valorant_match_round_events`;
 export type ReportMatchRow={match_id:string;ended_at:number;recorded_at:number;map:string|null;act_name:string|null;players_json:string;teams_json:string|null;
  rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null;round_count?:number|null;kill_count?:number|null};
