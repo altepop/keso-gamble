@@ -27,7 +27,7 @@ function advanceClock(s, now) {
     s.sells = 0;
   }
   const elapsed = Math.max(0,now-s.firingAt);
-  s.firingBudget = Math.min(40,s.firingBudget + elapsed/600);
+  s.firingBudget = Math.min(40,s.firingBudget + elapsed/300);
   s.requestBudget = Math.min(12,s.requestBudget + elapsed/250);
   requireState(s.requestBudget>=1,'operation_rate',429);
   s.requestBudget--;
@@ -171,7 +171,7 @@ export function applyOperation(prior, action, input, now, random) {
       result = {balls:s.balls};
     } else {
       consumeShots(s,input.fired);
-      result = {balls:s.balls};
+      result = {balls:s.balls,allowance:s.reserved};
     }
   }
   return {state:s,result};
