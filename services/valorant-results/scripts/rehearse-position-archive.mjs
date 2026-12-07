@@ -186,7 +186,7 @@ try{
   }));
  }
  stage='summary-generation';
- await a.exec(POSITION_SUMMARY_SCHEMA);
+ await a.prepare(POSITION_SUMMARY_SCHEMA).run();
  await p.exec('CREATE TABLE bench_position_sources(match_id TEXT PRIMARY KEY,players_json TEXT,kills_json TEXT,events_recorded_at INTEGER,map TEXT)');
  let summaries=0,summaryBytes=0,compatible=0;
  for(let i=0;i<rows.length;i+=8){
@@ -259,6 +259,7 @@ try{
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
-  (safe.includes(error?.message)?' failure='+error.message:''));
+  (safe.includes(error?.message)?' failure='+error.message:'')+
+  (typeof error?.message==='string'&&error.message.match(/\b(?:D1_(?:EXEC_)?ERROR|SQLITE_[A-Z_]+|incomplete input|too many SQL variables|no such table|constraint failed)\b/i)?.[0]||''));
  process.exitCode=1;
 }finally{await runtime.dispose();}
