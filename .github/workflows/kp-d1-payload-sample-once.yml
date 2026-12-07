@@ -38,6 +38,9 @@ jobs:
               const [sample]=await query('SELECT COUNT(*) AS sample,ROUND(AVG(n)) AS average_bytes, MAX(n) AS max_bytes FROM (SELECT '+value+' AS n FROM '+table+' ORDER BY rowid '+order+' LIMIT 64)');
               rows.push(sample);
             }
-            console.log('STORAGE_SAMPLE',JSON.stringify({table,rowIdSpan:bounds.hi==null?0:bounds.hi-bounds.lo+1,samples:rows}));
+            const span=bounds.hi==null?0:bounds.hi-bounds.lo+1;
+            if(span>1000){console.log('STORAGE_FULL_SKIP',table);continue;}
+            const [actual]=await query('SELECT COUNT(*) AS row_count,COALESCE(SUM('+value+'),0) AS payload_bytes FROM '+table);
+            console.log('STORAGE_ACTUAL',JSON.stringify({table,...actual}));
           }
           JS
