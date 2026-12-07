@@ -257,6 +257,8 @@ try{
  console.log('ARCHIVE_WORKER_CPU '+JSON.stringify({measurements,
   scope:'Linux process CPU from a standalone local Workerd including local D1; each sample is a 12-request mean, not Cloudflare billing or a per-request worst-case'}));
 }catch(error){
- console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error'));
+ const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
+ console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
+  (safe.includes(error?.message)?' failure='+error.message:''));
  process.exitCode=1;
 }finally{await runtime.dispose();}

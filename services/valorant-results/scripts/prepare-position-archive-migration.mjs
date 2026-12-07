@@ -9,7 +9,7 @@ import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
 const SHA=/^[a-f0-9]{64}$/;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-export const MARKER_SCHEMA="CREATE TABLE IF NOT EXISTS position_archive_summary_migration (version INTEGER PRIMARY KEY CHECK(version=1),baseline_rows INTEGER NOT NULL CHECK(baseline_rows=520),manifest_digest TEXT NOT NULL)";
+export const MARKER_SCHEMA="CREATE TABLE IF NOT EXISTS position_archive_summary_migration (version INTEGER PRIMARY KEY CHECK(version>=1),baseline_rows INTEGER NOT NULL CHECK(baseline_rows=520),manifest_digest TEXT NOT NULL)";
 const PRIMARY='bf23ab40-814f-4626-9e0b-36739ac41750';
 const sha=raw=>createHash('sha256').update(raw).digest('hex');
 export function validateArchiveRow(row){
@@ -66,7 +66,7 @@ export async function preparePositionMigration(directory,env=process.env,request
  if(primaryInfo.uuid!==primary||archiveInfo.uuid!==archive||archiveInfo.name!=='keso-coach-position-archive')throw Error('Database metadata mismatch');
  const markerExists=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name='position_archive_summary_migration'");
  if(markerExists.length===1){
-  const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=1');
+  const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=?',[POSITION_SUMMARY_VERSION]);
   if(marker&&marker.baseline_rows===520&&SHA.test(marker.manifest_digest)){
    const schema=await sql(primary,"SELECT name FROM sqlite_schema WHERE type='table' AND name='coach_position_index'");
    const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_summaries','archived_position_variants')");
@@ -120,8 +120,8 @@ export async function preparePositionMigration(directory,env=process.env,request
  }
  const fresh=await cf('/workers/scripts/valorant-results/settings');
  if(fresh.bindings.some(b=>['COACH_POSITION_CAPTURE_ENABLED','COACH_POSITION_ARCHIVE_READY'].includes(b.name)&&b.type==='plain_text'&&b.text==='true'))throw Error('Capture/readiness changed during migration');
- await sql(archive,'INSERT OR IGNORE INTO position_archive_summary_migration(version,baseline_rows,manifest_digest) VALUES(1,520,?)',[manifest]);
- const [marker]=await sql(archive,'SELECT baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=1');
+ await sql(archive,'INSERT OR IGNORE INTO position_archive_summary_migration(version,baseline_rows,manifest_digest) VALUES(?,520,?)',[POSITION_SUMMARY_VERSION,manifest]);
+ const [marker]=await sql(archive,'SELECT baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=?',[POSITION_SUMMARY_VERSION]);
  if(marker?.baseline_rows!==520||marker.manifest_digest!==manifest)throw Error('Migration marker mismatch');
  config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',COACH_POSITION_CAPTURE_ENABLED:'false'};
  writeFileSync(file,JSON.stringify(config,null,2)+'\n',{mode:0o600});

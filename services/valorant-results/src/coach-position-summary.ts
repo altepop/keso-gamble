@@ -12,7 +12,7 @@ export const POSITION_SUMMARY_ROW_LIMIT=520;
 export function buildPositionSummary(raw:string,source:Source|null):PositionSummary{
  const snapshot=JSON.parse(raw);
  if(snapshot?.schema!==1||!Array.isArray(snapshot.roster)||snapshot.roster.length!==10||
-  !Array.isArray(snapshot.frames)||!snapshot.frames.length||snapshot.frames.length>600)throw Error('Invalid position summary input');
+  !Array.isArray(snapshot.frames)||snapshot.frames.length>600)throw Error('Invalid position summary input');
  const roster=snapshot.roster.map((r:{id:string})=>r.id) as string[];
  if(new Set(roster).size!==10||roster.some(id=>typeof id!=='string'||!id||id.length>128))throw Error('Invalid position summary roster');
  const owners=Array.from({length:10},()=>[0,0,0,0] as OwnerCounts);
@@ -74,7 +74,7 @@ export async function attachPositionSummaries(db:D1Database,rows:PositionSummary
      if(!Array.isArray(s.roster)||s.roster.length!==10||new Set(s.roster).size!==10||
       !s.roster.every(id=>typeof id==='string'&&id.length>0&&id.length<=128)||
       !Array.isArray(s.owners)||s.owners.length!==10||!s.owners.every(v=>Array.isArray(v)&&v.length===4&&v.every(validCount)&&v[1]<=v[0]&&v[3]<=v[2])||
-      !validCount(s.events)||s.events===0||s.slots!==s.events*10||
+      !validCount(s.events)||s.slots!==s.events*10||
       ![s.listed,s.directions].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=s.slots)||
       !['unavailable','consistent','mismatched'].includes(s.parity))throw Error('Invalid summary record');
      row.positionSummary=s;loaded++;bytes+=summary_json.length;

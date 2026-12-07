@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {recordCompetitiveRoster} from '../src/match-rosters.ts';
 import {recordCompetitiveRoundEvents} from '../src/round-events.ts';
 import {enableAllMemberArchive} from '../src/coach-member-archive.ts';
+import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION} from '../src/coach-position-summary.ts';
 import {readCoachMemberReport,readCoachComparison} from '../src/coach-member-report.ts';
 import type {Match} from '../src/results.ts';
 
@@ -30,7 +31,6 @@ function setup(){
  act_name TEXT,teams_json TEXT,players_json TEXT,recorded_at INTEGER);
  CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,rounds_json TEXT,
  kills_json TEXT,recorded_at INTEGER);
- CREATE TABLE valorant_match_positions(match_id TEXT PRIMARY KEY,positions_json TEXT,recorded_at INTEGER,has_coordinates INTEGER);
  CREATE TABLE coach_member_sources(riot_id TEXT PRIMARY KEY,puuid TEXT,region TEXT,
  next_page INTEGER NOT NULL DEFAULT 1,done INTEGER NOT NULL DEFAULT 0,
  truncated INTEGER NOT NULL DEFAULT 0,next_at INTEGER NOT NULL DEFAULT 0);
@@ -168,18 +168,27 @@ test('authenticated owner report exposes only aggregate Phase 0 location coverag
   await recordCompetitiveRoundEvents(f.db,m,now);
   const sorted=[...m.players].sort((a,b)=>a.puuid.localeCompare(b.puuid));
   const own=sorted.findIndex(p=>p.puuid==='vdk-id');
-  f.sql.prepare('INSERT INTO valorant_match_positions VALUES(?,?,?,?)').run('position-case',JSON.stringify({
+  const raw=JSON.stringify({
    schema:1,roster:sorted.map(p=>({id:p.puuid,team:p.team_id})),
-   frames:[{victim:own,killer:null,victimLocation:[23,44],locations:[]}]
-  }),now,1);
-  const before=f.writes();
-  const result=await readCoachMemberReport(f.db,'VDK');
+   frames:[{victim:own,killer:null,victimLocation:[23,44],locations:[],coordinateCount:0,directionCount:0}]
+  });
+  const archive=setup();
+  try{
+   archive.sql.exec('CREATE TABLE archived_positions (id TEXT PRIMARY KEY,digest TEXT);'+POSITION_SUMMARY_SCHEMA);
+   const digest='a'.repeat(64);
+   archive.sql.prepare('INSERT INTO archived_positions VALUES (?,?)').run('position-case',digest);
+   archive.sql.prepare('INSERT INTO archived_position_summaries VALUES (?,?,?,?)')
+    .run('position-case',POSITION_SUMMARY_VERSION,digest,JSON.stringify(buildPositionSummary(raw,null)));
+   const before=f.writes();
+   const result=await readCoachMemberReport(f.db,'VDK',undefined,[{riotId:'Dolly#SDGs',puuid:'vdk-id'}],archive.db,true);
   assert.equal(result.positionCoverage.verifiedPositionMatches,1);
   assert.equal(result.positionCoverage.knownOwnVictimLocations,1);
   assert.equal(result.positionCoverage.observedOwnVictimEvents,1);
   assert.equal(f.writes(),before);
   assert.equal(JSON.stringify(result.positionCoverage).includes('vdk-id'),false);
-  assert.equal(JSON.stringify(result.positionCoverage).includes('23,44'),false);
+   assert.equal(JSON.stringify(result.positionCoverage).includes('23,44'),false);
+   assert.ok(archive.queries.every(q=>!/(?:\bbody\b|projection_json)/.test(q)));
+  }finally{archive.close();}
  }finally{f.close();}
 });
 
@@ -196,19 +205,15 @@ test('invalid historical roster JSON is ignored without aborting verified owner 
  }finally{f.close();}
 });
 
-test('oversized position evidence falls back to position-unavailable without inventing evidence or writing D1',async()=>{
+test('an unavailable position summary store preserves basic analysis without writes',async()=>{
  const f=setup();try{
   await enableAllMemberArchive(f.db);
   const match=game('position-large','Dolly','SDGs','vdk-id');
   await recordCompetitiveRoster(f.db,match,now);
   await recordCompetitiveRoundEvents(f.db,match,now);
-  const original=f.db;
-  const db={prepare:(sql:string)=>{
-   if(sql.includes('pos.positions_json'))return {bind:()=>({all:async()=>{throw Error('D1 query result exceeded the maximum response size limit of 50 MB');}})};
-   return original.prepare(sql);
-  }} as unknown as D1Database;
+  const archive={prepare(){throw Error('Archive unavailable');}} as unknown as D1Database;
   const before=f.writes();
-  const result=await readCoachMemberReport(db,'VDK');
+  const result=await readCoachMemberReport(f.db,'VDK',undefined,[{riotId:'Dolly#SDGs',puuid:'vdk-id'}],archive,true);
   assert.equal(result.archivedMatches,1);
   assert.equal(result.coverage.positionEvidenceUnavailable,true);
   assert.equal(result.positionCoverage.verifiedPositionMatches,0);

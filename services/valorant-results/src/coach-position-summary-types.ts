@@ -6,7 +6,7 @@ export type PositionSummary={
 export type PositionSummaryRow={match_id:string;players_json:string;kills_json?:string|null;
  events_recorded_at?:number|null;positionSummary?:PositionSummary};
 export function ownedSummaryRoster(row:Omit<PositionSummaryRow,'match_id'>):string[]|null{
- const summary=row.positionSummary;if(!summary)return null;
+ const summary=row.positionSummary;if(!summary||summary.events===0)return null;
  try{
   const players=JSON.parse(row.players_json);
   const ids=players.map((p:{puuid:string})=>p.puuid) as string[];
