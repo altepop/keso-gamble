@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {COACH_REPORT_SCHEMA,REBUILD_COACH_CANDIDATES_SQL,readCoachIndexedRows,readCoachReportSection,rebuildCoachReportSections} from '../src/coach-report-storage.ts';
+import {coachReportSectionResponse,COACH_REPORT_SCHEMA,REBUILD_COACH_CANDIDATES_SQL,readCoachIndexedRows,readCoachReportSection,rebuildCoachReportSections} from '../src/coach-report-storage.ts';
 function fixture(){
  const sql=new DatabaseSync(':memory:');
  sql.exec('CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY,ended_at INTEGER,recorded_at INTEGER,map TEXT,act_name TEXT,players_json TEXT,teams_json TEXT); CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,rounds_json TEXT,kills_json TEXT,recorded_at INTEGER);');
@@ -39,4 +39,14 @@ test('round facts commit with raw events and snapshot publishing rejects stale i
   assert.equal(await readCoachReportSection(db,['one'],'rounds'),null);
   assert.equal((await readCoachIndexedRows(db,['one'])).results[0].kill_count,1);
  }finally{sql.close();}
+});
+
+test('preformatted private section preserves the authorized projection and HTTP policy',async()=>{
+ const authoritative={roundContribution:{rounds:3},fullDiagnosis:{items:[{title:'見直します。'}]}};
+ const snapshot={payload:JSON.stringify(authoritative),revision:'[17,21]'};
+ const response=coachReportSectionResponse('rounds',snapshot,{'Cache-Control':'no-store','Vary':'Origin'});
+ assert.equal(response.headers.get('Content-Type'),'application/json; charset=utf-8');
+ assert.equal(response.headers.get('Cache-Control'),'no-store');
+ assert.equal(response.headers.get('Vary'),'Origin');
+ assert.deepEqual(await response.json(),{section:'rounds',revision:'[17,21]',data:authoritative});
 });

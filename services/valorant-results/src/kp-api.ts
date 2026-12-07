@@ -1,4 +1,4 @@
-import {readCoachReportSnapshotSection} from './coach-report-storage.ts';
+import {coachReportSectionResponse,readCoachReportSnapshotSection} from './coach-report-storage.ts';
 import {parsePositionCursor,readPositionPage,readPositionRollup} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
@@ -585,7 +585,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       if(!data)return response({error:'新しい診断の準備中です。'},404);
       const expected=params.get('revision');
       if(expected!==null&&expected!==data.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
-      return response({section,revision:data.revision,data:JSON.parse(data.payload)});
+      return coachReportSectionResponse(section,data,headers);
     }
     if(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'].includes(path)){
       const identity=await coachStep('IDENTITY',async()=>verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user));

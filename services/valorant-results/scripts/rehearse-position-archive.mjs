@@ -62,7 +62,7 @@ const sourceEntry=`
 import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
 import {readCoachMemberReport} from './src/coach-member-report.ts';
 import {readCoachMemberReport as mainReport} from ${main};
-import {readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
+import {coachReportSectionResponse,readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
 import {projectCoachSelfReport} from './src/coach-self-report.ts';
 import {readCoachSession} from './src/coach-identity.ts';
 const replay=new Map(),outputs=new Map();
@@ -93,10 +93,7 @@ export default {async fetch(request,env){
   if(mode.startsWith('section-')){
    const section=mode.slice(8),snapshot=await readCoachReportSnapshotSection(identityDb,ids,section);
    if(!snapshot)return new Response('snapshot missing',{status:404});
-   const data=JSON.parse(snapshot.payload);
-   if(section==='overview'&&('roundContribution' in data||'matchFeedback' in data||Array.isArray(data.performance?.timeline)))return new Response('unexpected overview fields',{status:500});
-   if(section==='rounds'&&(!data.roundContribution||'matchFeedback' in data))return new Response('invalid rounds section',{status:500});
-   return Response.json({count:250,...stats,section,revision:snapshot.revision,data});
+   return coachReportSectionResponse(section,snapshot,{'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)});
   }
   if(mode==='rollup'){
    const r=await readPositionRollup(wrap(env.ARCHIVE),ids);
@@ -343,7 +340,13 @@ try{
   if(cursor)url.searchParams.set('cursor',cursor);
   const response=await runtime.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
   if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
-  return response.json();
+  const body=await response.json();
+  if(!mode.startsWith('section-'))return body;
+  assert.equal(body.section,mode.slice(8));
+  assert.ok(typeof body.revision==='string'&&body.data&&typeof body.data==='object');
+  if(mode==='section-overview')assert.ok(!('roundContribution' in body.data)&&!('matchFeedback' in body.data)&&!Array.isArray(body.data.performance?.timeline));
+  if(mode==='section-rounds')assert.ok(body.data.roundContribution&&!('matchFeedback' in body.data));
+  return {count:250,queries:Number(response.headers.get('X-Bench-Queries')),rowsRead:Number(response.headers.get('X-Bench-Rows'))};
  }
  const repetition=Number(env.COACH_BENCH_REPETITION??1);
  assert.ok(Number.isSafeInteger(repetition)&&repetition>=1);

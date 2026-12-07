@@ -133,3 +133,10 @@ export async function readCoachReportSnapshotSection(db:D1Database,ids:readonly 
 export async function readCoachReportSection(db:D1Database,ids:readonly string[],section:ReportSection){
  return (await readCoachReportSnapshotSection(db,ids,section))?.payload??null;
 }
+
+/** Stored sections are already JSON-encoded from the authorized report projection. */
+export function coachReportSectionResponse(section:ReportSection,snapshot:{payload:string;revision:string},init?:HeadersInit){
+ const headers=new Headers(init);
+ headers.set('Content-Type','application/json; charset=utf-8');
+ return new Response(`{"section":${JSON.stringify(section)},"revision":${JSON.stringify(snapshot.revision)},"data":${snapshot.payload}}`,{headers});
+}
