@@ -12,7 +12,7 @@ async function check(engine,label){
   const context=await browser.newContext({viewport:{width:390,height:664},isMobile:label==='webkit',hasTouch:true,deviceScaleFactor:3});
   const page=await context.newPage();
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  let playing=false,settled=0,stopCalls=0,opened=0;
+  let playing=false,settled=0,stopCalls=0,opened=0,recovered=0;
   await page.route('**/pachinko/**',async route=>{
    const u=new URL(route.request().url());
    if(u.pathname==='/pachinko/hall.js')return route.fulfill({contentType:'text/javascript',body:script});
@@ -24,7 +24,8 @@ async function check(engine,label){
     const action=u.pathname.split('/').at(-1);
     if(action==='open'){opened++;playing=true;return route.fulfill({json:{balls:100}});}
     if(action==='settle'){settled++;playing=false;return route.fulfill({json:{balls:100}});}
-    if(action==='status')return route.fulfill({json:{balls:100,testKp:495000,playing}});
+    if(action==='recover'){const data=route.request().postDataJSON();assert.equal(data.generation,1);assert.equal(data.balls,100);assert.equal(data.pendingPayout,0);recovered++;playing=false;return route.fulfill({json:{balls:100,testKp:495000,recoveredPayout:0}});}
+    if(action==='status')return route.fulfill({json:{balls:100,testKp:495000,playing,...(playing?{recovery:{generation:1,balls:100,reserved:93,pendingPayout:0}}:{})}});
     return route.fulfill({status:400,json:{error:'unexpected'}});
    }
    return route.fulfill({status:404,body:'not found'});
@@ -54,6 +55,20 @@ async function check(engine,label){
   await page.getByRole('button',{name:'精算してホールへ'}).click();
   await page.locator('#hall').waitFor({state:'visible'});
   assert.equal(settled,1);assert.equal(opened,1);assert.equal(await iframe.isVisible(),false);
+  // A closed/reloaded browser loses its iframe but not the DO session.
+  await page.getByRole('button',{name:'星環機関',exact:true}).click();
+  await page.frameLocator('iframe').locator('#machine').waitFor();
+  await page.reload();
+  await page.getByRole('button',{name:'中断した遊技を精算する'}).waitFor();
+  assert.equal(await page.locator('#machines').isVisible(),false);
+  page.once('dialog',d=>d.dismiss());
+  await page.getByRole('button',{name:'中断した遊技を精算する'}).click();
+  assert.equal(recovered,0);
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'中断した遊技を精算する'}).click();
+  await page.getByText('中断した遊技を精算しました。').waitFor();
+  assert.equal(recovered,1);
+  await page.getByRole('button',{name:'星環機関',exact:true}).waitFor();
   assert.deepEqual(errors,[]);
   await context.close();
  }finally{await browser.close();}

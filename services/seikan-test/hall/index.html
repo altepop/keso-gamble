@@ -32,6 +32,14 @@ body.playing{max-width:none;width:100%;padding:0;margin:0}
 <p>1発あたり50 テストKP</p>
 <button id="buy">玉に交換</button><button id="sell">テストKPに戻す</button></section>
 <section id="machines"><h2>台を選ぶ</h2></section>
+<section id="recovery" aria-label="中断した遊技" hidden>
+<h2>中断した遊技が残っています</h2>
+<p>以前の台を閉じた、または再読み込みした場合は、ここから精算して再開できます。</p>
+<p id="recoveryQuote" role="status"></p>
+<p>サーバーで確定した持ち玉と未払いの当たりを精算します。通信前の発射分は復元できません。残りのST・時短・保留演出は終了します。</p>
+<button id="recover" type="button">中断した遊技を精算する</button>
+<button id="refreshRecovery" type="button">最新状態を確認</button>
+</section>
 <p role="status" id="message"></p></main>
 <section id="play" aria-label="星環機関 遊技画面" hidden>
 <iframe title="星環機関" allow="autoplay; fullscreen" allowfullscreen></iframe>
