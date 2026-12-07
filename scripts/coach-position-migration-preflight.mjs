@@ -9,7 +9,12 @@ const root='https://api.cloudflare.com/client/v4/accounts/'+account;
 const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
 let rowsRead=0,unknown=false;
 async function cf(path,body){
- const r=await fetch(root+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+ let r;
+ for(let attempt=0;attempt<2;attempt++){
+  try{r=await fetch(root+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(30000)});break;}
+  catch(error){if(attempt===1)throw Error('Read-only Cloudflare request timed out or failed');}
+ }
+ if(!r)throw Error('Cloudflare response missing');
  if(!r.ok)throw Error('Cloudflare HTTP '+r.status);
  const data=await r.json();if(!data.success)throw Error('Cloudflare rejected audit');return data.result;
 }
@@ -20,6 +25,14 @@ async function sql(db,query,params=[]){
  if(Number.isSafeInteger(r.meta?.rows_read))rowsRead+=r.meta.rows_read;else unknown=true;
  return r.results;
 }
+let seikan=null;
+try{
+ const s=await cf('/workers/scripts/keso-seikan-test/settings');
+ seikan={clientIdConfigured:s.bindings.some(b=>b.name==='SEIKAN_DISCORD_CLIENT_ID'&&b.type==='plain_text'&&typeof b.text==='string'&&b.text.length>0),
+ clientSecretConfigured:s.bindings.some(b=>b.name==='SEIKAN_DISCORD_CLIENT_SECRET'&&b.type==='secret_text'),
+ cookieSecretConfigured:s.bindings.some(b=>b.name==='SEIKAN_COOKIE_SECRET'&&b.type==='secret_text')};
+}catch{console.log('SEIKAN_BINDING_STATUS_UNAVAILABLE');}
+console.log('SEIKAN_BINDING_STATUS '+JSON.stringify(seikan));
 const list=await cf('/d1/database?per_page=100');
 if(!Array.isArray(list)||list.length>=100)throw Error('Incomplete DB inventory');
 const source=list.find(x=>x.uuid==='bf23ab40-814f-4626-9e0b-36739ac41750');
@@ -61,12 +74,5 @@ const worker=await cf('/workers/scripts/valorant-results/settings');
 const primaryBinding=worker.bindings?.find(b=>b.type==='d1'&&b.name==='DB');
 if(primaryBinding?.id!==source.uuid)throw Error('Primary Worker binding mismatch');
 const flags=Object.fromEntries(['COACH_POSITION_CAPTURE_ENABLED','COACH_POSITION_ARCHIVE_READY'].map(name=>[name,worker.bindings.some(b=>b.name===name&&b.type==='plain_text'&&b.text==='true')]));
-let seikan=null;
-try{
- const s=await cf('/workers/scripts/keso-seikan-test/settings');
- seikan={clientIdConfigured:s.bindings.some(b=>b.name==='SEIKAN_DISCORD_CLIENT_ID'&&b.type==='plain_text'&&typeof b.text==='string'&&b.text.length>0),
- clientSecretConfigured:s.bindings.some(b=>b.name==='SEIKAN_DISCORD_CLIENT_SECRET'&&b.type==='secret_text'),
- cookieSecretConfigured:s.bindings.some(b=>b.name==='SEIKAN_COOKIE_SECRET'&&b.type==='secret_text')};
-}catch{console.log('SEIKAN_BINDING_STATUS_UNAVAILABLE');}
 console.log('POSITION_MIGRATION_PLAN '+JSON.stringify({rows:seen.size,rawBytes,projectionBytes,maxProjection,parityChecks,coverageChecks,rowsRead:unknown?null:rowsRead,flags,seikan}));
 console.log('Read-only plan; no database modifications or secret values printed.');
