@@ -8,6 +8,8 @@ on:
       - 'services/valorant-results/src/coach-position*'
       - 'services/valorant-results/src/coach-report*'
       - 'services/valorant-results/src/coach-member-report.ts'
+      - 'services/valorant-results/src/coach-identity.ts'
+      - 'services/valorant-results/src/kp-session-hash.ts'
 permissions:
   contents: read
 jobs:

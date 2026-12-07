@@ -1,4 +1,5 @@
-import {kpHash,type KpMapping} from './kp.ts';
+import type {KpMapping} from './kp.ts';
+import {kpHash} from './kp-session-hash.ts';
 import {D1_OPTIONAL_DAY_KEY,d1OptionalModeActive} from './d1-optional-mode.ts';
 export const COACH_PERSONS=[
  {key:'kobe',label:'神戸',accounts:[{riotId:'Abema#ttv',profile:'Abema'},{riotId:'Aquatopia#toppy',profile:'Aquatopia'}]},

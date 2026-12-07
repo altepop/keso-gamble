@@ -1,3 +1,4 @@
+import {kpHash} from './kp-session-hash.ts';
 import {ensureDirectiveLifecycle,completeDirectiveMatch} from './kp-directive-lifecycle.ts';
 import type {EscalationPowerProof} from './escalation-rating.ts';
 import {ensureEscalationRating,escalationPowerProof,escalationPowerStatement,syncEscalationPower,invalidateEscalationBoard,ESCALATION_RATING_POLICY} from './escalation-rating.ts';
@@ -62,7 +63,7 @@ export async function ensureKpMatchRewardIndex(env:KpEnv):Promise<void>{
 }
 export function newKpState(){return {cash:0,serverWallet:true,holdings:{keso:0,riso:0,yuya:0,yano:0},prices:{keso:1200,riso:780,yuya:420,yano:1860},history:{keso:[1200],riso:[780],yuya:[420],yano:[1860]},owned:[],trades:[],spins:[],salaryClaims:0,lastSalaryAt:0,ticks:0,lastMarketAt:Date.now(),seed:7331,claims:[],directives:[],progressSeq:0,version:1};}
 const b64=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-export const kpHash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+export {kpHash} from './kp-session-hash.ts';
 export const kpRandom=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
 export async function decryptKpMapping(privateKey:string,envelope=sealed):Promise<KpMapping>{
  const raw=b64(privateKey.replace(/-----[^-]+-----|\s/g,''));
