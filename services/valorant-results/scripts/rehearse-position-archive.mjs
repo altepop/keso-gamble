@@ -378,6 +378,7 @@ try{
  const trials=[];
  const cursors=new Map();
  async function call(target,size,mode,cursor=null){
+  assert.ok(target!==lightRuntime||modes.includes(mode),'Recalculation is prohibited in the dedicated read process');
   const url=new URL('http://cpu.local/');
   url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
   if(cursor)url.searchParams.set('cursor',cursor);
@@ -398,9 +399,13 @@ try{
  const sizes=repetitions%2?[250,520]:[520,250];
  // The two processes have byte-identical response data, the same SQL
  // schema and inputs, and matching rows_read and query counts before timing.
- for(const size of sizes)for(const mode of [...modes,'report']){
-  const left=await call(runtime,size,mode),right=await call(lightRuntime,size,mode);
-  assert.ok(JSON.stringify(left)===JSON.stringify(right),'Fixture responses differ between processes');
+ for(const size of sizes){
+  for(const mode of modes){
+   const left=await call(runtime,size,mode),right=await call(lightRuntime,size,mode);
+   assert.ok(JSON.stringify(left)===JSON.stringify(right),'Fixture responses differ between processes');
+   for(let warm=1;warm<6;warm++){await call(runtime,size,mode);await call(lightRuntime,size,mode);}
+  }
+  for(let warm=0;warm<6;warm++)await call(runtime,size,'report');
  }
  const suites=['light-only','co-located','separated'];
  async function measure(target,pid,size,mode,cursor){
