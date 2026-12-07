@@ -1,3 +1,5 @@
+import {refreshScheduledCoachMmr} from './coach-mmr.ts';
+import {d1OptionalMode} from './d1-optional-mode.ts';
 import {refundDueDirectives} from './kp-directive-lifecycle.ts';
 import {syncCoachProfiles} from './coach-identity.ts';
 import {provisionConfirmedCoachRosterConsents} from './coach-team-default-consents.ts';
@@ -86,6 +88,7 @@ import type { Match, Notice } from './results.ts';
 export { resultMessage } from './results.ts';
 
 export interface Env {
+  COACH_REPORT_INDEX_READY?:string;
   STEAM_WEB_API_KEY?:string;
   KP_STEAM_CONFIG?:string;
   VOICE_GATEWAY?:DurableObjectNamespace;
@@ -703,6 +706,11 @@ export default {
         const mapping=await initializeKp(env);if(!mapping)return;
         console.info('coach_identity_sync',await syncCoachProfiles(env.DB,mapping));
         console.info('coach_roster_consent_defaults',await provisionConfirmedCoachRosterConsents(env.DB,mapping));
+      }));
+    const coachMmrTime=_event.scheduledTime??Date.now();
+    if(env.COACH_REPORT_INDEX_READY==='true'&&Math.floor(coachMmrTime/60000)%10===7)
+      ctx.waitUntil(track(env,'coach_mmr_refresh',async()=>{
+        if(!await d1OptionalMode(env))await refreshScheduledCoachMmr(env.DB,path=>api(env,path),coachMmrTime);
       }));
     // The archival backfill is DB-opt-in and strictly isolated from notices and KP.
     // At most one extra Henrik detail call per five minutes; stop automatically when complete.

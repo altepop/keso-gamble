@@ -79,7 +79,7 @@ import {invalidateCoachRoundReport} from './coach-round-analysis.ts';
 import {resumeVdkRoundBackfill} from './round-backfill.ts';
 import {enableAllMemberArchive,pauseAllMemberArchive,coachMemberCoverage} from './coach-member-archive.ts';
 import {readCoachMemberReport} from './coach-member-report.ts';
-import {ensureCoachMmr,mmrReportView,MMR_SNAPSHOT_TTL_MS} from './coach-mmr.ts';
+import {ensureCoachMmr,mmrReportView} from './coach-mmr.ts';
 import { mlActivityView, mlClosed, mlData, mlLineupTimes, mlResults, seasonStats } from './mleague.ts';
 import { racingView, raceSeed } from './racing-kp.ts';
 import { defaultRoastLevel, validRoastLevel } from './racing-crowns.ts';
@@ -597,15 +597,6 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
         try{
           const snapshots=await ensureCoachMmr(env.DB,identity.accounts,null,Date.now());
           (raw as unknown as Record<string,unknown>).mmr=mmrReportView(identity.accounts,snapshots);
-          const key=env.HENRIK_API_KEY,now=Date.now();
-          if(key&&deferPostCommit&&identity.accounts.some(a=>now-(snapshots.get(a.riotId)?.fetchedAt??0)>=MMR_SNAPSHOT_TTL_MS)){
-            const fetcher=async(path:string)=>{
-              const res=await fetch('https://api.henrikdev.xyz'+path,{headers:{Authorization:key}});
-              if(!res.ok)throw new Error('henrik_mmr_'+res.status);
-              return res.json();
-            };
-            deferPostCommit(ensureCoachMmr(env.DB,identity.accounts,fetcher,now).then(()=>{},()=>{}));
-          }
         }catch{/* MMR is additive; the report renders without it */}
         return projectCoachSelfReport(raw);
       });
