@@ -1,0 +1,26 @@
+name: Seikan live login diagnostic (read only)
+on:
+  push:
+    branches: [ops/seikan-login-diagnostic-20261208]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Probe live routes without logging credentials or cookies
+        run: |
+          node --input-type=module <<'NODE'
+          const origin='https://keso-seikan-test.tealeaforest.workers.dev';
+          for(const path of ['/seikan-auth','/seikan-auth/callback','/pachinko']){
+            const r=await fetch(origin+path,{redirect:'manual',signal:AbortSignal.timeout(15000)});
+            const loc=r.headers.get('location');
+            const u=loc?new URL(loc,origin):null;
+            const body=await r.text();
+            console.log(JSON.stringify({path,status:r.status,ray:r.headers.get('cf-ray'),workerException:/1101|Worker threw exception/i.test(body),redirectHost:u?.hostname,redirectPath:u?.pathname,clientIdValid:u?.hostname==='discord.com'?/^\\d{15,22}$/.test(u.searchParams.get('client_id')??''):undefined,callbackCorrect:u?.hostname==='discord.com'?u.searchParams.get('redirect_uri')===origin+'/seikan-auth/callback':undefined,cookiePresent:!!r.headers.get('set-cookie')}));
+          }
+          NODE
