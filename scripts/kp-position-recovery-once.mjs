@@ -81,13 +81,18 @@ if(action==='archive'){
 } else if(action==='release'){
   const {results:[manifest]}=await sql(archive,'SELECT rows,bytes FROM archive_manifest WHERE digest=?',[digest]);
   if(!manifest||manifest.rows!==sourceRows.length||manifest.bytes!==bytes)throw Error('Pre-existing verified manifest required');
-  let removed=0,freed=0;
-  // One row per statement. Matching the original JSON makes concurrent corrections safe.
-  for(const row of sourceRows){
-    const result=await sql(source,'DELETE FROM valorant_match_positions WHERE match_id=? AND recorded_at=? AND has_coordinates=? AND positions_json=?',[row.id,row.at,row.coordinates,row.json]);
-    if(result.meta?.changes===1){removed++;freed+=row.bytes;}
-    if(removed && removed%50===0)console.log('POSITION_RELEASE_PROGRESS',JSON.stringify({removed,freed}));
+  if (digest !== 'e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0') throw Error('Source changed since the verified snapshot');
+  let removed=0;
+  // Match the immutable key, revision, flags and exact source bytes.
+  // Four rows keep the encoded query small while reclaiming pages progressively.
+  for(let start=0;start<sourceRows.length;start+=4){
+    const page=sourceRows.slice(start,start+4);
+    const filters=page.map(()=>'(match_id=? AND recorded_at=? AND has_coordinates=? AND positions_json=?)').join(' OR ');
+    const result=await sql(source,'DELETE FROM valorant_match_positions WHERE '+filters,
+      page.flatMap(row=>[row.id,row.at,row.coordinates,row.json]));
+    removed+=result.meta?.changes??0;
+    if(start%100===0)console.log('POSITION_RELEASE_PROGRESS',JSON.stringify({removed}));
   }
   const remaining=await sql(source,'SELECT COUNT(*) AS rows FROM valorant_match_positions');
-  console.log('POSITION_RELEASE_VERIFIED',JSON.stringify({removed,freed,remaining:remaining.results[0].rows}));
+  console.log('POSITION_RELEASE_VERIFIED',JSON.stringify({removed,archiveBytes:bytes,remaining:remaining.results[0].rows,remainingDbBytes:(await cf('/d1/database/'+source)).file_size??null}));
 } else console.log('POSITION_ARCHIVE_MATCH',JSON.stringify({rows:sourceRows.length,bytes,digest}));
