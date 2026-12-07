@@ -35,7 +35,11 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
   const oauth=cookies(authorize,'__Host-seikan-oauth');
   const callback=()=>worker.fetch(new Request(origin+'/seikan-auth/callback?code=demo&state='+state,
     {headers:{Cookie:oauth}}),env);
-  assert.equal((await callback()).status,404);
+  const denied=await callback();
+  assert.equal(denied.status,403);
+  assert.match(denied.headers.get('Content-Type'),/^text\/html/);
+  assert.match(await denied.text(),/SEIKAN-OWNER-MISMATCH/);
+  assert.equal(denied.headers.get('Set-Cookie'),null);
   identity='606119536697278464';
   const signed=await callback();
   assert.equal(signed.status,303);
@@ -81,4 +85,26 @@ test('OAuth callback exceptions are contained and report only the failed stage',
 test('malformed client id is reported without exposing configuration',async()=>{
   const res=await worker.fetch(new Request(origin+'/seikan-auth'),{...env,SEIKAN_DISCORD_CLIENT_ID:'wrong-value'});
   assert.equal(res.status,503);const body=await res.text();assert.match(body,/SEIKAN-CLIENT-ID/);assert.doesNotMatch(body,/wrong-value/);
+});
+
+test('Safari callback failures return a renderable HTML document, not a download',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>{throw Error('must not call Discord on invalid state');});
+  const start=await worker.fetch(new Request(origin+'/seikan-auth'),env);
+  assert.match(start.headers.get('Content-Type'),/^text\/html/);
+  const state=new URL(start.headers.get('Location')).searchParams.get('state');
+  const cookie=start.headers.getSetCookie()[0].split(';')[0];
+  for(const [query,header,stage] of [
+    ['?code=secret&state='+state,'','STATE-COOKIE'],
+    ['?code=secret&state=wrong',cookie,'STATE-MISMATCH'],
+    ['?state='+state,cookie,'CODE-MISSING'],
+    ['?error=access_denied',cookie,'ACCESS-DENIED']
+  ]){
+    const r=await worker.fetch(new Request(origin+'/seikan-auth/callback'+query,{headers:{Cookie:header}}),env);
+    assert.equal(r.status,400);assert.match(r.headers.get('Content-Type'),/^text\/html/);
+    assert.equal(r.headers.get('Content-Disposition'),null);
+    assert.equal(r.headers.get('Set-Cookie'),null);
+    const body=await r.text();assert.match(body,new RegExp('SEIKAN-'+stage));assert.doesNotMatch(body,/code=secret/);
+  }
+  const r=await worker.fetch(new Request(origin+'/seikan-auth'),{...env,SEIKAN_DISCORD_CLIENT_SECRET:undefined});
+  assert.equal(r.status,503);assert.match(await r.text(),/SEIKAN-CONFIG/);
 });

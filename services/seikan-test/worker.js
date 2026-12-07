@@ -15,9 +15,9 @@ const cookie = (name,value,age) => name+'='+value+'; Path=/; Max-Age='+age+'; Se
 const readCookie = (request,name)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim())
   .find(s=>s.startsWith(name+'='))?.slice(name.length+1);
 function redirect(location, cookies=[]) {
-  const h = new Headers({...headers,Location:location});
+  const h = new Headers({...headers,Location:location,'Content-Type':'text/html; charset=utf-8'});
   for(const value of cookies) h.append('Set-Cookie',value);
-  return new Response(null,{status:303,headers:h});
+  return new Response('<!doctype html><html lang="ja"><meta charset="utf-8"><title>移動中</title><p>認証先へ移動しています。</p></html>',{status:303,headers:h});
 }
 function nonce() { return crypto.randomUUID().replaceAll('-',''); }
 async function key(env) {
@@ -39,11 +39,18 @@ async function allowed(request,env) {
 }
 function loginError(stage,status=502) {
   console.warn('seikan_auth_failure',stage);
-  const message=status===400?'Discordログインを開始し直してください。':
-    status===403?'このテスト環境は指定された本人アカウント専用です。':
-    status===503?'Discordログイン設定を管理者に確認してください。':
-    'Discordログイン処理を完了できませんでした。もう一度ログインしてください。';
-  return new Response(message+' (SEIKAN-'+stage+')',{status,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+  const messages={
+    'STATE-COOKIE':'認証開始時のCookieが見つかりません。同じSafariタブでログインを開始し直してください。',
+    'STATE-MISMATCH':'認証の照合情報が一致しません。ログインを開始し直してください。',
+    'CODE-MISSING':'Discordから認証コードが返りませんでした。もう一度認証してください。',
+    'ACCESS-DENIED':'Discordでの認証がキャンセルされました。',
+    'OWNER-MISMATCH':'現在のDiscordアカウントは、この本人限定テスト環境の利用対象ではありません。',
+    'CLIENT-ID':'Discordログイン設定を管理者に確認してください。',
+    'CONFIG':'Discordログイン設定を管理者に確認してください。'
+  };
+  const message=messages[stage]??'Discordログイン処理を完了できませんでした。もう一度ログインしてください。';
+  const body='<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>星環機関 ログイン確認</title><body><main><h1>ログイン確認</h1><p>'+message+'</p><p>SEIKAN-'+stage+'</p><p><a href="/seikan-auth">最初からログインする</a></p></main></body></html>';
+  return new Response(body,{status,headers:{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
 }
 async function login(request,env,url) {
   let stage='START';
@@ -59,7 +66,11 @@ async function login(request,env,url) {
     }
     stage='STATE';
     const state=url.searchParams.get('state'), code=url.searchParams.get('code');
-    if (!state || state!==readCookie(request,stateName) || !code) return notFound();
+    if(url.searchParams.get('error'))return loginError('ACCESS-DENIED',400);
+    const expected=readCookie(request,stateName);
+    if(!expected)return loginError('STATE-COOKIE',400);
+    if(!state||state!==expected)return loginError('STATE-MISMATCH',400);
+    if(!code)return loginError('CODE-MISSING',400);
     stage='TOKEN-NETWORK';
     const token=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),
       headers:{'Content-Type':'application/x-www-form-urlencoded'},
@@ -73,7 +84,7 @@ async function login(request,env,url) {
     const user=await fetch('https://discord.com/api/v10/users/@me',{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+access}});
     if(!user.ok)return loginError('IDENTITY-HTTP-'+user.status);
     stage='IDENTITY-JSON';
-    if((await user.json()).id!==owner)return notFound();
+    if((await user.json()).id!==owner)return loginError('OWNER-MISMATCH',403);
     stage='SESSION-SIGN';
     const session=await issue(env);
     stage='SESSION-REDIRECT';
@@ -118,9 +129,10 @@ async function assets(request,url) {
 export default {
   async fetch(request,env) {
     const url=new URL(request.url);
-    if (url.origin!==env.SEIKAN_PUBLIC_ORIGIN || !env.SEIKAN_COOKIE_SECRET ||
-        env.SEIKAN_COOKIE_SECRET.length<32 || !env.SEIKAN_DISCORD_CLIENT_ID || !env.SEIKAN_DISCORD_CLIENT_SECRET) return notFound();
-    if (request.method==='GET' && [authPath,authPath+'/callback'].includes(url.pathname)) return login(request,env,url);
+    if(url.origin!==env.SEIKAN_PUBLIC_ORIGIN)return notFound();
+    const isAuth=request.method==='GET'&&[authPath,authPath+'/callback'].includes(url.pathname);
+    if(!env.SEIKAN_COOKIE_SECRET||env.SEIKAN_COOKIE_SECRET.length<32||!env.SEIKAN_DISCORD_CLIENT_ID||!env.SEIKAN_DISCORD_CLIENT_SECRET)return isAuth?loginError('CONFIG',503):notFound();
+    if(isAuth)return login(request,env,url);
     if (!await allowed(request,env)) return notFound();
     if (request.method==='GET' && ['/pachinko','/pachinko/','/pachinko/hall.js'].includes(url.pathname)) {
       const isScript=url.pathname.endsWith('.js');
