@@ -36,9 +36,26 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: 'false'
         run: npm exec --yes --package=wrangler@4.152.0 -- wrangler deploy --dry-run --outdir "$RUNNER_TEMP/seikan-build"
+  viewport-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: services/seikan-test
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify full-viewport play and safe settlement in Chromium and WebKit
+        run: |
+          npm install --prefix "$RUNNER_TEMP/seikan-viewport" --no-save --no-audit --no-fund playwright@1.63.0
+          NODE_PATH="$RUNNER_TEMP/seikan-viewport/node_modules" node services/seikan-test/viewport-browser-check.cjs
   deploy:
     if: github.event_name == 'push' && github.ref == 'refs/heads/seikan-assets'
-    needs: test
+    needs: [test, viewport-browser]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency: seikan-test-deploy

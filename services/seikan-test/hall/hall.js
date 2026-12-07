@@ -2,6 +2,28 @@ const byId = id => document.getElementById(id);
 const catalog = [{name:'星環機関',path:'/pachinko/seikan/'}];
 const fmt = n => n.toLocaleString('ja-JP');
 const frame = document.querySelector('iframe');
+const hall=byId('hall'), play=byId('play'), menu=byId('playMenu'), full=byId('fullscreen');
+function setMessage(message){
+  const target=play.hidden?byId('message'):byId('playMessage');
+  target.textContent=message;
+  if(message&&!play.hidden)menu.open=true;
+}
+function showPlay(active){
+  hall.hidden=active;play.hidden=!active;document.body.classList.toggle('playing',active);
+  menu.open=false;byId('playMessage').textContent='';byId('message').textContent='';
+}
+function syncFullscreen(){
+  full.hidden=!document.fullscreenEnabled||typeof play.requestFullscreen!=='function';
+  full.textContent=document.fullscreenElement===play?'全画面を解除':'全画面表示';
+}
+full.onclick=async()=>{
+  try{
+    if(document.fullscreenElement===play)await document.exitFullscreen();
+    else await play.requestFullscreen();
+    menu.open=false;
+  }catch{setMessage('このブラウザでは追加の全画面表示を利用できません。台は画面いっぱいに表示しています。');}
+};
+document.addEventListener('fullscreenchange',syncFullscreen);syncFullscreen();
 let busy=false;
 const retained=new Map();
 
@@ -27,14 +49,14 @@ async function status() {
   byId('balance').textContent='テスト残高 '+fmt(state.testKp)+' KP ／ 共通の持ち玉 '+fmt(state.balls)+'発';
   byId('exchange').hidden=state.playing;
   byId('machines').hidden=state.playing;
-  if(state.playing && !frame.hasAttribute('src')) byId('message').textContent='遊技中です。台を開いた画面から精算してください。';
+  if(state.playing && !frame.hasAttribute('src')) setMessage('遊技中です。台を開いた画面から精算してください。');
 }
 async function act(fn) {
   if(busy)return;
   busy=true;
-  byId('message').textContent='';
+  setMessage('');
   try { await fn(); }
-  catch(error) { byId('message').textContent=error.message; }
+  catch(error) { setMessage(error.message); }
   finally { busy=false; }
 }
 for(const [id,direction] of [['buy','buy'],['sell','sell']]) {
@@ -45,10 +67,8 @@ for(const machine of catalog) {
   button.textContent=machine.name;
   button.onclick=()=>act(async()=>{
     const {balls}=await api('open');
-    byId('message').textContent='台を読み込んでいます。';
-    frame.addEventListener('load',()=>{byId('message').textContent='';},{once:true});
+    showPlay(true);
     frame.src=machine.path+'?'+new URLSearchParams({server:'1',balls:String(balls)});
-    byId('play').hidden=false;
     await status();
   });
   byId('machines').append(button);
@@ -57,8 +77,9 @@ byId('settle').onclick=()=>act(async()=>{
   if(typeof frame.contentWindow.__seikanSettle!=='function')throw Error('台の読み込みを待ってください。');
   frame.contentWindow.stopFiring?.();
   await frame.contentWindow.__seikanSettle();
+  if(document.fullscreenElement===play)await document.exitFullscreen().catch(()=>{});
   frame.removeAttribute('src');
-  byId('play').hidden=true;
+  showPlay(false);
   await status();
 });
 void act(status);
