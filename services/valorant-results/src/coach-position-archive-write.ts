@@ -51,7 +51,7 @@ export async function recordArchivedCompetitivePositions(primary:D1Database,arch
  SELECT id,digest,? FROM archived_positions WHERE id=? AND digest=?
  ON CONFLICT(id) DO UPDATE SET digest=excluded.digest,projection_json=excluded.projection_json`).bind(projection,row.id,row.digest));
  const result=await archive.batch(changes);
- if(result.some(r=>r.success===false))throw Error('Archive transaction failed');
+ if(result.length!==changes.length||result.some(r=>!r.success))throw Error('Archive transaction failed');
  const persisted=await positionArchiveMetadata(archive,row.id);
  if(!persisted)throw Error('Archive save unconfirmed');
  await syncPositionIndex(primary,persisted);

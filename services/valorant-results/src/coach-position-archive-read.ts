@@ -86,8 +86,8 @@ export async function attachArchivedProjections(db:D1Database,rows:PositionRow[]
  for(let i=0;i<ids.length;i+=16){
   const part=ids.slice(i,i+16);
   try{
-   const result=await db.prepare(`SELECT p.id,p.projection_json FROM archived_position_evidence p
-    JOIN archived_positions a ON a.id=p.id AND a.digest=p.digest WHERE p.id IN (${part.map(()=>'?').join(',')})`)
+   const result=await db.prepare(`SELECT a.id,p.projection_json FROM archived_positions a
+    LEFT JOIN archived_position_evidence p ON a.id=p.id AND a.digest=p.digest WHERE a.id IN (${part.map(()=>'?').join(',')})`)
     .bind(...part).all<{id:string;projection_json:string}>();
    const seen=new Set<string>();
    for(const r of result.results){
