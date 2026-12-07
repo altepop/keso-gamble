@@ -1,3 +1,4 @@
+import {buildPositionRollup,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -69,8 +70,8 @@ export async function preparePositionMigration(directory,env=process.env,request
   const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=?',[POSITION_SUMMARY_VERSION]);
   if(marker&&marker.baseline_rows===520&&SHA.test(marker.manifest_digest)){
    const schema=await sql(primary,"SELECT name FROM sqlite_schema WHERE type='table' AND name='coach_position_index'");
-   const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_summaries','archived_position_variants')");
-   if(schema.length!==1||archSchema.length!==2)throw Error('Migration marker without required schema');
+   const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_summaries','archived_position_variants','archived_position_owner_inputs','archived_position_owner_matches','archived_position_owner_maps')");
+   if(schema.length!==1||archSchema.length!==5)throw Error('Migration marker without required schema');
    if(!liveReady&&capture)throw Error('Capture flag active before archive readiness');
    config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',...(liveReady?{}:{COACH_POSITION_CAPTURE_ENABLED:'false'})};
    writeFileSync(file,JSON.stringify(config,null,2)+'\n',{mode:0o600});
@@ -89,19 +90,31 @@ export async function preparePositionMigration(directory,env=process.env,request
   cursor=part.at(-1).id;
  }
  const manifest=migrationManifest(rows);
+ const profileAccounts=await sql(primary,"SELECT a.guild,a.subject_id,a.puuid FROM coach_profile_accounts a JOIN coach_profiles p ON p.guild=a.guild AND p.subject_id=a.subject_id");
+ const groupMap=new Map();
+ for(const account of profileAccounts){
+  const key=JSON.stringify([account.guild,account.subject_id]);
+  groupMap.set(key,[...(groupMap.get(key)??[]),account.puuid]);
+ }
+ const groups=[...groupMap.values()].filter(ids=>ids.length===2);
  const summaries=[];
  for(let i=0;i<rows.length;i+=8){
   const part=rows.slice(i,i+8),ids=part.map(r=>r.id);
-  const source=await sql(primary,`SELECT r.match_id,r.players_json,e.kills_json,e.recorded_at AS events_recorded_at
+  const source=await sql(primary,`SELECT r.match_id,r.players_json,r.map,r.ended_at,e.kills_json,e.recorded_at AS events_recorded_at
    FROM valorant_match_rosters r LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id
    WHERE r.match_id IN (${ids.map(()=>'?').join(',')})`,ids);
   const byId=new Map(source.map(row=>[row.match_id,row]));
-  for(const row of part)summaries.push({...row,summary:JSON.stringify(buildPositionSummary(row.raw,byId.get(row.id)??null))});
+  for(const row of part){
+   const src=byId.get(row.id),source=src?{...src,groups}: {groups};
+   const summary=buildPositionSummary(row.raw,src??null);
+   summaries.push({...row,summary:JSON.stringify(summary),rollup:buildPositionRollup(summary,source)});
+  }
  }
- const summaryBytes=summaries.reduce((sum,r)=>sum+Buffer.byteLength(r.summary),0);
- if(summaryBytes>520*4096||archiveInfo.file_size+summaryBytes*2>=450000000)throw Error('Summary capacity exceeds conservative bound');
+ const summaryBytes=summaries.reduce((sum,r)=>sum+Buffer.byteLength(r.summary)+Buffer.byteLength(r.rollup),0);
+ if(summaryBytes>520*8192||archiveInfo.file_size+summaryBytes*2>=450000000)throw Error('Summary capacity exceeds conservative bound');
  // Verify every source and build each summary before writing to either DB.
  await sql(archive,POSITION_SUMMARY_SCHEMA);await sql(archive,ARCHIVE_VARIANT_SCHEMA);await sql(archive,MARKER_SCHEMA);
+ for(const ddl of POSITION_ROLLUP_SCHEMA)await sql(archive,ddl);
  await sql(primary,POSITION_INDEX_SCHEMA);
  for(let i=0;i<summaries.length;i+=8){
   const part=summaries.slice(i,i+8);
@@ -109,11 +122,14 @@ export async function preparePositionMigration(directory,env=process.env,request
   await sql(archive,'INSERT INTO archived_position_summaries(id,version,digest,summary_json) VALUES '+tuples+
    ' ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json',
    part.flatMap(r=>[r.id,POSITION_SUMMARY_VERSION,r.digest,r.summary]));
+  for(const r of part)await sql(archive,positionRollupSql,[POSITION_ROLLUP_VERSION,r.rollup,r.id,r.digest]);
   await sql(primary,'INSERT OR IGNORE INTO coach_position_index(match_id,recorded_at,has_coordinates,digest) VALUES '+tuples,part.flatMap(r=>[r.id,r.at,r.coordinates,r.digest]));
   const inList=part.map(()=>'?').join(','),ids=part.map(r=>r.id);
   const expected=new Map(part.map(r=>[r.id,r]));
   const stored=await sql(archive,'SELECT s.id,s.digest,s.summary_json FROM archived_position_summaries s JOIN archived_positions a ON a.id=s.id AND a.digest=s.digest WHERE s.version=? AND s.id IN ('+inList+')',[POSITION_SUMMARY_VERSION,...ids]);
   const indexed=await sql(primary,'SELECT match_id,recorded_at,has_coordinates,digest FROM coach_position_index WHERE match_id IN ('+inList+')',ids);
+  const rollups=await sql(archive,'SELECT match_id,digest,payload FROM archived_position_owner_inputs WHERE version=? AND match_id IN ('+inList+')',[POSITION_ROLLUP_VERSION,...ids]);
+  if(rollups.length!==part.length||rollups.some(r=>r.payload!==expected.get(r.match_id)?.rollup||r.digest!==expected.get(r.match_id)?.digest))throw Error('Owner rollup verification mismatch');
   if(stored.length!==part.length||indexed.length!==part.length)throw Error('Summary or index incomplete');
   for(const r of stored){const e=expected.get(r.id);if(!e||r.digest!==e.digest||r.summary_json!==e.summary)throw Error('Summary verification mismatch');}
   for(const r of indexed){const e=expected.get(r.match_id);if(!e||r.digest!==e.digest||r.recorded_at!==e.at||r.has_coordinates!==e.coordinates)throw Error('Index verification mismatch');}

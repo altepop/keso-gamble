@@ -1,3 +1,4 @@
+import {parsePositionCursor,readPositionPage} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
 import {readPrivateRecords,savePrivateRecord,readPrivateBody,privatePracticeState,PrivateRecordError} from './coach-private-records.ts';
@@ -540,6 +541,23 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const ids=path.endsWith('/summary')?[params.get('subject')??'']:(params.get('subjects')??'').split(',');
       try{const shared=await coachSharedSummaries(env.DB,mapping,ids,async()=>!await d1OptionalMode(env));return response(path.endsWith('/summary')?shared.summaries[0]:shared);}
       catch(e){if(e instanceof SharingError)return response({error:e.message},e.status);throw e;}
+    }
+    if(path==='/api/kp/coach/positions/matches'){
+      const identity=await resolveCoachIdentity(env.DB,mapping,owner.user);
+      if(identity.status!=='linked'||env.COACH_POSITION_ARCHIVE_READY!=='true'||!env.COACH_POSITION_ARCHIVE)
+       return response({error:'位置情報の内訳は利用できません。'},404);
+      if(await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      let cursor;
+      try{cursor=parsePositionCursor(new URL(request.url).searchParams.get('before'));}catch{
+       return response({error:'表示位置が無効です。最初のページから開いてください。'},400);
+      }
+      try{
+       const person=new URL(request.url).searchParams.get('person')??identity.person;
+       const accounts=person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person);
+       if(!accounts.length)return response({error:'この表示は利用できません。'},404);
+       const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,accounts.map(a=>a.puuid),cursor);
+       return response({items:page.items,nextCursor:page.nextCursor});
+      }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }
     if(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'].includes(path)){
       const identity=await coachStep('IDENTITY',()=>resolveCoachIdentity(env.DB,mapping,owner.user));

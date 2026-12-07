@@ -1,0 +1,121 @@
+import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6,COACH_COMPETITIVE_MAP_POOL_VERSION} from './coach-competitive-map-pool.ts';
+import type {PositionSummary} from './coach-position-summary-types.ts';
+
+const pool:readonly string[]=COACH_COMPETITIVE_MAP_POOL_V26_ACT6;
+export const POSITION_ROLLUP_VERSION=1;
+export const POSITION_PAGE_LIMIT=10;
+export const positionOwnerKey=(ids:readonly string[])=>JSON.stringify([...new Set(ids)].sort());
+const columns=['matches','verified','deaths','located_deaths','kills','located_kills','comparable','consistent','mismatched','frames','slots','coordinates','directions'] as const;
+type Counts=Record<(typeof columns)[number],number>;
+const countSql=columns.map(n=>n+' INTEGER NOT NULL CHECK('+n+'>=0)').join(',');
+const members='archived_position_owner_matches',totals='archived_position_owner_maps';
+const mini='archived_position_owner_inputs';
+export const POSITION_ROLLUP_SCHEMA=[
+ `CREATE TABLE IF NOT EXISTS ${mini}(match_id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), PRIMARY KEY(match_id,version))`,
+ `CREATE TABLE IF NOT EXISTS ${members}(scope TEXT NOT NULL, version INTEGER NOT NULL, match_id TEXT NOT NULL, ended_at INTEGER NOT NULL, map_bucket TEXT NOT NULL, ${countSql}, PRIMARY KEY(scope,version,match_id))`,
+ `CREATE INDEX IF NOT EXISTS coach_position_owner_page ON ${members}(scope,version,ended_at DESC,match_id DESC)`,
+ `CREATE INDEX IF NOT EXISTS coach_position_members_by_match ON ${members}(match_id,version)`,
+ `CREATE TABLE IF NOT EXISTS ${totals}(scope TEXT NOT NULL, version INTEGER NOT NULL, map_bucket TEXT NOT NULL, ${countSql}, PRIMARY KEY(scope,version,map_bucket))`,
+ `CREATE TRIGGER IF NOT EXISTS coach_position_owner_subtract AFTER DELETE ON ${members} BEGIN
+  UPDATE ${totals} SET ${columns.map(n=>n+'='+n+'-OLD.'+n).join(',')}
+   WHERE scope=OLD.scope AND version=OLD.version AND map_bucket=OLD.map_bucket;
+  DELETE FROM ${totals} WHERE scope=OLD.scope AND version=OLD.version AND map_bucket=OLD.map_bucket AND matches=0;
+ END`,
+ `CREATE TRIGGER IF NOT EXISTS coach_position_owner_add AFTER INSERT ON ${members} BEGIN
+  INSERT INTO ${totals}(scope,version,map_bucket,${columns.join(',')})
+  VALUES(NEW.scope,NEW.version,NEW.map_bucket,${columns.map(n=>'NEW.'+n).join(',')})
+  ON CONFLICT(scope,version,map_bucket) DO UPDATE SET ${columns.map(n=>n+'='+n+'+excluded.'+n).join(',')};
+ END`,
+ ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_position_owner_input_${op.toLowerCase()} AFTER ${op} ON ${mini} BEGIN
+  DELETE FROM ${members} WHERE match_id=NEW.match_id AND version=NEW.version;
+  INSERT INTO ${members}(scope,version,match_id,ended_at,map_bucket,${columns.join(',')})
+   SELECT json_extract(value,'$[0]'),NEW.version,NEW.match_id,json_extract(value,'$[1]'),json_extract(value,'$[2]'),
+    ${columns.map((_,i)=>"json_extract(value,'$["+(i+3)+"]')").join(',')}
+   FROM json_each(NEW.payload);
+ END`)
+];
+export type PositionRollupSource={map?:string|null;ended_at?:number|null;groups?:readonly string[][]};
+export function buildPositionRollup(summary:PositionSummary,source:PositionRollupSource|null){
+ const map=source?.map?pool.includes(source.map)?source.map:'@historical':'@unknown';
+ const scopes=new Map(summary.roster.map((id,i)=>[positionOwnerKey([id]),[i]]));
+ for(const group of source?.groups??[]){
+  if(group.length!==2||group[0]===group[1])continue;
+  const indexes=group.map(id=>summary.roster.indexOf(id)).filter(i=>i>=0);
+  if(indexes.length)scopes.set(positionOwnerKey(group),indexes);
+ }
+ const entries=[];
+ for(const [scope,indexes] of scopes){
+  const verified=indexes.length===1&&summary.events>0?1:0;
+  const own=verified?summary.owners[indexes[0]]:[0,0,0,0];
+  const parity=summary.parity;
+  entries.push([scope,source?.ended_at??0,map,1,verified,...own,parity==='unavailable'?0:1,
+   parity==='consistent'?1:0,parity==='mismatched'?1:0,summary.events,summary.slots,summary.listed,summary.directions]);
+ }
+ return JSON.stringify(entries);
+}
+export const positionRollupSql=`INSERT INTO ${mini}(match_id,version,digest,payload)
+ SELECT id,?,digest,? FROM archived_positions WHERE id=? AND digest=?
+ ON CONFLICT(match_id,version) DO UPDATE SET digest=excluded.digest,payload=excluded.payload
+ WHERE ${mini}.digest<>excluded.digest OR ${mini}.payload<>excluded.payload`;
+export function positionRollupWrite(db:D1Database,id:string,digest:string,summary:PositionSummary,source:PositionRollupSource|null){
+ return db.prepare(positionRollupSql).bind(POSITION_ROLLUP_VERSION,buildPositionRollup(summary,source),id,digest);
+}
+export async function readPositionGroups(db:D1Database){
+ const rows=await db.prepare(`SELECT a.guild,a.subject_id,a.puuid FROM coach_profile_accounts a
+  JOIN coach_profiles p ON p.guild=a.guild AND p.subject_id=a.subject_id`).all<{guild:string;subject_id:string;puuid:string}>();
+ const groups=new Map<string,string[]>();
+ for(const row of rows.results){
+  const key=JSON.stringify([row.guild,row.subject_id]);
+  const ids=groups.get(key)??[];ids.push(row.puuid);groups.set(key,ids);
+ }
+ return [...groups.values()].filter(x=>x.length===2&&x.every(id=>typeof id==='string'&&id.length>0&&id.length<=128));
+}
+const empty=()=>Object.fromEntries(columns.map(n=>[n,0])) as Counts;
+const coverage=(v:Counts)=>({sampleMatches:v.matches,verifiedPositionMatches:v.verified,
+ missingOrInvalidPositionMatches:v.matches-v.verified,observedOwnVictimEvents:v.deaths,knownOwnVictimLocations:v.located_deaths,
+ observedOwnKillerEvents:v.kills,knownOwnKillerLocations:v.located_kills});
+const parity=(v:Counts)=>({sampleMatches:v.matches,comparableMatches:v.comparable,consistentMatches:v.consistent,
+ mismatchedMatches:v.mismatched,unavailableMatches:v.matches-v.comparable});
+export async function readPositionRollup(db:D1Database,ids:readonly string[]){
+ if(!ids.length||ids.length>2)throw Error('Invalid position scope');
+ const result=await db.prepare(`SELECT map_bucket,${columns.join(',')} FROM ${totals} WHERE scope=? AND version=?`)
+  .bind(positionOwnerKey(ids),POSITION_ROLLUP_VERSION).all<Counts&{map_bucket:string}>();
+ const byMap=new Map(result.results.map(r=>[r.map_bucket,r]));
+ const overall=empty();
+ for(const v of byMap.values())for(const n of columns)overall[n]+=v[n];
+ const history=byMap.get('@historical')??empty(),unknown=byMap.get('@unknown')??empty();
+ const extra={version:COACH_COMPETITIVE_MAP_POOL_VERSION,historicalMatches:history.matches,unknownMapMatches:unknown.matches,sampleMatches:overall.matches,analysisOnly:true};
+ const guidance='専用アーカイブに保存された全期間の試合です。整合性は保存時に照合しています。';
+ return {
+  positionCoverage:{...coverage(overall),guidance},
+  positionEventParity:{...parity(overall),guidance},
+  mapPositionCoverage:{...extra,guidance,pool:pool.map(map=>{
+   const v=byMap.get(map)??empty();return {map,...coverage(v),status:!v.matches?'未収集':!v.verified?'位置データ未取得':v.verified<5?'まだ分かりません':'取得状況を確認可能'};
+  })},
+  mapPositionEventParity:{...extra,guidance,historicalComparableMatches:history.comparable,unknownMapComparableMatches:unknown.comparable,
+   pool:pool.map(map=>{const v=byMap.get(map)??empty();return {map,...parity(v),status:!v.matches?'未収集':!v.comparable?'比較不能':'整合性を確認可能'};})},
+  locationCoverage:{observed:overall.coordinates,slots:overall.slots,directions:overall.directions,frames:overall.frames},
+  rowsRead:result.meta?.rows_read??0,queries:1
+ };
+}
+type Cursor={at:number;id:string};
+export function parsePositionCursor(value:string|null):Cursor|null{
+ if(!value)return null;
+ if(value.length>700)throw Error('Invalid position cursor');
+ const data=JSON.parse(value) as Cursor;
+ if(!data||!Number.isSafeInteger(data.at)||data.at<0||typeof data.id!=='string'||!data.id||data.id.length>128)throw Error('Invalid position cursor');
+ return data;
+}
+export async function readPositionPage(db:D1Database,ids:readonly string[],cursor:Cursor|null){
+ if(!ids.length||ids.length>2)throw Error('Invalid position scope');
+ const stmt=db.prepare(`SELECT match_id,ended_at,map_bucket,${columns.join(',')} FROM ${members}
+  WHERE scope=? AND version=? ${cursor?'AND (ended_at,match_id)<(?,?)':''}
+  ORDER BY ended_at DESC,match_id DESC LIMIT ?`);
+ const args=[positionOwnerKey(ids),POSITION_ROLLUP_VERSION,...(cursor?[cursor.at,cursor.id]:[]),POSITION_PAGE_LIMIT];
+ const r=await stmt.bind(...args).all<Counts&{match_id:string;ended_at:number;map_bucket:string}>();
+ const tail=r.results.at(-1);
+ return {items:r.results.map(v=>({endedAt:v.ended_at,map:pool.includes(v.map_bucket)?v.map_bucket:null,
+   coverage:coverage(v),parity:parity(v),locations:{observed:v.coordinates,slots:v.slots,directions:v.directions}})),
+  nextCursor:r.results.length===POSITION_PAGE_LIMIT&&tail?JSON.stringify({at:tail.ended_at,id:tail.match_id}):null,
+  rowsRead:r.meta?.rows_read??0,queries:1};
+}

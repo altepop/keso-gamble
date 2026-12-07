@@ -1,5 +1,4 @@
-import {attachPositionSummaries} from './coach-position-summary.ts';
-import type {PositionSummary} from './coach-position-summary-types.ts';
+import {readPositionRollup} from './coach-position-rollup.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 import {coachMapPositionEventParity} from './coach-map-position-event-parity.ts';
@@ -61,10 +60,13 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
   ORDER BY r.ended_at DESC LIMIT ?`)
   .bind(...bindArgs,MAX_ROWS).all<{
    match_id:string;ended_at:number;recorded_at:number;map:string|null;act_name:string|null;players_json:string;teams_json:string|null;
-   rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null;positionSummary?:PositionSummary}>();
- const positionEvidenceUnavailable=projectionReady&&positionArchive
-  ?(await attachPositionSummaries(positionArchive,rows.results)).unavailable
-  :Boolean(projectionReady);
+   rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null}>();
+ let rolled:Awaited<ReturnType<typeof readPositionRollup>>|null=null;
+ let positionEvidenceUnavailable=Boolean(projectionReady);
+ if(projectionReady&&positionArchive&&verifiedAccounts){
+  const ids=accounts.flatMap(a=>a.puuid?[a.puuid]:[]);
+  try{rolled=await readPositionRollup(positionArchive,ids);positionEvidenceUnavailable=false;}catch{/* keep the basic report available */}
+ }
  // Remove non-owner names BEFORE generating any prose or member recognition.
  // Raw IDs remain internal only to verify round events against the roster.
  if(verifiedAccounts)for(const row of rows.results){
@@ -72,10 +74,10 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
  }
  const [primary,...alternates]=accounts;
  const performance=coachPerformance(rows.results,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
- const positionCoverage=coachOwnPositionCoverage(rows.results,accounts);
- const mapPositionCoverage=coachMapPositionCoverage(rows.results,accounts);
- const positionEventParity=coachPositionEventParity(rows.results);
- const mapPositionEventParity=coachMapPositionEventParity(rows.results);
+ const positionCoverage=rolled?.positionCoverage??coachOwnPositionCoverage([],accounts);
+ const mapPositionCoverage=rolled?.mapPositionCoverage??coachMapPositionCoverage([],accounts);
+ const positionEventParity=rolled?.positionEventParity??coachPositionEventParity([]);
+ const mapPositionEventParity=rolled?.mapPositionEventParity??coachMapPositionEventParity([]);
  const verifiedRows:typeof rows.results=[];
  const combatByTime=new Map<number,CoachCombatObservation|null>();
  const roundContribution=coachRoundContribution(rows.results,accounts,(row,observation)=>{

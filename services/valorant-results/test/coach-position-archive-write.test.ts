@@ -7,6 +7,7 @@ import {compactCompetitivePositions} from '../src/coach-position-storage.ts';
 import {projectPositionEvidence,POSITION_INDEX_SCHEMA,ARCHIVE_VARIANT_SCHEMA} from '../src/coach-position-projection.ts';
 import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
+import {POSITION_ROLLUP_SCHEMA,readPositionPage,readPositionRollup} from '../src/coach-position-rollup.ts';
 import {attachPositionSummaries,POSITION_SUMMARY_SCHEMA} from '../src/coach-position-summary.ts';
 function match():any{
  const players=Array.from({length:10},(_,i)=>({puuid:'p'+i,team_id:i<5?'Blue':'Red'}));
@@ -40,11 +41,13 @@ test('gzip archive round trip preserves all raw bytes and projected coverage/par
  assert.ok(projected.positions_json.length<source.positions_json.length);
 });
 test('raw and projection persist only in archive; primary contains compact metadata, variants preserve improvements',async()=>{
- const a=fixture(rawSchema+POSITION_SUMMARY_SCHEMA+';'+ARCHIVE_VARIANT_SCHEMA),b=fixture(POSITION_INDEX_SCHEMA+';CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY, players_json TEXT);CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,kills_json TEXT,recorded_at INTEGER)');
+ const a=fixture(rawSchema+POSITION_SUMMARY_SCHEMA+';'+ARCHIVE_VARIANT_SCHEMA),b=fixture(POSITION_INDEX_SCHEMA+';CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY, players_json TEXT,map TEXT,ended_at INTEGER);CREATE TABLE coach_profiles(guild TEXT,subject_id TEXT);CREATE TABLE coach_profile_accounts(guild TEXT,subject_id TEXT,puuid TEXT);CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,kills_json TEXT,recorded_at INTEGER)');
  try{
+  for(const ddl of POSITION_ROLLUP_SCHEMA)a.sql.exec(ddl);
+  b.sql.exec("INSERT INTO coach_profiles VALUES ('g','owner'); INSERT INTO coach_profile_accounts VALUES ('g','owner','p0'),('g','owner','p9');");
   const m=match();
   const players_json=JSON.stringify(m.players),kills_json=JSON.stringify([{r:1,t:1000,killer:'p0',victim:'p9'}]);
-  b.sql.prepare('INSERT INTO valorant_match_rosters VALUES (?,?)').run('m1',players_json);
+  b.sql.prepare('INSERT INTO valorant_match_rosters VALUES (?,?,?,?)').run('m1',players_json,'Ascent',42);
   b.sql.prepare('INSERT INTO valorant_match_round_events VALUES (?,?,?)').run('m1',kills_json,40);
   assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'history',100),true);
   assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'detail',200),false);
@@ -64,5 +67,11 @@ test('raw and projection persist only in archive; primary contains compact metad
   assert.equal(coachPositionEventParity([{...rows[0],events_recorded_at:41}]).unavailableMatches,1);
   assert.equal(coachPositionEventParity([{...rows[0],players_json:'[]'}]).unavailableMatches,1);
   assert.throws(()=>b.sql.prepare('SELECT * FROM archived_positions').all());
+  assert.equal((await readPositionRollup(a.db,['p0'])).positionCoverage.verifiedPositionMatches,1);
+  const combined=await readPositionRollup(a.db,['p9','p0']);
+  assert.equal(combined.positionCoverage.sampleMatches,1);
+  assert.equal(combined.positionCoverage.verifiedPositionMatches,0);
+  assert.equal((await readPositionPage(a.db,['p0'],null)).items.length,1);
+  assert.equal((await readPositionPage(a.db,['not-linked'],null)).items.length,0);
  }finally{a.sql.close();b.sql.close();}
 });

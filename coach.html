@@ -2406,7 +2406,7 @@ const renderMemberDiagnosis=d=>{
   const coverageRows=Array.isArray(coverage?.pool)?coverage.pool:[];
   if(!rows.length)return '<p class="member-small">マップ別位置データの照合結果はまだ取得できません。未取得はミスではありません。</p>';
   return '<details class="member-detail"><summary>マップ別の位置データ取得・照合状況（本人限定）</summary>'+
-   '<p class="member-small">位置データの取得状況と、独立したキル時系列との整合性を別々に示します。取得率や一致率は位置取りの良し悪し・本人のミス率ではありません。</p>'+
+   '<p class="member-small">保存済みアーカイブの全期間を対象に、座標の取得状況と、保存時のキル時系列との整合性を示します。取得率や一致率は位置取りの良し悪し・本人のミス率ではありません。</p>'+
    '<div class="member-coverage">'+rows.map(row=>{
     const total=safeNumber(row.sampleMatches),available=safeNumber(row.comparableMatches),
      same=safeNumber(row.consistentMatches),different=safeNumber(row.mismatchedMatches),
@@ -2420,7 +2420,7 @@ const renderMemberDiagnosis=d=>{
      '<p>保存 '+int(total)+'試合 ／ 照合可能 '+int(available)+'試合</p>'+position+
      '<p>イベント一致 '+int(same)+'試合 · 不一致 '+int(different)+'試合 · 比較不能 '+int(missing)+'試合</p></article>';
    }).join('')+'</div>'+
-   '<p class="member-small">現行7マップ以外 '+int(report.historicalMatches)+'試合・マップ不明 '+int(report.unknownMapMatches)+'試合は上記7マップに含めていません。欠損・比較不能を不一致に含めず、座標や試合IDは表示しません。</p></details>';
+   '<p class="member-small">現行7マップ以外 '+int(report.historicalMatches)+'試合・マップ不明 '+int(report.unknownMapMatches)+'試合は上記7マップに含めていません。欠損・比較不能を不一致に含めず、座標や試合IDは表示しません。</p>'+(report.sampleMatches>0?'<div data-position-page><button type="button" data-position-next>試合ごとの内訳を見る</button><div data-position-list aria-live="polite"></div></div>':'')+'</details>';
  };
  const strategy='<h3>攻撃と防衛の先制動向</h3>'+
   '<div class="coach-side-grid">'+coachSideBlock('攻撃',own?.attack)+coachSideBlock('防衛',own?.defense)+'</div>'+
@@ -2457,7 +2457,30 @@ const renderMemberDiagnosis=d=>{
  for(const step of document.querySelectorAll('[data-pdca-step]')){if(step.dataset.pdcaStep==='task')step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}
 
 };
+async function loadPositionPage(button){
+ const t=token(),generation=authGeneration,person=activeMember;
+ if(!t||button.disabled)return;
+ const output=button.closest('[data-position-page]').querySelector('[data-position-list]');
+ button.disabled=true;
+ try{
+  const params=new URLSearchParams();
+  if(person)params.set('person',person);
+  if(button.positionCursor)params.set('before',button.positionCursor);
+  const page=await request('/api/kp/coach/positions/matches?'+params,{headers:{Authorization:'Bearer '+t}});
+  if(!button.isConnected||token()!==t||generation!==authGeneration||activeMember!==person)return;
+  const items=Array.isArray(page.items)?page.items.slice(0,10):[];
+  output.innerHTML=items.length?'<ul>'+items.map(item=>'<li>'+escape(item.endedAt?new Date(item.endedAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'試合日時は不明です')+
+   ' · '+escape(item.map??'マップ表示なし')+' · 座標 '+int(item.locations?.observed)+' / '+int(item.locations?.slots)+'件 · '+(item.parity?.comparableMatches?item.parity.consistentMatches?'保存時の照合で一致しました。':'保存時の照合で不一致がありました。':'照合に必要なデータがありません。')+'</li>').join('')+'</ul>':'<p>表示できる試合はありません。</p>';
+  button.positionCursor=page.nextCursor??null;
+  button.hidden=!button.positionCursor;
+  if(button.positionCursor)button.textContent='次の10試合を見る';
+ }catch{
+  if(button.isConnected&&token()===t&&generation===authGeneration&&activeMember===person)output.textContent='内訳を読み込めませんでした。時間を置いてお試しください。';
+ }finally{if(button.isConnected)button.disabled=false;}
+}
 $('member-result').addEventListener('click',e=>{
+ const positionNext=e.target.closest('[data-position-next]');
+ if(positionNext){void loadPositionPage(positionNext);return;}
  if(e.target.closest('[data-practice-reset]')){if(!latestMemberReport)return;practiceExcluded.delete(latestMemberReport.person);renderMemberDiagnosis(latestMemberReport);return;}
  if(e.target.closest('[data-practice-skip]')){
   if(!latestMemberReport)return;const id=e.target.closest('[data-practice-skip]').dataset.practiceSkip;

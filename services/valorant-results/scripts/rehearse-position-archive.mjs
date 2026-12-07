@@ -3,8 +3,8 @@ import {createHash} from 'node:crypto';
 import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
 import {readFileSync,readdirSync} from 'node:fs';
-import {execFileSync} from 'node:child_process';
 import {attachArchivedPositions,attachArchivedProjections} from '../src/coach-position-archive-read.ts';
+import {buildPositionRollup,positionOwnerKey,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
 import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION,positionSummaryWrite} from '../src/coach-position-summary.ts';
 import {readCoachMemberReport} from '../src/coach-member-report.ts';
 import {COACH_MEMBER_ACCOUNTS} from '../src/coach-member-archive.ts';
@@ -51,30 +51,37 @@ function median(values){return values.sort((a,b)=>a-b)[Math.floor(values.length/
 function ms(cpu){return (cpu.user+cpu.system)/1000;}
 const workerName='coach-archive-rehearsal';
 const sourceEntry=`
-import {attachPositionSummaries} from './src/coach-position-summary.ts';
-import {coachOwnPositionCoverage} from './src/coach-own-position-coverage.ts';
-import {coachMapPositionCoverage} from './src/coach-map-position-coverage.ts';
-import {coachPositionEventParity} from './src/coach-position-event-parity.ts';
-import {coachMapPositionEventParity} from './src/coach-map-position-event-parity.ts';
+import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
+import {readCoachMemberReport} from './src/coach-member-report.ts';
+import {projectCoachSelfReport} from './src/coach-self-report.ts';
 export default {async fetch(request,env){
- const url=new URL(request.url), count=Number(url.searchParams.get('count')), mode=url.searchParams.get('mode');
- if(![1,10,250,520].includes(count))return new Response('invalid',{status:400});
- const source=await env.PRIMARY.prepare('SELECT match_id,players_json,kills_json,events_recorded_at,map FROM bench_position_sources ORDER BY match_id LIMIT ?').bind(count).all();
- if(mode==='source')return Response.json({count:source.results.length,phase:mode,sourceRows:source.meta.rows_read});
- const rows=source.results;
- const attached=await attachPositionSummaries(env.ARCHIVE,rows);
- if(attached.unavailable||attached.loaded!==count)return new Response('summary incomplete',{status:500});
- let checked=0;
- if(mode==='full'){
-  const accounts=[{puuid:rows[0].positionSummary.roster[0]}];
-  for(let start=0;start<rows.length;start+=250){
-   const subset=rows.slice(start,start+250);
-   checked+=coachOwnPositionCoverage(subset,accounts).sampleMatches+coachMapPositionCoverage(subset,accounts).sampleMatches
-    +coachPositionEventParity(subset).sampleMatches+coachMapPositionEventParity(subset).sampleMatches;
-  }
+ const url=new URL(request.url),count=Number(url.searchParams.get('count')),mode=url.searchParams.get('mode');
+ if(![250,520].includes(count))return new Response('invalid',{status:400});
+ const id='cpu-owner-'+count;
+ if(mode==='rollup'){
+  const r=await readPositionRollup(env.ARCHIVE,[id]);
+  return Response.json({count:r.positionCoverage.sampleMatches,queries:r.queries,rowsRead:r.rowsRead});
  }
- return Response.json({count:rows.length,checked,sourceRows:source.meta.rows_read,archiveRows:attached.rowsRead,
-  archiveQueries:attached.queries,summaryBytes:attached.bytes});
+ if(mode==='page'){
+  const cursor=url.searchParams.get('cursor');
+  const r=await readPositionPage(env.ARCHIVE,[id],cursor?JSON.parse(cursor):null);
+  return Response.json({count:r.items.length,queries:r.queries,rowsRead:r.rowsRead,cursor:r.nextCursor});
+ }
+ if(mode==='report'||mode==='report-base'){
+  const stats={queries:0,rowsRead:0};
+  const wrap=(db,replace)=>({prepare(sql){
+   const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):sql;
+   return {bind(...params){const stmt=db.prepare(adjusted).bind(...params);return {
+    async all(){const r=await stmt.all();stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;},
+    async first(){const r=await this.all();return r.results[0]??null;}
+   };}};
+  }});
+  const full=await readCoachMemberReport(wrap(env.PRIMARY,true),'VDK',{people:[],enabled:true},
+   [{riotId:'Dolly#SDGs',puuid:id}],mode==='report'?wrap(env.ARCHIVE,false):undefined,mode==='report');
+  const output=projectCoachSelfReport(full);
+  return Response.json({count:full.archivedMatches,...stats,bytes:JSON.stringify(output).length});
+ }
+ return new Response('invalid',{status:400});
 }};`;
 const bundle=await build({stdin:{contents:sourceEntry,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
 const runtime=new Miniflare({workers:[{config:{
@@ -189,20 +196,43 @@ try{
  await a.prepare(POSITION_SUMMARY_SCHEMA).run();
  await p.exec('CREATE TABLE bench_position_sources(match_id TEXT PRIMARY KEY,players_json TEXT,kills_json TEXT,events_recorded_at INTEGER,map TEXT)');
  let summaries=0,summaryBytes=0,compatible=0;
+ for(const ddl of POSITION_ROLLUP_SCHEMA)await a.prepare(ddl).run();
+ await p.prepare('CREATE TABLE bench_full_rosters AS SELECT * FROM valorant_match_rosters WHERE 0').run();
+ await p.prepare('CREATE TABLE bench_full_rounds AS SELECT * FROM valorant_match_round_events WHERE 0').run();
+ await p.prepare('CREATE UNIQUE INDEX bench_roster_by_id ON bench_full_rosters(match_id)').run();
+ await p.prepare('CREATE UNIQUE INDEX bench_rounds_by_id ON bench_full_rounds(match_id)').run();
  for(let i=0;i<rows.length;i+=8){
   const part=rows.slice(i,i+8);
   const stored=await p.prepare('SELECT r.match_id,r.players_json,e.kills_json,e.recorded_at AS events_recorded_at,r.map FROM valorant_match_rosters r JOIN valorant_match_round_events e ON e.match_id=r.match_id WHERE r.match_id IN ('+part.map(()=>'?').join(',')+')')
    .bind(...part.map(r=>r.id)).all();
   const sources=new Map(stored.results.map(r=>[r.match_id,r]));
-  await a.batch(part.map(r=>{
-   const summary=buildPositionSummary(reproduced.get(r.id),sources.get(r.id));
+  await a.batch(part.flatMap((r,j)=>{
+   const source={...sources.get(r.id),ended_at:1700000000000+i+j};
+   const summary=buildPositionSummary(reproduced.get(r.id),source);
    summaryBytes+=Buffer.byteLength(JSON.stringify(summary));if(summary.parity==='consistent')compatible++;
    for(const o of summary.owners)assert.ok(o[1]<=o[0]&&o[3]<=o[2]);
-   return positionSummaryWrite(a,r.id,r.digest,summary);
+   const synthetic={...summary,roster:[...summary.roster]};
+   synthetic.roster[0]='cpu-owner-520';
+   if(i+j<250)synthetic.roster[1]='cpu-owner-250';
+   const entries=JSON.parse(buildPositionRollup(summary,source));
+   const cpuEntries=JSON.parse(buildPositionRollup(synthetic,source))
+    .filter(entry=>entry[0]===positionOwnerKey(['cpu-owner-520'])||entry[0]===positionOwnerKey(['cpu-owner-250']));
+   return [positionSummaryWrite(a,r.id,r.digest,summary),
+    a.prepare(positionRollupSql).bind(POSITION_ROLLUP_VERSION,JSON.stringify([...entries,...cpuEntries]),r.id,r.digest)];
   }));
-  // The timeline is independently persisted in this fixture but reconstructed
-  // from the archived events. Minimum equivalent-size fixtures suffice for parity timing.
-  await p.batch(stored.results.map(r=>p.prepare('INSERT INTO bench_position_sources VALUES (?,?,?,?,?)').bind(r.match_id,r.players_json,r.kills_json,r.events_recorded_at,r.map)));
+  await p.batch(part.flatMap((r,j)=>{
+   const source=sources.get(r.id), snapshot=JSON.parse(reproduced.get(r.id));
+   const ids=snapshot.roster.map(x=>x.id);
+   const synthetic=[...ids];synthetic[0]='cpu-owner-520';if(i+j<250)synthetic[1]='cpu-owner-250';
+   const players=snapshot.roster.map((x,n)=>({puuid:synthetic[n],team_id:x.team,agent:'Sage',k:5,d:5,a:2,score:1600}));
+   const events=JSON.parse(source.kills_json).map(k=>({...k,victim:synthetic[ids.indexOf(k.victim)],killer:k.killer===null?null:synthetic[ids.indexOf(k.killer)]}));
+   const time=1700000000000+i+j;
+   const count=Math.max(13,...events.map(k=>k.r+1));
+   const teams=JSON.stringify([{id:'Blue',won:true,rounds:Math.min(13,count)},{id:'Red',won:false,rounds:Math.max(0,count-13)}]);
+   const rounds=JSON.stringify(Array.from({length:count},(_,n)=>({r:n,winner:n<13?'Blue':'Red'})));
+   return [p.prepare('INSERT INTO bench_full_rosters VALUES (?,?,?,?,?,?,?)').bind(r.id,time,time,source.map,null,JSON.stringify(players),teams),
+    p.prepare('INSERT INTO bench_full_rounds VALUES (?,?,?,?)').bind(r.id,rounds,JSON.stringify(events),time)];
+  }));
   summaries+=part.length;
  }
  assert.equal((await a.prepare('SELECT COUNT(*) AS n FROM archived_position_summaries WHERE version=?').bind(POSITION_SUMMARY_VERSION).first()).n,520);
@@ -221,41 +251,47 @@ try{
  assert.equal(other.archivedMatches,0);assert.equal(denied.queries,1);
  console.log('ARCHIVE_OWNER_AND_COST '+JSON.stringify({ownerCases,unmatchedOwnerQueries:denied.queries,durationMs:performance.now()-start}));
  stage='workerd-cpu';
- const hz=Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'}).trim());
  const workerProcesses=readdirSync('/proc').filter(p=>/^\d+$/.test(p)).map(pid=>{
   try{
    const f=readFileSync('/proc/'+pid+'/stat','utf8');
-   const tail=f.slice(f.lastIndexOf(')')+2).split(' ');
-   return Number(tail[1])===process.pid&&f.includes('(workerd)')?pid:null;
+   return Number(f.slice(f.lastIndexOf(')')+2).split(' ')[1])===process.pid&&f.includes('(workerd)')?pid:null;
   }catch{return null;}
  }).filter(Boolean);
- assert.ok(hz>0&&workerProcesses.length===1,'Expected one isolated Workerd process');
+ assert.equal(workerProcesses.length,1);
+ const tasks='/proc/'+workerProcesses[0]+'/task';
  function cpu(){
-  const f=readFileSync('/proc/'+workerProcesses[0]+'/stat','utf8');
-  const tail=f.slice(f.lastIndexOf(')')+2).split(' ');
-  return (Number(tail[11])+Number(tail[12]))*1000/hz;
+  return readdirSync(tasks).reduce((sum,id)=>{
+   try{return sum+Number(readFileSync(tasks+'/'+id+'/schedstat','utf8').split(' ')[0]);}
+   catch{return sum;}
+  },0)/1e6;
  }
- async function call(count,mode){
-  const response=await runtime.dispatchFetch('http://cpu.local/?count='+count+'&mode='+mode);
+ async function call(size,mode,cursor=null){
+  const url=new URL('http://cpu.local/');url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
+  if(cursor)url.searchParams.set('cursor',cursor);
+  const response=await runtime.dispatchFetch(url.toString());
   if(!response.ok)throw Error('Local Worker replay failed');
-  const value=await response.json();
-  assert.equal(value.count,count);if(mode==='full')assert.equal(value.checked,count*4);
-  return value;
+  return response.json();
  }
  const measurements=[];
- for(const count of [1,10,250,520])for(const mode of ['source','summary','full']){
-  for(let i=0;i<4;i++)await call(count,mode);
-  const batches=[];let example;
-  for(let repeat=0;repeat<3;repeat++){
-   const stamp=cpu(),wall=performance.now();
-   for(let i=0;i<12;i++)example=await call(count,mode);
-   batches.push({cpuMs:(cpu()-stamp)/12,wallMs:(performance.now()-wall)/12});
+ for(const size of [250,520])for(const mode of ['rollup','page','report-base','report']){
+  let cursor=null;
+  for(let i=0;i<6;i++)await call(size,mode);
+  const samples=[];
+  for(let i=0;i<60;i++){
+   const t0=cpu();const result=await call(size,mode,cursor);const delta=cpu()-t0;
+   if(mode==='page')cursor=result.cursor;
+   if(mode==='rollup')assert.equal(result.count,size);
+   if(mode.startsWith('report'))assert.equal(result.count,250);
+   assert.ok(delta>=0);
+   samples.push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
   }
-  measurements.push({count,mode,workerdCpuMedianMs:median(batches.map(x=>x.cpuMs)),workerdCpuMaxBatchMeanMs:Math.max(...batches.map(x=>x.cpuMs)),
-   wallMedianMs:median(batches.map(x=>x.wallMs)),...example});
+  const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
+  measurements.push({size,mode,samples:samples.length,cpuP50Ms:sorted[29],cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
+   rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
+   queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
- console.log('ARCHIVE_WORKER_CPU '+JSON.stringify({measurements,
-  scope:'Linux process CPU from a standalone local Workerd including local D1; each sample is a 12-request mean, not Cloudflare billing or a per-request worst-case'}));
+ console.log('ARCHIVE_ROLLUP_WORKER '+JSON.stringify({measurements,
+  scope:'Per-request Linux Workerd process CPU from schedstat, includes local D1. Full report generation and serialization, excludes Discord auth and optional live MMR.'}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+

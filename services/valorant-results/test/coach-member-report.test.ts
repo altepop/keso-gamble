@@ -4,6 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {recordCompetitiveRoster} from '../src/match-rosters.ts';
 import {recordCompetitiveRoundEvents} from '../src/round-events.ts';
 import {enableAllMemberArchive} from '../src/coach-member-archive.ts';
+import {buildPositionRollup,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
 import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION} from '../src/coach-position-summary.ts';
 import {readCoachMemberReport,readCoachComparison} from '../src/coach-member-report.ts';
 import type {Match} from '../src/results.ts';
@@ -177,8 +178,10 @@ test('authenticated owner report exposes only aggregate Phase 0 location coverag
    archive.sql.exec('CREATE TABLE archived_positions (id TEXT PRIMARY KEY,digest TEXT);'+POSITION_SUMMARY_SCHEMA);
    const digest='a'.repeat(64);
    archive.sql.prepare('INSERT INTO archived_positions VALUES (?,?)').run('position-case',digest);
-   archive.sql.prepare('INSERT INTO archived_position_summaries VALUES (?,?,?,?)')
-    .run('position-case',POSITION_SUMMARY_VERSION,digest,JSON.stringify(buildPositionSummary(raw,null)));
+   const summary=buildPositionSummary(raw,null);
+   archive.sql.prepare('INSERT INTO archived_position_summaries VALUES (?,?,?,?)').run('position-case',POSITION_SUMMARY_VERSION,digest,JSON.stringify(summary));
+   for(const ddl of POSITION_ROLLUP_SCHEMA)archive.sql.exec(ddl);
+   archive.sql.prepare(positionRollupSql).run(POSITION_ROLLUP_VERSION,buildPositionRollup(summary,{map:'Ascent',ended_at:now}),'position-case',digest);
    const before=f.writes();
    const result=await readCoachMemberReport(f.db,'VDK',undefined,[{riotId:'Dolly#SDGs',puuid:'vdk-id'}],archive.db,true);
   assert.equal(result.positionCoverage.verifiedPositionMatches,1);

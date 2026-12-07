@@ -1,11 +1,12 @@
 import type {OwnerCounts,PositionSummary,PositionSummaryRow} from './coach-position-summary-types.ts';
+import {readPositionGroups,type PositionRollupSource} from './coach-position-rollup.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 
 export const POSITION_SUMMARY_VERSION=1;
 export const POSITION_SUMMARY_SCHEMA=`CREATE TABLE IF NOT EXISTS archived_position_summaries (
  id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL,
  summary_json TEXT NOT NULL CHECK(json_valid(summary_json)), PRIMARY KEY(id,version))`;
-type Source={players_json:string|null;kills_json:string|null;events_recorded_at:number|null};
+export type Source=PositionRollupSource & {players_json:string|null;kills_json:string|null;events_recorded_at:number|null};
 export const POSITION_SUMMARY_BATCH=80;
 export const POSITION_SUMMARY_ROW_LIMIT=520;
 
@@ -41,8 +42,9 @@ export function buildPositionSummary(raw:string,source:Source|null):PositionSumm
   parity:parity?.consistentMatches?'consistent':parity?.mismatchedMatches?'mismatched':'unavailable'};
 }
 export async function readPositionSummarySource(db:D1Database,id:string):Promise<Source|null>{
- return db.prepare(`SELECT r.players_json,e.kills_json,e.recorded_at AS events_recorded_at
+ const source=await db.prepare(`SELECT r.players_json,r.map,r.ended_at,e.kills_json,e.recorded_at AS events_recorded_at
   FROM valorant_match_rosters r LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id WHERE r.match_id=?`).bind(id).first<Source>();
+ return source?{...source,groups:await readPositionGroups(db)}:null;
 }
 export function positionSummaryWrite(archive:D1Database,id:string,digest:string,summary:PositionSummary){
  return archive.prepare(`INSERT INTO archived_position_summaries(id,version,digest,summary_json)
