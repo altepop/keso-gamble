@@ -36,13 +36,13 @@ export class SeikanTestRoom {
         }
         const [row] = this.sql.exec('SELECT value FROM state WHERE id=1').toArray();
         const prior = row ? JSON.parse(row.value) : initialState(now);
-        if (!['status','exchange','open'].includes(action) && (!run || prior.run!==run)) {
+        if (!['status','exchange','open','recover'].includes(action) && (!run || prior.run!==run)) {
           throw new SessionError(404,'not_found');
         }
         const {state,result} = applyOperation(prior,action,input,now,uniform);
         this.sql.exec('INSERT INTO state VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',JSON.stringify(state));
         this.sql.exec('INSERT INTO receipts VALUES (?,?,?)',body.idem,fingerprint,JSON.stringify(result));
-        if (['exchange','settle','sync'].includes(action)) {
+        if (['exchange','settle','sync','recover'].includes(action)) {
           const audit = {ballsBefore:prior.balls,ballsAfter:state.balls,testKpBefore:prior.testKp,
             testKpAfter:state.testKp,idem:body.idem};
           this.sql.exec('INSERT INTO audit (time,action,value) VALUES (?,?,?)',now,action,JSON.stringify(audit));

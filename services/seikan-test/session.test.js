@@ -151,3 +151,42 @@ test('the pinned client fires every 300 ms and a five-second sync reports remain
   assert.throws(()=>act('sync',{fired:40}),/firing_rate/);
   assert.deepEqual(act('settle',{fired:1},300),{balls:919});
 });
+
+test('recovery preserves confirmed test balance, pays only pending outcomes, invalidates old run and rejects stale quotes',()=>{
+  let now=time,state=initialState(now),randoms=[0,.9,.1,.9,.9];
+  function act(action,input={}){
+    now+=3000;
+    const out=applyOperation(state,action,input,now,()=>randoms.shift()??.99);
+    state=out.state;return out.result;
+  }
+  act('exchange',{direction:'buy',pack:'1000'});act('open',{run:'old-run'});act('reserve',{amount:100});
+  const hit=act('draw',{fired:5});assert.equal(hit.hit,true);
+  const quote=act('status').recovery;
+  assert.deepEqual(quote,{generation:1,balls:998,reserved:95,pendingPayout:360});
+  assert.throws(()=>act('recover',{...quote,pendingPayout:720}),/recovery_changed/);
+  assert.deepEqual(act('recover',quote),{balls:1358,testKp:450000,recoveredPayout:360});
+  assert.equal(state.run,null);assert.equal(state.reserved,0);assert.equal(Object.keys(state.pending).length,0);
+  assert.throws(()=>act('recover',quote),/session_closed/);
+  act('open',{run:'new-run'});
+  assert.throws(()=>act('recover',quote),/recovery_changed/);
+});
+test('legacy stranded run can be settled without old browser cookie; receipts prevent duplicate payouts',async()=>{
+  const db=new DatabaseSync(':memory:');
+  const storage={sql:{exec(query,...params){const stmt=db.prepare(query);const rows=stmt.columns().length?stmt.all(...params):(stmt.run(...params),[]);return {toArray:()=>rows};}},transactionSync(fn){db.exec('BEGIN');try{const x=fn();db.exec('COMMIT');return x;}catch(e){db.exec('ROLLBACK');throw e;}}};
+  try{
+    const room=new SeikanTestRoom({storage});
+    const legacy={...initialState(time,250000),playing:true,run:'lost-run',balls:4897,reserved:93,pending:{7:{mode:'st',modeLeft:60}},seq:7};
+    db.prepare('INSERT INTO state VALUES (1,?)').run(JSON.stringify(legacy));
+    const send=(action,body,run='')=>room.fetch(new Request('https://room.invalid/'+action,{method:'POST',headers:{'X-Seikan-Run':run},body:JSON.stringify(body)}));
+    const status=await (await send('status',{idem:'status-legacy-1'})).json();
+    const body={idem:'recover-legacy-1',...status.recovery};
+    const result=await send('recover',body);assert.equal(result.status,200);
+    assert.deepEqual(await result.json(),{balls:5257,testKp:250000,recoveredPayout:360});
+    assert.deepEqual(await (await send('recover',body)).json(),{balls:5257,testKp:250000,recoveredPayout:360});
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM audit WHERE action='recover'").get().n,1);
+    assert.equal((await send('payout',{idem:'old-payout-1',type:'jackpot',seq:7,fired:0},'lost-run')).status,404);
+    assert.equal((await send('open',{idem:'new-open-1',run:'new-run'})).status,200);
+    assert.equal((await send('recover',{...body,idem:'stale-recover-1'})).status,409);
+    assert.equal((await send('payout',{idem:'old-payout-2',type:'jackpot',seq:7,fired:0},'lost-run')).status,404);
+  }finally{db.close();}
+});

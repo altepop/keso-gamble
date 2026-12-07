@@ -25,6 +25,7 @@ full.onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',syncFullscreen);syncFullscreen();
 let busy=false;
+let recoveryQuote=null;
 const retained=new Map();
 
 async function api(action,data={}) {
@@ -37,7 +38,7 @@ async function api(action,data={}) {
     if(response.status<500) retained.delete(signature);
     const result=await response.json().catch(()=>({}));
     const messages={daily_limit:'今日の交換上限に達しました。',insufficient_balance:'交換に必要な残高が足りません。',
-      settle_first:'先に遊技を精算してください。',cannot_open:'持ち玉と現在の遊技状況を確認してください。'};
+      settle_first:'先に遊技を精算してください。',cannot_open:'持ち玉と現在の遊技状況を確認してください。',recovery_changed:'遊技状態が変わりました。最新状態を確認してください。',session_closed:'既に精算されています。最新状態を確認してください。'};
     throw Error(messages[result.error]??'操作を完了できませんでした。');
   }
   const result=await response.json();
@@ -49,7 +50,15 @@ async function status() {
   byId('balance').textContent='テスト残高 '+fmt(state.testKp)+' KP ／ 共通の持ち玉 '+fmt(state.balls)+'発';
   byId('exchange').hidden=state.playing;
   byId('machines').hidden=state.playing;
-  if(state.playing && !frame.hasAttribute('src')) setMessage('遊技中です。台を開いた画面から精算してください。');
+  const interrupted=state.playing&&!frame.hasAttribute('src');
+  recoveryQuote=interrupted?state.recovery:null;
+  byId('recovery').hidden=!interrupted;
+  byId('recover').disabled=!recoveryQuote;
+  if(interrupted){
+    byId('recoveryQuote').textContent=recoveryQuote?
+      '確定持ち玉 '+fmt(recoveryQuote.balls)+'発 ／ 未払い当たり '+fmt(recoveryQuote.pendingPayout)+'発 ／ 精算予定 '+fmt(recoveryQuote.balls+recoveryQuote.pendingPayout)+'発':
+      '精算情報を取得できません。最新状態を確認してください。';
+  }
 }
 async function act(fn) {
   if(busy)return;
@@ -81,5 +90,14 @@ byId('settle').onclick=()=>act(async()=>{
   frame.removeAttribute('src');
   showPlay(false);
   await status();
+});
+byId('refreshRecovery').onclick=()=>act(status);
+byId('recover').onclick=()=>act(async()=>{
+  if(!recoveryQuote||frame.hasAttribute('src'))return;
+  const quote={...recoveryQuote};
+  if(!window.confirm('中断した遊技を終了し、確定持ち玉と未払い当たりを精算しますか？ ST・時短・保留演出は終了します。'))return;
+  const result=await api('recover',quote);
+  await status();
+  setMessage('中断した遊技を精算しました。持ち玉 '+fmt(result.balls)+'発。');
 });
 void act(status);

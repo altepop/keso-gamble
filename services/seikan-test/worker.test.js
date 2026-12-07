@@ -6,7 +6,7 @@ const env={SEIKAN_PUBLIC_ORIGIN:origin,SEIKAN_COOKIE_SECRET:'x'.repeat(44),
   SEIKAN_DISCORD_CLIENT_ID:'123456789012345678',SEIKAN_DISCORD_CLIENT_SECRET:'private'};
 test('unauthenticated and forged cookies get 404 on hall, title, content and API',async()=>{
   for(const [method,path] of [['GET','/pachinko'],['HEAD','/pachinko/seikan/'],
-    ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw']]){
+    ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw'],['POST','/pachinko/api/recover']]){
     for(const cookie of ['', '__Host-seikan=123.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64),
       '__Host-seikan=606119536697278464.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64)]) {
       const res=await worker.fetch(new Request(origin+path,{method,headers:{Cookie:cookie}}),env);

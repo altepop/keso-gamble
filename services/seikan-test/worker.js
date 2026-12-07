@@ -95,7 +95,7 @@ async function login(request,env,url) {
   }
 }
 
-const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle']);
+const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle','recover']);
 function room(env, action,body,run) {
   return env.SEIKAN_ROOMS.getByName(owner).fetch('https://seikan-room.invalid/'+action,{method:'POST',
     headers:{'X-Seikan-Run':run??''},body:JSON.stringify(body)});
@@ -161,7 +161,7 @@ export default {
     if (!data || typeof data!=='object' || Array.isArray(data)) return Response.json({error:'invalid_request'},{status:400,headers});
     const nextRun=action==='open' ? hex(await crypto.subtle.sign('HMAC',await key(env),
       encoder.encode('run:'+String(data.idem??'')))) : run;
-    const res=await room(env,action,{...data,run:action==='open'?nextRun:undefined},action==='open'?null:run);
+    const res=await room(env,action,{...data,run:action==='open'?nextRun:undefined},['open','recover'].includes(action)?null:run);
     const out=new Headers(res.headers);
     if (res.ok && action==='open') out.append('Set-Cookie',cookie(runName,nextRun,14400));
     if (res.ok && action==='settle') out.append('Set-Cookie',cookie(runName,'',0));
