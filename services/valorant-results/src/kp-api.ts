@@ -1,3 +1,4 @@
+import {readCoachReportSection} from './coach-report-storage.ts';
 import {parsePositionCursor,readPositionPage,readPositionRollup} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
@@ -78,7 +79,7 @@ import {invalidateCoachRoundReport} from './coach-round-analysis.ts';
 import {resumeVdkRoundBackfill} from './round-backfill.ts';
 import {enableAllMemberArchive,pauseAllMemberArchive,coachMemberCoverage} from './coach-member-archive.ts';
 import {readCoachMemberReport} from './coach-member-report.ts';
-import {ensureCoachMmr,mmrReportView} from './coach-mmr.ts';
+import {ensureCoachMmr,mmrReportView,MMR_SNAPSHOT_TTL_MS} from './coach-mmr.ts';
 import { mlActivityView, mlClosed, mlData, mlLineupTimes, mlResults, seasonStats } from './mleague.ts';
 import { racingView, raceSeed } from './racing-kp.ts';
 import { defaultRoastLevel, validRoastLevel } from './racing-crowns.ts';
@@ -565,6 +566,18 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
        return response({items:page.items,nextCursor:page.nextCursor});
       }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }
+    if(path==='/api/kp/coach/report/section'){
+      const identity=await resolveCoachIdentity(env.DB,mapping,owner.user);
+      if(identity.status!=='linked'||env.COACH_REPORT_INDEX_READY!=='true')return response({error:'診断の保存分は利用できません。'},404);
+      if(await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      const params=new URL(request.url).searchParams, section=params.get('section');
+      if(section!=='overview'&&section!=='rounds'&&section!=='details')return response({error:'診断の範囲を選んでください。'},400);
+      const person=params.get('person')??identity.person;
+      const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
+      if(!ids.length)return response({error:'この表示は利用できません。'},404);
+      const data=await readCoachReportSection(env.DB,ids,section);
+      return data===null?response({error:'新しい診断の準備中です。'},404):response({section,data:JSON.parse(data)});
+    }
     if(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'].includes(path)){
       const identity=await coachStep('IDENTITY',()=>resolveCoachIdentity(env.DB,mapping,owner.user));
       if(identity.status==='conflict')return response({identity:{status:'conflict'},error:'本人のアカウント対応を確認する必要があります。'},409);
@@ -577,16 +590,22 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const coverage=await coachStep('COVERAGE',()=>coachMemberCoverage(env.DB,identity.accounts.map(a=>a.riotId)));
       if(path==='/api/kp/coach/members/status')return response({identity:publicCoachIdentity(identity),settings:coachSharingSettings(identity),practiceState,goals,memberHistory:coverage,canStartMemberHistory:memberHistoryOwner,canResume:coachOwner});
       const report=await coachStep('REPORT',async()=>{
-        const raw=await readCoachMemberReport(env.DB,person,coverage,identity.accounts,env.COACH_POSITION_ARCHIVE,env.COACH_POSITION_ARCHIVE_READY==='true');
-        // MMR snapshots (current tier / RR / last change / peak) come from the
-        // HenrikDev v2 MMR endpoint, cached in D1 and refreshed when stale.
+        const raw=await readCoachMemberReport(env.DB,person,coverage,identity.accounts,env.COACH_POSITION_ARCHIVE,env.COACH_POSITION_ARCHIVE_READY==='true',env.COACH_REPORT_INDEX_READY==='true');
+        // The display reads cached MMR. Provider refresh stays outside report timing.
         // A failure here must never break the report; the fields stay unset
         // and the display keeps its not-acquired state.
         try{
-          const key=env.HENRIK_API_KEY;
-          const fetcher=key?async(path:string)=>{const res=await fetch('https://api.henrikdev.xyz'+path,{headers:{Authorization:key}});if(!res.ok)throw new Error('henrik_mmr_'+res.status);return res.json();}:null;
-          const snapshots=await ensureCoachMmr(env.DB,identity.accounts,fetcher,Date.now());
+          const snapshots=await ensureCoachMmr(env.DB,identity.accounts,null,Date.now());
           (raw as unknown as Record<string,unknown>).mmr=mmrReportView(identity.accounts,snapshots);
+          const key=env.HENRIK_API_KEY,now=Date.now();
+          if(key&&deferPostCommit&&identity.accounts.some(a=>now-(snapshots.get(a.riotId)?.fetchedAt??0)>=MMR_SNAPSHOT_TTL_MS)){
+            const fetcher=async(path:string)=>{
+              const res=await fetch('https://api.henrikdev.xyz'+path,{headers:{Authorization:key}});
+              if(!res.ok)throw new Error('henrik_mmr_'+res.status);
+              return res.json();
+            };
+            deferPostCommit(ensureCoachMmr(env.DB,identity.accounts,fetcher,now).catch(()=>{}));
+          }
         }catch{/* MMR is additive; the report renders without it */}
         return projectCoachSelfReport(raw);
       });

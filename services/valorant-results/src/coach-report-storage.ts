@@ -1,0 +1,117 @@
+// Installed only by the explicitly approved report preparation, not the deploy workflow.
+export const COACH_REPORT_VERSION=1;
+const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
+export const COACH_REPORT_SCHEMA=[
+ `CREATE TABLE IF NOT EXISTS ${candidates}(puuid TEXT NOT NULL,match_id TEXT NOT NULL,ended_at INTEGER NOT NULL,
+   PRIMARY KEY(puuid,match_id))`,
+ `CREATE INDEX IF NOT EXISTS coach_report_latest ON ${candidates}(puuid,ended_at DESC,match_id DESC)`,
+ `CREATE INDEX IF NOT EXISTS coach_report_match_owners ON ${candidates}(match_id,puuid)`,
+ `CREATE TABLE IF NOT EXISTS ${revisions}(puuid TEXT PRIMARY KEY,revision INTEGER NOT NULL)`,
+ `CREATE TABLE IF NOT EXISTS ${facts}(match_id TEXT NOT NULL,version INTEGER NOT NULL,events_recorded_at INTEGER NOT NULL,
+   rounds INTEGER,kills INTEGER, PRIMARY KEY(match_id,version))`,
+ `CREATE TABLE IF NOT EXISTS coach_report_sections(scope TEXT NOT NULL,version INTEGER NOT NULL,
+   stamp TEXT NOT NULL,overview TEXT NOT NULL,rounds TEXT NOT NULL,details TEXT NOT NULL,
+   PRIMARY KEY(scope,version))`,
+ ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_report_roster_${op.toLowerCase()} AFTER ${op} ON valorant_match_rosters BEGIN
+   INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
+    ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
+   DELETE FROM ${candidates} WHERE match_id=NEW.match_id;
+   INSERT OR IGNORE INTO ${candidates}(puuid,match_id,ended_at)
+    SELECT DISTINCT json_extract(value,'$.puuid'),NEW.match_id,NEW.ended_at
+    FROM json_each(CASE WHEN json_valid(NEW.players_json) THEN NEW.players_json ELSE '[]' END)
+    WHERE type='object' AND json_type(value,'$.puuid')='text' AND length(json_extract(value,'$.puuid')) BETWEEN 1 AND 128
+     AND NEW.ended_at IS NOT NULL LIMIT 10;
+   INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
+    ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
+ END`),
+ `CREATE TRIGGER IF NOT EXISTS coach_report_roster_delete AFTER DELETE ON valorant_match_rosters BEGIN
+   INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=OLD.match_id
+    ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
+   DELETE FROM ${candidates} WHERE match_id=OLD.match_id;
+ END`,
+ ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_report_events_${op.toLowerCase()} AFTER ${op} ON valorant_match_round_events BEGIN
+   INSERT INTO ${facts}(match_id,version,events_recorded_at,rounds,kills)
+    VALUES(NEW.match_id,${COACH_REPORT_VERSION},NEW.recorded_at,
+      CASE WHEN json_valid(NEW.rounds_json) THEN json_array_length(NEW.rounds_json) END,
+      CASE WHEN json_valid(NEW.kills_json) THEN json_array_length(NEW.kills_json) END)
+    ON CONFLICT(match_id,version) DO UPDATE SET events_recorded_at=excluded.events_recorded_at,rounds=excluded.rounds,kills=excluded.kills;
+   INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
+    ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
+ END`),
+ `CREATE TRIGGER IF NOT EXISTS coach_report_events_delete AFTER DELETE ON valorant_match_round_events BEGIN
+   DELETE FROM ${facts} WHERE match_id=OLD.match_id;
+   INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=OLD.match_id
+    ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
+ END`
+];
+export const REBUILD_COACH_CANDIDATES_SQL=`INSERT OR IGNORE INTO ${candidates}(puuid,match_id,ended_at)
+ SELECT json_extract(p.value,'$.puuid'),r.match_id,r.ended_at
+ FROM valorant_match_rosters r JOIN json_each(CASE WHEN json_valid(r.players_json) AND json_array_length(r.players_json)<=10 THEN r.players_json ELSE '[]' END) p
+ WHERE p.type='object' AND json_type(p.value,'$.puuid')='text' AND length(json_extract(p.value,'$.puuid')) BETWEEN 1 AND 128 AND r.ended_at IS NOT NULL`;
+export const REBUILD_COACH_FACTS_SQL=`INSERT OR IGNORE INTO ${facts}(match_id,version,events_recorded_at,rounds,kills)
+ SELECT match_id,${COACH_REPORT_VERSION},recorded_at,
+ CASE WHEN json_valid(rounds_json) THEN json_array_length(rounds_json) END,
+ CASE WHEN json_valid(kills_json) THEN json_array_length(kills_json) END
+ FROM valorant_match_round_events`;
+export type ReportMatchRow={match_id:string;ended_at:number;recorded_at:number;map:string|null;act_name:string|null;players_json:string;teams_json:string|null;
+ rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null;round_count?:number|null;kill_count?:number|null};
+
+// Each owned account is first constrained by the covering index. A two-account
+// owner may appear twice in one match; deduplicate before picking the final window.
+export async function readCoachIndexedRows(db:D1Database,ids:readonly string[],limit=250){
+ if(!ids.length||ids.length>2||!Number.isSafeInteger(limit)||limit<1||limit>250)throw Error('Invalid coach match window');
+ const perOwner=ids.map((_,i)=>`c${i} AS (SELECT match_id,ended_at FROM ${candidates}
+  WHERE puuid=? ORDER BY ended_at DESC,match_id DESC LIMIT ?)`);
+ const union=ids.map((_,i)=>`SELECT match_id,ended_at FROM c${i}`).join(' UNION ');
+ return db.prepare(`WITH ${perOwner.join(',')}, recent AS (
+  SELECT match_id,ended_at FROM (${union}) ORDER BY ended_at DESC,match_id DESC LIMIT ?
+ )
+ SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
+  e.rounds_json,e.kills_json,e.recorded_at AS events_recorded_at,f.rounds AS round_count,f.kills AS kill_count
+ FROM recent c JOIN valorant_match_rosters r ON r.match_id=c.match_id
+ LEFT JOIN valorant_match_round_events e ON e.match_id=c.match_id
+ LEFT JOIN ${facts} f ON f.match_id=c.match_id AND f.version=${COACH_REPORT_VERSION} AND f.events_recorded_at=e.recorded_at
+ ORDER BY c.ended_at DESC,c.match_id DESC`).bind(...ids.flatMap(id=>[id,limit]),limit).all<ReportMatchRow>();
+}
+type ReportSection='overview'|'rounds'|'details';
+const sectionKeys={
+ rounds:new Set(['roundContribution','roundContext','roundSequence','fullDiagnosis','coachingNotes','coachSignals','individual','individualMapAgent']),
+ details:new Set(['matchTrend','matchFeedback'])
+};
+function sortedIds(ids:readonly string[]){return [...new Set(ids)].sort();}
+async function reportStamp(db:D1Database,ids:readonly string[]){
+ const ordered=sortedIds(ids);
+ if(!ordered.length||ordered.length>2)throw Error('Invalid coach report owner');
+ const read=await db.prepare(`SELECT puuid,revision FROM ${revisions} WHERE puuid IN (${ordered.map(()=>'?').join(',')})`)
+  .bind(...ordered).all<{puuid:string;revision:number}>();
+ const revisionsById=new Map(read.results.map(r=>[r.puuid,r.revision]));
+ return {scope:JSON.stringify(ordered),stamp:JSON.stringify(ordered.map(id=>revisionsById.get(id)??0)),ids:ordered};
+}
+/** Call from offline/non-request preparation. CAS prevents publishing stale analysis. */
+export async function rebuildCoachReportSections(db:D1Database,ids:readonly string[],generate:()=>Promise<Record<string,unknown>>){
+ const input=await reportStamp(db,ids);
+ const overview:Record<string,unknown>={},rounds:Record<string,unknown>={},details:Record<string,unknown>={};
+ for(const [name,value] of Object.entries(await generate())){
+  if(sectionKeys.rounds.has(name))rounds[name]=value;
+  else if(sectionKeys.details.has(name))details[name]=value;
+  else overview[name]=value;
+ }
+ const sections=[overview,rounds,details].map(value=>JSON.stringify(value));
+ if(sections.some(value=>new TextEncoder().encode(value).length>512*1024))throw Error('Coach section exceeded storage bounds');
+ const checks=input.ids.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
+ const stored=await db.prepare(`INSERT INTO coach_report_sections(scope,version,stamp,overview,rounds,details)
+  SELECT ?,?,?,?,?,? WHERE json_array(${checks})=?
+  ON CONFLICT(scope,version) DO UPDATE SET stamp=excluded.stamp,overview=excluded.overview,
+   rounds=excluded.rounds,details=excluded.details`)
+  .bind(input.scope,COACH_REPORT_VERSION,input.stamp,...sections,...input.ids,input.stamp).run();
+ return Boolean(stored.meta.changes);
+}
+export async function readCoachReportSection(db:D1Database,ids:readonly string[],section:ReportSection){
+ const ordered=sortedIds(ids);
+ if(!ordered.length||ordered.length>2||!['overview','rounds','details'].includes(section))throw Error('Invalid coach report section');
+ const checks=ordered.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
+ const row=await db.prepare(`SELECT ${section} AS payload FROM coach_report_sections
+  WHERE scope=? AND version=? AND stamp=json_array(${checks})`).bind(JSON.stringify(ordered),COACH_REPORT_VERSION,...ordered)
+  .first<{payload:string}>();
+ return row?.payload??null;
+}

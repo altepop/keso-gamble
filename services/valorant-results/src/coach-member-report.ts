@@ -1,3 +1,4 @@
+import {readCoachIndexedRows,rebuildCoachReportSections,type ReportMatchRow} from './coach-report-storage.ts';
 import {readPositionRollup} from './coach-position-rollup.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
@@ -28,7 +29,7 @@ const labelFor=(person:string):Profile=>{
   default:throw Error('Unknown profile');
  }
 };
-export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false){
+export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false,indexReady=false){
  const entry=COACH_MEMBER_ACCOUNTS.find(x=>x.person===(person==='Aquatopia'?'神戸':person));
  if(!entry)throw Error('Unrecognized coaching person');
  // The user confirmed Kobe owns Abema#ttv AND Aquatopia#toppy.
@@ -52,15 +53,14 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
  const bindArgs=verifiedAccounts?accounts.map(a=>a.puuid):accounts.flatMap(a=>[a.name,a.tag,a.puuid,a.puuid]);
  // Coordinates stay out of the routine report. Only an initialized archive supplies summaries.
  // Guard legacy invalid roster JSON so one malformed row cannot fail every owner.
- const rows=await db.prepare(`SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
+ const ids=accounts.flatMap(a=>a.puuid?[a.puuid]:[]);
+ const rows=indexReady&&verifiedAccounts?await readCoachIndexedRows(db,ids,MAX_ROWS):await db.prepare(`SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
   e.rounds_json,e.kills_json,e.recorded_at AS events_recorded_at
   FROM valorant_match_rosters r
   LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id
   WHERE EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(r.players_json) THEN r.players_json ELSE '[]' END) p WHERE ${clauses})
   ORDER BY r.ended_at DESC LIMIT ?`)
-  .bind(...bindArgs,MAX_ROWS).all<{
-   match_id:string;ended_at:number;recorded_at:number;map:string|null;act_name:string|null;players_json:string;teams_json:string|null;
-   rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null}>();
+  .bind(...bindArgs,MAX_ROWS).all<ReportMatchRow>();
  let rolled:Awaited<ReturnType<typeof readPositionRollup>>|null=null;
  let positionEvidenceUnavailable=Boolean(projectionReady);
  if(projectionReady&&positionArchive&&verifiedAccounts){
@@ -149,8 +149,8 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
    rowLimit:MAX_ROWS,limitReached:rows.results.length>=MAX_ROWS,
    positionEvidenceUnavailable,allMatchesGuaranteed:false},
   archivedMatches:rows.results.length,usableMatches:report.usableMatches,
-  invalidMatches:performance.quality.excluded['invalid-roster']??0,roundDataMissing:rows.results.filter(r=>!hasEventArray(r.rounds_json)).length,
-  killDataMissing:rows.results.filter(r=>!hasEventArray(r.kills_json)).length,overall:report.overall,
+  invalidMatches:performance.quality.excluded['invalid-roster']??0,roundDataMissing:rows.results.filter(r=>(r.round_count===undefined||r.round_count===null?!hasEventArray(r.rounds_json):r.round_count===0)).length,
+  killDataMissing:rows.results.filter(r=>(r.kill_count===undefined||r.kill_count===null?!hasEventArray(r.kills_json):r.kill_count===0)).length,overall:report.overall,
   locationCoverage:rolled?.locationCoverage??null,
   individual,individualMapAgent,matchTrend,performance,positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,nextMatch,matchFeedback,roundContribution,roundContext,roundSequence,
   fullDiagnosis:diagnosis,coachingNotes:coachNotes(onlySelf),
@@ -166,4 +166,14 @@ export async function readCoachComparison(db:D1Database,people:string[]){
  const coverage=await coachMemberCoverage(db),profiles=[];
  for(const person of people)profiles.push(await readCoachMemberReport(db,person,coverage));
  return {profiles};
+}
+
+/** Bounded preparation entry point. Report requests do not rebuild snapshots. */
+export async function prepareOwnedCoachReportSections(db:D1Database,person:string,accounts:readonly {riotId:string;puuid:string}[],
+ coverage:Awaited<ReturnType<typeof coachMemberCoverage>>){
+ return rebuildCoachReportSections(db,accounts.map(a=>a.puuid),async()=>{
+  const report=await readCoachMemberReport(db,person,coverage,accounts,undefined,false,true);
+  const {projectCoachSelfReport}=await import('./coach-self-report.ts');
+  return projectCoachSelfReport(report) as Record<string,unknown>;
+ });
 }

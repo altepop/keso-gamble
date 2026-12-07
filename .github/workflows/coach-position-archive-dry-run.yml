@@ -6,6 +6,7 @@ on:
       - '.github/workflows/coach-position-archive-dry-run.yml'
       - 'services/valorant-results/scripts/rehearse-position-archive.mjs'
       - 'services/valorant-results/src/coach-position*'
+      - 'services/valorant-results/src/coach-report*'
 permissions:
   contents: read
 jobs:
@@ -14,6 +15,10 @@ jobs:
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check out the fixed main comparison
+        run: git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -22,6 +27,7 @@ jobs:
       - name: Read verified originals and rehearse entirely in ephemeral D1
         working-directory: services/valorant-results
         env:
+          COACH_MAIN_SOURCE: ${{ runner.temp }}/coach-main
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         run: node --experimental-strip-types scripts/rehearse-position-archive.mjs

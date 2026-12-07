@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash} from 'node:crypto';
+import {createHash,generateKeyPairSync,sign} from 'node:crypto';
 import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
 import {readFileSync,readdirSync} from 'node:fs';
@@ -7,7 +7,8 @@ import {attachArchivedPositions,attachArchivedProjections} from '../src/coach-po
 import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6} from '../src/coach-competitive-map-pool.ts';
 import {buildPositionRollup,positionOwnerKey,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
 import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION,positionSummaryWrite} from '../src/coach-position-summary.ts';
-import {readCoachMemberReport} from '../src/coach-member-report.ts';
+import {readCoachMemberReport,prepareOwnedCoachReportSections} from '../src/coach-member-report.ts';
+import {COACH_REPORT_SCHEMA,REBUILD_COACH_CANDIDATES_SQL,REBUILD_COACH_FACTS_SQL} from '../src/coach-report-storage.ts';
 import {COACH_MEMBER_ACCOUNTS} from '../src/coach-member-archive.ts';
 import {activePositionArchive} from '../src/coach-position-archive-write.ts';
 import {validateArchiveRow,migrationManifest} from './prepare-position-archive-migration.mjs';
@@ -51,37 +52,86 @@ function tracked(db,stats){
 function median(values){return values.sort((a,b)=>a-b)[Math.floor(values.length/2)];}
 function ms(cpu){return (cpu.user+cpu.system)/1000;}
 const workerName='coach-archive-rehearsal';
+assert.ok(env.COACH_MAIN_SOURCE);
+const main=JSON.stringify(env.COACH_MAIN_SOURCE+'/services/valorant-results/src/coach-member-report.ts');
+const {publicKey,privateKey}=generateKeyPairSync('ed25519');
+const message='synthetic Discord verification cost fixture';
+const keyBytes=Array.from(publicKey.export({format:'der',type:'spki'}));
+const signature=Array.from(sign(null,Buffer.from(message),privateKey));
 const sourceEntry=`
 import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
 import {readCoachMemberReport} from './src/coach-member-report.ts';
+import {readCoachMemberReport as mainReport} from ${main};
+import {readCoachIndexedRows,readCoachReportSection} from './src/coach-report-storage.ts';
 import {projectCoachSelfReport} from './src/coach-self-report.ts';
+import {kpSession} from './src/kp.ts';
+import {resolveCoachIdentity} from './src/coach-identity.ts';
+import {isKpParticipant} from './src/quiz-kp.ts';
+import {d1OptionalMode} from './src/d1-optional-mode.ts';
+const replay=new Map(),outputs=new Map();
 export default {async fetch(request,env){
  const url=new URL(request.url),count=Number(url.searchParams.get('count')),mode=url.searchParams.get('mode');
  if(![250,520].includes(count))return new Response('invalid',{status:400});
  const id='cpu-owner-'+count;
- if(mode==='rollup'){
-  const r=await readPositionRollup(env.ARCHIVE,[id]);
-  return Response.json({count:r.positionCoverage.sampleMatches,queries:r.queries,rowsRead:r.rowsRead});
- }
- if(mode==='page'){
+ const stats={queries:0,rowsRead:0};
+ const wrap=(db,replace=false)=>({prepare(sql){
+  const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):
+   sql;
+  return {bind(...params){const stmt=db.prepare(adjusted).bind(...params);return {
+   async all(){const r=await stmt.all();stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;},
+   async first(){const r=await this.all();return r.results[0]??null;}
+  };}};
+ }});
+ const replaceMode=mode==='report-main';
+ const indexed=wrap(env.PRIMARY,true);
+ if(mode==='rollup'||mode==='page'||mode==='auth'){
+  const identityDb=wrap(env.PRIMARY),key=await crypto.subtle.importKey('spki',new Uint8Array(${JSON.stringify(keyBytes)}),'Ed25519',false,['verify']);
+  if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
+   return new Response('verification failed',{status:401});
+  const owner=await kpSession({DB:identityDb},request.headers.get('Authorization').slice(7));
+  const mapping={guildId:'fixture-guild-'+count,accounts:[{riotId:'Dolly#SDGs',discordUserId:'000000000000000001'}]};
+  if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant({DB:identityDb},mapping,owner.user))
+   return new Response('session failed',{status:401});
+  const identity=await resolveCoachIdentity(identityDb,mapping,owner.user);
+  if(identity.status!=='linked'||await d1OptionalMode({DB:identityDb}))return new Response('identity failed',{status:403});
+  const ids=identity.accounts.map(x=>x.puuid);
+  if(mode==='auth')return Response.json({count,...stats});
+  if(mode==='rollup'){
+   const r=await readPositionRollup(wrap(env.ARCHIVE),ids);
+   return Response.json({count:r.positionCoverage.sampleMatches,...stats,coverage:r.positionCoverage,maps:r.mapPositionCoverage});
+  }
   const cursor=url.searchParams.get('cursor');
-  const r=await readPositionPage(env.ARCHIVE,[id],cursor?JSON.parse(cursor):null);
-  return Response.json({count:r.items.length,queries:r.queries,rowsRead:r.rowsRead,cursor:r.nextCursor});
+  const r=await readPositionPage(wrap(env.ARCHIVE),ids,cursor?JSON.parse(cursor):null);
+  return Response.json({count:r.items.length,...stats,cursor:r.nextCursor,items:r.items});
+ }
+ if(mode==='candidate'){
+  const r=await readCoachIndexedRows(indexed,[id]);return Response.json({count:r.results.length,...stats});
+ }
+ const accounts=[{riotId:'Dolly#SDGs',puuid:id}],coverage={people:[],enabled:true};
+ if(mode==='prime'){
+  replay.set(count,await readCoachIndexedRows(indexed,[id]));
+  outputs.set(count,await readCoachMemberReport(indexed,'VDK',coverage,accounts,undefined,false,true));
+  return Response.json({count});
+ }
+ if(mode==='analysis'){
+  const replayDb={prepare(){return {bind(){return {all:async()=>structuredClone(replay.get(count))};}}}};
+  const r=await readCoachMemberReport(replayDb,'VDK',coverage,accounts,undefined,false,true);
+  return Response.json({count:r.archivedMatches,...stats});
+ }
+ if(mode==='json'){
+  const text=JSON.stringify(projectCoachSelfReport(outputs.get(count)));
+  return Response.json({count:250,...stats,bytes:text.length});
+ }
+ if(mode==='snapshot'){
+  const s=await readCoachReportSection(wrap(env.PRIMARY),[id],'rounds');
+  if(!s)return new Response('snapshot missing',{status:404});
+  return Response.json({count:250,...stats,bytes:s.length});
  }
  if(mode.startsWith('report')){
-  const limit=Number(mode.slice(6))||250;
-  const stats={queries:0,rowsRead:0};
-  const wrap=(db,replace)=>({prepare(sql){
-   const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):sql;
-   return {bind(...params){if(replace&&adjusted.includes('ORDER BY r.ended_at DESC LIMIT ?'))params[params.length-1]=limit;const stmt=db.prepare(adjusted).bind(...params);return {
-    async all(){const r=await stmt.all();stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;},
-    async first(){const r=await this.all();return r.results[0]??null;}
-   };}};
-  }});
-  const full=await readCoachMemberReport(wrap(env.PRIMARY,true),'VDK',{people:[],enabled:true},
-   [{riotId:'Dolly#SDGs',puuid:id}],mode==='report-base'?undefined:wrap(env.ARCHIVE,false),mode!=='report-base');
-  const output=projectCoachSelfReport(full);
-  return Response.json({count:full.archivedMatches,...stats,bytes:JSON.stringify(output).length});
+  const full=replaceMode?await mainReport(indexed,'VDK',coverage,accounts)
+   :await readCoachMemberReport(indexed,'VDK',coverage,accounts,
+    mode==='report-base'?undefined:wrap(env.ARCHIVE),mode!=='report-base',true);
+  return Response.json({count:full.archivedMatches,...stats,bytes:JSON.stringify(projectCoachSelfReport(full)).length});
  }
  return new Response('invalid',{status:400});
 }};`;
@@ -253,6 +303,29 @@ try{
  const other=await readCoachMemberReport(tracked(p,denied),'VDK',{people:[],enabled:true},[{riotId:reportAcct.riotId,puuid:'unmatched-rehearsal-owner'}],tracked(a,denied),true);
  assert.equal(other.archivedMatches,0);assert.equal(other.positionCoverage.sampleMatches,0);assert.equal(denied.queries,2);
  console.log('ARCHIVE_OWNER_AND_COST '+JSON.stringify({ownerCases,unmatchedOwnerQueries:denied.queries,durationMs:performance.now()-start}));
+ stage='indexed-fixture';
+ await p.prepare('CREATE TABLE valorant_match_positions(match_id TEXT PRIMARY KEY,positions_json TEXT)').run();
+ for(const ddl of COACH_REPORT_SCHEMA)await p.prepare(ddl.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds')).run();
+ await p.prepare(REBUILD_COACH_CANDIDATES_SQL.replace('valorant_match_rosters','bench_full_rosters')).run();
+ await p.prepare(REBUILD_COACH_FACTS_SQL.replace('valorant_match_round_events','bench_full_rounds')).run();
+ for(const ddl of [
+  'CREATE TABLE kp_sessions(hash TEXT PRIMARY KEY,guild TEXT,user TEXT,expires INTEGER)',
+  'CREATE TABLE kp_settings(key TEXT PRIMARY KEY,value TEXT)',
+  'CREATE TABLE coach_profiles(guild TEXT,subject_id TEXT,person_key TEXT,display_name TEXT,visibility TEXT,policy_version INTEGER,shared_fields_json TEXT,owner_user TEXT,PRIMARY KEY(guild,owner_user))',
+  'CREATE TABLE coach_profile_accounts(guild TEXT,subject_id TEXT,puuid TEXT,account_key TEXT,PRIMARY KEY(guild,subject_id,puuid))',
+  'CREATE TABLE kp_accounts(guild TEXT,user TEXT,puuid TEXT,riot TEXT,PRIMARY KEY(guild,user),UNIQUE(guild,puuid))'
+ ])await p.prepare(ddl).run();
+ for(const count of [250,520]){
+  const guild='fixture-guild-'+count,user='000000000000000001',id='cpu-owner-'+count;
+  await p.batch([
+   p.prepare('INSERT INTO kp_sessions VALUES (?,?,?,-1)').bind(hash((count===250?'a':'b').repeat(48)),guild,user),
+   p.prepare("INSERT INTO coach_profiles VALUES (?,?,'vdk','Fixture','private',1,'[]',?)").bind(guild,id,user),
+   p.prepare("INSERT INTO coach_profile_accounts VALUES (?,?,?,'Dolly#SDGs')").bind(guild,id,id),
+   p.prepare("INSERT INTO kp_accounts VALUES (?,?,?,'Dolly#SDGs')").bind(guild,user,id)
+  ]);
+  const db={prepare(sql){return p.prepare(sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'));}};
+  assert.equal(await prepareOwnedCoachReportSections(db,'VDK',[{riotId:'Dolly#SDGs',puuid:id}],{people:[],enabled:true}),true);
+ }
  stage='workerd-cpu';
  const workerProcesses=readdirSync('/proc').filter(p=>/^\d+$/.test(p)).map(pid=>{
   try{
@@ -271,12 +344,14 @@ try{
  async function call(size,mode,cursor=null){
   const url=new URL('http://cpu.local/');url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
   if(cursor)url.searchParams.set('cursor',cursor);
-  const response=await runtime.dispatchFetch(url.toString());
+  const response=await runtime.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
   if(!response.ok)throw Error('Local Worker replay failed');
   return response.json();
  }
  const measurements=[];
- for(const size of [250,520])for(const mode of ['rollup','page','report-base','report','report10','report25','report50']){
+ for(const size of [250,520]){
+  await call(size,'prime');
+  for(const mode of ['auth','rollup','page','candidate','analysis','json','snapshot','report-main','report-base','report']){
   let cursor=null;
   for(let i=0;i<6;i++)await call(size,mode);
   const samples=[];
@@ -284,7 +359,7 @@ try{
    const t0=cpu();const result=await call(size,mode,cursor);const delta=cpu()-t0;
    if(mode==='page')cursor=result.cursor;
    if(mode==='rollup')assert.equal(result.count,size);
-   if(mode.startsWith('report'))assert.equal(result.count,Number(mode.slice(6))||250);
+   if(mode.startsWith('report')||['candidate','analysis','json','snapshot'].includes(mode))assert.equal(result.count,250);
    assert.ok(delta>=0);
    samples.push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
   }
@@ -294,8 +369,9 @@ try{
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
- console.log('ARCHIVE_ROLLUP_WORKER '+JSON.stringify({measurements,
-  scope:'Per-request Linux Workerd process CPU from schedstat, includes local D1. Full report generation and serialization, excludes Discord auth and optional live MMR.'}));
+ }
+ console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({measurements,
+  scope:'Local Workerd CPU including D1. Position includes Ed25519 and KP session/identity checks. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
