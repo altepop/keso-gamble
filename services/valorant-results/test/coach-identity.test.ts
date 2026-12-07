@@ -1,5 +1,5 @@
 import test from 'node:test';import assert from 'node:assert/strict';
-import {selfFixture} from './coach-self.fixture.ts';import {COACH_PERSONS,resolveCoachIdentity,publicCoachIdentity,syncCoachProfiles} from '../src/coach-identity.ts';
+import {selfFixture} from './coach-self.fixture.ts';import {kpHash} from '../src/kp.ts';import {COACH_PERSONS,readCoachSession,resolveCoachIdentity,publicCoachIdentity,syncCoachProfiles} from '../src/coach-identity.ts';
 test('all five people resolve from immutable KP ownership; Kobe owns two verified accounts and sync is idempotent',async()=>{const f=await selfFixture();try{
  for(const [i,p] of COACH_PERSONS.entries()){const identity=await resolveCoachIdentity(f.db,f.mapping,f.mapping.accounts[i].discordUserId);assert.equal(identity.status,'linked');if(identity.status==='linked'){assert.equal(identity.person,p.label);assert.equal(identity.accounts.length,i===0?2:1);assert.equal(identity.pendingAccounts,0);const wire=publicCoachIdentity(identity);assert.equal(wire.visibility,'private');assert.doesNotMatch(JSON.stringify(wire),/private-puuid|10000000000000010/);}}
  const before=f.writes();assert.deepEqual(await syncCoachProfiles(f.db,f.mapping),{added:0,conflicts:0,pending:0});assert.equal(f.writes(),before);
@@ -31,3 +31,30 @@ test('a renamed primary Riot ID keeps the person identified by its verified PUUI
  const own=await resolveCoachIdentity(f.db,changed,changed.accounts[0].discordUserId);assert.equal(own.status,'linked');if(own.status==='linked')assert.equal(own.person,'神戸');
  f.sql.exec('DELETE FROM coach_profile_accounts; DELETE FROM coach_profiles');await syncCoachProfiles(f.db,changed);assert.equal((await resolveCoachIdentity(f.db,changed,changed.accounts[0].discordUserId)).status,'linked');
  }finally{f.close();}});
+
+test('one indexed session lookup retains owner, expiry, revocation and optional-mode checks',async()=>{
+ const f=await selfFixture();try{
+  const token='a'.repeat(48),hash=await kpHash(token),user=f.mapping.accounts[0].discordUserId;
+  const now=Date.parse('2026-12-07T00:00:00Z');
+  f.sql.exec('CREATE TABLE IF NOT EXISTS kp_sessions(hash TEXT PRIMARY KEY,guild TEXT,user TEXT,expires INTEGER);CREATE TABLE IF NOT EXISTS kp_settings(key TEXT PRIMARY KEY,value TEXT);');
+  f.sql.prepare('INSERT OR REPLACE INTO kp_sessions(hash,guild,user,expires) VALUES (?,?,?,-1)').run(hash,f.mapping.guildId,user);
+  f.sql.prepare("INSERT OR REPLACE INTO kp_settings VALUES ('d1_optional_conserve_utc_day','2026-12-07')").run();
+  const plans:string[]=[];
+  const db={prepare(sql:string){assert.match(sql,/FROM kp_sessions s/);plans.push(sql);return f.db.prepare(sql);}} as D1Database;
+  const session=await readCoachSession(db,f.mapping,token,now);
+  assert.equal(plans.length,1);
+  const plan=f.sql.prepare('EXPLAIN QUERY PLAN '+plans[0]).all('d1_optional_conserve_utc_day',hash,f.mapping.guildId,now);
+  assert.ok(plan.some(x=>String(x.detail).includes('SEARCH s USING INDEX')&&String(x.detail).includes('hash=?')));
+  assert.equal(session.kind,'verified');
+  if(session.kind==='verified'){
+   assert.equal(session.optionalMode,true);
+   assert.deepEqual(session.identity,await resolveCoachIdentity(f.db,f.mapping,user));
+  }
+  assert.equal((await readCoachSession(f.db,{...f.mapping,guildId:'different'},token,now)).kind,'unauthorized');
+  f.sql.prepare('UPDATE kp_sessions SET expires=? WHERE hash=?').run(now+100,hash);
+  assert.equal((await readCoachSession(f.db,f.mapping,token,now)).kind,'legacy');
+  assert.equal((await readCoachSession(f.db,f.mapping,token,now+100)).kind,'unauthorized');
+  f.sql.prepare('DELETE FROM kp_sessions WHERE hash=?').run(hash);
+  assert.equal((await readCoachSession(f.db,f.mapping,token,now)).kind,'unauthorized');
+ }finally{f.close();}
+});

@@ -1,4 +1,5 @@
-import type {KpMapping} from './kp.ts';
+import {kpHash,type KpMapping} from './kp.ts';
+import {D1_OPTIONAL_DAY_KEY,d1OptionalModeActive} from './d1-optional-mode.ts';
 export const COACH_PERSONS=[
  {key:'kobe',label:'神戸',accounts:[{riotId:'Abema#ttv',profile:'Abema'},{riotId:'Aquatopia#toppy',profile:'Aquatopia'}]},
  {key:'vdk',label:'VDK',accounts:[{riotId:'Dolly#SDGs',profile:'VDK'}]},
@@ -56,24 +57,49 @@ export async function syncCoachProfiles(db:D1Database,mapping:KpMapping,now=Date
  return {added,conflicts,pending};
 }
 export type CoachIdentity=Awaited<ReturnType<typeof resolveCoachIdentity>>;
-export async function resolveCoachIdentity(db:D1Database,mapping:KpMapping,user:string){
- const configured=mapping.accounts.filter(a=>a.discordUserId===user);
- if(configured.length!==1)return {status:'unregistered' as const};
- const rows=(await db.prepare(`SELECT p.subject_id,p.person_key,p.display_name,p.visibility,p.policy_version,p.shared_fields_json,a.puuid,a.account_key,
-  k.puuid AS primary_puuid,k.riot AS primary_riot,b.user AS bound_owner
-  FROM coach_profiles p LEFT JOIN coach_profile_accounts a ON a.guild=p.guild AND a.subject_id=p.subject_id
-  LEFT JOIN kp_accounts k ON k.guild=p.guild AND k.user=p.owner_user
-  LEFT JOIN kp_accounts b ON b.guild=a.guild AND b.puuid=a.puuid
-  WHERE p.guild=? AND p.owner_user=?`).bind(mapping.guildId,user).all<{
+type IdentityRow={
    subject_id:string;person_key:string;display_name:string;visibility:string;policy_version:number;shared_fields_json:string;puuid:string|null;account_key:string|null;primary_puuid:string|null;primary_riot:string|null;bound_owner:string|null
-  }>()).results;
- if(!rows.length)return {status:'unregistered' as const};
+  };
+const identityFields=`p.subject_id,p.person_key,p.display_name,p.visibility,p.policy_version,p.shared_fields_json,
+ a.puuid,a.account_key,k.puuid AS primary_puuid,k.riot AS primary_riot,b.user AS bound_owner`;
+const identityJoins=`LEFT JOIN coach_profile_accounts a ON a.guild=p.guild AND a.subject_id=p.subject_id
+ LEFT JOIN kp_accounts k ON k.guild=p.guild AND k.user=p.owner_user
+ LEFT JOIN kp_accounts b ON b.guild=a.guild AND b.puuid=a.puuid`;
+function identityFromRows(rows:IdentityRow[],configuredRiotId:string){ if(!rows.length)return {status:'unregistered' as const};
  const first=rows[0],person=COACH_PERSONS.find(p=>p.key===first.person_key);
- if(!person||!first.primary_puuid||lower(first.primary_riot??'')!==lower(configured[0].riotId)||!rows.some(r=>r.puuid===first.primary_puuid)||
+ if(!person||!first.primary_puuid||lower(first.primary_riot??'')!==lower(configuredRiotId)||!rows.some(r=>r.puuid===first.primary_puuid)||
  rows.some(r=>r.subject_id!==first.subject_id||!validId(r.puuid)||!r.account_key||!person.accounts.some(a=>lower(a.riotId)===lower(r.account_key!))||r.bound_owner!==null&&r.bound_owner!==user))return {status:'conflict' as const};
  const accounts=rows.map(r=>({riotId:r.account_key!,puuid:r.puuid!,profile:person.accounts.find(a=>lower(a.riotId)===lower(r.account_key!))!.profile}));
  return {status:'linked' as const,subjectId:first.subject_id,displayName:first.display_name,summaryVisibility:first.visibility,policyVersion:first.policy_version,sharedFieldsJson:first.shared_fields_json,person:person.label,accounts,pendingAccounts:person.accounts.length-accounts.length};
 }
+export async function resolveCoachIdentity(db:D1Database,mapping:KpMapping,user:string){
+ const configured=mapping.accounts.filter(a=>a.discordUserId===user);
+ if(configured.length!==1)return {status:'unregistered' as const};
+ const result=await db.prepare(`SELECT ${identityFields} FROM coach_profiles p
+  ${identityJoins} WHERE p.guild=? AND p.owner_user=?`).bind(mapping.guildId,user).all<IdentityRow>();
+ return identityFromRows(result.results,configured[0].riotId);
+}
+/** Indexed session, owner, aliases and optional-read policy in one D1 round trip. */
+export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now()){
+ const result=await db.prepare(`SELECT s.user AS session_user,s.expires AS session_expiry,
+  (SELECT value FROM kp_settings WHERE key=?) AS d1_day,${identityFields}
+  FROM kp_sessions s
+  LEFT JOIN coach_profiles p ON p.guild=s.guild AND p.owner_user=s.user
+  ${identityJoins}
+  WHERE s.hash=? AND s.guild=? AND (s.expires=-1 OR s.expires>?)`)
+  .bind(D1_OPTIONAL_DAY_KEY,await kpHash(token),mapping.guildId,now)
+  .all<IdentityRow&{session_user:string;session_expiry:number;d1_day:string|null}>();
+ const first=result.results[0];
+ if(!first)return {kind:'unauthorized'} as const;
+ const configured=mapping.accounts.filter(a=>a.discordUserId===first.session_user);
+ // Existing KP participants outside the configured list and finite sessions
+ // retain the legacy participant check and one-time session upgrade.
+ if(first.session_expiry!==-1||configured.length!==1)return {kind:'legacy'} as const;
+ return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},
+  identity:identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId),
+  optionalMode:d1OptionalModeActive(first.d1_day,now)} as const;
+}
+
 export function publicCoachIdentity(identity:CoachIdentity){
  if(identity.status!=='linked')return {status:identity.status};
  return {status:'linked',subjectId:identity.subjectId,displayName:identity.displayName,defaultProfile:identity.person,view:'self',visibility:'private',pendingAccounts:identity.pendingAccounts,

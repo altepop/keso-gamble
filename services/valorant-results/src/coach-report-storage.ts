@@ -1,5 +1,6 @@
 // Installed only by the explicitly approved report preparation, not the deploy workflow.
 export const COACH_REPORT_VERSION=1;
+const COACH_REPORT_SECTIONS_VERSION=2;
 const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
 function roundOpenings(kills:string){
  return `(SELECT json_group_array(json_array(round_id,killer,victim,time))
@@ -101,7 +102,11 @@ export async function rebuildCoachReportSections(db:D1Database,ids:readonly stri
  const input=await reportStamp(db,ids);
  const overview:Record<string,unknown>={},rounds:Record<string,unknown>={},details:Record<string,unknown>={};
  for(const [name,value] of Object.entries(await generate())){
-  if(sectionKeys.rounds.has(name))rounds[name]=value;
+  if(name==='performance'&&value&&typeof value==='object'&&!Array.isArray(value)){
+   const {timeline,...summary}=value as Record<string,unknown>;
+   if(Array.isArray(timeline))details.performanceTimeline=timeline;
+   overview.performance=summary;
+  }else if(sectionKeys.rounds.has(name))rounds[name]=value;
   else if(sectionKeys.details.has(name))details[name]=value;
   else overview[name]=value;
  }
@@ -112,15 +117,19 @@ export async function rebuildCoachReportSections(db:D1Database,ids:readonly stri
   SELECT ?,?,?,?,?,? WHERE json_array(${checks})=?
   ON CONFLICT(scope,version) DO UPDATE SET stamp=excluded.stamp,overview=excluded.overview,
    rounds=excluded.rounds,details=excluded.details`)
-  .bind(input.scope,COACH_REPORT_VERSION,input.stamp,...sections,...input.ids,input.stamp).run();
+  .bind(input.scope,COACH_REPORT_SECTIONS_VERSION,input.stamp,...sections,...input.ids,input.stamp).run();
  return Boolean(stored.meta.changes);
 }
-export async function readCoachReportSection(db:D1Database,ids:readonly string[],section:ReportSection){
+export async function readCoachReportSnapshotSection(db:D1Database,ids:readonly string[],section:ReportSection){
  const ordered=sortedIds(ids);
  if(!ordered.length||ordered.length>2||!['overview','rounds','details'].includes(section))throw Error('Invalid coach report section');
  const checks=ordered.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
- const row=await db.prepare(`SELECT ${section} AS payload FROM coach_report_sections
-  WHERE scope=? AND version=? AND stamp=json_array(${checks})`).bind(JSON.stringify(ordered),COACH_REPORT_VERSION,...ordered)
-  .first<{payload:string}>();
- return row?.payload??null;
+ const row=await db.prepare(`SELECT ${section} AS payload,stamp AS revision FROM coach_report_sections
+  WHERE scope=? AND version=? AND stamp=json_array(${checks})`).bind(JSON.stringify(ordered),COACH_REPORT_SECTIONS_VERSION,...ordered)
+  .first<{payload:string;revision:string}>();
+ return row??null;
+}
+
+export async function readCoachReportSection(db:D1Database,ids:readonly string[],section:ReportSection){
+ return (await readCoachReportSnapshotSection(db,ids,section))?.payload??null;
 }

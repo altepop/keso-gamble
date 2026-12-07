@@ -1,4 +1,4 @@
-import {readCoachReportSection} from './coach-report-storage.ts';
+import {readCoachReportSnapshotSection} from './coach-report-storage.ts';
 import {parsePositionCursor,readPositionPage,readPositionRollup} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
@@ -16,7 +16,7 @@ import {readTeamPdca,writeTeamChallenge,writeTeamSelfStatus} from './coach-team-
 import {readCoachTeamNotice,saveCoachTeamNotice} from './coach-team-notifications.ts';
 import {coachAuthorizedPartyMetrics} from './coach-team-metrics.ts';
 import {readCoachGoals,parseCoachGoal,saveCoachGoal,GoalError} from './coach-goals.ts';
-import {resolveCoachIdentity,publicCoachIdentity} from './coach-identity.ts';
+import {readCoachSession,resolveCoachIdentity,publicCoachIdentity} from './coach-identity.ts';
 import {projectCoachSelfReport} from './coach-self-report.ts';
 import {escalationRatingView} from './escalation-rating.ts';
 import {festivalTerms,publicFestivalResponse} from './race-festival.ts';
@@ -463,8 +463,14 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    return response({token:await exchangeKpCode(env,body.code)});
   }
   const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
-  const owner=token?await kpSession(env,token):null;
-  if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant(env,mapping,owner.user))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
+  const usesCoachSession=request.method==='GET'&&[
+   '/api/kp/coach/positions','/api/kp/coach/positions/matches','/api/kp/coach/report/section',
+   '/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'
+  ].includes(path);
+  const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token):null;
+  const verifiedCoach=coachSession?.kind==='verified'?coachSession:null;
+  const owner=verifiedCoach?.owner??(token&&coachSession?.kind!=='unauthorized'?await kpSession(env,token):null);
+  if(!owner||owner.guild!==mapping.guildId||(!verifiedCoach&&!await isKpParticipant(env,mapping,owner.user)))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
   if(path==='/api/kp/pachinko')return pachinkoApi(request,env,owner,response);
   if(pachinkoRecords)return await pachinkoRecordsApi(request,env,owner,response);
   // The report remains read-only. Operational reactivation is an explicit
@@ -544,10 +550,10 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       catch(e){if(e instanceof SharingError)return response({error:e.message},e.status);throw e;}
     }
     if(path==='/api/kp/coach/positions'||path==='/api/kp/coach/positions/matches'){
-      const identity=await resolveCoachIdentity(env.DB,mapping,owner.user);
+      const identity=verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user);
       if(identity.status!=='linked'||env.COACH_POSITION_ARCHIVE_READY!=='true'||!env.COACH_POSITION_ARCHIVE)
        return response({error:'位置情報の内訳は利用できません。'},404);
-      if(await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      if(verifiedCoach?.optionalMode??await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
       let cursor;
       try{cursor=parsePositionCursor(new URL(request.url).searchParams.get('before'));}catch{
        return response({error:'表示位置が無効です。最初のページから開いてください。'},400);
@@ -567,28 +573,44 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }
     if(path==='/api/kp/coach/report/section'){
-      const identity=await resolveCoachIdentity(env.DB,mapping,owner.user);
+      const identity=verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user);
       if(identity.status!=='linked'||env.COACH_REPORT_INDEX_READY!=='true')return response({error:'診断の保存分は利用できません。'},404);
-      if(await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      if(verifiedCoach?.optionalMode??await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
       const params=new URL(request.url).searchParams, section=params.get('section');
       if(section!=='overview'&&section!=='rounds'&&section!=='details')return response({error:'診断の範囲を選んでください。'},400);
       const person=params.get('person')??identity.person;
       const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
       if(!ids.length)return response({error:'この表示は利用できません。'},404);
-      const data=await readCoachReportSection(env.DB,ids,section);
-      return data===null?response({error:'新しい診断の準備中です。'},404):response({section,data:JSON.parse(data)});
+      const data=await readCoachReportSnapshotSection(env.DB,ids,section);
+      if(!data)return response({error:'新しい診断の準備中です。'},404);
+      const expected=params.get('revision');
+      if(expected!==null&&expected!==data.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
+      return response({section,revision:data.revision,data:JSON.parse(data.payload)});
     }
     if(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'].includes(path)){
-      const identity=await coachStep('IDENTITY',()=>resolveCoachIdentity(env.DB,mapping,owner.user));
+      const identity=await coachStep('IDENTITY',async()=>verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user));
       if(identity.status==='conflict')return response({identity:{status:'conflict'},error:'本人のアカウント対応を確認する必要があります。'},409);
       if(identity.status!=='linked')return path==='/api/kp/coach/member'?response({error:'この表示は利用できません。'},404):response({identity:publicCoachIdentity(identity),memberHistory:null,report:null,canStartMemberHistory:false});
       const person=path==='/api/kp/coach/member'?(new URL(request.url).searchParams.get('person')??''):identity.person;
       if(person!==identity.person&&!identity.accounts.some(a=>a.profile===person))return response({error:'この表示は利用できません。'},404);
-      if(path!=='/api/kp/coach/members/status'&&await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      if(path!=='/api/kp/coach/members/status'&&(verifiedCoach?.optionalMode??await d1OptionalMode(env)))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
       const goals=path==='/api/kp/coach/member'?undefined:await coachStep('GOALS',()=>readCoachGoals(env.DB,mapping.guildId,identity.subjectId));
       const practiceState=path==='/api/kp/coach/member'?undefined:await coachStep('PRACTICE',()=>privatePracticeState(env.DB,mapping.guildId,identity.subjectId));
       const coverage=await coachStep('COVERAGE',()=>coachMemberCoverage(env.DB,identity.accounts.map(a=>a.riotId)));
       if(path==='/api/kp/coach/members/status')return response({identity:publicCoachIdentity(identity),settings:coachSharingSettings(identity),practiceState,goals,memberHistory:coverage,canStartMemberHistory:memberHistoryOwner,canResume:coachOwner});
+      const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
+      let snapshot;
+      if(env.COACH_REPORT_INDEX_READY==='true')snapshot=await coachStep('REPORT',()=>readCoachReportSnapshotSection(env.DB,ids,'overview'));
+      if(snapshot){
+        const report=JSON.parse(snapshot.payload);
+        report.sectionRevision=snapshot.revision;
+        if(env.COACH_POSITION_ARCHIVE_READY==='true'&&env.COACH_POSITION_ARCHIVE)try{
+          const {positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage}=await readPositionRollup(env.COACH_POSITION_ARCHIVE,ids);
+          Object.assign(report,{positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage});
+        }catch{/* position availability must not block the report */}
+        try{report.mmr=mmrReportView(identity.accounts,await ensureCoachMmr(env.DB,identity.accounts,null,Date.now()));}catch{/* display falls back to no rank */}
+        return path==='/api/kp/coach/member'?response(report):response({identity:publicCoachIdentity(identity),settings:coachSharingSettings(identity),report,practiceState,goals,memberHistory:coverage,canStartMemberHistory:memberHistoryOwner,canResume:coachOwner});
+      }
       const report=await coachStep('REPORT',async()=>{
         const raw=await readCoachMemberReport(env.DB,person,coverage,identity.accounts,env.COACH_POSITION_ARCHIVE,env.COACH_POSITION_ARCHIVE_READY==='true',env.COACH_REPORT_INDEX_READY==='true');
         // The display reads cached MMR. Provider refresh stays outside report timing.

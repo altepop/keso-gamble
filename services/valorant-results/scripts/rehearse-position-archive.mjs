@@ -62,12 +62,9 @@ const sourceEntry=`
 import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
 import {readCoachMemberReport} from './src/coach-member-report.ts';
 import {readCoachMemberReport as mainReport} from ${main};
-import {readCoachIndexedRows,readCoachReportSection} from './src/coach-report-storage.ts';
+import {readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
 import {projectCoachSelfReport} from './src/coach-self-report.ts';
-import {kpSession} from './src/kp.ts';
-import {resolveCoachIdentity} from './src/coach-identity.ts';
-import {isKpParticipant} from './src/quiz-kp.ts';
-import {d1OptionalMode} from './src/d1-optional-mode.ts';
+import {readCoachSession} from './src/coach-identity.ts';
 const replay=new Map(),outputs=new Map();
 export default {async fetch(request,env){
  const url=new URL(request.url),count=Number(url.searchParams.get('count')),mode=url.searchParams.get('mode');
@@ -84,18 +81,23 @@ export default {async fetch(request,env){
  }});
  const replaceMode=mode==='report-main';
  const indexed=wrap(env.PRIMARY,true);
- if(mode==='rollup'||mode==='page'||mode==='auth'){
+ if(mode==='rollup'||mode==='page'||mode==='auth'||mode.startsWith('section-')){
   const identityDb=wrap(env.PRIMARY),key=await crypto.subtle.importKey('spki',new Uint8Array(${JSON.stringify(keyBytes)}),'Ed25519',false,['verify']);
   if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
    return new Response('verification failed',{status:401});
-  const owner=await kpSession({DB:identityDb},request.headers.get('Authorization').slice(7));
   const mapping={guildId:'fixture-guild-'+count,accounts:[{riotId:'Dolly#SDGs',discordUserId:'000000000000000001'}]};
-  if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant({DB:identityDb},mapping,owner.user))
-   return new Response('session failed',{status:401});
-  const identity=await resolveCoachIdentity(identityDb,mapping,owner.user);
-  if(identity.status!=='linked'||await d1OptionalMode({DB:identityDb}))return new Response('identity failed',{status:403});
-  const ids=identity.accounts.map(x=>x.puuid);
+  const session=await readCoachSession(identityDb,mapping,request.headers.get('Authorization').slice(7));
+  if(session.kind!=='verified'||session.identity.status!=='linked'||session.optionalMode)return new Response('identity failed',{status:403});
+  const ids=session.identity.accounts.map(x=>x.puuid);
   if(mode==='auth')return Response.json({count,...stats});
+  if(mode.startsWith('section-')){
+   const section=mode.slice(8),snapshot=await readCoachReportSnapshotSection(identityDb,ids,section);
+   if(!snapshot)return new Response('snapshot missing',{status:404});
+   const data=JSON.parse(snapshot.payload);
+   if(section==='overview'&&('roundContribution' in data||'matchFeedback' in data||Array.isArray(data.performance?.timeline)))return new Response('unexpected overview fields',{status:500});
+   if(section==='rounds'&&(!data.roundContribution||'matchFeedback' in data))return new Response('invalid rounds section',{status:500});
+   return Response.json({count:250,...stats,section,revision:snapshot.revision,data});
+  }
   if(mode==='rollup'){
    const r=await readPositionRollup(wrap(env.ARCHIVE),ids);
    return Response.json({count:r.positionCoverage.sampleMatches,...stats,coverage:r.positionCoverage,maps:r.mapPositionCoverage});
@@ -121,11 +123,6 @@ export default {async fetch(request,env){
  if(mode==='json'){
   const text=JSON.stringify(projectCoachSelfReport(outputs.get(count)));
   return Response.json({count:250,...stats,bytes:text.length});
- }
- if(mode==='snapshot'){
-  const s=await readCoachReportSection(wrap(env.PRIMARY),[id],'rounds');
-  if(!s)return new Response('snapshot missing',{status:404});
-  return Response.json({count:250,...stats,bytes:s.length});
  }
  if(mode.startsWith('report')){
   const full=replaceMode?await mainReport(indexed,'VDK',coverage,accounts)
@@ -351,7 +348,7 @@ try{
  const measurements=[];
  for(const size of [250,520]){
   await call(size,'prime');
-  for(const mode of ['auth','rollup','page','candidate','analysis','json','snapshot','report-main','report-base','report']){
+  for(const mode of ['auth','rollup','page','candidate','analysis','json','section-overview','section-rounds','section-details','report-main','report-base','report']){
   let cursor=null;
   for(let i=0;i<6;i++)await call(size,mode);
   const samples=[];
@@ -359,7 +356,7 @@ try{
    const t0=cpu();const result=await call(size,mode,cursor);const delta=cpu()-t0;
    if(mode==='page')cursor=result.cursor;
    if(mode==='rollup')assert.equal(result.count,size);
-   if(mode.startsWith('report')||['candidate','analysis','json','snapshot'].includes(mode))assert.equal(result.count,250);
+   if(mode.startsWith('report')||(mode.startsWith('section-')||['candidate','analysis','json'].includes(mode)))assert.equal(result.count,250);
    assert.ok(delta>=0);
    samples.push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
   }
@@ -371,7 +368,7 @@ try{
  }
  }
  console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({measurements,
-  scope:'Local Workerd CPU including D1. Position includes Ed25519 and KP session/identity checks. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
+  scope:'Local Workerd CPU including D1. Position and saved sections include Ed25519 and one indexed D1 session/identity/optional-policy lookup. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+

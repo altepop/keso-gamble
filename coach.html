@@ -2436,11 +2436,15 @@ const renderMemberDiagnosis=d=>{
  </details>`).join('')||'<p class="coach-empty">判断に使える指標はまだありません。</p>';
  const tabs=[['overview','今日の課題を確認する'],['guns','撃ち合いを見直す'],['improve','ラウンドの動きを見直す'],['strategy','マップごとの違いを見る'],['time','前回からの変化を見る'],['team','味方との連携を確認する'],['metrics','数字の読み方を確認する']];
  const selectedPlan=globalThis.KesoCoachPractice.choose(d,{...(practiceProfiles.get(d.person)||defaultPracticePreferences()),exclude:practiceExcluded.get(d.person)||[]},benchmarkReference);
+ const sectionControls=d.sectionRevision?'<div class="coach-existing actions" data-saved-sections aria-label="保存済み診断の内訳">'+
+  (d.loadedSections?.rounds?'':'<button type="button" data-saved-section="rounds">ラウンドの診断を読む</button>')+
+  (d.loadedSections?.details?'':'<button type="button" data-saved-section="details">直近の試合の内訳を読む</button>')+
+  '<p role="status" data-saved-section-status></p></div>':'';
  $('member-result').innerHTML=`<div class="coach-dashboard-tabs" role="tablist" aria-label="${escape(d.person)}の分析画面">`+
   tabs.map(([id,title],i)=>`<button type="button" role="tab" data-coach-view="${id}"
     id="coach-tab-${id}" aria-controls="coach-view-${id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${title}</button>`).join('')+
   '</div>'+
-  `<div class="coach-dashboard-view" id="coach-view-overview" role="tabpanel" aria-labelledby="coach-tab-overview">${globalThis.KesoCoachQuickStart.render(d,selectedPlan)}<details class="coach-full-guide" data-full-coach><summary>長い練習コースとタイマーを見る</summary>${globalThis.KesoCoachPrototype.render(d,{plan:selectedPlan,copy:CoachPresentation,reader:CoachReader,fill:globalThis.KesoCoachPractice.fill})}</details><details class="coach-disclosure" data-other-practice><summary>ほかの課題や練習条件を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${practicePanel(d)}</div></details><details class="coach-disclosure" data-analysis-details><summary>診断の根拠と試合別の解説を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${readerBoard(d)}${personalPanel(d)}${readerGuide('overview')}${overview}${readerGlossary('overview')}</div></details></div>`+
+  `<div class="coach-dashboard-view" id="coach-view-overview" role="tabpanel" aria-labelledby="coach-tab-overview">${globalThis.KesoCoachQuickStart.render(d,selectedPlan)}${sectionControls}<details class="coach-full-guide" data-full-coach><summary>長い練習コースとタイマーを見る</summary>${globalThis.KesoCoachPrototype.render(d,{plan:selectedPlan,copy:CoachPresentation,reader:CoachReader,fill:globalThis.KesoCoachPractice.fill})}</details><details class="coach-disclosure" data-other-practice><summary>ほかの課題や練習条件を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${practicePanel(d)}</div></details><details class="coach-disclosure" data-analysis-details><summary>診断の根拠と試合別の解説を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${readerBoard(d)}${personalPanel(d)}${readerGuide('overview')}${overview}${readerGlossary('overview')}</div></details></div>`+
   `<div class="coach-dashboard-view" id="coach-view-guns" role="tabpanel" aria-labelledby="coach-tab-guns" hidden>${readerGuide('guns')}${readerStats(d,'guns')}${benchmarkPanel(d)}${readerGlossary('guns')}${readerAdvanced(performancePanel(d.performance,'guns')+contextPanel(d.roundContext,'weapons'))}</div>`+
   `<div class="coach-dashboard-view" id="coach-view-time" role="tabpanel" aria-labelledby="coach-tab-time" hidden>${readerGuide('time')}${readerStats(d,'time')}${readerGlossary('time')}${readerAdvanced(performancePanel(d.performance,'time'))}</div>`+
   `<div class="coach-dashboard-view" id="coach-view-team" role="tabpanel" aria-labelledby="coach-tab-team" hidden>${readerGuide('team')}${readerStats(d,'team')}${readerGlossary('team')}${readerAdvanced(performancePanel(d.performance,'team')+contextPanel(d.roundContext,'utility')+'<p>同時交戦と位置上のトレード機会は、継続的な位置・視界の記録がないため未取得。</p>'+rateCharts)}</div>`+
@@ -2479,7 +2483,35 @@ async function loadPositionPage(button){
   if(button.isConnected&&token()===t&&generation===authGeneration&&activeMember===person)output.textContent='内訳を読み込めませんでした。時間を置いてお試しください。';
  }finally{if(button.isConnected)button.disabled=false;}
 }
+async function loadSavedSection(button){
+ const target=button.dataset.savedSection,initial=latestMemberReport;
+ const t=token(),generation=authGeneration,person=activeMember,revision=initial?.sectionRevision;
+ if(!t||!revision||button.disabled||initial.loadedSections?.[target])return;
+ button.disabled=true;
+ const status=button.closest('[data-saved-sections]').querySelector('[data-saved-section-status]');
+ status.textContent='保存済みの診断を読み込んでいます。';
+ const current=()=>token()===t&&generation===authGeneration&&person===activeMember&&latestMemberReport?.sectionRevision===revision;
+ try{
+  const params=new URLSearchParams({section:target,revision});if(person)params.set('person',person);
+  const result=await request('/api/kp/coach/report/section?'+params,{headers:{Authorization:'Bearer '+t}});
+  if(!current()||result.section!==target||result.revision!==revision||!result.data)return;
+  const {performanceTimeline,...added}=result.data;
+  const next={...latestMemberReport,...added,loadedSections:{...latestMemberReport.loadedSections,[target]:true}};
+  if(Array.isArray(performanceTimeline))next.performance={...next.performance,timeline:performanceTimeline};
+  latestMemberReport=next;latestReport=next;
+  renderMemberDiagnosis(next);
+  const view=target==='rounds'?'improve':'time';
+  const root=$('member-result');const navigation=root.querySelector('[data-analysis-navigation]');
+  if(navigation)navigation.open=true;
+  const tab=root.querySelector('[data-coach-view="'+view+'"]');
+  if(tab){tab.click();tab.focus();}
+ }catch(error){
+  if(current()&&status.isConnected)status.textContent=error.status===409?'診断が更新されました。概要を読み込み直してください。':'診断の内訳を読み込めませんでした。時間を置いてお試しください。';
+ }finally{if(button.isConnected)button.disabled=false;}
+}
 $('member-result').addEventListener('click',e=>{
+ const savedSection=e.target.closest('[data-saved-section]');
+ if(savedSection){void loadSavedSection(savedSection);return;}
  const positionNext=e.target.closest('[data-position-next]');
  if(positionNext){void loadPositionPage(positionNext);return;}
  if(e.target.closest('[data-practice-reset]')){if(!latestMemberReport)return;practiceExcluded.delete(latestMemberReport.person);renderMemberDiagnosis(latestMemberReport);return;}
@@ -2550,7 +2582,7 @@ async function loadMember(person){
  try{
   const data=await fetchMember(person);
   if(activeMember===person&&generation===authGeneration&&token()===t){latestReport=data;latestMemberReport=data;renderMemberDiagnosis(data);$('return-self').disabled=person===selfIdentity?.defaultProfile;
-   $('share').textContent=person+'の全診断をコピー';}
+   $('share').textContent=person+(data.sectionRevision?'の表示内容をコピー':'の全診断をコピー');}
  }catch(e){
   if(generation===authGeneration){$('member-result').textContent='診断を読み込めません：'+(e.message||'取得エラー');if(e.status===401){clearCoachView();$('connection').style.display='block';}}
  }finally{if(generation===authGeneration){memberPending=false;$('share').disabled=!latestMemberReport;}}
