@@ -1,0 +1,18 @@
+name = "keso-seikan-test"
+main = "worker.js"
+compatibility_date = "2026-12-07"
+workers_dev = false
+preview_urls = false
+
+[assets]
+directory = "hall"
+binding = "HALL"
+run_worker_first = true
+
+[[durable_objects.bindings]]
+name = "SEIKAN_ROOMS"
+class_name = "SeikanTestRoom"
+
+[[migrations]]
+tag = "seikan-test-v1"
+new_sqlite_classes = ["SeikanTestRoom"]

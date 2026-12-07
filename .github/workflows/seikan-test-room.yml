@@ -15,9 +15,12 @@ jobs:
         with:
           sparse-checkout: |
             services/seikan-test
-            .github/workflows
+            pachinko/seikan/index.html
+          sparse-checkout-cone-mode: false
           fetch-depth: 1
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
-      - run: node --test services/seikan-test/session.test.js
+      - run: |
+          echo 'a314f2c22e588e41b6406afaa8137d1ecbb4ac51d2a45bc40b51da44b5224317  pachinko/seikan/index.html' | sha256sum -c
+          node --test services/seikan-test/*.test.js

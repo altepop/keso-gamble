@@ -17,6 +17,7 @@ export class SeikanTestRoom {
 
   async fetch(request) {
     try {
+      const run = request.headers.get('X-Seikan-Run');
       if (request.method !== 'POST') return new Response(null,{status:404});
       const action = new URL(request.url).pathname.slice(1);
       const raw = await request.text();
@@ -25,7 +26,7 @@ export class SeikanTestRoom {
       try { body = JSON.parse(raw); }
       catch { return Response.json({error:'invalid_request'},{status:400}); }
       const input = operationInput(action,body);
-      const fingerprint = JSON.stringify([action,input]);
+      const fingerprint = JSON.stringify([action,input,run]);
       const now = Date.now();
       const output = this.storage.transactionSync(() => {
         const [receipt] = this.sql.exec('SELECT request,response FROM receipts WHERE idem = ?',body.idem).toArray();
@@ -35,6 +36,9 @@ export class SeikanTestRoom {
         }
         const [row] = this.sql.exec('SELECT value FROM state WHERE id=1').toArray();
         const prior = row ? JSON.parse(row.value) : initialState(now);
+        if (!['status','exchange','open'].includes(action) && (!run || prior.run!==run)) {
+          throw new SessionError(404,'not_found');
+        }
         const {state,result} = applyOperation(prior,action,input,now,uniform);
         this.sql.exec('INSERT INTO state VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET value=excluded.value',JSON.stringify(state));
         this.sql.exec('INSERT INTO receipts VALUES (?,?,?)',body.idem,fingerprint,JSON.stringify(result));

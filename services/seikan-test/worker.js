@@ -1,0 +1,130 @@
+export {SeikanTestRoom} from './room.js';
+
+const owner = '606119536697278464';
+const sha = '8b4c19eebcd4cbc164e3d4bb697865d1f55e0f75';
+const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
+const authPath = '/seikan-auth';
+const sessionName = '__Host-seikan';
+const stateName = '__Host-seikan-oauth';
+const runName = '__Host-seikan-run';
+const encoder = new TextEncoder();
+
+const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
+const notFound = () => new Response(null,{status:404,headers});
+const cookie = (name,value,age) => name+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax';
+const readCookie = (request,name)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim())
+  .find(s=>s.startsWith(name+'='))?.slice(name.length+1);
+function redirect(location, cookies=[]) {
+  const h = new Headers({...headers,Location:location});
+  for(const value of cookies) h.append('Set-Cookie',value);
+  return new Response(null,{status:303,headers:h});
+}
+function nonce() { return crypto.randomUUID().replaceAll('-',''); }
+async function key(env) {
+  return crypto.subtle.importKey('raw',encoder.encode(env.SEIKAN_COOKIE_SECRET),{name:'HMAC',hash:'SHA-256'},false,['sign','verify']);
+}
+function hex(buffer) {
+  return [...new Uint8Array(buffer)].map(b=>b.toString(16).padStart(2,'0')).join('');
+}
+async function issue(env) {
+  const value = owner+'.'+(Date.now()+4*3600000)+'.'+nonce();
+  return value+'.'+hex(await crypto.subtle.sign('HMAC',await key(env),encoder.encode(value)));
+}
+async function allowed(request,env) {
+  const value = readCookie(request,sessionName);
+  const match = /^(\d+)\.(\d+)\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value??'');
+  if (!match || match[1]!==owner || +match[2]<=Date.now()) return false;
+  const signature = Uint8Array.from(match[4].match(/../g),b=>parseInt(b,16));
+  return crypto.subtle.verify('HMAC',await key(env),signature,encoder.encode(match.slice(1,4).join('.')));
+}
+async function login(request,env,url) {
+  const callback = env.SEIKAN_PUBLIC_ORIGIN+authPath+'/callback';
+  if (url.pathname===authPath) {
+    const state=nonce();
+    const auth=new URL('https://discord.com/oauth2/authorize');
+    auth.search=new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,redirect_uri:callback,
+      response_type:'code',scope:'identify',state}).toString();
+    return redirect(auth.toString(),[cookie(stateName,state,600)]);
+  }
+  const state=url.searchParams.get('state'), code=url.searchParams.get('code');
+  if (!state || state!==readCookie(request,stateName) || !code) return notFound();
+  const token=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',redirect:'error',
+    headers:{'Content-Type':'application/x-www-form-urlencoded'},
+    body:new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,client_secret:env.SEIKAN_DISCORD_CLIENT_SECRET,
+      grant_type:'authorization_code',redirect_uri:callback,code})});
+  if (!token.ok) return notFound();
+  const {access_token:access}=await token.json();
+  if (!access) return notFound();
+  const user=await fetch('https://discord.com/api/v10/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access}});
+  if (!user.ok || (await user.json()).id!==owner) return notFound();
+  return redirect('/pachinko',[cookie(sessionName,await issue(env),14400),cookie(stateName,'',0)]);
+}
+
+const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle']);
+function room(env, action,body,run) {
+  return env.SEIKAN_ROOMS.getByName(owner).fetch('https://seikan-room.invalid/'+action,{method:'POST',
+    headers:{'X-Seikan-Run':run??''},body:JSON.stringify(body)});
+}
+
+async function assets(request,url) {
+  const incoming = url.pathname.slice('/pachinko/seikan/'.length);
+  if (incoming && (!incoming.startsWith('assets/') || !incoming.split('/').every(segment=>{
+    try { const decoded=decodeURIComponent(segment);return decoded && decoded!=='.' && decoded!=='..' && !/[\\/\u0000]/.test(decoded); }
+    catch { return false; }
+  }))) return notFound();
+  const range=request.headers.get('Range');
+  const upstreamResponse=await fetch(upstream+(incoming||'index.html'),{method:request.method,redirect:'manual',
+    headers:range?{Range:range}:{},cf:{cacheTtl:0}});
+  if (![200,206,416].includes(upstreamResponse.status)) return notFound();
+  const out = new Headers(headers);
+  for(const name of ['Content-Type','Content-Length','Content-Range','Accept-Ranges']) {
+    if(upstreamResponse.headers.has(name)) out.set(name,upstreamResponse.headers.get(name));
+  }
+  if (!incoming) {
+    out.set('Content-Type','text/html; charset=utf-8');
+    out.set('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
+  }
+  return new Response(upstreamResponse.body,{status:upstreamResponse.status,headers:out});
+}
+
+export default {
+  async fetch(request,env) {
+    const url=new URL(request.url);
+    if (url.origin!==env.SEIKAN_PUBLIC_ORIGIN || !env.SEIKAN_COOKIE_SECRET ||
+        env.SEIKAN_COOKIE_SECRET.length<32 || !env.SEIKAN_DISCORD_CLIENT_ID || !env.SEIKAN_DISCORD_CLIENT_SECRET) return notFound();
+    if (request.method==='GET' && [authPath,authPath+'/callback'].includes(url.pathname)) return login(request,env,url);
+    if (!await allowed(request,env)) return notFound();
+    if (request.method==='GET' && ['/pachinko','/pachinko/','/pachinko/hall.js'].includes(url.pathname)) {
+      const isScript=url.pathname.endsWith('.js');
+      const asset=await env.HALL.fetch(new Request(new URL(isScript?'/hall.js':'/index.html',url)));
+      const out=new Headers(headers);
+      out.set('Content-Type',isScript?'text/javascript; charset=utf-8':'text/html; charset=utf-8');
+      out.set('Content-Security-Policy',"default-src 'self'; frame-src 'self'; style-src 'self' 'unsafe-inline'; base-uri 'none'; frame-ancestors 'none'");
+      return new Response(asset.body,{status:asset.status,headers:out});
+    }
+    const run=readCookie(request,runName);
+    if (request.method==='GET' && url.pathname==='/pachinko/seikan') {
+      return redirect('/pachinko/seikan/'+url.search);
+    }
+    if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/pachinko/seikan/')) {
+      if (!run || (url.pathname==='/pachinko/seikan/' &&
+          (url.searchParams.get('server')!=='1' || url.searchParams.has('api')))) return notFound();
+      return assets(request,url);
+    }
+    const action=url.pathname.slice('/pachinko/api/'.length);
+    if (request.method!=='POST' || !url.pathname.startsWith('/pachinko/api/') || !api.has(action) ||
+        request.headers.get('Origin')!==url.origin || !/^application\/json(?:;|$)/i.test(request.headers.get('Content-Type')??'')) return notFound();
+    const raw=await request.text();
+    if (raw.length>2048) return Response.json({error:'invalid_request'},{status:400,headers});
+    let data;
+    try { data=JSON.parse(raw); } catch { return Response.json({error:'invalid_request'},{status:400,headers}); }
+    if (!data || typeof data!=='object' || Array.isArray(data)) return Response.json({error:'invalid_request'},{status:400,headers});
+    const nextRun=action==='open' ? hex(await crypto.subtle.sign('HMAC',await key(env),
+      encoder.encode('run:'+String(data.idem??'')))) : run;
+    const res=await room(env,action,{...data,run:action==='open'?nextRun:undefined},action==='open'?null:run);
+    const out=new Headers(res.headers);
+    if (res.ok && action==='open') out.append('Set-Cookie',cookie(runName,nextRun,14400));
+    if (res.ok && action==='settle') out.append('Set-Cookie',cookie(runName,'',0));
+    return new Response(res.body,{status:res.status,headers:out});
+  }
+};
