@@ -4204,11 +4204,16 @@ body.layout-kabd .totalbar{box-sizing:border-box; left:8px; right:8px; width:aut
    ④虚蝕メーターが右図柄に重なる → 液晶右上へ
    ⑤盤面ラベルが枠下端で切れる → JS側で下端クランプ＋折り返し禁止 */
 body.server-mode.layout-kabd .stats{right:98px;}
+body.server-mode .splash .help-btn{right:98px;}
 body.layout-kabd .modebar .left{font-size:10.5px; letter-spacing:.02em; white-space:nowrap;}
 body.layout-kabd .voidmeter{top:10px; right:8px;}
 body.layout-kabd .pocket-lbl{white-space:nowrap;}
+body.layout-kabd .seiramini{top:6px;}
 @media (max-height:760px){
-  body.layout-kabd .lcd .reels{transform:scale(.66); transform-origin:top center;}
+  body.layout-kabd .seiramini{top:2px; transform:scale(.82); transform-origin:top right;}
+  body.layout-kabd .seiramini .sm-face{width:26px; height:26px;}
+  body.layout-kabd .seiramini .sm-t{font-size:10.5px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
+  body.layout-kabd .lcd .reels{transform:scale(.66); transform-origin:top center; margin-top:10px;}
   body.layout-kabd .guide{bottom:2px;}
   body.layout-kabd .guide .g-face{width:36px; height:36px;}
   body.layout-kabd .guide .g-line{max-height:60px;}
@@ -4301,6 +4306,8 @@ button{font-family:var(--gothic); letter-spacing:.05em;}
   background-size:100% 100% !important; background-position:center !important; background-repeat:no-repeat !important;
   border:none !important; box-shadow:0 6px 14px rgba(0,0,0,.55), inset 0 0 0 1px rgba(216,190,120,.25) !important;
 }
+.reel .chip .gly{white-space:nowrap;}
+.reel .chip.special .gly{font-size:8.5px; letter-spacing:.03em;}
 .reel .chip{
   background-image:url(assets/stat-plate.webp) !important; background-size:100% 100% !important; background-position:center !important; background-repeat:no-repeat !important;
   border:none !important; padding:4px 8px 5px !important;
@@ -6099,6 +6106,8 @@ function serverDraw(){
     if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
     const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed,
       zenkai:!!res.zenkai, stEntry: res.stEntry, seq: res.seq, mode: res.mode, modeLeft: res.modeLeft };
+    /* 変動開始の確定は入賞時に先行取得し、変動開始を通信待ちで止めない */
+    h._ssP = serverSpinStartFetch(res.seq); h._ssP.catch(()=>{});
     addHold(h);
   }).catch(err=>{ _firedSinceDraw += fired; _serverHalt("抽選サーバーと通信できません ― 遊技を停止しました"); });
   return _drawChain;
@@ -6124,13 +6133,18 @@ function serverReserve(amount){
   }).catch(()=>{ _serverHalt("玉の確保サーバーと通信できません ― 遊技を停止しました"); });
   return _reserveChain;
 }
+function serverSpinStartFetch(seq){
+  return _serverCall("/spin-start",{seq:seq}).then(res=>res)
+  .catch(()=>{ _serverHalt("変動開始の同期に失敗しました ― 遊技を停止しました"); throw new Error("spin-start failed"); });
+}
+function serverSpinStartApply(res){
+  if(!res) return;
+  if(res.mode!==undefined){ S.mode = res.mode; S.modeLeft = res.modeLeft|0; }
+  if(typeof res.balls==="number"){ S.balls = res.balls; }
+  refreshStats();
+}
 function serverSpinStart(seq){
-  return _serverCall("/spin-start",{seq:seq}).then(res=>{
-    if(res.mode!==undefined){ S.mode = res.mode; S.modeLeft = res.modeLeft|0; }
-    if(typeof res.balls==="number"){ S.balls = res.balls; }
-    refreshStats();
-    return res;
-  }).catch(()=>{ _serverHalt("変動開始の同期に失敗しました ― 遊技を停止しました"); throw new Error("spin-start failed"); });
+  return serverSpinStartFetch(seq).then(res=>{ serverSpinStartApply(res); return res; });
 }
 if(SERVER_MODE){ setInterval(()=>{ if(_firedSinceDraw>0) serverSync().catch(()=>{}); }, 5000); }
 window.__seikanSettle = function(){
@@ -13614,7 +13628,9 @@ async function runSpin(hold, sess){
   S.spins++; S.sinceHit++;
   if(SERVER_MODE && hold){
     if(hold.mode!==undefined){ S.mode = hold.mode; S.modeLeft = hold.modeLeft|0; }
-    try{ await serverSpinStart(hold.seq); }catch(e){ return; }
+    /* サーバー確定は並行取得。リールは即時開始し、確定は到着時に反映する */
+    if(!hold._ssP){ hold._ssP = serverSpinStartFetch(hold.seq); hold._ssP.catch(()=>{}); }
+    hold._ssP.then(res=>{ if(alive()) serverSpinStartApply(res); }).catch(()=>{});
   } else if(S.mode==="st" || S.mode==="jitan" || S.mode==="zan"){
     S.modeLeft--;
     if(S.modeLeft<0) S.modeLeft=0;
@@ -13908,6 +13924,11 @@ async function runSpin(hold, sess){
   routeProgHide(); hideStoryCard(); hideActScene();
   lcdEl.classList.remove("zone");
   if(!alive()) return;   /* 初期化済みなら、大当たり処理・モード遷移へ進まない */
+  if(SERVER_MODE && hold && hold._ssP){
+    /* モード終了判定の前にサーバー確定を必ず受ける（通常は変動中に到着済み） */
+    try{ serverSpinStartApply(await hold._ssP); }catch(e){ return; }
+    if(!alive()) return;
+  }
   if(isHit){
     /* 確定のフルセット（スロー煽り停止→確定音→虹フラッシュ→ファンファーレ）は
        告知済みのプラン以外、ここで一括して鳴らす。確定音はこの経路でしか鳴らない */
