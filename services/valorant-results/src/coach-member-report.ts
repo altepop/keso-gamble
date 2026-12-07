@@ -1,3 +1,4 @@
+import {projectCoachSelfReport} from './coach-self-report.ts';
 import {readCoachIndexedRows,rebuildCoachReportSections,type ReportMatchRow} from './coach-report-storage.ts';
 import {readPositionRollup} from './coach-position-rollup.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
@@ -173,7 +174,6 @@ export async function prepareOwnedCoachReportSections(db:D1Database,person:strin
  coverage:Awaited<ReturnType<typeof coachMemberCoverage>>){
  return rebuildCoachReportSections(db,accounts.map(a=>a.puuid),async()=>{
   const report=await readCoachMemberReport(db,person,coverage,accounts,undefined,false,true);
-  const {projectCoachSelfReport}=await import('./coach-self-report.ts');
   return projectCoachSelfReport(report) as Record<string,unknown>;
  });
 }
