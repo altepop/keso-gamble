@@ -808,7 +808,9 @@ async function openPrimaryMission(page){
    staged.on('pageerror',error=>errors.push(error.message));
    await staged.goto('http://127.0.0.1:18784/coach.html');
    const rounds=staged.getByRole('button',{name:'ラウンドの診断を読む'});
-   await rounds.waitFor();
+   await staged.waitForFunction(()=>document.querySelector('[data-saved-section="rounds"]')||
+    document.querySelector('#coach-ui-message[role="alert"]:not([hidden])'));
+   assert.equal(await rounds.isVisible(),true,await staged.locator('#coach-ui-message').textContent());
    assert.deepEqual(requested,[],'overview must not load either deferred section');
    await rounds.click();
    await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();

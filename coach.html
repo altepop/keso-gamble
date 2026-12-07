@@ -2152,7 +2152,7 @@ const performancePanel=(p,section)=>{
  '<p>K/Dは合計キル数を合計デス数で割った値です。ACSはスコア合計を検証済みラウンド数で割った値です。KPR・DPR・APRは、それぞれの有効データで計算します。</p><h4>勝利・敗北での差</h4>'+table(p.outcomes,[['結果','value'],['試合','matches'],['K/D','kd'],['KPR','kpr'],['DPR','dpr'],['ACS（試合R）','acs']]);
  const peerTable=(p.rolePeers||[]).flatMap(group=>['kpr','dpr','apr'].map(key=>{const x=group[key];return {value:group.value,metric:key.toUpperCase(),matches:x.matches,excluded:x.excluded,peerGames:x.peerPlayerGames,own:x.ownRate,peers:x.peerRate,ownRounds:x.rounds,peerRounds:x.peerRounds};}));
  if(section==='time'){
-  const games=p.timeline.slice().reverse(),values=games.map(g=>g.kd),valid=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
+  const games=(p.timeline??[]).slice().reverse(),values=games.map(g=>g.kd),valid=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
   let chart='<p class="coach-empty">グラフはデータ不足。</p>';
   if(valid.length){const max=Math.max(1,...valid);const x=i=>20+i*560/Math.max(1,games.length-1),y=v=>175-v/max*150;let segments=[],run=[];
    values.forEach((v,i)=>{if(typeof v==='number'&&Number.isFinite(v))run.push(x(i)+','+y(v));else{if(run.length)segments.push(run);run=[];}});if(run.length)segments.push(run);
