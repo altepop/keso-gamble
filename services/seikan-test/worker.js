@@ -37,27 +37,51 @@ async function allowed(request,env) {
   const signature = Uint8Array.from(match[4].match(/../g),b=>parseInt(b,16));
   return crypto.subtle.verify('HMAC',await key(env),signature,encoder.encode(match.slice(1,4).join('.')));
 }
+function loginError(stage,status=502) {
+  console.warn('seikan_auth_failure',stage);
+  const message=status===400?'Discordログインを開始し直してください。':
+    status===403?'このテスト環境は指定された本人アカウント専用です。':
+    status===503?'Discordログイン設定を管理者に確認してください。':
+    'Discordログイン処理を完了できませんでした。もう一度ログインしてください。';
+  return new Response(message+' (SEIKAN-'+stage+')',{status,headers:{...headers,'Content-Type':'text/plain; charset=utf-8'}});
+}
 async function login(request,env,url) {
-  const callback = env.SEIKAN_PUBLIC_ORIGIN+authPath+'/callback';
-  if (url.pathname===authPath) {
-    const state=nonce();
-    const auth=new URL('https://discord.com/oauth2/authorize');
-    auth.search=new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,redirect_uri:callback,
-      response_type:'code',scope:'identify',state}).toString();
-    return redirect(auth.toString(),[cookie(stateName,state,600)]);
+  let stage='START';
+  try{
+    if(!/^[0-9]{15,22}$/.test(env.SEIKAN_DISCORD_CLIENT_ID))return loginError('CLIENT-ID',503);
+    const callback = env.SEIKAN_PUBLIC_ORIGIN+authPath+'/callback';
+    if (url.pathname===authPath) {
+      const state=nonce();
+      const auth=new URL('https://discord.com/oauth2/authorize');
+      auth.search=new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,redirect_uri:callback,
+        response_type:'code',scope:'identify',state}).toString();
+      return redirect(auth.toString(),[cookie(stateName,state,600)]);
+    }
+    stage='STATE';
+    const state=url.searchParams.get('state'), code=url.searchParams.get('code');
+    if (!state || state!==readCookie(request,stateName) || !code) return notFound();
+    stage='TOKEN-NETWORK';
+    const token=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',redirect:'manual',signal:AbortSignal.timeout(12000),
+      headers:{'Content-Type':'application/x-www-form-urlencoded'},
+      body:new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,client_secret:env.SEIKAN_DISCORD_CLIENT_SECRET,
+        grant_type:'authorization_code',redirect_uri:callback,code}).toString()});
+    if(!token.ok)return loginError('TOKEN-HTTP-'+token.status);
+    stage='TOKEN-JSON';
+    const {access_token:access}=await token.json();
+    if(typeof access!=='string'||!access||access.length>4096)return loginError('TOKEN-INVALID');
+    stage='IDENTITY-NETWORK';
+    const user=await fetch('https://discord.com/api/v10/users/@me',{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+access}});
+    if(!user.ok)return loginError('IDENTITY-HTTP-'+user.status);
+    stage='IDENTITY-JSON';
+    if((await user.json()).id!==owner)return notFound();
+    stage='SESSION-SIGN';
+    const session=await issue(env);
+    stage='SESSION-REDIRECT';
+    return redirect('/pachinko',[cookie(sessionName,session,14400),cookie(stateName,'',0)]);
+  }catch{
+    // Do not log exception text, request URL, code, OAuth tokens, or secrets.
+    return loginError(stage);
   }
-  const state=url.searchParams.get('state'), code=url.searchParams.get('code');
-  if (!state || state!==readCookie(request,stateName) || !code) return notFound();
-  const token=await fetch('https://discord.com/api/v10/oauth2/token',{method:'POST',redirect:'error',
-    headers:{'Content-Type':'application/x-www-form-urlencoded'},
-    body:new URLSearchParams({client_id:env.SEIKAN_DISCORD_CLIENT_ID,client_secret:env.SEIKAN_DISCORD_CLIENT_SECRET,
-      grant_type:'authorization_code',redirect_uri:callback,code})});
-  if (!token.ok) return notFound();
-  const {access_token:access}=await token.json();
-  if (!access) return notFound();
-  const user=await fetch('https://discord.com/api/v10/users/@me',{redirect:'error',headers:{Authorization:'Bearer '+access}});
-  if (!user.ok || (await user.json()).id!==owner) return notFound();
-  return redirect('/pachinko',[cookie(sessionName,await issue(env),14400),cookie(stateName,'',0)]);
 }
 
 const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle']);

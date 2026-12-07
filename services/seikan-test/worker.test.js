@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import worker from './worker.js';
 const origin='https://activity.example';
 const env={SEIKAN_PUBLIC_ORIGIN:origin,SEIKAN_COOKIE_SECRET:'x'.repeat(44),
-  SEIKAN_DISCORD_CLIENT_ID:'test',SEIKAN_DISCORD_CLIENT_SECRET:'private'};
+  SEIKAN_DISCORD_CLIENT_ID:'123456789012345678',SEIKAN_DISCORD_CLIENT_SECRET:'private'};
 test('unauthenticated and forged cookies get 404 on hall, title, content and API',async()=>{
   for(const [method,path] of [['GET','/pachinko'],['HEAD','/pachinko/seikan/'],
     ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw']]){
@@ -54,4 +54,31 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
   assert.equal(media.status,206);
   assert.equal(await media.text(),'unmodified-fixture');
   assert.match(calls.at(-1)[0],/8b4c19eebcd4cbc164e3d4bb697865d1f55e0f75/);
+});
+
+test('OAuth callback exceptions are contained and report only the failed stage',async t=>{
+  let kind='network';
+  t.mock.method(globalThis,'fetch',async(target)=>{
+    if(kind==='network')throw Error('private-oauth-code-should-not-leak');
+    if(kind==='redirect')return new Response(null,{status:302,headers:{Location:'https://example.invalid'}});
+    if(kind==='malformed')return new Response('not JSON');
+    if(String(target).endsWith('/token'))return Response.json({access_token:'synthetic'});
+    throw Error('private-identity-token-should-not-leak');
+  });
+  const start=await worker.fetch(new Request(origin+'/seikan-auth'),env);
+  assert.equal(start.status,303);
+  const state=new URL(start.headers.get('Location')).searchParams.get('state');
+  const cookie=start.headers.getSetCookie()[0].split(';')[0];
+  const callback=()=>worker.fetch(new Request(origin+'/seikan-auth/callback?code=secret-code&state='+state,{headers:{Cookie:cookie}}),env);
+  for(const [k,stage] of [['network','TOKEN-NETWORK'],['redirect','TOKEN-HTTP-302'],['malformed','TOKEN-JSON'],['identity','IDENTITY-NETWORK']]){
+    kind=k;
+    const res=await callback();assert.equal(res.status,502);
+    const body=await res.text();assert.match(body,new RegExp('SEIKAN-'+stage));
+    assert.doesNotMatch(body,/private-|secret-code|synthetic/);
+    assert.equal(res.headers.get('Set-Cookie'),null);
+  }
+});
+test('malformed client id is reported without exposing configuration',async()=>{
+  const res=await worker.fetch(new Request(origin+'/seikan-auth'),{...env,SEIKAN_DISCORD_CLIENT_ID:'wrong-value'});
+  assert.equal(res.status,503);const body=await res.text();assert.match(body,/SEIKAN-CLIENT-ID/);assert.doesNotMatch(body,/wrong-value/);
 });
