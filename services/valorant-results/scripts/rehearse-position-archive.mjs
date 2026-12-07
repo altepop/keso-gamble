@@ -345,18 +345,19 @@ try{
   assert.equal(body.section,mode.slice(8));
   assert.ok(typeof body.revision==='string'&&body.data&&typeof body.data==='object');
   if(mode==='section-overview')assert.ok(!('roundContribution' in body.data)&&!('matchFeedback' in body.data)&&!Array.isArray(body.data.performance?.timeline));
-  if(mode==='section-rounds')assert.ok(body.data.roundContribution&&!('matchFeedback' in body.data));
-  return {count:250,queries:Number(response.headers.get('X-Bench-Queries')),rowsRead:Number(response.headers.get('X-Bench-Rows'))};
+  if(mode==='section-rounds')assert.ok(body.data.roundContribution&&!('fullDiagnosis' in body.data)&&!('matchFeedback' in body.data));
+  if(mode==='section-round-detail')assert.ok(body.data.fullDiagnosis&&!('roundContribution' in body.data));
+  return {count:250,queries:Number(response.headers.get('X-Bench-Queries')),rowsRead:Number(response.headers.get('X-Bench-Rows')),bytes:Buffer.byteLength(JSON.stringify(body.data))};
  }
  const repetition=Number(env.COACH_BENCH_REPETITION??1);
  assert.ok(Number.isSafeInteger(repetition)&&repetition>=1);
- const modes=['report-main','report','report-base','section-overview','section-rounds','section-details','candidate','analysis','json','auth','rollup','page'];
+ const modes=['report-main','report','report-base','section-overview','section-rounds','section-round-detail','section-details','candidate','analysis','json','auth','rollup','page'];
  const measurements=[];
  const sectionOnly=[];
  const samplesByKey=new Map();
  const cursors=new Map();
  const sizes=repetition%2?[250,520]:[520,250];
- const isolatedModes=['section-overview','section-rounds','section-details','rollup','page'];
+ const isolatedModes=['section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
  for(const size of sizes){
   const byMode=new Map(isolatedModes.map(mode=>[mode,[]]));
   let cursor=null;
@@ -369,14 +370,14 @@ try{
     if(mode==='page')cursor=result.cursor;
     if(mode==='rollup')assert.equal(result.count,size);
     if(mode.startsWith('section-'))assert.equal(result.count,250);
-    byMode.get(mode).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
+    byMode.get(mode).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead,bytes:result.bytes??0});
    }
   }
   for(const [mode,samples] of byMode){
    const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
    sectionOnly.push({size,mode,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
     rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
-    queriesMax:Math.max(...samples.map(s=>s.queries))});
+    bytes:Math.max(...samples.map(s=>s.bytes)),queriesMax:Math.max(...samples.map(s=>s.queries))});
   }
  }
  for(const size of sizes){
@@ -394,7 +395,7 @@ try{
    if(mode==='rollup')assert.equal(result.count,size);
    if(mode.startsWith('report')||mode.startsWith('section-')||['candidate','analysis','json'].includes(mode))assert.equal(result.count,250);
    assert.ok(delta>=0);
-   samplesByKey.get(key).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
+   samplesByKey.get(key).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead,bytes:result.bytes??0});
   }
  }
  for(const size of [250,520])for(const mode of modes){
@@ -402,7 +403,7 @@ try{
   assert.equal(samples.length,60);assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
   measurements.push({size,mode,samples:samples.length,cpuP50Ms:sorted[29],cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
-   queriesMax:Math.max(...samples.map(s=>s.queries))});
+   bytes:Math.max(...samples.map(s=>s.bytes)),queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
  console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({repetition,order:'alternating within each paired round; no outlier removal',measurements,sectionOnly,
   scope:'Local Workerd CPU including D1. Position and saved sections include Ed25519 and one indexed D1 session/identity/optional-policy lookup. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));

@@ -1,6 +1,6 @@
 // Installed only by the explicitly approved report preparation, not the deploy workflow.
 export const COACH_REPORT_VERSION=1;
-export const COACH_REPORT_SECTIONS_VERSION=2;
+export const COACH_REPORT_SECTIONS_VERSION=3;
 const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
 function roundOpenings(kills:string){
  return `(SELECT json_group_array(json_array(round_id,killer,victim,time))
@@ -20,7 +20,7 @@ export const COACH_REPORT_SCHEMA=[
  `CREATE TABLE IF NOT EXISTS ${facts}(match_id TEXT NOT NULL,version INTEGER NOT NULL,events_recorded_at INTEGER NOT NULL,
    rounds INTEGER,kills INTEGER,openings_json TEXT NOT NULL CHECK(json_valid(openings_json)), PRIMARY KEY(match_id,version))`,
  `CREATE TABLE IF NOT EXISTS coach_report_sections(scope TEXT NOT NULL,version INTEGER NOT NULL,
-   stamp TEXT NOT NULL,overview TEXT NOT NULL,rounds TEXT NOT NULL,details TEXT NOT NULL,
+   stamp TEXT NOT NULL,overview TEXT NOT NULL,rounds TEXT NOT NULL,details TEXT NOT NULL,round_detail TEXT NOT NULL,
    PRIMARY KEY(scope,version))`,
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_report_roster_${op.toLowerCase()} AFTER ${op} ON valorant_match_rosters BEGIN
    INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
@@ -83,9 +83,10 @@ export async function readCoachIndexedRows(db:D1Database,ids:readonly string[],l
  LEFT JOIN ${facts} f ON f.match_id=c.match_id AND f.version=${COACH_REPORT_VERSION} AND f.events_recorded_at=e.recorded_at
  ORDER BY c.ended_at DESC,c.match_id DESC`).bind(...ids.flatMap(id=>[id,limit]),limit).all<ReportMatchRow>();
 }
-type ReportSection='overview'|'rounds'|'details';
+type ReportSection='overview'|'rounds'|'details'|'round-detail';
 const sectionKeys={
- rounds:new Set(['roundContribution','roundContext','roundSequence','fullDiagnosis','coachingNotes','coachSignals','individual','individualMapAgent']),
+ rounds:new Set(['roundContribution','roundSequence']),
+ roundDetail:new Set(['roundContext','fullDiagnosis','coachingNotes','coachSignals','individual','individualMapAgent']),
  details:new Set(['matchTrend','matchFeedback'])
 };
 function sortedIds(ids:readonly string[]){return [...new Set(ids)].sort();}
@@ -100,31 +101,33 @@ async function reportStamp(db:D1Database,ids:readonly string[]){
 /** Call from offline/non-request preparation. CAS prevents publishing stale analysis. */
 export async function rebuildCoachReportSections(db:D1Database,ids:readonly string[],generate:()=>Promise<Record<string,unknown>>){
  const input=await reportStamp(db,ids);
- const overview:Record<string,unknown>={},rounds:Record<string,unknown>={},details:Record<string,unknown>={};
+ const overview:Record<string,unknown>={},rounds:Record<string,unknown>={},details:Record<string,unknown>={},roundDetail:Record<string,unknown>={};
  for(const [name,value] of Object.entries(await generate())){
   if(name==='performance'&&value&&typeof value==='object'&&!Array.isArray(value)){
    const {timeline,...summary}=value as Record<string,unknown>;
    if(Array.isArray(timeline))details.performanceTimeline=timeline;
    overview.performance=summary;
   }else if(sectionKeys.rounds.has(name))rounds[name]=value;
+  else if(sectionKeys.roundDetail.has(name))roundDetail[name]=value;
   else if(sectionKeys.details.has(name))details[name]=value;
   else overview[name]=value;
  }
- const sections=[overview,rounds,details].map(value=>JSON.stringify(value));
+ const sections=[overview,rounds,details,roundDetail].map(value=>JSON.stringify(value));
  if(sections.some(value=>new TextEncoder().encode(value).length>512*1024))throw Error('Coach section exceeded storage bounds');
  const checks=input.ids.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
- const stored=await db.prepare(`INSERT INTO coach_report_sections(scope,version,stamp,overview,rounds,details)
-  SELECT ?,?,?,?,?,? WHERE json_array(${checks})=?
+ const stored=await db.prepare(`INSERT INTO coach_report_sections(scope,version,stamp,overview,rounds,details,round_detail)
+  SELECT ?,?,?,?,?,?,? WHERE json_array(${checks})=?
   ON CONFLICT(scope,version) DO UPDATE SET stamp=excluded.stamp,overview=excluded.overview,
-   rounds=excluded.rounds,details=excluded.details`)
+   rounds=excluded.rounds,details=excluded.details,round_detail=excluded.round_detail`)
   .bind(input.scope,COACH_REPORT_SECTIONS_VERSION,input.stamp,...sections,...input.ids,input.stamp).run();
  return Boolean(stored.meta.changes);
 }
 export async function readCoachReportSnapshotSection(db:D1Database,ids:readonly string[],section:ReportSection){
  const ordered=sortedIds(ids);
- if(!ordered.length||ordered.length>2||!['overview','rounds','details'].includes(section))throw Error('Invalid coach report section');
+ if(!ordered.length||ordered.length>2||!['overview','rounds','details','round-detail'].includes(section))throw Error('Invalid coach report section');
  const checks=ordered.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
- const row=await db.prepare(`SELECT ${section} AS payload,stamp AS revision FROM coach_report_sections
+ const column=section==='round-detail'?'round_detail':section;
+ const row=await db.prepare(`SELECT ${column} AS payload,stamp AS revision FROM coach_report_sections
   WHERE scope=? AND version=? AND stamp=json_array(${checks})`).bind(JSON.stringify(ordered),COACH_REPORT_SECTIONS_VERSION,...ordered)
   .first<{payload:string;revision:string}>();
  return row??null;

@@ -2438,6 +2438,7 @@ const renderMemberDiagnosis=d=>{
  const selectedPlan=globalThis.KesoCoachPractice.choose(d,{...(practiceProfiles.get(d.person)||defaultPracticePreferences()),exclude:practiceExcluded.get(d.person)||[]},benchmarkReference);
  const sectionControls=d.sectionRevision?'<div class="coach-existing actions" data-saved-sections aria-label="保存済み診断の内訳">'+
   (d.loadedSections?.rounds?'':'<button type="button" data-saved-section="rounds">ラウンドの診断を読む</button>')+
+  (d.loadedSections?.rounds&&!d.loadedSections?.['round-detail']?'<button type="button" data-saved-section="round-detail">ラウンド診断の根拠を読む</button>':'')+
   (d.loadedSections?.details?'':'<button type="button" data-saved-section="details">直近の試合の内訳を読む</button>')+
   '<p role="status" data-saved-section-status></p></div>':'';
  $('member-result').innerHTML=`<div class="coach-dashboard-tabs" role="tablist" aria-label="${escape(d.person)}の分析画面">`+
@@ -2500,7 +2501,7 @@ async function loadSavedSection(button){
   if(Array.isArray(performanceTimeline))next.performance={...next.performance,timeline:performanceTimeline};
   latestMemberReport=next;latestReport=next;
   renderMemberDiagnosis(next);
-  const view=target==='rounds'?'improve':'time';
+  const view=target==='details'?'time':'improve';
   const root=$('member-result');const navigation=root.querySelector('[data-analysis-navigation]');
   if(navigation)navigation.open=true;
   const tab=root.querySelector('[data-coach-view="'+view+'"]');

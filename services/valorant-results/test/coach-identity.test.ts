@@ -67,7 +67,7 @@ test('one-query round snapshot handles linked aliases, stale revisions and other
   f.sql.exec(COACH_REPORT_SCHEMA.find(sql=>sql.includes('CREATE TABLE IF NOT EXISTS coach_report_revisions'))!);
   f.sql.exec(COACH_REPORT_SCHEMA.find(sql=>sql.includes('CREATE TABLE IF NOT EXISTS coach_report_sections'))!);
   f.sql.prepare('INSERT INTO kp_sessions(hash,guild,user,expires) VALUES (?,?,?,-1)').run(hash,f.mapping.guildId,user);
-  const row=f.sql.prepare("INSERT INTO coach_report_sections VALUES (?,? ,?, '{}', ?, '{}')");
+  const row=f.sql.prepare("INSERT INTO coach_report_sections(scope,version,stamp,overview,rounds,details,round_detail) VALUES (?,?,?, '{}', ?, '{}', '{}')");
   const primary='private-puuid-0-0',secondary='private-puuid-0-1';
   row.run(JSON.stringify([primary,secondary]),COACH_REPORT_SECTIONS_VERSION,'[0,0]','{"own":2}');
   row.run(JSON.stringify([secondary]),COACH_REPORT_SECTIONS_VERSION,'[0]','{"own":1}');

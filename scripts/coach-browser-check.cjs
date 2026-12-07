@@ -800,7 +800,7 @@ async function openPrimaryMission(page){
      assert.equal(request.headers().authorization,'Bearer '+token);
      assert.equal(url.searchParams.get('revision'),revision);
      requested.push(section);
-     return route.fulfill({json:{section,revision,data:section==='rounds'?{roundContribution,roundContext,roundSequence,fullDiagnosis}:{matchTrend,matchFeedback,performanceTimeline:timeline}}});
+     return route.fulfill({json:{section,revision,data:section==='rounds'?{roundContribution,roundSequence}:section==='round-detail'?{roundContext,fullDiagnosis}:{matchTrend,matchFeedback,performanceTimeline:timeline}}});
     }
     return route.fulfill({json:{...state,report:{...summary,performance,sectionRevision:revision}}});
    });
@@ -816,9 +816,13 @@ async function openPrimaryMission(page){
    await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();
    assert.deepEqual(requested,['rounds']);
    await staged.locator('#coach-tab-overview').click();
+   await staged.getByRole('button',{name:'ラウンド診断の根拠を読む'}).click();
+   await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds','round-detail']);
+   await staged.locator('#coach-tab-overview').click();
    await staged.getByRole('button',{name:'直近の試合の内訳を読む'}).click();
    await staged.locator('#coach-tab-time[aria-selected="true"]').waitFor();
-   assert.deepEqual(requested,['rounds','details']);
+   assert.deepEqual(requested,['rounds','round-detail','details']);
    assert.deepEqual(errors,[]);
    assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await ctx.close();

@@ -580,7 +580,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       if(identity.status!=='linked'||env.COACH_REPORT_INDEX_READY!=='true')return response({error:'診断の保存分は利用できません。'},404);
       if(verifiedCoach?.optionalMode??await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
       const params=new URL(request.url).searchParams, section=params.get('section');
-      if(section!=='overview'&&section!=='rounds'&&section!=='details')return response({error:'診断の範囲を選んでください。'},400);
+      if(section!=='overview'&&section!=='rounds'&&section!=='details'&&section!=='round-detail')return response({error:'診断の範囲を選んでください。'},400);
       const person=params.get('person')??identity.person;
       const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
       if(!ids.length)return response({error:'この表示は利用できません。'},404);

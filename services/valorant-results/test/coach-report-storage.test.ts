@@ -50,3 +50,15 @@ test('preformatted private section preserves the authorized projection and HTTP 
  assert.equal(response.headers.get('Vary'),'Origin');
  assert.deepEqual(await response.json(),{section:'rounds',revision:'[17,21]',data:authoritative});
 });
+
+test('saved round counters and full diagnosis are sent as separate versioned payloads',async()=>{
+ const {sql,db}=fixture();try{
+  for(const ddl of COACH_REPORT_SCHEMA)sql.exec(ddl);
+  const value={roundContribution:{rounds:7},roundSequence:{matches:2},fullDiagnosis:{items:[{title:'改善点'}]},
+   roundContext:{economy:{rounds:4}},matchFeedback:{sessions:[]}};
+  assert.equal(await rebuildCoachReportSections(db,['owner'],async()=>value),true);
+  assert.deepEqual(JSON.parse((await readCoachReportSection(db,['owner'],'rounds'))!),{roundContribution:value.roundContribution,roundSequence:value.roundSequence});
+  assert.deepEqual(JSON.parse((await readCoachReportSection(db,['owner'],'round-detail'))!),{fullDiagnosis:value.fullDiagnosis,roundContext:value.roundContext});
+  assert.deepEqual(JSON.parse((await readCoachReportSection(db,['owner'],'details'))!),{matchFeedback:value.matchFeedback});
+ }finally{sql.close();}
+});
