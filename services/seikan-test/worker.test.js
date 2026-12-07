@@ -18,3 +18,40 @@ test('unauthenticated and forged cookies get 404 on hall, title, content and API
 test('an application on an unexpected hostname cannot use this gate',async()=>{
   assert.equal((await worker.fetch(new Request('https://preview.example/pachinko'),env)).status,404);
 });
+
+test('Discord OAuth gates the hall and unchanged asset stream before any upstream read',async t=>{
+  const calls=[];
+  let identity='123';
+  t.mock.method(globalThis,'fetch',async (target,init)=>{
+    const url=String(target);
+    calls.push([url,init]);
+    if(url.endsWith('/token'))return Response.json({access_token:'synthetic'});
+    if(url.endsWith('/users/@me'))return Response.json({id:identity});
+    return new Response('unmodified-fixture',{status:init.headers.Range?206:200,headers:{'Content-Type':'audio/mpeg'}});
+  });
+  const cookies=(response,name)=>response.headers.getSetCookie().find(x=>x.startsWith(name+'='))?.split(';')[0];
+  const authorize=await worker.fetch(new Request(origin+'/seikan-auth'),env);
+  const state=new URL(authorize.headers.get('Location')).searchParams.get('state');
+  const oauth=cookies(authorize,'__Host-seikan-oauth');
+  const callback=()=>worker.fetch(new Request(origin+'/seikan-auth/callback?code=demo&state='+state,
+    {headers:{Cookie:oauth}}),env);
+  assert.equal((await callback()).status,404);
+  identity='606119536697278464';
+  const signed=await callback();
+  assert.equal(signed.status,303);
+  const session=cookies(signed,'__Host-seikan');
+  assert.match(session,/^__Host-seikan=/);
+  const local={...env,HALL:{fetch:async()=>new Response('gated hall')},SEIKAN_ROOMS:{
+    getByName:()=>({fetch:async()=>Response.json({balls:100})}),
+  }};
+  assert.equal(await (await worker.fetch(new Request(origin+'/pachinko',{headers:{Cookie:session}}),local)).text(),'gated hall');
+  const open=await worker.fetch(new Request(origin+'/pachinko/api/open',{method:'POST',
+    headers:{Cookie:session,Origin:origin,'Content-Type':'application/json'},
+    body:JSON.stringify({idem:'test-open-live'})}),local);
+  const run=cookies(open,'__Host-seikan-run');
+  const media=await worker.fetch(new Request(origin+'/pachinko/seikan/assets/song.mp3',
+    {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
+  assert.equal(media.status,206);
+  assert.equal(await media.text(),'unmodified-fixture');
+  assert.match(calls.at(-1)[0],/8b4c19eebcd4cbc164e3d4bb697865d1f55e0f75/);
+});

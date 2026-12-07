@@ -54,9 +54,11 @@ test('all-rotation guarantees ST; normal non-entry gives eight time-short spins'
   const hit=b.command('draw',{fired:5});
   assert.equal(hit.stEntry,false);
   assert.equal(b.get().left,8);
+  b.command('spin-start',{seq:hit.seq});
+  b.command('payout',{type:'jackpot',seq:hit.seq,fired:0});
   for(let left=7;left>=0;left--){
     const miss=b.command('draw',{fired:5});
-    b.command('spin-start',{seq:miss.seq-1});
+    b.command('spin-start',{seq:miss.seq});
     assert.deepEqual([miss.mode,miss.modeLeft],['jitan',left]);
   }
   assert.equal(b.command('draw',{fired:5}).mode,'normal');

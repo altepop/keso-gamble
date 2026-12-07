@@ -80,6 +80,10 @@ async function assets(request,url) {
   for(const name of ['Content-Type','Content-Length','Content-Range','Accept-Ranges']) {
     if(upstreamResponse.headers.has(name)) out.set(name,upstreamResponse.headers.get(name));
   }
+  const mime = {'.mp4':'video/mp4','.webm':'video/webm','.mp3':'audio/mpeg','.wav':'audio/wav',
+    '.ogg':'audio/ogg','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg'};
+  const ext = /\.[a-z0-9]+$/i.exec(incoming)?.[0].toLowerCase();
+  if (Object.hasOwn(mime,ext)) out.set('Content-Type',mime[ext]);
   if (!incoming) {
     out.set('Content-Type','text/html; charset=utf-8');
     out.set('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
