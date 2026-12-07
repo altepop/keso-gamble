@@ -65,7 +65,8 @@ const identityFields=`p.subject_id,p.person_key,p.display_name,p.visibility,p.po
 const identityJoins=`LEFT JOIN coach_profile_accounts a ON a.guild=p.guild AND a.subject_id=p.subject_id
  LEFT JOIN kp_accounts k ON k.guild=p.guild AND k.user=p.owner_user
  LEFT JOIN kp_accounts b ON b.guild=a.guild AND b.puuid=a.puuid`;
-function identityFromRows(rows:IdentityRow[],configuredRiotId:string){ if(!rows.length)return {status:'unregistered' as const};
+function identityFromRows(rows:IdentityRow[],configuredRiotId:string,user:string){
+ if(!rows.length)return {status:'unregistered' as const};
  const first=rows[0],person=COACH_PERSONS.find(p=>p.key===first.person_key);
  if(!person||!first.primary_puuid||lower(first.primary_riot??'')!==lower(configuredRiotId)||!rows.some(r=>r.puuid===first.primary_puuid)||
  rows.some(r=>r.subject_id!==first.subject_id||!validId(r.puuid)||!r.account_key||!person.accounts.some(a=>lower(a.riotId)===lower(r.account_key!))||r.bound_owner!==null&&r.bound_owner!==user))return {status:'conflict' as const};
@@ -77,7 +78,7 @@ export async function resolveCoachIdentity(db:D1Database,mapping:KpMapping,user:
  if(configured.length!==1)return {status:'unregistered' as const};
  const result=await db.prepare(`SELECT ${identityFields} FROM coach_profiles p
   ${identityJoins} WHERE p.guild=? AND p.owner_user=?`).bind(mapping.guildId,user).all<IdentityRow>();
- return identityFromRows(result.results,configured[0].riotId);
+ return identityFromRows(result.results,configured[0].riotId,user);
 }
 /** Indexed session, owner, aliases and optional-read policy in one D1 round trip. */
 export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now()){
@@ -96,7 +97,7 @@ export async function readCoachSession(db:D1Database,mapping:KpMapping,token:str
  // retain the legacy participant check and one-time session upgrade.
  if(first.session_expiry!==-1||configured.length!==1)return {kind:'legacy'} as const;
  return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},
-  identity:identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId),
+  identity:identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId,first.session_user),
   optionalMode:d1OptionalModeActive(first.d1_day,now)} as const;
 }
 

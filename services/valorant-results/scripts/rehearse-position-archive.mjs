@@ -342,7 +342,7 @@ try{
   const url=new URL('http://cpu.local/');url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
   if(cursor)url.searchParams.set('cursor',cursor);
   const response=await runtime.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
-  if(!response.ok)throw Error('Local Worker replay failed');
+  if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
   return response.json();
  }
  const measurements=[];
