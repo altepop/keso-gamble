@@ -1,4 +1,4 @@
-import {attachArchivedPositions} from './coach-position-archive-read.ts';
+import {attachArchivedProjections,attachArchivedPositions} from './coach-position-archive-read.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 import {coachMapPositionEventParity} from './coach-map-position-event-parity.ts';
@@ -28,7 +28,7 @@ const labelFor=(person:string):Profile=>{
   default:throw Error('Unknown profile');
  }
 };
-export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database){
+export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false){
  const entry=COACH_MEMBER_ACCOUNTS.find(x=>x.person===(person==='Aquatopia'?'神戸':person));
  if(!entry)throw Error('Unrecognized coaching person');
  // The user confirmed Kobe owns Abema#ttv AND Aquatopia#toppy.
@@ -66,7 +66,7 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
    rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null;positions_json:string|null}>();
  let positionEvidenceUnavailable=false;
  let rows:Awaited<ReturnType<typeof query>>;
- try{rows=await query(true);}catch(e){
+ try{rows=await query(!projectionReady);}catch(e){
   const message=e instanceof Error?e.message:'';
   // Do not mask schema errors, authorization problems or unrelated D1 faults.
   if(!/query result exceeded|maximum response size|too large|out of memory|too many resources|resource limit/i.test(message))throw e;
@@ -74,9 +74,9 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
   rows=await query(false);
  }
  if(positionArchive){
-  const archived=await attachArchivedPositions(positionArchive,rows.results);
+  const archived=projectionReady?await attachArchivedProjections(positionArchive,rows.results):await attachArchivedPositions(positionArchive,rows.results);
   positionEvidenceUnavailable=positionEvidenceUnavailable||archived.unavailable;
- }
+ }else if(projectionReady)positionEvidenceUnavailable=true;
  // Remove non-owner names BEFORE generating any prose or member recognition.
  // Raw IDs remain internal only to verify round events against the roster.
  if(verifiedAccounts)for(const row of rows.results){

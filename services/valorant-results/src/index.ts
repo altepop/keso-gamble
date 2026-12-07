@@ -2,7 +2,7 @@ import {refundDueDirectives} from './kp-directive-lifecycle.ts';
 import {syncCoachProfiles} from './coach-identity.ts';
 import {provisionConfirmedCoachRosterConsents} from './coach-team-default-consents.ts';
 import {runCoachPositionArchiveSlot} from './coach-position-backfill.ts';
-import {captureCompetitivePositions} from './coach-position-storage.ts';
+import {activePositionArchive,captureArchivedCompetitivePositions} from './coach-position-archive-write.ts';
 import {coachPositionQuality} from './coach-position-quality.ts';
 import {enrichExistingCoachEvidence} from './coach-evidence-enrichment.ts';
 import {coachProviderShape} from './coach-provider-shape.ts';
@@ -102,6 +102,8 @@ export interface Env {
   KP_EARNINGS_WEBHOOK_URL?: string;
   KESO_COACH_WEBHOOK_URL?: string;
   COACH_POSITION_CAPTURE_ENABLED?: string;
+  COACH_POSITION_ARCHIVE_READY?: string;
+  COACH_POSITION_ARCHIVE?: D1Database;
   MAHJONG_INGEST_KEY?: string;
   AMAE_KOROMO_TOKEN?: string;
   PAIPU_DISPATCH_TOKEN?: string;
@@ -327,7 +329,7 @@ async function saveMatch(env: Env, match: Match, player: Player, account: Accoun
     // never block notices or KP, and duplicates never incur extra writes.
     try { await recordCompetitiveRoster(env.DB,match); } catch { console.warn('match_roster_save_pending'); }
     try { await recordCompetitiveRoundEvents(env.DB,match); } catch { console.warn('round_event_save_pending'); }
-    if(env.COACH_POSITION_CAPTURE_ENABLED==='true')await captureCompetitivePositions(env.DB,match,'history');
+    {const archive=activePositionArchive(env);if(archive)await captureArchivedCompetitivePositions(env.DB,archive,match,'history');}
     if(mode==='competitive'&&kpRun&&env.KESO_COACH_WEBHOOK_URL){
       try{const status=await postCoachPersonalFeedback(env,kpRun.mapping,match.metadata.match_id,account.puuid,result.endedAt);
         if(status!=='suppressed'&&status!=='incomplete'&&status!=='duplicate')console.info('coach_personal_feedback',{status});
@@ -593,7 +595,7 @@ export async function monitor(env: Env, players: Player[] = configuredPlayers): 
           if(coachEvidenceBudget>0){
             coachEvidenceBudget--;
             try{if(await enrichExistingCoachEvidence(env.DB,match)==='skipped')coachEvidenceBudget++;
-              else if(env.COACH_POSITION_CAPTURE_ENABLED==='true')await captureCompetitivePositions(env.DB,match,'history');}
+              else {const archive=activePositionArchive(env);if(archive)await captureArchivedCompetitivePositions(env.DB,archive,match,'history');}}
             catch{console.warn('coach_evidence_enrichment_pending');}
           }
           if(kpRun&&match.metadata?.match_id&&!pvpSeen.has(match.metadata.match_id)){
@@ -729,9 +731,10 @@ export default {
       }));
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===3)
       ctx.waitUntil(track(env,'coach_member_archive',async()=>{
+        const positionArchive=activePositionArchive(env);
         const step=await runCoachPositionArchiveSlot(env.DB,
          (region,id)=>api<Match>(env,'/valorant/v4/match/'+encodeURIComponent(region)+'/'+encodeURIComponent(id)),
-         {capturePositions:env.COACH_POSITION_CAPTURE_ENABLED==='true'});
+         {capturePositions:Boolean(positionArchive),positionArchive});
         if(step.archive!=='disabled'&&step.archive!=='idle')console.info('coach_member_archive',{status:step.archive});
         if(step.positions&&step.positions!=='disabled'&&step.positions!=='idle')console.info('coach_position_backfill',{status:step.positions});
       }));

@@ -1,5 +1,6 @@
 // Read only: the recovery job wrote gzip/base64 and SHA-256 of exact UTF-8.
 import {POSITION_MAX_BYTES} from './coach-position-storage.ts';
+import {POSITION_PROJECTION_MAX_BYTES} from './coach-position-projection.ts';
 const MAX_MATCHES=250, BATCH=4, MAX_BATCHES=24, MAX_DECODED=8*1024*1024;
 type PositionRow={match_id:string;positions_json:string|null};
 type ArchivedRow={id:string;body:string;digest:string;at:number;coordinates:number;bytes:number};
@@ -74,4 +75,30 @@ export async function attachArchivedPositions(db:D1Database,rows:PositionRow[]){
   }catch{unavailable=true;}
  }
  return {unavailable,loaded,bytes,queries};
+}
+
+// Once the verified migration marker is deployed, read the bounded compact
+// projection instead of decompressing tens of MB on every owner request.
+export async function attachArchivedProjections(db:D1Database,rows:PositionRow[]){
+ const ids=[...new Set(rows.filter(r=>r.positions_json===null).map(r=>r.match_id))].slice(0,MAX_MATCHES);
+ const targets=new Map(rows.map(r=>[r.match_id,r]));
+ let unavailable=false,loaded=0,bytes=0;
+ for(let i=0;i<ids.length;i+=16){
+  const part=ids.slice(i,i+16);
+  try{
+   const result=await db.prepare(`SELECT p.id,p.projection_json FROM archived_position_evidence p
+    JOIN archived_positions a ON a.id=p.id AND a.digest=p.digest WHERE p.id IN (${part.map(()=>'?').join(',')})`)
+    .bind(...part).all<{id:string;projection_json:string}>();
+   const seen=new Set<string>();
+   for(const r of result.results){
+    const row=targets.get(r.id);
+    if(!part.includes(r.id)||seen.has(r.id)||!row||row.positions_json!==null||typeof r.projection_json!=='string'){unavailable=true;continue;}
+    seen.add(r.id);
+    const size=new TextEncoder().encode(r.projection_json).length;
+    if(size>POSITION_PROJECTION_MAX_BYTES||bytes+size>MAX_DECODED){unavailable=true;continue;}
+    try{const data=JSON.parse(r.projection_json);if(data?.schema!==1||!Array.isArray(data.roster)||!Array.isArray(data.frames))throw Error();row.positions_json=r.projection_json;loaded++;bytes+=size;}catch{unavailable=true;}
+   }
+  }catch{unavailable=true;}
+ }
+ return {unavailable,loaded,bytes};
 }
