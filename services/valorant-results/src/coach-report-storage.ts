@@ -1,6 +1,6 @@
 // Installed only by the explicitly approved report preparation, not the deploy workflow.
 export const COACH_REPORT_VERSION=1;
-const COACH_REPORT_SECTIONS_VERSION=2;
+export const COACH_REPORT_SECTIONS_VERSION=2;
 const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
 function roundOpenings(kills:string){
  return `(SELECT json_group_array(json_array(round_id,killer,victim,time))

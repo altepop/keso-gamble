@@ -86,12 +86,12 @@ export default {async fetch(request,env){
   if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
    return new Response('verification failed',{status:401});
   const mapping={guildId:'fixture-guild-'+count,accounts:[{riotId:'Dolly#SDGs',discordUserId:'000000000000000001'}]};
-  const session=await readCoachSession(identityDb,mapping,request.headers.get('Authorization').slice(7));
+  const session=await readCoachSession(identityDb,mapping,request.headers.get('Authorization').slice(7),Date.now(),mode==='section-rounds'?{person:'VDK'}:undefined);
   if(session.kind!=='verified'||session.identity.status!=='linked'||session.optionalMode)return new Response('identity failed',{status:403});
   const ids=session.identity.accounts.map(x=>x.puuid);
   if(mode==='auth')return Response.json({count,...stats});
   if(mode.startsWith('section-')){
-   const section=mode.slice(8),snapshot=await readCoachReportSnapshotSection(identityDb,ids,section);
+   const section=mode.slice(8),snapshot=section==='rounds'?session.savedRounds:await readCoachReportSnapshotSection(identityDb,ids,section);
    if(!snapshot)return new Response('snapshot missing',{status:404});
    return coachReportSectionResponse(section,snapshot,{'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)});
   }
@@ -352,9 +352,33 @@ try{
  assert.ok(Number.isSafeInteger(repetition)&&repetition>=1);
  const modes=['report-main','report','report-base','section-overview','section-rounds','section-details','candidate','analysis','json','auth','rollup','page'];
  const measurements=[];
+ const sectionOnly=[];
  const samplesByKey=new Map();
  const cursors=new Map();
  const sizes=repetition%2?[250,520]:[520,250];
+ const isolatedModes=['section-overview','section-rounds','section-details','rollup','page'];
+ for(const size of sizes){
+  const byMode=new Map(isolatedModes.map(mode=>[mode,[]]));
+  let cursor=null;
+  for(const mode of isolatedModes)for(let warm=0;warm<6;warm++)await call(size,mode);
+  for(let round=0;round<60;round++){
+   const order=(round+repetition)%2?isolatedModes:[...isolatedModes].reverse();
+   for(const mode of order){
+    const before=cpu(),result=await call(size,mode,mode==='page'?cursor:null),delta=cpu()-before;
+    assert.ok(delta>=0);
+    if(mode==='page')cursor=result.cursor;
+    if(mode==='rollup')assert.equal(result.count,size);
+    if(mode.startsWith('section-'))assert.equal(result.count,250);
+    byMode.get(mode).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
+   }
+  }
+  for(const [mode,samples] of byMode){
+   const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
+   sectionOnly.push({size,mode,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
+    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
+    queriesMax:Math.max(...samples.map(s=>s.queries))});
+  }
+ }
  for(const size of sizes){
   await call(size,'prime');
   for(const mode of modes){samplesByKey.set(size+':'+mode,[]);for(let i=0;i<6;i++)await call(size,mode);}
@@ -380,7 +404,7 @@ try{
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
- console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({repetition,order:'alternating within each paired round; no outlier removal',measurements,
+ console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({repetition,order:'alternating within each paired round; no outlier removal',measurements,sectionOnly,
   scope:'Local Workerd CPU including D1. Position and saved sections include Ed25519 and one indexed D1 session/identity/optional-policy lookup. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];

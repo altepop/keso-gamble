@@ -1,3 +1,4 @@
+import {COACH_REPORT_SECTIONS_VERSION} from './coach-report-storage.ts';
 import type {KpMapping} from './kp.ts';
 import {kpHash} from './kp-session-hash.ts';
 import {D1_OPTIONAL_DAY_KEY,d1OptionalModeActive} from './d1-optional-mode.ts';
@@ -82,24 +83,45 @@ export async function resolveCoachIdentity(db:D1Database,mapping:KpMapping,user:
  return identityFromRows(result.results,configured[0].riotId,user);
 }
 /** Indexed session, owner, aliases and optional-read policy in one D1 round trip. */
-export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now()){
+export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now(),rounds?:{person:string|null}){
+ const profile=rounds?.person;
+ const personKey=rounds?COACH_PERSONS.find(p=>p.label===profile)?.key??null:null;
+ const alias=rounds?COACH_PERSONS.flatMap(p=>[...p.accounts]).find(a=>a.profile===profile)?.riotId??null:null;
+ const sectionFields=rounds?', saved.scope AS section_scope,saved.rounds AS section_payload,saved.stamp AS section_revision':'';
+ const sectionJoin=rounds?`LEFT JOIN coach_report_sections saved ON saved.version=? AND a.puuid=(
+   SELECT MIN(owned.puuid) FROM coach_profile_accounts owned WHERE owned.guild=p.guild AND owned.subject_id=p.subject_id
+  ) AND (saved.scope,saved.stamp)=(
+   SELECT json_group_array(puuid),json_group_array(revision) FROM (
+    SELECT owned.puuid,COALESCE(r.revision,0) AS revision
+    FROM coach_profile_accounts owned LEFT JOIN coach_report_revisions r ON r.puuid=owned.puuid
+    WHERE owned.guild=p.guild AND owned.subject_id=p.subject_id AND (? IS NULL OR p.person_key=? OR owned.account_key=? COLLATE NOCASE)
+    ORDER BY owned.puuid COLLATE BINARY
+   )
+  )`:'';
  const result=await db.prepare(`SELECT s.user AS session_user,s.expires AS session_expiry,
-  (SELECT value FROM kp_settings WHERE key=?) AS d1_day,${identityFields}
+  (SELECT value FROM kp_settings WHERE key=?) AS d1_day,${identityFields}${sectionFields}
   FROM kp_sessions s
   LEFT JOIN coach_profiles p ON p.guild=s.guild AND p.owner_user=s.user
   ${identityJoins}
+  ${sectionJoin}
   WHERE s.hash=? AND s.guild=? AND (s.expires=-1 OR s.expires>?)`)
-  .bind(D1_OPTIONAL_DAY_KEY,await kpHash(token),mapping.guildId,now)
-  .all<IdentityRow&{session_user:string;session_expiry:number;d1_day:string|null}>();
+  .bind(D1_OPTIONAL_DAY_KEY,...(rounds?[COACH_REPORT_SECTIONS_VERSION,profile??null,personKey,alias]:[]),await kpHash(token),mapping.guildId,now)
+  .all<IdentityRow&{session_user:string;session_expiry:number;d1_day:string|null;
+   section_scope?:string|null;section_payload?:string|null;section_revision?:string|null}>();
  const first=result.results[0];
  if(!first)return {kind:'unauthorized'} as const;
  const configured=mapping.accounts.filter(a=>a.discordUserId===first.session_user);
  // Existing KP participants outside the configured list and finite sessions
  // retain the legacy participant check and one-time session upgrade.
  if(first.session_expiry!==-1||configured.length!==1)return {kind:'legacy'} as const;
- return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},
-  identity:identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId,first.session_user),
-  optionalMode:d1OptionalModeActive(first.d1_day,now)} as const;
+ const optionalMode=d1OptionalModeActive(first.d1_day,now);
+ const identity=identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId,first.session_user);
+ const ids=rounds&&!optionalMode&&identity.status==='linked'?(profile==null||profile===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===profile)).map(a=>a.puuid):[];
+ const scope=JSON.stringify([...new Set(ids)].sort());
+ const saved=rounds&&!optionalMode&&ids.length?result.results.find(row=>row.section_scope===scope):undefined;
+ const savedRounds=saved&&typeof saved.section_payload==='string'&&typeof saved.section_revision==='string'
+  ?{payload:saved.section_payload,revision:saved.section_revision}:null;
+ return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},identity,optionalMode,savedRounds} as const;
 }
 
 export function publicCoachIdentity(identity:CoachIdentity){

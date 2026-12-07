@@ -1,3 +1,4 @@
+import {COACH_REPORT_SECTIONS_VERSION,COACH_REPORT_SCHEMA} from '../src/coach-report-storage.ts';
 import test from 'node:test';import assert from 'node:assert/strict';
 import {selfFixture} from './coach-self.fixture.ts';import {kpHash} from '../src/kp.ts';import {COACH_PERSONS,readCoachSession,resolveCoachIdentity,publicCoachIdentity,syncCoachProfiles} from '../src/coach-identity.ts';
 test('all five people resolve from immutable KP ownership; Kobe owns two verified accounts and sync is idempotent',async()=>{const f=await selfFixture();try{
@@ -56,5 +57,31 @@ test('one indexed session lookup retains owner, expiry, revocation and optional-
   assert.equal((await readCoachSession(f.db,f.mapping,token,now+100)).kind,'unauthorized');
   f.sql.prepare('DELETE FROM kp_sessions WHERE hash=?').run(hash);
   assert.equal((await readCoachSession(f.db,f.mapping,token,now)).kind,'unauthorized');
+ }finally{f.close();}
+});
+
+test('one-query round snapshot handles linked aliases, stale revisions and other profiles',async()=>{
+ const f=await selfFixture();try{
+  const token='a'.repeat(48),hash=await kpHash(token),user=f.mapping.accounts[0].discordUserId;
+  f.sql.exec('CREATE TABLE IF NOT EXISTS kp_sessions(hash TEXT PRIMARY KEY,guild TEXT,user TEXT,expires INTEGER);CREATE TABLE IF NOT EXISTS kp_settings(key TEXT PRIMARY KEY,value TEXT);');
+  f.sql.exec(COACH_REPORT_SCHEMA.find(sql=>sql.includes('CREATE TABLE IF NOT EXISTS coach_report_revisions'))!);
+  f.sql.exec(COACH_REPORT_SCHEMA.find(sql=>sql.includes('CREATE TABLE IF NOT EXISTS coach_report_sections'))!);
+  f.sql.prepare('INSERT INTO kp_sessions(hash,guild,user,expires) VALUES (?,?,?,-1)').run(hash,f.mapping.guildId,user);
+  const row=f.sql.prepare("INSERT INTO coach_report_sections VALUES (?,? ,?, '{}', ?, '{}')");
+  const primary='private-puuid-0-0',secondary='private-puuid-0-1';
+  row.run(JSON.stringify([primary,secondary]),COACH_REPORT_SECTIONS_VERSION,'[0,0]','{"own":2}');
+  row.run(JSON.stringify([secondary]),COACH_REPORT_SECTIONS_VERSION,'[0]','{"own":1}');
+  const queries=[];
+  const db={prepare(sql:string){queries.push(sql);return f.db.prepare(sql);}} as D1Database;
+  const group=await readCoachSession(db,f.mapping,token,100,{person:'神戸'});
+  assert.equal(queries.length,1);
+  assert.equal(group.kind==='verified'&&group.savedRounds?.payload,'{"own":2}');
+  const one=await readCoachSession(f.db,f.mapping,token,100,{person:'Aquatopia'});
+  assert.equal(one.kind==='verified'&&one.savedRounds?.payload,'{"own":1}');
+  const foreign=await readCoachSession(f.db,f.mapping,token,100,{person:'VDK'});
+  assert.equal(foreign.kind==='verified'&&foreign.savedRounds,null);
+  f.sql.prepare('INSERT INTO coach_report_revisions VALUES (?,1)').run(secondary);
+  const stale=await readCoachSession(f.db,f.mapping,token,100,{person:'神戸'});
+  assert.equal(stale.kind==='verified'&&stale.savedRounds,null);
  }finally{f.close();}
 });

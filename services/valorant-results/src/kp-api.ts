@@ -467,7 +467,10 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    '/api/kp/coach/positions','/api/kp/coach/positions/matches','/api/kp/coach/report/section',
    '/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'
   ].includes(path);
-  const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token):null;
+  const reportSection=path==='/api/kp/coach/report/section'&&request.method==='GET'&&env.COACH_REPORT_INDEX_READY==='true'
+   ?new URL(request.url).searchParams:null;
+  const prefetchRounds=reportSection?.get('section')==='rounds'?{person:reportSection.get('person')}:undefined;
+  const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token,Date.now(),prefetchRounds):null;
   const verifiedCoach=coachSession?.kind==='verified'?coachSession:null;
   const owner=verifiedCoach?.owner??(token&&coachSession?.kind!=='unauthorized'?await kpSession(env,token):null);
   if(!owner||owner.guild!==mapping.guildId||(!verifiedCoach&&!await isKpParticipant(env,mapping,owner.user)))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
@@ -581,7 +584,8 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const person=params.get('person')??identity.person;
       const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
       if(!ids.length)return response({error:'この表示は利用できません。'},404);
-      const data=await readCoachReportSnapshotSection(env.DB,ids,section);
+      const data=section==='rounds'&&prefetchRounds&&verifiedCoach?verifiedCoach.savedRounds:
+       await readCoachReportSnapshotSection(env.DB,ids,section);
       if(!data)return response({error:'新しい診断の準備中です。'},404);
       const expected=params.get('revision');
       if(expected!==null&&expected!==data.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
