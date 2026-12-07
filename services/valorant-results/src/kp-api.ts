@@ -553,7 +553,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const coverage=await coachStep('COVERAGE',()=>coachMemberCoverage(env.DB,identity.accounts.map(a=>a.riotId)));
       if(path==='/api/kp/coach/members/status')return response({identity:publicCoachIdentity(identity),settings:coachSharingSettings(identity),practiceState,goals,memberHistory:coverage,canStartMemberHistory:memberHistoryOwner,canResume:coachOwner});
       const report=await coachStep('REPORT',async()=>{
-        const raw=await readCoachMemberReport(env.DB,person,coverage,identity.accounts);
+        const raw=await readCoachMemberReport(env.DB,person,coverage,identity.accounts,env.COACH_POSITION_ARCHIVE);
         // MMR snapshots (current tier / RR / last change / peak) come from the
         // HenrikDev v2 MMR endpoint, cached in D1 and refreshed when stale.
         // A failure here must never break the report; the fields stay unset

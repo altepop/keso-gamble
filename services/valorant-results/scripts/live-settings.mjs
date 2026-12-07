@@ -65,9 +65,12 @@ export function deploymentConfig(settings,schedules,worker) {
     if (binding.type==='d1' && binding.name==='DB' && /^[0-9a-f-]{36}$/i.test(binding.id)) {
       databases.push({binding:binding.name,database_name:binding.name,database_id:binding.id,migrations_dir:'migrations'});continue;
     }
+    if(binding.type==='d1'&&binding.name==='COACH_POSITION_ARCHIVE'&&/^[0-9a-f-]{36}$/i.test(binding.id)){
+      databases.push({binding:binding.name,database_name:'keso-coach-position-archive',database_id:binding.id});continue;
+    }
     throw Error('Unrecognized live binding; refusing to drop or change resources');
   }
-  if (databases.length!==1) throw Error('Expected one existing DB binding');
+  if(databases.filter(d=>d.binding==='DB').length!==1||databases.length>2||new Set(databases.map(d=>d.database_id)).size!==databases.length)throw Error('Expected one existing primary DB and at most one distinct archive binding');
   for (const name of ['HENRIK_API_KEY','DISCORD_WEBHOOK_URL']) if (!bindings.some(b=>b.name===name && b.type==='secret_text')) throw Error('Existing Bot secret binding is missing');
   if (!Array.isArray(schedules) || schedules.some(s=>typeof s.cron!=='string')) throw Error('Cannot recover live schedule');
   if (schedules.length!==1 || schedules[0].cron!=='* * * * *') throw Error('Live schedule differs from the handoff; refusing to overwrite it');

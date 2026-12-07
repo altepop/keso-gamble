@@ -1,3 +1,4 @@
+import {attachArchivedPositions} from './coach-position-archive-read.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 import {coachMapPositionEventParity} from './coach-map-position-event-parity.ts';
@@ -27,7 +28,7 @@ const labelFor=(person:string):Profile=>{
   default:throw Error('Unknown profile');
  }
 };
-export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[]){
+export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database){
  const entry=COACH_MEMBER_ACCOUNTS.find(x=>x.person===(person==='Aquatopia'?'神戸':person));
  if(!entry)throw Error('Unrecognized coaching person');
  // The user confirmed Kobe owns Abema#ttv AND Aquatopia#toppy.
@@ -71,6 +72,10 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
   if(!/query result exceeded|maximum response size|too large|out of memory|too many resources|resource limit/i.test(message))throw e;
   positionEvidenceUnavailable=true;
   rows=await query(false);
+ }
+ if(positionArchive){
+  const archived=await attachArchivedPositions(positionArchive,rows.results);
+  positionEvidenceUnavailable=positionEvidenceUnavailable||archived.unavailable;
  }
  // Remove non-owner names BEFORE generating any prose or member recognition.
  // Raw IDs remain internal only to verify round events against the roster.
