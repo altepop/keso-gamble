@@ -23,7 +23,7 @@ export async function decodeArchivedPosition(row:ArchivedRow):Promise<string>{
   }
  }finally{await reader.cancel().catch(()=>{});reader.releaseLock();}
  if(offset!==row.bytes||hex(await crypto.subtle.digest('SHA-256',decoded))!==row.digest)throw Error('Position archive integrity mismatch');
- const json=new TextDecoder('utf-8',{fatal:true}).decode(decoded);
+ const json=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(decoded);
  const data=JSON.parse(json);
  if(data?.schema!==1||!Array.isArray(data.roster)||!Array.isArray(data.frames)||data.capturedAt!==row.at)throw Error('Invalid position archive schema');
  const hasCoordinates=data.frames.some((f:any)=>f?.victimLocation!=null||Number(f?.coordinateCount)>0)?1:0;
