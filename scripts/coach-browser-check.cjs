@@ -785,6 +785,42 @@ async function openPrimaryMission(page){
    assert.equal(await page.locator('#connection').isVisible(),false);
    await retryContext.close();
   }
+  {
+   const ctx=await browser.newContext({viewport:{width:375,height:812}});
+   await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
+   const requested=[];
+   const whole=projectCoachSelfReport(makeMember('神戸'));
+   const {roundContribution,roundContext,roundSequence,fullDiagnosis,matchTrend,matchFeedback,...summary}=whole;
+   const {timeline,...performance}=summary.performance;
+   const revision='[17,21]';
+   await ctx.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
+    const request=route.request();const url=new URL(request.url());
+    if(url.pathname==='/api/kp/coach/report/section'){
+     const section=url.searchParams.get('section');
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     assert.equal(url.searchParams.get('revision'),revision);
+     requested.push(section);
+     return route.fulfill({json:{section,revision,data:section==='rounds'?{roundContribution,roundContext,roundSequence,fullDiagnosis}:{matchTrend,matchFeedback,performanceTimeline:timeline}}});
+    }
+    return route.fulfill({json:{...state,report:{...summary,performance,sectionRevision:revision}}});
+   });
+   const staged=await ctx.newPage(),errors=[];
+   staged.on('pageerror',error=>errors.push(error.message));
+   await staged.goto('http://127.0.0.1:18784/coach.html');
+   const rounds=staged.getByRole('button',{name:'ラウンドの診断を読む'});
+   await rounds.waitFor();
+   assert.deepEqual(requested,[],'overview must not load either deferred section');
+   await rounds.click();
+   await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds']);
+   await staged.locator('#coach-tab-overview').click();
+   await staged.getByRole('button',{name:'直近の試合の内訳を読む'}).click();
+   await staged.locator('#coach-tab-time[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds','details']);
+   assert.deepEqual(errors,[]);
+   assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await ctx.close();
+  }
   console.log('KESO COACH self-first, private sessions, v6/practice regression and 320/375/1440 layout: OK');
  }finally{await browser.close();server.kill();}
 })().catch(e=>{console.error(e);server.kill();process.exitCode=1;});
