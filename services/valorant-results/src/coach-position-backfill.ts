@@ -1,7 +1,7 @@
 import type {Match} from './results.ts';
 import {ALL_MEMBER_SWITCH,COACH_MEMBER_ACCOUNTS,fetchNextCoachMemberMatch} from './coach-member-archive.ts';
 import {compactCompetitivePositions,recordCompetitivePositions} from './coach-position-storage.ts';
-import {positionArchiveMetadata,recordArchivedCompetitivePositions,syncPositionIndex} from './coach-position-archive-write.ts';
+import {positionArchiveMetadata,refreshArchivedPositionSummary,recordArchivedCompetitivePositions,syncPositionIndex} from './coach-position-archive-write.ts';
 export type PositionBackfillStep='disabled'|'idle'|'cooldown'|'claimed_elsewhere'|'saved'|'unavailable'|'deferred';
 const DELAY=15*60_000;
 // Runs ONLY in an unused existing five-minute archive slot. Never increases
@@ -39,7 +39,7 @@ export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:s
  if(!row)return 'idle';
  if(positionArchive)try{
   const existing=await positionArchiveMetadata(positionArchive,row.match_id);
-  if(existing?.coordinates===1){await syncPositionIndex(db,existing);return 'saved';}
+  if(existing?.coordinates===1){await refreshArchivedPositionSummary(db,positionArchive,row.match_id);await syncPositionIndex(db,existing);return 'saved';}
  }catch{return 'deferred';}
  const claim=await db.prepare(`INSERT INTO coach_position_backfill(match_id,status,attempts,next_at,reason,updated_at)
   VALUES(?,'running',1,?,'in-progress',?) ON CONFLICT(match_id) DO UPDATE SET

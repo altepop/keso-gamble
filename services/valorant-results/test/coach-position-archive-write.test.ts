@@ -2,11 +2,12 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {activePositionArchive,recordArchivedCompetitivePositions,packPosition} from '../src/coach-position-archive-write.ts';
-import {attachArchivedProjections,decodeArchivedPosition} from '../src/coach-position-archive-read.ts';
+import {readOwnedPositionEvidence,decodeArchivedPosition} from '../src/coach-position-archive-read.ts';
 import {compactCompetitivePositions} from '../src/coach-position-storage.ts';
-import {projectPositionEvidence,POSITION_INDEX_SCHEMA,ARCHIVE_EVIDENCE_SCHEMA,ARCHIVE_VARIANT_SCHEMA} from '../src/coach-position-projection.ts';
+import {projectPositionEvidence,POSITION_INDEX_SCHEMA,ARCHIVE_VARIANT_SCHEMA} from '../src/coach-position-projection.ts';
 import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
+import {attachPositionSummaries,POSITION_SUMMARY_SCHEMA} from '../src/coach-position-summary.ts';
 function match():any{
  const players=Array.from({length:10},(_,i)=>({puuid:'p'+i,team_id:i<5?'Blue':'Red'}));
  return {metadata:{match_id:'m1',queue:{id:'competitive'},is_completed:true},players,kills:[{round:1,time_in_round_in_ms:1000,killer:{puuid:'p0'},victim:{puuid:'p9'},location:{x:-20,y:0},player_locations:players.slice(0,6).map((p,i)=>({player:{puuid:p.puuid},location:{x:i,y:-i},view_radians:1.25}))}]};
@@ -39,9 +40,13 @@ test('gzip archive round trip preserves all raw bytes and projected coverage/par
  assert.ok(projected.positions_json.length<source.positions_json.length);
 });
 test('raw and projection persist only in archive; primary contains compact metadata, variants preserve improvements',async()=>{
- const a=fixture(rawSchema+ARCHIVE_EVIDENCE_SCHEMA+';'+ARCHIVE_VARIANT_SCHEMA),b=fixture(POSITION_INDEX_SCHEMA);
+ const a=fixture(rawSchema+POSITION_SUMMARY_SCHEMA+';'+ARCHIVE_VARIANT_SCHEMA),b=fixture(POSITION_INDEX_SCHEMA+';CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY, players_json TEXT);CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,kills_json TEXT,recorded_at INTEGER)');
  try{
-  const m=match();assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'history',100),true);
+  const m=match();
+  const players_json=JSON.stringify(m.players),kills_json=JSON.stringify([{r:1,t:1000,killer:'p0',victim:'p9'}]);
+  b.sql.prepare('INSERT INTO valorant_match_rosters VALUES (?,?)').run('m1',players_json);
+  b.sql.prepare('INSERT INTO valorant_match_round_events VALUES (?,?,?)').run('m1',kills_json,40);
+  assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'history',100),true);
   assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'detail',200),false);
   m.kills[0].player_locations.push({player:{puuid:'p6'},location:{x:60,y:0},view_radians:0});
   assert.equal(await recordArchivedCompetitivePositions(b.db,a.db,m,'detail',300),true);
@@ -50,8 +55,14 @@ test('raw and projection persist only in archive; primary contains compact metad
   const meta=b.sql.prepare('SELECT * FROM coach_position_index').get() as any;
   assert.equal(meta.recorded_at,300);assert.equal(meta.has_coordinates,1);
   assert.equal((a.sql.prepare('SELECT COUNT(*) AS n FROM archived_position_variants').get() as any).n,1);
-  const rows=[{match_id:'m1',positions_json:null as string|null},{match_id:'not-present',positions_json:null as string|null}];
-  assert.equal((await attachArchivedProjections(a.db,rows)).loaded,1);assert.ok(rows[0].positions_json);assert.equal(rows[1].positions_json,null);
+  const rows=[{match_id:'m1',map:'Ascent',players_json,kills_json,events_recorded_at:40}];
+  assert.equal((await attachPositionSummaries(a.db,rows)).loaded,1);
+  const raw=await readOwnedPositionEvidence(a.db,new Set(['m1']),'m1');
+  assert.ok(raw);assert.equal(await readOwnedPositionEvidence(a.db,new Set(),'m1'),null);
+  assert.deepEqual(coachOwnPositionCoverage(rows,[{puuid:'p0'}]),coachOwnPositionCoverage([{...rows[0],positions_json:raw,positionSummary:undefined}],[{puuid:'p0'}]));
+  assert.equal(coachPositionEventParity(rows).consistentMatches,1);
+  assert.equal(coachPositionEventParity([{...rows[0],events_recorded_at:41}]).unavailableMatches,1);
+  assert.equal(coachPositionEventParity([{...rows[0],players_json:'[]'}]).unavailableMatches,1);
   assert.throws(()=>b.sql.prepare('SELECT * FROM archived_positions').all());
  }finally{a.sql.close();b.sql.close();}
 });

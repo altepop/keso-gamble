@@ -3,12 +3,13 @@ import {gunzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-import {projectPositionEvidence,ARCHIVE_EVIDENCE_SCHEMA,ARCHIVE_VARIANT_SCHEMA,POSITION_INDEX_SCHEMA} from '../src/coach-position-projection.ts';
+import {projectPositionEvidence,ARCHIVE_VARIANT_SCHEMA,POSITION_INDEX_SCHEMA} from '../src/coach-position-projection.ts';
+import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION} from '../src/coach-position-summary.ts';
 import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
 const SHA=/^[a-f0-9]{64}$/;
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-export const MARKER_SCHEMA="CREATE TABLE IF NOT EXISTS position_archive_migration (version INTEGER PRIMARY KEY CHECK(version=1),baseline_rows INTEGER NOT NULL CHECK(baseline_rows=520),manifest_digest TEXT NOT NULL)";
+export const MARKER_SCHEMA="CREATE TABLE IF NOT EXISTS position_archive_summary_migration (version INTEGER PRIMARY KEY CHECK(version=1),baseline_rows INTEGER NOT NULL CHECK(baseline_rows=520),manifest_digest TEXT NOT NULL)";
 const PRIMARY='bf23ab40-814f-4626-9e0b-36739ac41750';
 const sha=raw=>createHash('sha256').update(raw).digest('hex');
 export function validateArchiveRow(row){
@@ -27,7 +28,7 @@ export function validateArchiveRow(row){
  for(const person of s.roster){
   if(JSON.stringify(coachOwnPositionCoverage([original],[{puuid:person.id}]))!==JSON.stringify(coachOwnPositionCoverage([compact],[{puuid:person.id}])))throw Error('Projection coverage mismatch');
  }
- return {id:row.id,digest:row.digest,at:row.at,coordinates:row.coordinates,projection};
+ return {id:row.id,digest:row.digest,at:row.at,coordinates:row.coordinates,projection,raw:json};
 }
 export function migrationManifest(rows){
  if(rows.length!==520||new Set(rows.map(r=>r.id)).size!==520)throw Error('Expected verified 520-row baseline');
@@ -63,12 +64,12 @@ export async function preparePositionMigration(directory,env=process.env,request
  const capture=bindings.some(b=>b.name==='COACH_POSITION_CAPTURE_ENABLED'&&b.type==='plain_text'&&b.text==='true');
  const primaryInfo=await cf('/d1/database/'+primary),archiveInfo=await cf('/d1/database/'+archive);
  if(primaryInfo.uuid!==primary||archiveInfo.uuid!==archive||archiveInfo.name!=='keso-coach-position-archive')throw Error('Database metadata mismatch');
- const markerExists=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name='position_archive_migration'");
+ const markerExists=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name='position_archive_summary_migration'");
  if(markerExists.length===1){
-  const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_migration WHERE version=1');
+  const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=1');
   if(marker&&marker.baseline_rows===520&&SHA.test(marker.manifest_digest)){
    const schema=await sql(primary,"SELECT name FROM sqlite_schema WHERE type='table' AND name='coach_position_index'");
-   const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_evidence','archived_position_variants')");
+   const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_summaries','archived_position_variants')");
    if(schema.length!==1||archSchema.length!==2)throw Error('Migration marker without required schema');
    if(!liveReady&&capture)throw Error('Capture flag active before archive readiness');
    config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',...(liveReady?{}:{COACH_POSITION_CAPTURE_ENABLED:'false'})};
@@ -88,32 +89,42 @@ export async function preparePositionMigration(directory,env=process.env,request
   cursor=part.at(-1).id;
  }
  const manifest=migrationManifest(rows);
- const totalProjection=rows.reduce((sum,r)=>sum+Buffer.byteLength(r.projection),0);
- if(totalProjection>32*1024*1024||archiveInfo.file_size+totalProjection*2>=450000000)throw Error('Projection capacity exceeds conservative bound');
- // The whole baseline has passed validation before any database write.
- await sql(archive,ARCHIVE_EVIDENCE_SCHEMA);await sql(archive,ARCHIVE_VARIANT_SCHEMA);await sql(archive,MARKER_SCHEMA);
- await sql(primary,POSITION_INDEX_SCHEMA);
+ const summaries=[];
  for(let i=0;i<rows.length;i+=8){
-  const part=rows.slice(i,i+8);
-  const t=part.map(()=>'(?,?,?)').join(',');
-  await sql(archive,'INSERT OR IGNORE INTO archived_position_evidence(id,digest,projection_json) VALUES '+t,part.flatMap(r=>[r.id,r.digest,r.projection]));
-  const p=part.map(()=>'(?,?,?,?)').join(',');
-  await sql(primary,'INSERT OR IGNORE INTO coach_position_index(match_id,recorded_at,has_coordinates,digest) VALUES '+p,part.flatMap(r=>[r.id,r.at,r.coordinates,r.digest]));
+  const part=rows.slice(i,i+8),ids=part.map(r=>r.id);
+  const source=await sql(primary,`SELECT r.match_id,r.players_json,e.kills_json,e.recorded_at AS events_recorded_at
+   FROM valorant_match_rosters r LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id
+   WHERE r.match_id IN (${ids.map(()=>'?').join(',')})`,ids);
+  const byId=new Map(source.map(row=>[row.match_id,row]));
+  for(const row of part)summaries.push({...row,summary:JSON.stringify(buildPositionSummary(row.raw,byId.get(row.id)??null))});
+ }
+ const summaryBytes=summaries.reduce((sum,r)=>sum+Buffer.byteLength(r.summary),0);
+ if(summaryBytes>520*4096||archiveInfo.file_size+summaryBytes*2>=450000000)throw Error('Summary capacity exceeds conservative bound');
+ // Verify every source and build each summary before writing to either DB.
+ await sql(archive,POSITION_SUMMARY_SCHEMA);await sql(archive,ARCHIVE_VARIANT_SCHEMA);await sql(archive,MARKER_SCHEMA);
+ await sql(primary,POSITION_INDEX_SCHEMA);
+ for(let i=0;i<summaries.length;i+=8){
+  const part=summaries.slice(i,i+8);
+  const tuples=part.map(()=>'(?,?,?,?)').join(',');
+  await sql(archive,'INSERT INTO archived_position_summaries(id,version,digest,summary_json) VALUES '+tuples+
+   ' ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json',
+   part.flatMap(r=>[r.id,POSITION_SUMMARY_VERSION,r.digest,r.summary]));
+  await sql(primary,'INSERT OR IGNORE INTO coach_position_index(match_id,recorded_at,has_coordinates,digest) VALUES '+tuples,part.flatMap(r=>[r.id,r.at,r.coordinates,r.digest]));
   const inList=part.map(()=>'?').join(','),ids=part.map(r=>r.id);
   const expected=new Map(part.map(r=>[r.id,r]));
-  const projected=await sql(archive,'SELECT p.id,p.digest,p.projection_json FROM archived_position_evidence p JOIN archived_positions a ON a.id=p.id AND a.digest=p.digest WHERE p.id IN ('+inList+')',ids);
+  const stored=await sql(archive,'SELECT s.id,s.digest,s.summary_json FROM archived_position_summaries s JOIN archived_positions a ON a.id=s.id AND a.digest=s.digest WHERE s.version=? AND s.id IN ('+inList+')',[POSITION_SUMMARY_VERSION,...ids]);
   const indexed=await sql(primary,'SELECT match_id,recorded_at,has_coordinates,digest FROM coach_position_index WHERE match_id IN ('+inList+')',ids);
-  if(projected.length!==part.length||indexed.length!==part.length)throw Error('Projection or index incomplete');
-  for(const r of projected){const e=expected.get(r.id);if(!e||r.digest!==e.digest||r.projection_json!==e.projection)throw Error('Projection verification mismatch');}
+  if(stored.length!==part.length||indexed.length!==part.length)throw Error('Summary or index incomplete');
+  for(const r of stored){const e=expected.get(r.id);if(!e||r.digest!==e.digest||r.summary_json!==e.summary)throw Error('Summary verification mismatch');}
   for(const r of indexed){const e=expected.get(r.match_id);if(!e||r.digest!==e.digest||r.recorded_at!==e.at||r.has_coordinates!==e.coordinates)throw Error('Index verification mismatch');}
  }
  const fresh=await cf('/workers/scripts/valorant-results/settings');
  if(fresh.bindings.some(b=>['COACH_POSITION_CAPTURE_ENABLED','COACH_POSITION_ARCHIVE_READY'].includes(b.name)&&b.type==='plain_text'&&b.text==='true'))throw Error('Capture/readiness changed during migration');
- await sql(archive,'INSERT OR IGNORE INTO position_archive_migration(version,baseline_rows,manifest_digest) VALUES(1,520,?)',[manifest]);
- const [marker]=await sql(archive,'SELECT baseline_rows,manifest_digest FROM position_archive_migration WHERE version=1');
+ await sql(archive,'INSERT OR IGNORE INTO position_archive_summary_migration(version,baseline_rows,manifest_digest) VALUES(1,520,?)',[manifest]);
+ const [marker]=await sql(archive,'SELECT baseline_rows,manifest_digest FROM position_archive_summary_migration WHERE version=1');
  if(marker?.baseline_rows!==520||marker.manifest_digest!==manifest)throw Error('Migration marker mismatch');
  config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',COACH_POSITION_CAPTURE_ENABLED:'false'};
  writeFileSync(file,JSON.stringify(config,null,2)+'\n',{mode:0o600});
- console.log('POSITION_MIGRATION_VERIFIED '+JSON.stringify({rows:520,projectionBytes:totalProjection,rowsRead:unknown?null:reads,rowsWritten:unknown?null:writes,captureEnabled:false}));
+ console.log('POSITION_MIGRATION_VERIFIED '+JSON.stringify({rows:520,summaryBytes,rowsRead:unknown?null:reads,rowsWritten:unknown?null:writes,captureEnabled:false}));
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)preparePositionMigration(process.cwd()).catch(error=>{console.error(error.message);process.exitCode=1;});

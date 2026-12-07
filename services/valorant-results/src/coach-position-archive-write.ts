@@ -1,7 +1,7 @@
 import type {Match} from './results.ts';
 import {compactCompetitivePositions,positionSnapshotImproves,POSITION_MAX_BYTES} from './coach-position-storage.ts';
 import {decodeArchivedPosition} from './coach-position-archive-read.ts';
-import {projectPositionEvidence} from './coach-position-projection.ts';
+import {buildPositionSummary,positionSummaryWrite,readPositionSummarySource} from './coach-position-summary.ts';
 type Archived={id:string;body:string;digest:string;at:number;coordinates:number;bytes:number};
 type Meta=Pick<Archived,'id'|'digest'|'at'|'coordinates'>;
 const toHex=(a:ArrayBuffer)=>Array.from(new Uint8Array(a),n=>n.toString(16).padStart(2,'0')).join('');
@@ -29,27 +29,32 @@ export async function syncPositionIndex(primary:D1Database,row:Meta){
  (excluded.recorded_at>=coach_position_index.recorded_at AND excluded.digest<>coach_position_index.digest)`)
  .bind(row.id,row.at,row.coordinates,row.digest).run();
 }
+export async function refreshArchivedPositionSummary(primary:D1Database,archive:D1Database,id:string){
+ const row=await archive.prepare('SELECT id,body,digest,at,coordinates,bytes FROM archived_positions WHERE id=?').bind(id).first<Archived>();
+ if(row)await positionSummaryWrite(archive,id,row.digest,buildPositionSummary(await decodeArchivedPosition(row),await readPositionSummarySource(primary,id))).run();
+}
 export async function recordArchivedCompetitivePositions(primary:D1Database,archive:D1Database,raw:unknown,endpoint:'history'|'detail',now=Date.now()):Promise<boolean>{
  if(primary===archive)throw Error('Position archive must be distinct');
  const compact=compactCompetitivePositions(raw,endpoint,now);if(!compact)return false;
  const prior=await archive.prepare('SELECT id,body,digest,at,coordinates,bytes FROM archived_positions WHERE id=?').bind(compact.id).first<Archived>();
+ const source=await readPositionSummarySource(primary,compact.id);
  if(prior){
-  const old=JSON.parse(await decodeArchivedPosition(prior));
-  if(now<prior.at||!positionSnapshotImproves(old,compact.payload)){await syncPositionIndex(primary,prior);return false;}
+  const old=await decodeArchivedPosition(prior);
+  if(now<prior.at||!positionSnapshotImproves(JSON.parse(old),compact.payload)){
+   await positionSummaryWrite(archive,prior.id,prior.digest,buildPositionSummary(old,source)).run();
+   await syncPositionIndex(primary,prior);return false;
+  }
  }
  const row=await packPosition(compact.id,compact.json,now,compact.hasCoordinates);
- const projection=projectPositionEvidence(compact.json);
+ const summary=buildPositionSummary(compact.json,source);
  const changes=prior?[
   archive.prepare('INSERT OR IGNORE INTO archived_position_variants(id,digest,body,at,coordinates,bytes) SELECT id,digest,body,at,coordinates,bytes FROM archived_positions WHERE id=? AND digest=?').bind(prior.id,prior.digest),
   archive.prepare('UPDATE archived_positions SET body=?,digest=?,at=?,coordinates=?,bytes=? WHERE id=? AND digest=? AND at=?').bind(row.body,row.digest,row.at,row.coordinates,row.bytes,row.id,prior.digest,prior.at)
  ]:[
   archive.prepare('INSERT OR IGNORE INTO archived_positions(id,body,digest,at,coordinates,bytes) VALUES(?,?,?,?,?,?)').bind(row.id,row.body,row.digest,row.at,row.coordinates,row.bytes)
  ];
- // Both canonical raw data and its matching projection commit in one archive
- // D1 transaction. A losing CAS cannot replace the winner's projection.
- changes.push(archive.prepare(`INSERT INTO archived_position_evidence(id,digest,projection_json)
- SELECT id,digest,? FROM archived_positions WHERE id=? AND digest=?
- ON CONFLICT(id) DO UPDATE SET digest=excluded.digest,projection_json=excluded.projection_json`).bind(projection,row.id,row.digest));
+ // The canonical archive row and its versioned summary commit together.
+ changes.push(positionSummaryWrite(archive,row.id,row.digest,summary));
  const result=await archive.batch(changes);
  if(result.length!==changes.length||result.some(r=>!r.success))throw Error('Archive transaction failed');
  const persisted=await positionArchiveMetadata(archive,row.id);

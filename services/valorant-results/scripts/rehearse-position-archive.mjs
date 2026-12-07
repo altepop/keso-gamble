@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {Miniflare} from 'miniflare';
+import {build} from 'esbuild';
+import {readFileSync,readdirSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
 import {attachArchivedPositions,attachArchivedProjections} from '../src/coach-position-archive-read.ts';
+import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION,positionSummaryWrite} from '../src/coach-position-summary.ts';
 import {readCoachMemberReport} from '../src/coach-member-report.ts';
 import {COACH_MEMBER_ACCOUNTS} from '../src/coach-member-archive.ts';
 import {activePositionArchive} from '../src/coach-position-archive-write.ts';
@@ -46,10 +50,37 @@ function tracked(db,stats){
 function median(values){return values.sort((a,b)=>a-b)[Math.floor(values.length/2)];}
 function ms(cpu){return (cpu.user+cpu.system)/1000;}
 const workerName='coach-archive-rehearsal';
+const sourceEntry=`
+import {attachPositionSummaries} from './src/coach-position-summary.ts';
+import {coachOwnPositionCoverage} from './src/coach-own-position-coverage.ts';
+import {coachMapPositionCoverage} from './src/coach-map-position-coverage.ts';
+import {coachPositionEventParity} from './src/coach-position-event-parity.ts';
+import {coachMapPositionEventParity} from './src/coach-map-position-event-parity.ts';
+export default {async fetch(request,env){
+ const url=new URL(request.url), count=Number(url.searchParams.get('count')), mode=url.searchParams.get('mode');
+ if(![1,10,250,520].includes(count))return new Response('invalid',{status:400});
+ const source=await env.PRIMARY.prepare('SELECT match_id,players_json,kills_json,events_recorded_at,map FROM bench_position_sources ORDER BY match_id LIMIT ?').bind(count).all();
+ if(mode==='source')return Response.json({count:source.results.length,phase:mode,sourceRows:source.meta.rows_read});
+ const rows=source.results;
+ const attached=await attachPositionSummaries(env.ARCHIVE,rows);
+ if(attached.unavailable||attached.loaded!==count)return new Response('summary incomplete',{status:500});
+ let checked=0;
+ if(mode==='full'){
+  const accounts=[{puuid:rows[0].positionSummary.roster[0]}];
+  for(let start=0;start<rows.length;start+=250){
+   const subset=rows.slice(start,start+250);
+   checked+=coachOwnPositionCoverage(subset,accounts).sampleMatches+coachMapPositionCoverage(subset,accounts).sampleMatches
+    +coachPositionEventParity(subset).sampleMatches+coachMapPositionEventParity(subset).sampleMatches;
+  }
+ }
+ return Response.json({count:rows.length,checked,sourceRows:source.meta.rows_read,archiveRows:attached.rowsRead,
+  archiveQueries:attached.queries,summaryBytes:attached.bytes});
+}};`;
+const bundle=await build({stdin:{contents:sourceEntry,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
 const runtime=new Miniflare({workers:[{config:{
  name:workerName,compatibilityDate:'2026-10-24',
  env:{PRIMARY:{type:'d1'},ARCHIVE:{type:'d1'}},
- manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:'export default {fetch(){return new Response("offline");}}'}}}
+ manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:bundle.outputFiles[0].text}}}
 }}]});
 try{
  const inventory=await cloud(path+'?per_page=100');
@@ -154,6 +185,28 @@ try{
     p.prepare('INSERT INTO valorant_match_round_events VALUES (?,?,?,?)').bind(id,null,kills,0)];
   }));
  }
+ stage='summary-generation';
+ await a.exec(POSITION_SUMMARY_SCHEMA);
+ await p.exec('CREATE TABLE bench_position_sources(match_id TEXT PRIMARY KEY,players_json TEXT,kills_json TEXT,events_recorded_at INTEGER,map TEXT)');
+ let summaries=0,summaryBytes=0,compatible=0;
+ for(let i=0;i<rows.length;i+=8){
+  const part=rows.slice(i,i+8);
+  const stored=await p.prepare('SELECT r.match_id,r.players_json,e.kills_json,e.recorded_at AS events_recorded_at,r.map FROM valorant_match_rosters r JOIN valorant_match_round_events e ON e.match_id=r.match_id WHERE r.match_id IN ('+part.map(()=>'?').join(',')+')')
+   .bind(...part.map(r=>r.id)).all();
+  const sources=new Map(stored.results.map(r=>[r.match_id,r]));
+  await a.batch(part.map(r=>{
+   const summary=buildPositionSummary(reproduced.get(r.id),sources.get(r.id));
+   summaryBytes+=Buffer.byteLength(JSON.stringify(summary));if(summary.parity==='consistent')compatible++;
+   for(const o of summary.owners)assert.ok(o[1]<=o[0]&&o[3]<=o[2]);
+   return positionSummaryWrite(a,r.id,r.digest,summary);
+  }));
+  // The timeline is independently persisted in this fixture but reconstructed
+  // from the archived events. Minimum equivalent-size fixtures suffice for parity timing.
+  await p.batch(stored.results.map(r=>p.prepare('INSERT INTO bench_position_sources VALUES (?,?,?,?,?)').bind(r.match_id,r.players_json,r.kills_json,r.events_recorded_at,r.map)));
+  summaries+=part.length;
+ }
+ assert.equal((await a.prepare('SELECT COUNT(*) AS n FROM archived_position_summaries WHERE version=?').bind(POSITION_SUMMARY_VERSION).first()).n,520);
+ console.log('ARCHIVE_SUMMARY_REHEARSAL '+JSON.stringify({summaries,summaryBytes,compatible}));
  const reportAcct=COACH_MEMBER_ACCOUNTS.find(x=>x.person==='VDK');
  let ownerCases=0;
  for(const [puuid,n] of selected){
@@ -166,22 +219,43 @@ try{
  const denied={rows:0,queries:0};
  const other=await readCoachMemberReport(tracked(p,denied),'VDK',{people:[],enabled:true},[{riotId:reportAcct.riotId,puuid:'unmatched-rehearsal-owner'}],tracked(a,denied),true);
  assert.equal(other.archivedMatches,0);assert.equal(denied.queries,1);
- const measurements=[];
- for(const count of [10,50,100,250]){
-  const samples=[];
-  for(let repeat=0;repeat<3;repeat++){
-   const targets=lookup(rows.slice(0,count)),stats={rows:0,queries:0};
-   const time=performance.now(),cpu=process.cpuUsage();
-   const result=await attachArchivedProjections(tracked(a,stats),targets);
-   for(const r of targets)JSON.parse(r.positions_json);
-   assert.equal(result.loaded,count);
-   assert.equal(result.unavailable,false);
-   samples.push({cpuMs:ms(process.cpuUsage(cpu)),wallMs:performance.now()-time,rowsRead:stats.rows,queries:stats.queries,bytes:result.bytes});
-  }
-  measurements.push({count,hostCpuMedianMs:median(samples.map(s=>s.cpuMs)),wallMedianMs:median(samples.map(s=>s.wallMs)),rowsRead:samples[0].rowsRead,queries:samples[0].queries,bytes:samples[0].bytes});
+ console.log('ARCHIVE_OWNER_AND_COST '+JSON.stringify({ownerCases,unmatchedOwnerQueries:denied.queries,durationMs:performance.now()-start}));
+ stage='workerd-cpu';
+ const hz=Number(execFileSync('getconf',['CLK_TCK'],{encoding:'utf8'}).trim());
+ const workerProcesses=readdirSync('/proc').filter(p=>/^\d+$/.test(p)).map(pid=>{
+  try{
+   const f=readFileSync('/proc/'+pid+'/stat','utf8');
+   const tail=f.slice(f.lastIndexOf(')')+2).split(' ');
+   return Number(tail[1])===process.pid&&f.includes('(workerd)')?pid:null;
+  }catch{return null;}
+ }).filter(Boolean);
+ assert.ok(hz>0&&workerProcesses.length===1,'Expected one isolated Workerd process');
+ function cpu(){
+  const f=readFileSync('/proc/'+workerProcesses[0]+'/stat','utf8');
+  const tail=f.slice(f.lastIndexOf(')')+2).split(' ');
+  return (Number(tail[11])+Number(tail[12]))*1000/hz;
  }
- console.log('ARCHIVE_OWNER_AND_COST '+JSON.stringify({ownerCases,unmatchedOwnerQueries:denied.queries,
-  measurements,durationMs:performance.now()-start,measurementScope:'Node host CPU and local D1 rows_read; excludes production Worker CPU'}));
+ async function call(count,mode){
+  const response=await runtime.dispatchFetch('http://cpu.local/?count='+count+'&mode='+mode);
+  if(!response.ok)throw Error('Local Worker replay failed');
+  const value=await response.json();
+  assert.equal(value.count,count);if(mode==='full')assert.equal(value.checked,count*4);
+  return value;
+ }
+ const measurements=[];
+ for(const count of [1,10,250,520])for(const mode of ['source','summary','full']){
+  for(let i=0;i<4;i++)await call(count,mode);
+  const batches=[];let example;
+  for(let repeat=0;repeat<3;repeat++){
+   const stamp=cpu(),wall=performance.now();
+   for(let i=0;i<12;i++)example=await call(count,mode);
+   batches.push({cpuMs:(cpu()-stamp)/12,wallMs:(performance.now()-wall)/12});
+  }
+  measurements.push({count,mode,workerdCpuMedianMs:median(batches.map(x=>x.cpuMs)),workerdCpuMaxBatchMeanMs:Math.max(...batches.map(x=>x.cpuMs)),
+   wallMedianMs:median(batches.map(x=>x.wallMs)),...example});
+ }
+ console.log('ARCHIVE_WORKER_CPU '+JSON.stringify({measurements,
+  scope:'Linux process CPU from a standalone local Workerd including local D1; each sample is a 12-request mean, not Cloudflare billing or a per-request worst-case'}));
 }catch(error){
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error'));
  process.exitCode=1;

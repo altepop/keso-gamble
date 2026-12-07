@@ -102,3 +102,12 @@ export async function attachArchivedProjections(db:D1Database,rows:PositionRow[]
  }
  return {unavailable,loaded,bytes};
 }
+
+/** Detail only. The caller must derive allowedMatchIds from verified owner evidence. */
+export async function readOwnedPositionEvidence(db:D1Database,allowedMatchIds:ReadonlySet<string>,matchId:string):Promise<string|null>{
+ if(!matchId||matchId.length>128||!allowedMatchIds.has(matchId))return null;
+ try{
+  const row=await db.prepare('SELECT id,body,digest,at,coordinates,bytes FROM archived_positions WHERE id=?').bind(matchId).first<ArchivedRow>();
+  return row?.id===matchId?await decodeArchivedPosition(row):null;
+ }catch{return null;}
+}
