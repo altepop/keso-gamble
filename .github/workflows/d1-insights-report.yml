@@ -9,6 +9,8 @@ on:
       - '.github/workflows/d1-insights-report.yml'
       - 'scripts/d1-daily-guard.mjs'
       - 'scripts/d1-daily-guard.test.mjs'
+      - 'scripts/d1-capacity-inventory.mjs'
+      - 'scripts/d1-capacity-inventory.test.mjs'
       - 'scripts/d1-read-audit.mjs'
       - 'scripts/d1-read-budget-alert.mjs'
       - 'scripts/d1-read-budget-alert.test.mjs'
@@ -61,6 +63,8 @@ on:
       - 'services/valorant-results/test/duel-backup-watchdog-self-schedule.test.mjs'
       - 'scripts/d1-daily-guard.mjs'
       - 'scripts/d1-daily-guard.test.mjs'
+      - 'scripts/d1-capacity-inventory.mjs'
+      - 'scripts/d1-capacity-inventory.test.mjs'
       # Read-only observation after future duel-history production changes.
       # PR validation remains the normal CI; this does not backfill #824.
       - 'services/valorant-results/src/duel-history.ts'
@@ -126,7 +130,28 @@ jobs:
         with:
           node-version: '24'
       - name: Verify sampled telemetry completeness without Cloudflare access
-        run: node --test scripts/d1-daily-guard.test.mjs scripts/d1-read-hotspots.test.mjs scripts/d1-read-budget-alert.test.mjs services/valorant-results/test/duel-admin-evidence.test.mjs services/valorant-results/test/duel-monitor-heartbeat.test.mjs services/valorant-results/test/duel-backup-watchdog-self-schedule.test.mjs services/valorant-results/test/duel-d1-schedule-watch.test.mjs
+        run: node --test scripts/d1-capacity-inventory.test.mjs scripts/d1-daily-guard.test.mjs scripts/d1-read-hotspots.test.mjs scripts/d1-read-budget-alert.test.mjs services/valorant-results/test/duel-admin-evidence.test.mjs services/valorant-results/test/duel-monitor-heartbeat.test.mjs services/valorant-results/test/duel-backup-watchdog-self-schedule.test.mjs services/valorant-results/test/duel-d1-schedule-watch.test.mjs
+  capacity:
+    if: github.repository == 'altepop/keso-gamble' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'altepop'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify read-only capacity audit
+        run: node --test scripts/d1-capacity-inventory.test.mjs
+      - name: Check every D1 database capacity (manual owner run also inventories schema)
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            node scripts/d1-capacity-inventory.mjs --inventory
+          else
+            node scripts/d1-capacity-inventory.mjs
+          fi
   inspect:
     if: github.repository == 'altepop/keso-gamble' && (github.event_name == 'push' || github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && github.actor == 'altepop'))
     runs-on: ubuntu-latest
