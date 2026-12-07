@@ -1,4 +1,4 @@
-import {parsePositionCursor,readPositionPage} from './coach-position-rollup.ts';
+import {parsePositionCursor,readPositionPage,readPositionRollup} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
 import {readPrivateRecords,savePrivateRecord,readPrivateBody,privatePracticeState,PrivateRecordError} from './coach-private-records.ts';
@@ -542,7 +542,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       try{const shared=await coachSharedSummaries(env.DB,mapping,ids,async()=>!await d1OptionalMode(env));return response(path.endsWith('/summary')?shared.summaries[0]:shared);}
       catch(e){if(e instanceof SharingError)return response({error:e.message},e.status);throw e;}
     }
-    if(path==='/api/kp/coach/positions/matches'){
+    if(path==='/api/kp/coach/positions'||path==='/api/kp/coach/positions/matches'){
       const identity=await resolveCoachIdentity(env.DB,mapping,owner.user);
       if(identity.status!=='linked'||env.COACH_POSITION_ARCHIVE_READY!=='true'||!env.COACH_POSITION_ARCHIVE)
        return response({error:'位置情報の内訳は利用できません。'},404);
@@ -555,7 +555,13 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
        const person=new URL(request.url).searchParams.get('person')??identity.person;
        const accounts=person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person);
        if(!accounts.length)return response({error:'この表示は利用できません。'},404);
-       const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,accounts.map(a=>a.puuid),cursor);
+       const ids=accounts.map(a=>a.puuid);
+       if(path==='/api/kp/coach/positions'){
+        const {positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage}
+         =await readPositionRollup(env.COACH_POSITION_ARCHIVE,ids);
+        return response({positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage});
+       }
+       const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,ids,cursor);
        return response({items:page.items,nextCursor:page.nextCursor});
       }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }

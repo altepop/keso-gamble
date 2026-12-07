@@ -839,6 +839,7 @@
 </header>
 <p id="coach-ui-message" role="status" aria-live="polite">データを確認しています。</p>
 <div id="coach-retry-panel" hidden style="padding:10px 20px 20px">
+<button type="button" id="coach-position-only">位置データだけ確認する</button><div id="coach-position-only-result" aria-live="polite"></div>
  <button id="coach-retry" type="button" style="min-height:48px;width:100%;font:inherit;font-weight:700">コーチの分析を再読み込み</button>
  <p class="muted">KESO PLAYのKP残高は変更されません。接続コードの再入力は不要です。</p>
 </div>
@@ -2621,6 +2622,7 @@ const coachNotifications=globalThis.KesoCoachNotifications.create({request:authe
 $('coach-notify-host').append(coachNotifications.element);
 function placeCoachGoals(){const quick=$('member-result').querySelector('[data-quick-start]');if(quick)quick.after(coachGoals.element);}
 function clearCoachView(){
+ $('coach-position-only-result').replaceChildren();
  coachRecords.clear();coachSharing.clear();coachTeam.clear();coachNotifications.clear();$('coach-operations').hidden=false;coachGoals.clear();authGeneration++;latestReport=null;latestMemberReport=null;selfIdentity=null;activeMember=null;memberNames=[];
  memberCache.clear();practiceProfiles.clear();practiceExcluded.clear();
  globalThis.KesoCoachPrototype.stop();globalThis.KesoCoachMuseView?.stop();$('member-result').replaceChildren();$('member-selector').replaceChildren();
@@ -2769,6 +2771,20 @@ $('resume-backfill').addEventListener('click',async()=>{
 });
 $('reload').addEventListener('click',()=>activeMember?refreshMember():load());
 $('coach-retry').addEventListener('click',()=>load());
+$('coach-position-only').addEventListener('click',async()=>{
+ const t=token(),generation=authGeneration,button=$('coach-position-only'),output=$('coach-position-only-result');
+ if(!t||button.disabled)return;
+ button.disabled=true;
+ try{
+  const data=await request('/api/kp/coach/positions',{headers:{Authorization:'Bearer '+t}});
+  if(generation!==authGeneration||token()!==t)return;
+  const maps=data.mapPositionCoverage?.pool??[],total=data.positionCoverage;
+  output.innerHTML=total?.sampleMatches?'<p>保存済み '+int(total.sampleMatches)+'試合の位置データです。</p><ul>'+maps.filter(map=>map.sampleMatches>0)
+   .map(map=>'<li>'+escape(map.map)+' · 取得 '+int(map.verifiedPositionMatches)+' / '+int(map.sampleMatches)+'試合</li>').join('')+'</ul>':'<p>表示できる位置データはありません。</p>';
+ }catch{if(generation===authGeneration&&token()===t)output.textContent='位置データを確認できませんでした。時間を置いてお試しください。';}
+ finally{button.disabled=false;}
+});
+
 $('connect-form').addEventListener('submit',async event=>{
  event.preventDefault();
  const code=$('code').value.trim();
