@@ -1,0 +1,23 @@
+name: KESO PLAY isolated position archive recovery
+on:
+  push:
+    branches: [ops/kp-position-archive-20261207]
+permissions:
+  contents: read
+concurrency:
+  group: kp-position-archive-recovery
+  cancel-in-progress: false
+jobs:
+  recover:
+    timeout-minutes: 18
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Copy and verify positions in the separate private D1
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/kp-position-recovery-once.mjs archive
