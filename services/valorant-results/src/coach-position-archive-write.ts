@@ -1,7 +1,6 @@
 import type {Match} from './results.ts';
 import {compactCompetitivePositions,positionSnapshotImproves,POSITION_MAX_BYTES} from './coach-position-storage.ts';
 import {decodeArchivedPosition} from './coach-position-archive-read.ts';
-import {positionRollupWrite} from './coach-position-rollup.ts';
 import {buildPositionSummary,positionSummaryWrite,readPositionSummarySource} from './coach-position-summary.ts';
 type Archived={id:string;body:string;digest:string;at:number;coordinates:number;bytes:number};
 type Meta=Pick<Archived,'id'|'digest'|'at'|'coordinates'>;
@@ -35,7 +34,7 @@ export async function refreshArchivedPositionSummary(primary:D1Database,archive:
  if(!row)return;
  const source=await readPositionSummarySource(primary,id);
  const summary=buildPositionSummary(await decodeArchivedPosition(row),source);
- await archive.batch([positionSummaryWrite(archive,id,row.digest,summary),positionRollupWrite(archive,id,row.digest,summary,source)]);
+ await positionSummaryWrite(archive,id,row.digest,summary,source).run();
 }
 export async function recordArchivedCompetitivePositions(primary:D1Database,archive:D1Database,raw:unknown,endpoint:'history'|'detail',now=Date.now()):Promise<boolean>{
  if(primary===archive)throw Error('Position archive must be distinct');
@@ -46,8 +45,7 @@ export async function recordArchivedCompetitivePositions(primary:D1Database,arch
   const old=await decodeArchivedPosition(prior);
   if(now<prior.at||!positionSnapshotImproves(JSON.parse(old),compact.payload)){
    const summary=buildPositionSummary(old,source);
-   await archive.batch([positionSummaryWrite(archive,prior.id,prior.digest,summary),
-    positionRollupWrite(archive,prior.id,prior.digest,summary,source)]);
+   await positionSummaryWrite(archive,prior.id,prior.digest,summary,source).run();
    await syncPositionIndex(primary,prior);return false;
   }
  }
@@ -60,7 +58,7 @@ export async function recordArchivedCompetitivePositions(primary:D1Database,arch
   archive.prepare('INSERT OR IGNORE INTO archived_positions(id,body,digest,at,coordinates,bytes) VALUES(?,?,?,?,?,?)').bind(row.id,row.body,row.digest,row.at,row.coordinates,row.bytes)
  ];
  // The canonical archive row and its versioned summary commit together.
- changes.push(positionSummaryWrite(archive,row.id,row.digest,summary),positionRollupWrite(archive,row.id,row.digest,summary,source));
+ changes.push(positionSummaryWrite(archive,row.id,row.digest,summary,source));
  const result=await archive.batch(changes);
  if(result.length!==changes.length||result.some(r=>!r.success))throw Error('Archive transaction failed');
  const persisted=await positionArchiveMetadata(archive,row.id);

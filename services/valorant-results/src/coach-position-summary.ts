@@ -1,11 +1,11 @@
 import type {OwnerCounts,PositionSummary,PositionSummaryRow} from './coach-position-summary-types.ts';
-import {readPositionGroups,type PositionRollupSource} from './coach-position-rollup.ts';
+import {buildPositionRollup,readPositionGroups,POSITION_ROLLUP_VERSION,type PositionRollupSource} from './coach-position-rollup.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 
-export const POSITION_SUMMARY_VERSION=1;
+export const POSITION_SUMMARY_VERSION=POSITION_ROLLUP_VERSION;
 export const POSITION_SUMMARY_SCHEMA=`CREATE TABLE IF NOT EXISTS archived_position_summaries (
  id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL,
- summary_json TEXT NOT NULL CHECK(json_valid(summary_json)), PRIMARY KEY(id,version))`;
+ summary_json TEXT NOT NULL CHECK(json_valid(summary_json)), rollup_json TEXT CHECK(rollup_json IS NULL OR json_valid(rollup_json)), PRIMARY KEY(id,version))`;
 export type Source=PositionRollupSource & {players_json:string|null;kills_json:string|null;events_recorded_at:number|null};
 export const POSITION_SUMMARY_BATCH=80;
 export const POSITION_SUMMARY_ROW_LIMIT=520;
@@ -46,12 +46,12 @@ export async function readPositionSummarySource(db:D1Database,id:string):Promise
   FROM valorant_match_rosters r LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id WHERE r.match_id=?`).bind(id).first<Source>();
  return source?{...source,groups:await readPositionGroups(db)}:null;
 }
-export function positionSummaryWrite(archive:D1Database,id:string,digest:string,summary:PositionSummary){
- return archive.prepare(`INSERT INTO archived_position_summaries(id,version,digest,summary_json)
-  SELECT id,?,digest,? FROM archived_positions WHERE id=? AND digest=?
-  ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json
-  WHERE archived_position_summaries.digest<>excluded.digest OR archived_position_summaries.summary_json<>excluded.summary_json`)
-  .bind(POSITION_SUMMARY_VERSION,JSON.stringify(summary),id,digest);
+export function positionSummaryWrite(archive:D1Database,id:string,digest:string,summary:PositionSummary,source?:Source|null){
+ return archive.prepare(`INSERT INTO archived_position_summaries(id,version,digest,summary_json,rollup_json)
+  SELECT id,?,digest,?,? FROM archived_positions WHERE id=? AND digest=?
+  ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json,rollup_json=excluded.rollup_json
+  WHERE archived_position_summaries.digest<>excluded.digest OR archived_position_summaries.summary_json<>excluded.summary_json OR archived_position_summaries.rollup_json IS NOT excluded.rollup_json`)
+  .bind(POSITION_SUMMARY_VERSION,JSON.stringify(summary),source===undefined?null:buildPositionRollup(summary,source),id,digest);
 }
 export async function attachPositionSummaries(db:D1Database,rows:PositionSummaryRow[]){
  if(rows.length>POSITION_SUMMARY_ROW_LIMIT)throw Error('Position summary window exceeded');

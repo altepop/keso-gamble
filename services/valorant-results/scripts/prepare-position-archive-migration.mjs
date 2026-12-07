@@ -1,4 +1,4 @@
-import {buildPositionRollup,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
+import {buildPositionRollup,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION} from '../src/coach-position-rollup.ts';
 import {createHash} from 'node:crypto';
 import {gunzipSync} from 'node:zlib';
 import {readFileSync,writeFileSync} from 'node:fs';
@@ -119,10 +119,10 @@ export async function preparePositionMigration(directory,env=process.env,request
  for(let i=0;i<summaries.length;i+=8){
   const part=summaries.slice(i,i+8);
   const tuples=part.map(()=>'(?,?,?,?)').join(',');
-  await sql(archive,'INSERT INTO archived_position_summaries(id,version,digest,summary_json) VALUES '+tuples+
-   ' ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json',
-   part.flatMap(r=>[r.id,POSITION_SUMMARY_VERSION,r.digest,r.summary]));
-  for(const r of part)await sql(archive,positionRollupSql,[POSITION_ROLLUP_VERSION,r.rollup,r.id,r.digest]);
+  const summaryTuples=part.map(()=>'(?,?,?,?,?)').join(',');
+  await sql(archive,'INSERT INTO archived_position_summaries(id,version,digest,summary_json,rollup_json) VALUES '+summaryTuples+
+   ' ON CONFLICT(id,version) DO UPDATE SET digest=excluded.digest,summary_json=excluded.summary_json,rollup_json=excluded.rollup_json',
+   part.flatMap(r=>[r.id,POSITION_SUMMARY_VERSION,r.digest,r.summary,r.rollup]));
   await sql(primary,'INSERT OR IGNORE INTO coach_position_index(match_id,recorded_at,has_coordinates,digest) VALUES '+tuples,part.flatMap(r=>[r.id,r.at,r.coordinates,r.digest]));
   const inList=part.map(()=>'?').join(','),ids=part.map(r=>r.id);
   const expected=new Map(part.map(r=>[r.id,r]));

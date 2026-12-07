@@ -179,7 +179,7 @@ test('authenticated owner report exposes only aggregate Phase 0 location coverag
    const digest='a'.repeat(64);
    archive.sql.prepare('INSERT INTO archived_positions VALUES (?,?)').run('position-case',digest);
    const summary=buildPositionSummary(raw,null);
-   archive.sql.prepare('INSERT INTO archived_position_summaries VALUES (?,?,?,?)').run('position-case',POSITION_SUMMARY_VERSION,digest,JSON.stringify(summary));
+   archive.sql.prepare('INSERT INTO archived_position_summaries(id,version,digest,summary_json) VALUES (?,?,?,?)').run('position-case',POSITION_SUMMARY_VERSION,digest,JSON.stringify(summary));
    for(const ddl of POSITION_ROLLUP_SCHEMA)archive.sql.exec(ddl);
    archive.sql.prepare(positionRollupSql).run(POSITION_ROLLUP_VERSION,buildPositionRollup(summary,{map:'Ascent',ended_at:now}),'position-case',digest);
    const before=f.writes();

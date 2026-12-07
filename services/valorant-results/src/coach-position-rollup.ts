@@ -26,6 +26,12 @@ export const POSITION_ROLLUP_SCHEMA=[
   VALUES(NEW.scope,NEW.version,NEW.map_bucket,${columns.map(n=>'NEW.'+n).join(',')})
   ON CONFLICT(scope,version,map_bucket) DO UPDATE SET ${columns.map(n=>n+'='+n+'+excluded.'+n).join(',')};
  END`,
+ ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_position_rollup_from_summary_${op.toLowerCase()}
+  AFTER ${op} ON archived_position_summaries WHEN NEW.rollup_json IS NOT NULL BEGIN
+   INSERT INTO ${mini}(match_id,version,digest,payload) VALUES (NEW.id,NEW.version,NEW.digest,NEW.rollup_json)
+   ON CONFLICT(match_id,version) DO UPDATE SET digest=excluded.digest,payload=excluded.payload
+    WHERE ${mini}.digest<>excluded.digest OR ${mini}.payload<>excluded.payload;
+  END`),
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_position_owner_input_${op.toLowerCase()} AFTER ${op} ON ${mini} BEGIN
   DELETE FROM ${members} WHERE match_id=NEW.match_id AND version=NEW.version;
   INSERT INTO ${members}(scope,version,match_id,ended_at,map_bucket,${columns.join(',')})

@@ -4,6 +4,7 @@ import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
 import {readFileSync,readdirSync} from 'node:fs';
 import {attachArchivedPositions,attachArchivedProjections} from '../src/coach-position-archive-read.ts';
+import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6} from '../src/coach-competitive-map-pool.ts';
 import {buildPositionRollup,positionOwnerKey,POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,positionRollupSql} from '../src/coach-position-rollup.ts';
 import {buildPositionSummary,POSITION_SUMMARY_SCHEMA,POSITION_SUMMARY_VERSION,positionSummaryWrite} from '../src/coach-position-summary.ts';
 import {readCoachMemberReport} from '../src/coach-member-report.ts';
@@ -215,7 +216,8 @@ try{
    synthetic.roster[0]='cpu-owner-520';
    if(i+j<250)synthetic.roster[1]='cpu-owner-250';
    const entries=JSON.parse(buildPositionRollup(summary,source));
-   const cpuEntries=JSON.parse(buildPositionRollup(synthetic,source))
+   const cases=[...COACH_COMPETITIVE_MAP_POOL_V26_ACT6,'archived-map',null];
+   const cpuEntries=JSON.parse(buildPositionRollup(synthetic,{...source,map:cases[(i+j)%cases.length]}))
     .filter(entry=>entry[0]===positionOwnerKey(['cpu-owner-520'])||entry[0]===positionOwnerKey(['cpu-owner-250']));
    return [positionSummaryWrite(a,r.id,r.digest,summary),
     a.prepare(positionRollupSql).bind(POSITION_ROLLUP_VERSION,JSON.stringify([...entries,...cpuEntries]),r.id,r.digest)];
@@ -248,7 +250,7 @@ try{
  }
  const denied={rows:0,queries:0};
  const other=await readCoachMemberReport(tracked(p,denied),'VDK',{people:[],enabled:true},[{riotId:reportAcct.riotId,puuid:'unmatched-rehearsal-owner'}],tracked(a,denied),true);
- assert.equal(other.archivedMatches,0);assert.equal(denied.queries,1);
+ assert.equal(other.archivedMatches,0);assert.equal(other.positionCoverage.sampleMatches,0);assert.equal(denied.queries,2);
  console.log('ARCHIVE_OWNER_AND_COST '+JSON.stringify({ownerCases,unmatchedOwnerQueries:denied.queries,durationMs:performance.now()-start}));
  stage='workerd-cpu';
  const workerProcesses=readdirSync('/proc').filter(p=>/^\d+$/.test(p)).map(pid=>{
