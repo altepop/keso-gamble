@@ -1,0 +1,46 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {auditCapacity,capacityState,reportCapacity} from './d1-capacity-inventory.mjs';
+const env={CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),CLOUDFLARE_API_TOKEN:'secret'};
+const play='bf23ab40-814f-4626-9e0b-36739ac41750';
+const archive='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+function mock({size=466972672,unsupported=false,missing=false,duplicate=false}={}){
+ const calls=[];
+ const request=async(url,options)=>{
+  calls.push({url,options});
+  let result;
+  if(url.includes('?'))result=[...(!missing?[{uuid:play,name:'keso-play'}]:[]),{uuid:archive,name:'keso-coach-position-archive'},...(duplicate?[{uuid:archive,name:'dup'}]:[])];
+  else if(url.endsWith('/query')){
+   const sql=JSON.parse(options.body).sql;
+   assert.match(sql,/^SELECT /);assert.doesNotMatch(sql,/\b(?:UPDATE|INSERT|DELETE|DROP|ALTER|COUNT)\b/i);
+   if(sql.includes('dbstat')&&unsupported)return {ok:false,status:400};
+   result=[{success:true,results:sql.includes('dbstat')?[{name:'sample',bytes:4096}]:[{name:'sample',type:'table'}],meta:{rows_read:1}}];
+  }else {const uuid=url.split('/').at(-1);result={uuid,file_size:uuid===play?size:10};}
+  return {ok:true,json:async()=>({success:true,result})};
+ };
+ return {calls,request};
+}
+test('exact free-tier thresholds and invalid telemetry',()=>{
+ for(const [n,s] of [[0,'ok'],[449999999,'ok'],[450000000,'warning'],[475000000,'critical'],[500000000,'full']])assert.equal(capacityState(n),s);
+ for(const n of [null,NaN,-1,'0'])assert.throws(()=>capacityState(n));
+});
+test('hourly audit is metadata-only and reports remaining bytes',async()=>{
+ const m=mock();const rows=await auditCapacity(env,m.request);
+ assert.equal(rows[0].remaining,33027328);assert.equal(rows[0].state,'warning');
+ assert.equal(m.calls.length,3);assert.ok(m.calls.every(c=>c.options.method==='GET'));
+ assert.doesNotMatch(reportCapacity(rows),/secret|bf23ab40/);
+});
+test('manual inventory runs bounded read-only SQL and reports unavailable sizes honestly',async()=>{
+ const m=mock({unsupported:true});const rows=await auditCapacity(env,m.request,{inventory:true});
+ assert.equal(rows[0].objectSizesUnavailable,true);assert.equal(rows[0].objects[0].name,'sample');
+ assert.match(reportCapacity(rows),/Per-object bytes unavailable/);
+ assert.equal(m.calls.filter(c=>c.options.method==='POST').length,4);
+});
+test('supported dbstat reports bytes and rows read without payloads',async()=>{
+ const m=mock();const rows=await auditCapacity(env,m.request,{inventory:true});
+ assert.deepEqual(rows[0].objectSizes,[{name:'sample',bytes:4096}]);assert.equal(rows[0].sizeRowsRead,1);
+});
+test('missing production DB, duplicate IDs, bad size and absent credentials fail closed',async()=>{
+ for(const options of [{missing:true},{duplicate:true},{size:null}])await assert.rejects(auditCapacity(env,mock(options).request));
+ await assert.rejects(auditCapacity({},async()=>{throw Error('network not allowed');}),/credentials/);
+});
