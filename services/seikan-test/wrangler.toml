@@ -1,8 +1,11 @@
 name = "keso-seikan-test"
 main = "worker.js"
 compatibility_date = "2026-12-07"
-workers_dev = false
+workers_dev = true
 preview_urls = false
+
+[vars]
+SEIKAN_PUBLIC_ORIGIN = "https://keso-seikan-test.tealeaforest.workers.dev"
 
 [assets]
 directory = "hall"

@@ -5,10 +5,16 @@ on:
     paths:
       - 'services/seikan-test/**'
       - '.github/workflows/seikan-test-room.yml'
+  push:
+    branches: [seikan-assets]
+    paths:
+      - 'services/seikan-test/**'
+      - '.github/workflows/seikan-test-room.yml'
 permissions:
   contents: read
 jobs:
   test:
+    timeout-minutes: 8
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -24,3 +30,44 @@ jobs:
       - run: |
           echo 'a314f2c22e588e41b6406afaa8137d1ecbb4ac51d2a45bc40b51da44b5224317  pachinko/seikan/index.html' | sha256sum -c
           node --test services/seikan-test/*.test.js
+
+      - name: Build the isolated Worker without deploying
+        working-directory: services/seikan-test
+        env:
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm exec --yes --package=wrangler@4.152.0 -- wrangler deploy --dry-run --outdir "$RUNNER_TEMP/seikan-build"
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/seikan-assets'
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    concurrency: seikan-test-deploy
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          sparse-checkout: services/seikan-test
+          fetch-depth: 1
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Deploy only the standalone Seikan test Worker
+        working-directory: services/seikan-test
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_SEND_METRICS: 'false'
+        run: npm exec --yes --package=wrangler@4.152.0 -- wrangler deploy --keep-vars
+      - name: Verify the unauthenticated paths return 404
+        run: |
+          origin=https://keso-seikan-test.tealeaforest.workers.dev
+          for attempt in 1 2 3 4 5 6; do
+            if test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/pachinko")" = 404; then break; fi
+            sleep 3
+          done
+          for path in /pachinko /pachinko/seikan/ /pachinko/seikan/assets/probe.mp4 /pachinko/api/draw; do
+            method=GET
+            if test "$path" = /pachinko/api/draw; then method=POST; fi
+            code=$(curl --silent --show-error --max-time 15 -X "$method" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' "$origin$path")
+            echo "$path $code"
+            test "$code" = 404
+          done
