@@ -1,0 +1,46 @@
+name: KESO PLAY database capacity read-only diagnostics
+on:
+  push:
+    branches: [ops/kp-d1-capacity-read-check-20261207]
+permissions: {}
+jobs:
+  storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Estimate storage and inspect D1 page allocation without writes
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          const account=process.env.CF_ACCOUNT,token=process.env.CF_TOKEN;
+          if (!account || !token) throw Error('Cloudflare credential unavailable');
+          const base='https://api.cloudflare.com/client/v4/accounts/'+account;
+          const request=async(path,sql)=>{
+            const r=await fetch(base+path,{method:sql?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:sql&&JSON.stringify({sql}),signal:AbortSignal.timeout(13000)});
+            return {status:r.status,...await r.json()};
+          };
+          const cfg=await request('/workers/scripts/valorant-results/settings');
+          const id=cfg.result?.bindings?.find(b=>b.name==='DB'&&b.type==='d1')?.id;
+          if(!id)throw Error('Production database binding unavailable');
+          const path='/d1/database/'+id;
+          const probes=[
+            ['metadata',null],
+            ['page_count','PRAGMA page_count'],
+            ['page_size','PRAGMA page_size'],
+            ['freelist_count','PRAGMA freelist_count'],
+            ['storage','SELECT name,SUM(pgsize) AS bytes FROM dbstat GROUP BY name ORDER BY bytes DESC LIMIT 25'],
+            ['stats','SELECT tbl,idx,stat FROM sqlite_stat1 LIMIT 250'],
+            ['schema',"SELECT name, tbl_name, type FROM sqlite_schema WHERE type IN ('table','index') AND (name LIKE 'coach_%' OR name LIKE '%cache%' OR name LIKE '%match%' OR name LIKE '%round%') ORDER BY name LIMIT 250"],
+          ];
+          const result=await Promise.allSettled(probes.map(([,sql])=>request(path+(sql?'/query':''),sql)));
+          for(const [i,r] of result.entries()){
+            const [label]=probes[i];
+            if(r.status==='rejected'){console.log(label,'request_unavailable');continue;}
+            const d=r.value;
+            const known=(d.errors??[]).map(x=>({code:x.code,kind:/no such table/i.test(x.message)?'missing_table':/not (supported|authorized)/i.test(x.message)?'unsupported':/Exceeded maximum DB size/i.test(x.message)?'database_full':'other'}));
+            const rows=label==='metadata'?{bytes:d.result?.file_size??null}:d.result?.[0]?.results;
+            console.log(label,JSON.stringify({status:d.status,ok:d.success,errors:known,rows}));
+          }
+          JS
