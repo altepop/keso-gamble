@@ -6038,7 +6038,13 @@ window.__seikanBalls=()=>S.balls;
      balls: 賞球+3と発射分を反映したサーバー確定残高 / seq: この抽選の通し番号
    POST {api}/payout {type:"jackpot", seq, fired, idem} -> {balls, mode, modeLeft}
      大当たり360玉のサーバー確定。seqは当たり抽選のseq。mode/modeLeftは大当たり後の確定モード（st/60 または jitan/8）
-   POST {api}/sync {fired, idem} -> {balls}  発射分の確定（定期・精算前）
+   POST {api}/spin-start {seq, idem} -> {mode, modeLeft, balls}
+     変動開始の通知。サーバーは保留キュー（発行済みdraw−開始済み変動）から残保留を確定し、
+     この変動のmode/modeLeft（ST終了→残星の残保留数を含む）を返す。台は変動開始時に同期する
+   POST {api}/reserve {amount, idem} -> {balls, allowance}
+     発射前の玉確保。サーバーが残高から amount を確保し、台が発射できる allowance を返す（balls は確保分を含む確定総残高）。
+     台は allowance の範囲でのみ発射する（不足時は発射停止して再確保）
+   POST {api}/sync {fired, idem} -> {balls, allowance}  発射分の確定（確保分と相殺し、未使用分を残高へ戻す）
    POST {api}/settle {fired, idem} -> {balls}  精算（未確定の発射分を含めて確定残高を返す）
    通信失敗時：台はローカル残高で進めず、発射を止めて停止する
    api既定: /pachinko/api（?api= で上書き可） */
@@ -6083,9 +6089,29 @@ function serverSync(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
   const fired = _firedSinceDraw; _firedSinceDraw = 0;
   return _serverCall("/sync",{fired:fired}).then(res=>{
-    if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
+    if(typeof res.balls==="number"){ S.balls = res.balls; }
+    if(typeof res.allowance==="number"){ _allowance = res.allowance; }
+    refreshStats();
     return S.balls;
   }).catch(err=>{ _firedSinceDraw += fired; throw err; });
+}
+let _allowance = 0;
+let _reserveChain = Promise.resolve();
+function serverReserve(amount){
+  _reserveChain = _reserveChain.then(()=>_serverCall("/reserve",{amount: amount||100})).then(res=>{
+    if(typeof res.balls==="number"){ S.balls = res.balls; }
+    if(typeof res.allowance==="number"){ _allowance = res.allowance; }
+    refreshStats();
+  }).catch(()=>{ _serverHalt("玉の確保サーバーと通信できません ― 遊技を停止しました"); });
+  return _reserveChain;
+}
+function serverSpinStart(seq){
+  return _serverCall("/spin-start",{seq:seq}).then(res=>{
+    if(res.mode!==undefined){ S.mode = res.mode; S.modeLeft = res.modeLeft|0; }
+    if(typeof res.balls==="number"){ S.balls = res.balls; }
+    refreshStats();
+    return res;
+  }).catch(()=>{ _serverHalt("変動開始の同期に失敗しました ― 遊技を停止しました"); throw new Error("spin-start failed"); });
 }
 if(SERVER_MODE){ setInterval(()=>{ if(_firedSinceDraw>0) serverSync().catch(()=>{}); }, 5000); }
 window.__seikanSettle = function(){
@@ -11746,8 +11772,15 @@ function handleFx(){
 }
 function launchBall(){
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
-  if(S.balls<=0){ stopFiring(); if(SERVER_MODE){ setMsg("星玉が尽きた ― ホールで交換してください"); refreshStats(); return; } setMsg("星玉を補充した"); S.balls+=1000; refreshStats(); }
-  S.balls--; if(SERVER_MODE) _firedSinceDraw++; refreshStats(); SE.launch(); handleFx();
+  if(SERVER_MODE){
+    if(_allowance<=0){ stopFiring(); serverReserve(100); return; }
+    _allowance--; _firedSinceDraw++;
+    if(_allowance<30) serverReserve(100);
+    S.balls--; refreshStats(); SE.launch(); handleFx();
+  } else {
+    if(S.balls<=0){ stopFiring(); setMsg("星玉を補充した"); S.balls+=1000; refreshStats(); }
+    S.balls--; refreshStats(); SE.launch(); handleFx();
+  }
   /* 打ち方で発射位置と進路が変わる（強さ＝レール速度は従来どおり固定）。
      左打ち：左レールから中央寄りに抜け、始動口を狙う。
      右打ち：右レールから右側に抜け、右始動口（電チュー）を狙う */
@@ -13559,8 +13592,9 @@ async function runSpin(hold, sess){
   const fast = (S.mode==="st" || S.mode==="jitan" || S.mode==="zan");
   /* 回転数・モード残り管理 */
   S.spins++; S.sinceHit++;
-  if(SERVER_MODE && hold && hold.mode!==undefined){
-    S.mode = hold.mode; S.modeLeft = hold.modeLeft|0;
+  if(SERVER_MODE && hold){
+    if(hold.mode!==undefined){ S.mode = hold.mode; S.modeLeft = hold.modeLeft|0; }
+    try{ await serverSpinStart(hold.seq); }catch(e){ return; }
   } else if(S.mode==="st" || S.mode==="jitan" || S.mode==="zan"){
     S.modeLeft--;
     if(S.modeLeft<0) S.modeLeft=0;
