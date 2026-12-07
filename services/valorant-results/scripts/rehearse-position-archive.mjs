@@ -45,10 +45,12 @@ function tracked(db,stats){
 }
 function median(values){return values.sort((a,b)=>a-b)[Math.floor(values.length/2)];}
 function ms(cpu){return (cpu.user+cpu.system)/1000;}
-const runtime=new Miniflare({
- modules:true,script:'export default {fetch(){return new Response("offline");}}',
- d1Databases:{PRIMARY:'rehearsal-primary',ARCHIVE:'rehearsal-archive'}
-});
+const workerName='coach-archive-rehearsal';
+const runtime=new Miniflare({workers:[{config:{
+ name:workerName,compatibilityDate:'2026-10-24',
+ env:{PRIMARY:{type:'d1'},ARCHIVE:{type:'d1'}},
+ manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:'export default {fetch(){return new Response("offline");}}'}}}
+}}]});
 try{
  const inventory=await cloud(path+'?per_page=100');
  const archives=inventory.filter(d=>d.name==='keso-coach-position-archive');
@@ -83,7 +85,7 @@ try{
  const [manifest]=await selectArchive(BASELINE_MANIFEST,[EXPECTED_RECOVERY]);
  assert.equal(manifest?.digest,EXPECTED_RECOVERY);
  assert.equal(manifest?.rows,520);
- const a=await runtime.getD1Database('ARCHIVE'),p=await runtime.getD1Database('PRIMARY');
+ const a=await runtime.getD1Database('ARCHIVE',workerName),p=await runtime.getD1Database('PRIMARY',workerName);
  await a.exec('CREATE TABLE archived_positions (id TEXT PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL, at INTEGER NOT NULL, coordinates INTEGER NOT NULL, bytes INTEGER NOT NULL)');
  const rows=[];let cursor='',rawBytes=0,packedBytes=0;
  for(let page=0;page<66;page++){
