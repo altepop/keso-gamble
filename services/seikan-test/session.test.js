@@ -126,8 +126,28 @@ test('reservation is bounded, consumes only fired balls and returns the unused p
   assert.throws(()=>act('sync',{fired:1}),/insufficient_reserved_balls/);
   assert.throws(()=>act('reserve',{amount:101}),/invalid_reservation/);
   assert.deepEqual(act('reserve',{amount:100}),{balls:100,allowance:100});
-  assert.deepEqual(act('sync',{fired:4}),{balls:96});
+  assert.deepEqual(act('sync',{fired:4}),{balls:96,allowance:96});
   assert.equal(state.reserved,96);
   assert.deepEqual(act('settle',{fired:1}),{balls:95});
   assert.equal(state.reserved,0);
+});
+
+test('the pinned client fires every 300 ms and a five-second sync reports remaining allowance',()=>{
+  let now=time,state=initialState(now);
+  function act(action,input,elapsed=0){
+    now+=elapsed;
+    const out=applyOperation(state,action,input,now,()=>.99);
+    state=out.state;
+    return out.result;
+  }
+  act('exchange',{direction:'buy',pack:'1000'});
+  act('open',{run:'run'});
+  act('reserve',{amount:100});
+  for(let i=0;i<5;i++){
+    const result=act('sync',{fired:16},4800);
+    assert.deepEqual(result,{balls:1000-(i+1)*16,allowance:100-(i+1)*16});
+  }
+  assert.deepEqual(act('reserve',{amount:100},300),{balls:920,allowance:100});
+  assert.throws(()=>act('sync',{fired:40}),/firing_rate/);
+  assert.deepEqual(act('settle',{fired:1},300),{balls:919});
 });
