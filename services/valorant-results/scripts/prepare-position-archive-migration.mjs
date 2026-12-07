@@ -1,0 +1,119 @@
+import {createHash} from 'node:crypto';
+import {gunzipSync} from 'node:zlib';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {resolve} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {projectPositionEvidence,ARCHIVE_EVIDENCE_SCHEMA,ARCHIVE_VARIANT_SCHEMA,POSITION_INDEX_SCHEMA} from '../src/coach-position-projection.ts';
+import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
+import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
+const SHA=/^[a-f0-9]{64}$/;
+const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+export const MARKER_SCHEMA="CREATE TABLE IF NOT EXISTS position_archive_migration (version INTEGER PRIMARY KEY CHECK(version=1),baseline_rows INTEGER NOT NULL CHECK(baseline_rows=520),manifest_digest TEXT NOT NULL)";
+const PRIMARY='bf23ab40-814f-4626-9e0b-36739ac41750';
+const sha=raw=>createHash('sha256').update(raw).digest('hex');
+export function validateArchiveRow(row){
+ if(typeof row.id!=='string'||!row.id||row.id.length>128||!SHA.test(row.digest)||!Number.isSafeInteger(row.at)||row.at<0||![0,1].includes(row.coordinates)||!Number.isSafeInteger(row.bytes)||row.bytes<=0||row.bytes>524288||typeof row.body!=='string'||row.body.length>710000)throw Error('Invalid archive envelope');
+ const raw=gunzipSync(Buffer.from(row.body,'base64'),{maxOutputLength:524288});
+ if(raw.length!==row.bytes||sha(raw)!==row.digest)throw Error('Archive integrity mismatch');
+ const json=raw.toString('utf8'),s=JSON.parse(json);
+ if(s.schema!==1||s.capturedAt!==row.at||!Array.isArray(s.roster)||s.roster.length!==10||!Array.isArray(s.frames))throw Error('Invalid archive schema');
+ if((s.frames.some(f=>f?.victimLocation!=null||Number(f?.coordinateCount)>0)?1:0)!==row.coordinates)throw Error('Invalid coordinate flag');
+ const projection=projectPositionEvidence(json);
+ const roster=JSON.stringify(s.roster.map(p=>({puuid:p.id,team_id:p.team})));
+ const kills=JSON.stringify(s.frames.map(f=>({r:f.round,t:f.time,killer:f.killer===null?null:s.roster[f.killer].id,victim:s.roster[f.victim].id})));
+ const original={players_json:roster,kills_json:kills,map:null,positions_json:json};
+ const compact={...original,positions_json:projection};
+ if(JSON.stringify(coachPositionEventParity([original]))!==JSON.stringify(coachPositionEventParity([compact])))throw Error('Projection parity mismatch');
+ for(const person of s.roster){
+  if(JSON.stringify(coachOwnPositionCoverage([original],[{puuid:person.id}]))!==JSON.stringify(coachOwnPositionCoverage([compact],[{puuid:person.id}])))throw Error('Projection coverage mismatch');
+ }
+ return {id:row.id,digest:row.digest,at:row.at,coordinates:row.coordinates,projection};
+}
+export function migrationManifest(rows){
+ if(rows.length!==520||new Set(rows.map(r=>r.id)).size!==520)throw Error('Expected verified 520-row baseline');
+ return sha(JSON.stringify(rows.map(r=>[r.id,r.digest,r.at,r.coordinates,sha(r.projection)])));
+}
+export async function preparePositionMigration(directory,env=process.env,request=fetch){
+ const file=resolve(directory,'wrangler.jsonc'),config=JSON.parse(readFileSync(file,'utf8'));
+ const primary=config.d1_databases?.find(d=>d.binding==='DB')?.database_id;
+ const archive=config.d1_databases?.find(d=>d.binding==='COACH_POSITION_ARCHIVE')?.database_id;
+ const account=env.CLOUDFLARE_ACCOUNT_ID,token=env.CLOUDFLARE_API_TOKEN;
+ if(config.name!=='valorant-results'||primary!==PRIMARY||!UUID.test(archive??'')||archive===primary||!token||!/^[a-f0-9]{32}$/i.test(account??''))throw Error('Unsafe position migration configuration');
+ const base='https://api.cloudflare.com/client/v4/accounts/'+account;
+ const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+ let reads=0,writes=0,unknown=false;
+ async function cf(path,body){
+  const r=await request(base+path,{method:body?'POST':'GET',headers,body:body&&JSON.stringify(body),signal:AbortSignal.timeout(25000)});
+  if(!r.ok)throw Error('Cloudflare migration HTTP '+r.status);
+  const data=await r.json();if(data.success!==true)throw Error('Cloudflare rejected migration');return data.result;
+ }
+ async function sql(db,statement,params=[]){
+  const result=await cf('/d1/database/'+db+'/query',{sql:statement,params});
+  if(!Array.isArray(result)||result.length!==1||result[0].success!==true||!Array.isArray(result[0].results))throw Error('Migration SQL failed');
+  const r=result[0];
+  if(Number.isSafeInteger(r.meta?.rows_read)&&Number.isSafeInteger(r.meta?.rows_written)){reads+=r.meta.rows_read;writes+=r.meta.rows_written;}else unknown=true;
+  return r.results;
+ }
+ const live=await cf('/workers/scripts/valorant-results/settings');
+ const bindings=live.bindings;
+ if(!Array.isArray(bindings)||bindings.find(b=>b.name==='DB'&&b.type==='d1')?.id!==primary)throw Error('Primary binding mismatch');
+ const existing=bindings.find(b=>b.name==='COACH_POSITION_ARCHIVE');
+ if(existing&&(existing.type!=='d1'||existing.id!==archive))throw Error('Archive binding mismatch');
+ const liveReady=bindings.some(b=>b.name==='COACH_POSITION_ARCHIVE_READY'&&b.type==='plain_text'&&b.text==='true');
+ const capture=bindings.some(b=>b.name==='COACH_POSITION_CAPTURE_ENABLED'&&b.type==='plain_text'&&b.text==='true');
+ const primaryInfo=await cf('/d1/database/'+primary),archiveInfo=await cf('/d1/database/'+archive);
+ if(primaryInfo.uuid!==primary||archiveInfo.uuid!==archive||archiveInfo.name!=='keso-coach-position-archive')throw Error('Database metadata mismatch');
+ const markerExists=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name='position_archive_migration'");
+ if(markerExists.length===1){
+  const [marker]=await sql(archive,'SELECT version,baseline_rows,manifest_digest FROM position_archive_migration WHERE version=1');
+  if(marker&&marker.baseline_rows===520&&SHA.test(marker.manifest_digest)){
+   const schema=await sql(primary,"SELECT name FROM sqlite_schema WHERE type='table' AND name='coach_position_index'");
+   const archSchema=await sql(archive,"SELECT name FROM sqlite_schema WHERE type='table' AND name IN ('archived_position_evidence','archived_position_variants')");
+   if(schema.length!==1||archSchema.length!==2)throw Error('Migration marker without required schema');
+   if(!liveReady&&capture)throw Error('Capture flag active before archive readiness');
+   config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',...(liveReady?{}:{COACH_POSITION_CAPTURE_ENABLED:'false'})};
+   writeFileSync(file,JSON.stringify(config,null,2)+'\n',{mode:0o600});
+   console.log('POSITION_MIGRATION_ALREADY_VERIFIED: readiness retained; no row rewrites.');
+   return;
+  }
+ }
+ if(liveReady||capture)throw Error('Refusing initial migration while capture or readiness is active');
+ if(!Number.isSafeInteger(primaryInfo.file_size)||primaryInfo.file_size>=475000000||!Number.isSafeInteger(archiveInfo.file_size)||archiveInfo.file_size>=450000000)throw Error('Insufficient capacity for initial migration');
+ const rows=[];let cursor='';
+ for(let page=0;page<66;page++){
+  const part=await sql(archive,'SELECT id,body,digest,at,coordinates,bytes FROM archived_positions WHERE id>? ORDER BY id LIMIT 8',[cursor]);
+  if(!part.length)break;
+  if(page===65)throw Error('Archive row window exceeds initial baseline');
+  for(const row of part)rows.push(validateArchiveRow(row));
+  cursor=part.at(-1).id;
+ }
+ const manifest=migrationManifest(rows);
+ const totalProjection=rows.reduce((sum,r)=>sum+Buffer.byteLength(r.projection),0);
+ if(totalProjection>32*1024*1024||archiveInfo.file_size+totalProjection*2>=450000000)throw Error('Projection capacity exceeds conservative bound');
+ // The whole baseline has passed validation before any database write.
+ await sql(archive,ARCHIVE_EVIDENCE_SCHEMA);await sql(archive,ARCHIVE_VARIANT_SCHEMA);await sql(archive,MARKER_SCHEMA);
+ await sql(primary,POSITION_INDEX_SCHEMA);
+ for(let i=0;i<rows.length;i+=8){
+  const part=rows.slice(i,i+8);
+  const t=part.map(()=>'(?,?,?)').join(',');
+  await sql(archive,'INSERT OR IGNORE INTO archived_position_evidence(id,digest,projection_json) VALUES '+t,part.flatMap(r=>[r.id,r.digest,r.projection]));
+  const p=part.map(()=>'(?,?,?,?)').join(',');
+  await sql(primary,'INSERT OR IGNORE INTO coach_position_index(match_id,recorded_at,has_coordinates,digest) VALUES '+p,part.flatMap(r=>[r.id,r.at,r.coordinates,r.digest]));
+  const inList=part.map(()=>'?').join(','),ids=part.map(r=>r.id);
+  const expected=new Map(part.map(r=>[r.id,r]));
+  const projected=await sql(archive,'SELECT p.id,p.digest,p.projection_json FROM archived_position_evidence p JOIN archived_positions a ON a.id=p.id AND a.digest=p.digest WHERE p.id IN ('+inList+')',ids);
+  const indexed=await sql(primary,'SELECT match_id,recorded_at,has_coordinates,digest FROM coach_position_index WHERE match_id IN ('+inList+')',ids);
+  if(projected.length!==part.length||indexed.length!==part.length)throw Error('Projection or index incomplete');
+  for(const r of projected){const e=expected.get(r.id);if(!e||r.digest!==e.digest||r.projection_json!==e.projection)throw Error('Projection verification mismatch');}
+  for(const r of indexed){const e=expected.get(r.match_id);if(!e||r.digest!==e.digest||r.recorded_at!==e.at||r.has_coordinates!==e.coordinates)throw Error('Index verification mismatch');}
+ }
+ const fresh=await cf('/workers/scripts/valorant-results/settings');
+ if(fresh.bindings.some(b=>['COACH_POSITION_CAPTURE_ENABLED','COACH_POSITION_ARCHIVE_READY'].includes(b.name)&&b.type==='plain_text'&&b.text==='true'))throw Error('Capture/readiness changed during migration');
+ await sql(archive,'INSERT OR IGNORE INTO position_archive_migration(version,baseline_rows,manifest_digest) VALUES(1,520,?)',[manifest]);
+ const [marker]=await sql(archive,'SELECT baseline_rows,manifest_digest FROM position_archive_migration WHERE version=1');
+ if(marker?.baseline_rows!==520||marker.manifest_digest!==manifest)throw Error('Migration marker mismatch');
+ config.vars={...config.vars,COACH_POSITION_ARCHIVE_READY:'true',COACH_POSITION_CAPTURE_ENABLED:'false'};
+ writeFileSync(file,JSON.stringify(config,null,2)+'\n',{mode:0o600});
+ console.log('POSITION_MIGRATION_VERIFIED '+JSON.stringify({rows:520,projectionBytes:totalProjection,rowsRead:unknown?null:reads,rowsWritten:unknown?null:writes,captureEnabled:false}));
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)preparePositionMigration(process.cwd()).catch(error=>{console.error(error.message);process.exitCode=1;});

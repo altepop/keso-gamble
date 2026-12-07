@@ -327,6 +327,12 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/attach-position-archive-binding.mjs
+      - name: Prepare and verify private position archive migration (capture remains disabled)
+        working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node --experimental-strip-types scripts/prepare-position-archive-migration.mjs
       - name: Prepare encrypted KP configuration key
         if: ${{ !contains(github.event.head_commit.message, '[pachinko-spec-only]') }}
         working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
