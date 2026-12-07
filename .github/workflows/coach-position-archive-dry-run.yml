@@ -15,7 +15,11 @@ permissions:
 jobs:
   rehearsal:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        repetition: [1, 2, 3]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -30,6 +34,7 @@ jobs:
       - name: Read verified originals and rehearse entirely in ephemeral D1
         working-directory: services/valorant-results
         env:
+          COACH_BENCH_REPETITION: ${{ matrix.repetition }}
           COACH_MAIN_SOURCE: ${{ runner.temp }}/coach-main
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

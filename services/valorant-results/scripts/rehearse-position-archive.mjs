@@ -345,29 +345,39 @@ try{
   if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
   return response.json();
  }
+ const repetition=Number(env.COACH_BENCH_REPETITION??1);
+ assert.ok(Number.isSafeInteger(repetition)&&repetition>=1);
+ const modes=['report-main','report','report-base','section-overview','section-rounds','section-details','candidate','analysis','json','auth','rollup','page'];
  const measurements=[];
- for(const size of [250,520]){
+ const samplesByKey=new Map();
+ const cursors=new Map();
+ const sizes=repetition%2?[250,520]:[520,250];
+ for(const size of sizes){
   await call(size,'prime');
-  for(const mode of ['auth','rollup','page','candidate','analysis','json','section-overview','section-rounds','section-details','report-main','report-base','report']){
-  let cursor=null;
-  for(let i=0;i<6;i++)await call(size,mode);
-  const samples=[];
-  for(let i=0;i<60;i++){
-   const t0=cpu();const result=await call(size,mode,cursor);const delta=cpu()-t0;
-   if(mode==='page')cursor=result.cursor;
+  for(const mode of modes){samplesByKey.set(size+':'+mode,[]);for(let i=0;i<6;i++)await call(size,mode);}
+ }
+ // Pair the baseline and candidate within each round, reverse the order
+ // on every other pass, and alternate which cohort is measured first.
+ for(let round=0;round<60;round++){
+  const order=(round+repetition)%2?modes:[...modes].reverse();
+  for(const size of (round%2?[...sizes].reverse():sizes))for(const mode of order){
+   const key=size+':'+mode,t0=cpu();
+   const result=await call(size,mode,cursors.get(key)??null),delta=cpu()-t0;
+   if(mode==='page')cursors.set(key,result.cursor);
    if(mode==='rollup')assert.equal(result.count,size);
-   if(mode.startsWith('report')||(mode.startsWith('section-')||['candidate','analysis','json'].includes(mode)))assert.equal(result.count,250);
+   if(mode.startsWith('report')||mode.startsWith('section-')||['candidate','analysis','json'].includes(mode))assert.equal(result.count,250);
    assert.ok(delta>=0);
-   samples.push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
+   samplesByKey.get(key).push({cpu:delta,queries:result.queries,rowsRead:result.rowsRead});
   }
-  const sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
-  assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
+ }
+ for(const size of [250,520])for(const mode of modes){
+  const samples=samplesByKey.get(size+':'+mode),sorted=samples.map(s=>s.cpu).sort((a,b)=>a-b);
+  assert.equal(samples.length,60);assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
   measurements.push({size,mode,samples:samples.length,cpuP50Ms:sorted[29],cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
- }
- console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({measurements,
+ console.log('ARCHIVE_INDEXED_REPORT_WORKER '+JSON.stringify({repetition,order:'alternating within each paired round; no outlier removal',measurements,
   scope:'Local Workerd CPU including D1. Position and saved sections include Ed25519 and one indexed D1 session/identity/optional-policy lookup. Full report excludes auth and MMR. Analysis replays already-read rows; JSON uses prepared report.'}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
