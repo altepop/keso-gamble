@@ -10,6 +10,7 @@ on:
       - 'services/valorant-results/src/coach-member-report.ts'
       - 'services/valorant-results/src/coach-identity.ts'
       - 'services/valorant-results/src/kp-session-hash.ts'
+      - 'services/valorant-results/src/kp-api.ts'
 permissions:
   contents: read
 jobs:

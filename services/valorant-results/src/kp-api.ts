@@ -1,5 +1,5 @@
 import {coachReportSectionResponse,readCoachReportSnapshotSection,readCoachRoundDetailBody} from './coach-report-storage.ts';
-import {parsePositionCursor,readPositionPage,readPositionRollupBody} from './coach-position-rollup.ts';
+import {parsePositionCursor,readPositionPage,readPositionRollup,readPositionRollupBody} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
 import {readPrivateRecords,savePrivateRecord,readPrivateBody,privatePracticeState,PrivateRecordError} from './coach-private-records.ts';
@@ -470,7 +470,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   const reportSection=path==='/api/kp/coach/report/section'&&request.method==='GET'&&env.COACH_REPORT_INDEX_READY==='true'
    ?new URL(request.url).searchParams:null;
   const requestedSection=reportSection?.get('section');
- const prefetchSection=reportSection&&(requestedSection==='rounds'||requestedSection==='round-detail')
+ const prefetchSection:Parameters<typeof readCoachSession>[4]=reportSection&&(requestedSection==='rounds'||requestedSection==='round-detail')
   ?{person:reportSection.get('person'),kind:requestedSection}:undefined;
   const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token,Date.now(),prefetchSection):null;
   const verifiedCoach=coachSession?.kind==='verified'?coachSession:null;
