@@ -247,8 +247,8 @@
   }
   body.st-mode .lcd-head{color:#ffb3c0;}
   .lcd-head .ttl{font-size:13px;}
-  .lcd-head span:last-child{font-family:"Cinzel",serif;font-size:9.5px;letter-spacing:.22em;font-weight:400;}
-  .msg{padding-right:150px;
+  .lcd-head #lcdState{font-family:"Cinzel",serif;font-size:9.5px;letter-spacing:.22em;font-weight:400;}
+  .msg{
     position:relative;text-align:center;min-height:32px;padding:2px 10px 0;
     font-family:var(--mincho);
     font-size:18px;font-weight:800;letter-spacing:.1em;color:#fff;
@@ -351,6 +351,13 @@
 
   /* 保留 */
   .holds{position:absolute;top:26px;right:8px;z-index:8;display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(6,10,22,.55);border:1px solid rgba(230,200,119,.28);border-radius:12px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
+  /* 【重なり解消】保留（星玉）は液晶ヘッダ行の正式メンバーとして行内に置く。
+     以前はメッセージ帯（.msg）の真上に絶対配置で浮いており、帯の文字が
+     星玉の下に潜って読めなかった。行を分ければ、どのレイアウト・どの
+     場面でも文字と星玉が重なる余地は構造的に無くなる */
+  .lcd-head .holds{position:static;flex:0 0 auto;padding:2px 7px;gap:5px;}
+  .lcd-head .holds .lbl{display:none;}
+  .lcd-head .hold{width:20px;height:20px;}
   .holds .lbl{font-size:10px;color:var(--gold);letter-spacing:.24em;margin-right:2px;font-weight:800;font-family:var(--mincho);text-shadow:0 1px 3px rgba(0,0,0,.9);}
   .hold{width:22px;height:22px;border-radius:50%;background:rgba(10,16,30,.85);border:1px solid rgba(160,175,205,.55);transition:all .25s;}
   .hold.up{animation:holdup .6s cubic-bezier(.2,2,.4,1);}
@@ -2575,7 +2582,7 @@
      など JS 駆動の寸法には触れず、図柄列は transform で縮小する） */
   body.layout-c2 .lcd-head{padding:3px 8px 0;font-size:10px;letter-spacing:.22em;}
   body.layout-c2 .lcd-head .ttl{font-size:11px;}
-  body.layout-c2 .lcd-head span:last-child{font-size:8px;}
+  body.layout-c2 .lcd-head #lcdState{font-size:8px;}
   body.layout-c2 .msg{min-height:21px;font-size:13.5px;padding:1px 6px 0;letter-spacing:.06em;}
   body.layout-c2 .msg.max{font-size:16px;}
   body.layout-c2 .msg.hot{font-size:14.5px;}
@@ -2689,7 +2696,7 @@
   body.layout-c21 .lcd{border:1px solid rgba(var(--ringc),.5);padding-bottom:5px;}
   body.layout-c21 .lcd-head{padding:3px 8px 0;font-size:10px;letter-spacing:.22em;}
   body.layout-c21 .lcd-head .ttl{font-size:11px;}
-  body.layout-c21 .lcd-head span:last-child{font-size:8px;}
+  body.layout-c21 .lcd-head #lcdState{font-size:8px;}
   body.layout-c21 .msg{min-height:20px;font-size:13.5px;padding:1px 6px 0;letter-spacing:.06em;}
   body.layout-c21 .msg.max{font-size:16px;}
   body.layout-c21 .msg.hot{font-size:14.5px;}
@@ -4231,7 +4238,10 @@ body.layout-kabd .totalbar{box-sizing:border-box; left:8px; right:8px; width:aut
 body.server-mode.layout-kabd .stats{right:98px;}
 body.server-mode .splash .help-btn{right:98px;}
 body.layout-kabd .modebar .left{font-size:10.5px; letter-spacing:.02em; white-space:nowrap;}
-body.layout-kabd .voidmeter{top:10px; right:8px;}
+body.layout-kabd .voidmeter{top:10px; left:8px; right:auto; text-align:left;}
+/* 筐体Dではヘッダ行自体を隠すが、行内の保留（星玉）だけは見せる。
+   虚蝕メーターは星玉と場所を取り合わないよう左上へ移した */
+body.layout-kabd .lcd-head .holds{visibility:visible;}
 body.layout-kabd .pocket-lbl{white-space:nowrap;}
 body.layout-kabd .seiramini{top:64px;}
 @media (max-height:760px){
@@ -4529,16 +4539,15 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
         <div class="rd-seam"></div>
       </div>
       <canvas class="stars" id="stars"></canvas>
-      <div class="lcd-head"><span class="ttl">星環機関</span><span id="lcdState">SEIKAN SYSTEM</span></div>
+      <div class="lcd-head"><span class="ttl">星環機関</span><span id="lcdState">SEIKAN SYSTEM</span><div class="holds"><span class="lbl">星玉</span>
+        <div class="hold" id="hold0"></div><div class="hold" id="hold1"></div>
+        <div class="hold" id="hold2"></div><div class="hold" id="hold3"></div>
+      </div></div>
       <div class="msg" id="msg">巡航開始を待つ</div>
       <div class="reels">
         <div class="reel" id="reel0"><div class="sym"></div></div>
         <div class="reel" id="reel1"><div class="sym"></div></div>
         <div class="reel" id="reel2"><div class="sym"></div></div>
-      </div>
-      <div class="holds"><span class="lbl">星玉</span>
-        <div class="hold" id="hold0"></div><div class="hold" id="hold1"></div>
-        <div class="hold" id="hold2"></div><div class="hold" id="hold3"></div>
       </div>
       <div class="stagebar" id="stageBar"><span class="sb-name" id="stageName">深宇宙航路</span><span class="sb-ev" id="stageEvent">星屑の海を、静かに進む</span></div>
       <div class="resgauge" id="resGauge"><div class="res-head"><span>星環充填 ― 共鳴まで</span><b id="resPct">0%</b></div><div class="res-track"><div class="res-fill" id="resFill"></div></div><div class="res-cap" id="resCap">星環、起動…</div></div>
@@ -7334,7 +7343,7 @@ function playSeFileRaw(key, vol, rate, onFail){
 const seForceSynth = {};   /* key → 再生失敗時に合成音へ戻すための一時フラグ */
 /* 【第9次§35】重要な操作音は入場時に優先的に事前準備し、初回操作から
    専用音源で鳴るようにする（全音源の一斉読み込みはしない） */
-const SE_PRELOAD_KEYS = ["pocket","tick","stop","pay","fanfare","upgrade","cutin","draw"];
+const SE_PRELOAD_KEYS = ["pocket","tick","stop","pay","fanfare","upgrade","cutin","draw","machineStart","titleLogo"];
 let sePreloaded = false;
 function preloadCriticalSe(){
   if(sePreloaded) return; sePreloaded = true;
@@ -9044,6 +9053,7 @@ const CLIPS2 = {
   cruiseCityA:"assets/video60s/seira-cruise-city-a.mp4", cruiseCityB:"assets/video60s/seira-cruise-city-b.mp4", cruiseCityC:"assets/video60s/seira-cruise-city-c.mp4",
   cruiseSpaceC:"assets/video60s/seira-cruise-space-c3.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c3.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b3.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c3.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b3.mp4",
   cruiseSpaceW:"assets/video60s/seira-wide-space.mp4", cruiseTrainW:"assets/video60s/seira-wide-train.mp4", cruiseObsW:"assets/video60s/seira-wide-obs.mp4", cruiseCityW:"assets/video60s/seira-wide-city.mp4",
+  cruiseSpaceV:"assets/video60s/seira-vista-space.mp4", cruiseTrainV:"assets/video60s/seira-vista-train.mp4", cruiseObsV:"assets/video60s/seira-vista-obs.mp4", cruiseCityV:"assets/video60s/seira-vista-city.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4"
@@ -9063,6 +9073,7 @@ const POSTERS2 = {
   cruiseCityA:"assets/video-poster-cruise-city-a.webp", cruiseCityB:"assets/video-poster-cruise-city-b.webp", cruiseCityC:"assets/video-poster-cruise-city-c.webp",
   cruiseSpaceC:"assets/video-poster-cruise-space-c3.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c3.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b3.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c3.webp", cruiseCityB2:"assets/video-poster-cruise-city-b3.webp",
   cruiseSpaceW:"assets/video-poster-seira-wide-space.webp", cruiseTrainW:"assets/video-poster-seira-wide-train.webp", cruiseObsW:"assets/video-poster-seira-wide-obs.webp", cruiseCityW:"assets/video-poster-seira-wide-city.webp",
+  cruiseSpaceV:"assets/video-poster-seira-vista-space.webp", cruiseTrainV:"assets/video-poster-seira-vista-train.webp", cruiseObsV:"assets/video-poster-seira-vista-obs.webp", cruiseCityV:"assets/video-poster-seira-vista-city.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
   voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
@@ -9141,6 +9152,13 @@ const CLIP_REGISTRY = {
   cruiseTrainW:{ sd:{src:"assets/video60s/seira-wide-train.mp4",sha256:"3343103ced631071aa2a0702c9f00ae94dabf694b6560642a7f70cd190747dd6",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-train.mp4",sha256:"09cdda141d166712168b955f3a3fcfd086f6fa06b73cc7c10062cdde8be52879",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseObsW:{ sd:{src:"assets/video60s/seira-wide-obs.mp4",sha256:"60462b0048eab8617f3ef857daf5613abd451c69599561faa54cad03cbbb914e",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-obs.mp4",sha256:"ec5b508698db446332c3e6b8edcaaf0efc530f224ae5d6c868cbca3e8c7a7812",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseCityW:{ sd:{src:"assets/video60s/seira-wide-city.mp4",sha256:"899bd5f6f19f26751ae86100caf8fb0b29ee7bda18e6d83c51cd5d5a9c6a2416",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-city.mp4",sha256:"c39b00989d06275b02e5e7899a7b9a84560bea993636e0b781d05a6aa23628af",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
+  /* 【2026-12-08夜 追加】世界観ビスタ：セイラが小さく写る景色主体の巡航映像。
+     HQ は単一実体（SD と同一ファイル）のため、画質解決では SD へ
+     フォールバックする既存の扱いに乗る */
+  cruiseSpaceV:{ sd:{src:"assets/video60s/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseTrainV:{ sd:{src:"assets/video60s/seira-vista-train.mp4",sha256:"d0c6e94065491b4551dafcc8165b524eaeb4663d1dc29dac22685e20cc8991a1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-train.mp4",sha256:"d0c6e94065491b4551dafcc8165b524eaeb4663d1dc29dac22685e20cc8991a1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseObsV:{ sd:{src:"assets/video60s/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseCityV:{ sd:{src:"assets/video60s/seira-vista-city.mp4",sha256:"95fdf7cb0fcd81a8276b7933713481f7198a21c78c34546132c4f92328eba5d1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-city.mp4",sha256:"95fdf7cb0fcd81a8276b7933713481f7198a21c78c34546132c4f92328eba5d1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseCityC:{ sd:{src:"assets/video60s/seira-cruise-city-c.mp4",sha256:"2c36bfd9ecf95b55b3148fc25d126b245aad2695560553b9922500fb4e84198b",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-c.mp4",sha256:"5471c8a67860e2d9ad1ffb47fa85d46e032b47face8e233574911b30ba8ac54e",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
@@ -10241,7 +10259,9 @@ function syncCruiseMovie(){
         return;
       }
       if(vidCruise.paused && !fxReduced()){
-        vidCruise.loop = true;   /* 素材自体が往復ループ化済み：継ぎ目なしで流し続ける */
+        vidCruise.loop = false;   /* 【2026-12-08夜】往復ループ素材を同じ1本で回し続けると
+           「ブーメラン」に見えるため、ループ再生はやめ、終わるたびに同じ
+           舞台の次の映像へ進む（ended ハンドラ側）。流れが単調にならない */
         if(!vidCruise.getAttribute("src")) vidCruise.src=CLIPS2[window.__cruiseKey || "cruise"] || CLIPS2.cruise;
         vidCruise.classList.add("on"); vidCruise._hk = "cruise";
         perfTransLog("movie.start", "vidCruise");
@@ -10255,10 +10275,19 @@ function syncCruiseMovie(){
   }catch(e){}
 }
 vidCruise.addEventListener("ended", ()=>{
-  /* 継ぎ目なく流し続ける：消灯・待機を挟まず即座に頭へ戻す（表示クラスは維持） */
+  /* 【2026-12-08夜】同じ映像を頭に戻して回す（ブーメランに見える）と
+     巡航が「ループ再生」に見えてしまうため、1本終わるたびに同じ舞台の
+     次の映像へ進む。舞台の映像リストに次の1本が無い場合だけ従来通り
+     頭へ戻す。切り替えの間はポスターが繋ぐ */
   cruiseCancelWait();
   if(S.mode!=="normal" || fxReduced()){ vidCruise.classList.remove("on"); return; }
   if(foregroundMovieActive()){ vidCruise.classList.remove("on"); return; }
+  const beforeSrc = vidCruise.getAttribute("src");
+  if(window.__cruiseAdvance){ try{ window.__cruiseAdvance(); }catch(e){} }
+  if(vidCruise.getAttribute("src") !== beforeSrc){
+    vidCruise.classList.add("on");
+    return;   /* 送り先の適用処理（__cruiseAdvance→applyStageCruise）が再生まで担う */
+  }
   try{ vidCruise.currentTime=0; }catch(e){}
   vidCruise.classList.add("on");
   tryPlay(vidCruise, ()=>vidCruise.classList.remove("on"), "cruise");
@@ -12646,33 +12675,41 @@ function renderBoardBase(){
      矩形から、縁（リム）→窪みの斜面→奥の穴、の3層で「玉が落ち込む
      受け口」として描く。判定矩形（START／RIGHTP）・位置・寸法は
      一切変えない。静的ベースへの焼き込みのため毎フレームの負荷は
-     増えない。光源は盤面全体と同じ左上） */
+     増えない。光源は盤面全体と同じ左上）
+     【2026-12-08夜】枠の縮小：従来は誘導の頬が判定幅いっぱい（60px級）
+     に広がり、大きな「枠」に見えて玉が入る感覚が無かった。頬の広がりを
+     口の幅＋両肩ぶん（約38px）まで締め、口はより深く暗く掘って、
+     小さな穴へ玉が落ち込む造形に寄せる。判定・物理は従来通り */
   function drawPocket(cx, cy, w, h, rimA, rimB, holeCol, activeGlow){
-    const x0 = cx - w/2, y0 = cy;
+    const y0 = cy;
     const mw = Math.min(20, w*0.4);   /* 口の幅：玉（直径10）が落ち込む狭い受け口 */
-    /* 誘導の頬：判定幅の端から口へ斜めに落ちる斜面（玉を中央へ寄せる面） */
+    const cheek = mw/2 + 9;           /* 頬の広がり：口の両肩までだけ（枠を小さく） */
+    /* 誘導の頬：口の両肩から斜めに落ちる短い斜面（玉を中央へ寄せる面） */
     const fg = g.createLinearGradient(0, y0, 0, y0 + h + 2);
     fg.addColorStop(0, "rgba(255,240,200,.20)"); fg.addColorStop(1, "rgba(0,0,0,.55)");
     g.fillStyle = fg;
     g.beginPath();
-    g.moveTo(x0 - 4, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.lineTo(cx + mw/2, y0 + h); g.lineTo(x0 + w + 4, y0 + 1);
-    g.lineTo(x0 + w + 4, y0 - 2); g.lineTo(x0 - 4, y0 - 2); g.closePath(); g.fill();
+    g.moveTo(cx - cheek, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.lineTo(cx + mw/2, y0 + h); g.lineTo(cx + cheek, y0 + 1);
+    g.lineTo(cx + cheek, y0 - 2); g.lineTo(cx - cheek, y0 - 2); g.closePath(); g.fill();
     /* 頬の縁の金線 */
     g.strokeStyle = "rgba(230,200,119,.55)"; g.lineWidth = 0.9;
-    g.beginPath(); g.moveTo(x0 - 4, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.stroke();
-    g.beginPath(); g.moveTo(x0 + w + 4, y0 + 1); g.lineTo(cx + mw/2, y0 + h); g.stroke();
-    /* 口：深いスロット。上が僅かに光り、下は闇へ沈む */
-    const sg = g.createLinearGradient(0, y0, 0, y0 + h + 3);
-    sg.addColorStop(0, "#241806"); sg.addColorStop(0.35, "#0d0803"); sg.addColorStop(1, "#000000");
+    g.beginPath(); g.moveTo(cx - cheek, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.stroke();
+    g.beginPath(); g.moveTo(cx + cheek, y0 + 1); g.lineTo(cx + mw/2, y0 + h); g.stroke();
+    /* 口：深いスロット。上が僅かに光り、下は闇へ沈む（従来より深く掘る） */
+    const sg = g.createLinearGradient(0, y0, 0, y0 + h + 7);
+    sg.addColorStop(0, "#1c1104"); sg.addColorStop(0.3, "#080502"); sg.addColorStop(1, "#000000");
     g.fillStyle = sg;
-    g.beginPath(); g.roundRect(cx - mw/2, y0 + 1, mw, h + 2, 6); g.fill();
+    g.beginPath(); g.roundRect(cx - mw/2, y0 + 1, mw, h + 6, 6); g.fill();
+    /* 口の底の闇：落ち込んだ先の「奥」を示す黒い楕円 */
+    g.fillStyle = "rgba(0,0,0,.9)";
+    g.beginPath(); g.ellipse(cx, y0 + h + 3.5, mw*0.36, 2.6, 0, 0, 7); g.fill();
     /* 口の縁（リム）：金属の環。上縁が光を受ける */
     const rg = g.createLinearGradient(0, y0 - 2, 0, y0 + h + 3);
     rg.addColorStop(0, rimB); rg.addColorStop(0.4, rimA); rg.addColorStop(1, "#14100a");
     g.strokeStyle = rg; g.lineWidth = 2.2;
-    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 3.5, 7); g.stroke();
+    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 7.5, 7); g.stroke();
     g.strokeStyle = "rgba(255,246,216,.6)"; g.lineWidth = 0.8;
-    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 3.5, 7); g.stroke();
+    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 7.5, 7); g.stroke();
     /* 口の内側上部の反射：奥行きの手がかり */
     g.fillStyle = "rgba(255,240,200,.16)";
     g.beginPath(); g.ellipse(cx, y0 + 3.4, mw*0.34, 1.8, 0, 0, 7); g.fill();
@@ -13217,16 +13254,18 @@ function drawBoard(now){
     bx.beginPath(); bx.ellipse(b.x+1.2, b.y+b.r*0.72, b.r*0.92, b.r*0.34, 0, 0, 7); bx.fill();
     bx.drawImage(spr, b.x - sprH, b.y - sprH, sprH*2, sprH*2);
   }
-  /* 入賞の吸い込み：玉が口の中心へ寄って沈み、縁が一閃する（約160ms） */
+  /* 入賞の吸い込み：玉が口の中心へ寄りながら深く沈み、縁が一閃する。
+     沈み込みを深く・長くし（約210ms）、消え際まで玉の形を保つことで
+     「枠の上で消えた」ではなく「穴へ落ちた」と読めるようにする */
   for(let i = sinkFx.length - 1; i >= 0; i--){
     const f = sinkFx[i], age = performance.now() - f.t0;
-    if(age >= 170){ sinkFx.splice(i, 1); continue; }
-    const p = age / 170, e = p * p;
+    if(age >= 210){ sinkFx.splice(i, 1); continue; }
+    const p = age / 210, e = p * p;
     const mx = f.kind === "start" ? START.x : RIGHTP.x;
-    const my = (f.kind === "start" ? START.y : RIGHTP.y) + 8;
+    const my = (f.kind === "start" ? START.y : RIGHTP.y) + 12;
     const x = f.x + (mx - f.x) * e, y = f.y + (my - f.y) * e;
-    const sc = 1 - 0.45 * p;
-    bx.save(); bx.globalAlpha = 1 - 0.85 * p;
+    const sc = 1 - 0.62 * p;
+    bx.save(); bx.globalAlpha = 1 - 0.7 * p;
     bx.drawImage(spr, x - sprH * sc, y - sprH * sc, sprH * 2 * sc, sprH * 2 * sc);
     bx.restore();
     bx.strokeStyle = "rgba(255,232,160," + (0.75 * (1 - p)) + ")"; bx.lineWidth = 1.4;
@@ -13514,9 +13553,15 @@ async function tameBeat(totalMs, level){
   await sleep(stillMs);
   lcdEl.classList.remove("breath");
 }
-/* 最終接近の共通振り付け（GPT設計 2026-12-08）：当落情報を一切受け取らず、
-   格ごとの同一タイムラインで当選図柄の周りを巡り、中間地点で止まる。
-   当落が判明するのは、この後の遮蔽解除で静止図柄が表示される瞬間だけ */
+/* 最終接近の共通振り付け（GPT設計 2026-12-08／2026-12-08夜 再改修）：
+   旧版は「当選図柄の周りを巡って中間地点（-0.50）で止まり、遮蔽の下で
+   最終位置へ跳ぶ」形で、当たりは遮蔽明けに揃った図柄がそのまま残り、
+   外れは一度揃って見えた位置から別の図柄へ跳ぶため、動きの型そのものが
+   当落を漏らしていた。再改修では接近の「型」を当落と独立に抽選し、
+   どの型でも最後は最終図柄そのものの位置へ物理的に減速して止まる
+   （遮蔽の下での位置のすり替えはしない）。当たりでも行き過ぎて隣へ
+   触れてから戻るし、外れでも同じ型で巡って隣に止まる。止まる瞬間まで
+   両者の動きは区別できない */
 function scTweenPos(i, target, dur, ease, land){
   const sc = scrollers[i] || scBuild(i);
   return new Promise(res => {
@@ -13537,31 +13582,56 @@ function scTweenPos(i, target, dur, ease, land){
 }
 async function commonApproach(level, hitNum, route){
   const sc = scrollers[2] || scBuild(2);
+  const T = level===2 ? {pass:500,ret:450,intf:450,stick:450,tame:750,slip:500}
+          : level===1 ? {pass:400,ret:320,intf:330,stick:300,tame:550,slip:400}
+          : {pass:250,ret:200,intf:150,stick:150,tame:250,slip:400};
   const hIdx = SEQ.indexOf(hitNum);
-  let base = Math.floor(sc.pos) + 2;
+  let base = Math.round(sc.pos);
   while(((base % 9) + 9) % 9 !== hIdx) base++;
-  const pat = (window.__approachPat===1 || window.__approachPat===-1) ? window.__approachPat : (Math.random() < 0.5 ? 1 : -1);   /* 接近方向は当落と独立に選ぶ（検証時は固定可能） */
-  const T = level >= 2 ? { pass:500, ret:450, intf:450, stick:450, tame:750, slip:500 }
-          : level === 1 ? { pass:400, ret:320, intf:330, stick:300, tame:550, slip:400 }
-          : { pass:250, ret:200, intf:150, stick:150, tame:250, slip:400 };
-  const P = off => base + off * pat;
-  /* 通過：当選図柄を勢いよく通り過ぎる */
-  await scTweenPos(2, P(-0.35), T.pass, easeOutCubic, "tick");
-  /* 戻り：逆方向へ引き戻される */
-  await scTweenPos(2, P(0.22), T.ret, easeInOut, "tick");
-  /* 干渉：中央を越えて小さく反発（隣図柄の一瞬の干渉も共通） */
-  if(level >= 1){
-    reelEls[1].classList.add("interfere","glare"); setReel(1, (hitNum % 9) + 1); SE.warn();
-    setTimeout(()=>{ setReel(1, hitNum); reelEls[1].classList.remove("interfere","glare"); SE.tick(); }, 210);
-    setResCharge(98, "干渉…！ 星環、なおも耐える…！"); aoriShow("あと少し…あと少し…！！", level >= 2);
+  /* パターン符号：中間地点をどちら側に取るか（当落と独立に抽選） */
+  const pat = (window.__approachPat===1 || window.__approachPat===-1) ? window.__approachPat : (Math.random()<0.5 ? 1 : -1);
+  const P = (rel)=> base + pat*rel;
+  /* 干渉：中央図柄の一瞬の干渉（当落共通の味付け） */
+  const interfere = ()=>{
+    if(level < 1) return;
+    const fl = document.createElement("div"); fl.className = "reel-flash";
+    reelEls[2].appendChild(fl); setTimeout(()=>fl.remove(), 260);
+    setResCharge(98, "星環、干渉中……");
+    aoriShow("interfere");
+  };
+  /* 接近の型（当落と独立に抽選。総時間は型によらず T の総和と一致）。
+     どの型も最後は「当選図柄と隣図柄の中間地点」（±0.50）で止まる。
+     中間地点では図柄は半分ずつ見えるだけで「揃った」姿にはならないため、
+     遮蔽が明けて静止図柄が表示される瞬間まで当落は読めない（GPT設計
+     2026-12-08：停止図柄の表示が最初の当落分岐点）。最終位置の確定は
+     lockReveal が遮蔽の下で行う */
+  const style = (window.__approachStyle===0 || window.__approachStyle===1 || window.__approachStyle===2)
+    ? window.__approachStyle : rollFrom([[0,0.34],[1,0.33],[2,0.33]]);
+  if(style === 0){
+    /* 型A「静かな帰還」：少し行き過ぎて、静かに戻り、中間へ滑り込む */
+    await scTweenPos(2, P(0.42), T.pass + T.ret, easeOutCubic, "tick");
+    await scTweenPos(2, P(0.10), T.intf + T.stick, easeInOut, "tick");
+    interfere();
+    await scTweenPos(2, P(0.10), T.tame, easeInOut, "none");
+    await scTweenPos(2, P(0.50), T.slip, easeOutCubic, "none");
+  } else if(style === 1){
+    /* 型B「隣への寄り道」：隣図柄を越えるほど通り過ぎ、這い戻って中間へ。
+       当たりでも隣へ触れるため「隣へ行った＝外れ」にはならない */
+    await scTweenPos(2, P(1.30), T.pass + T.ret, easeOutCubic, "tick");
+    await scTweenPos(2, P(0.55), T.intf, easeInOut, "tick");
+    interfere();
+    await scTweenPos(2, P(0.16), T.stick + T.tame, easeInOut, "tick");
+    await scTweenPos(2, P(0.50), T.slip, easeOutCubic, "none");
+  } else {
+    /* 型C「二度の巡り」：行き戻りを二度繰り返し、粘ってから中間へ */
+    await scTweenPos(2, P(-0.35), T.pass, easeOutCubic, "tick");
+    await scTweenPos(2, P(0.22), T.ret, easeInOut, "tick");
+    interfere();
+    await scTweenPos(2, P(-0.12), T.intf, easeInOut, "tick");
+    await scTweenPos(2, P(0.10), T.stick, easeInOut, "tick");
+    await scTweenPos(2, P(0.10), T.tame, easeInOut, "none");
+    await scTweenPos(2, P(0.50), T.slip, easeOutCubic, "none");
   }
-  await scTweenPos(2, P(-0.12), T.intf, easeInOut, "tick");
-  /* 粘り：揃いそうな位置で低速移動 */
-  await scTweenPos(2, P(0.10), T.stick, easeInOut, "tick");
-  /* 溜め：微振動と鼓動（tremble クラスは呼び出し側で付与済み） */
-  await scTweenPos(2, P(0.10), T.tame, easeInOut, "none");
-  /* 最終滑り：中間地点へ滑り込む（当たりも外れも同じ滑り） */
-  await scTweenPos(2, P(-0.50), T.slip, easeOutCubic, "none");
 }
 /* 遮蔽→確定→表示：共通の光学的遮蔽（エネルギー干渉ロック）の下で停止位置を
    確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
@@ -13612,11 +13682,14 @@ async function finalReel(stopNums, isHit, level, revive, route){
   scSetSpeed(2, 0.65, 420);
   await sleep(slowMs * (level===0 ? 0.15 : 0.25));
   r2.classList.remove("after");
-  /* 共通接近：当落・復活の別なく同一タイムライン */
+  /* 最初に表示される停止図柄を先に決める（復活は外れ目を先に表示）。
+     共通接近はこの図柄そのものへ減速して止まる：遮蔽の下で位置を
+     すり替えないため、止まった瞬間まで当落は動きから読めない */
+  let firstStop = stopNums[2];
+  if(revive){ const off = Math.random()<0.5 ? 1 : 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1; }
+  /* 共通接近：当落・復活の別なく、型も時間も独立抽選の同一作法。中間地点で止まる */
   await commonApproach(level, stopNums[0], route);
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
-  let firstStop = stopNums[2];
-  if(revive){ firstStop = ri(1,9); if(firstStop===stopNums[0]) firstStop = (stopNums[0]%9)+1; }
   await lockReveal(firstStop, level);
   if(isHit && !revive){
     r2.classList.remove("tremble");
@@ -13889,7 +13962,12 @@ async function runSpin(hold, sess){
   let stopNums;
   if(isHit){ const n = Math.random()<0.3 ? 7 : ri(1,9); stopNums=[n,n,n]; }
   else if(plan==="miss"||plan==="missFast"){ let c=ri(1,9); stopNums=[a,b,c]; }
-  else { let c=ri(1,9); if(c===a) c=(a%9)+1; stopNums=[a,a,c]; } /* リーチ外れ: 頭2つ同数 */
+  else { /* リーチ外れ: 頭2つ同数。最終図柄は当選図柄の隣（±1）に大抵寄せ、
+       たまに±2・±3へ。「あと少し」は止まり位置そのもので作る
+       （表示の変更のみで、抽選・確率には一切触れない） */
+    const off = rollFrom([[1,0.38],[-1,0.38],[2,0.09],[-2,0.09],[3,0.06]]);
+    const c = (((a - 1 + off) % 9) + 9) % 9 + 1;
+    stopNums=[a,a,c]; }
 
   /* 復活演出の割り当て（当選変動の10〜15%・抽選結果と確率は不変） */
   const revive = isHit && !fast && plan!=="zenkai" && plan!=="ippatsu" && Math.random()<0.13;
@@ -14633,6 +14711,21 @@ function dismissSplash(){
 /* 入場も pointerdown で即応する（dismissSplash は冪等なので、
    後続の click と重なっても問題ない。click 側はキーボード操作用） */
 $("splash").addEventListener("pointerdown", e=>{ try{ ac(); if(S.sound) startBGM(); }catch(err){} if(e.target.id!=="splashHelpBtn") dismissSplash(); });   /* 初回操作でタイトルBGMを開始（ヘルプ閲覧中も音楽が流れる） */
+/* 【タイトル画面の音】開いた瞬間からタイトルでも音楽が流れるようにする。
+   入場SE（起動音／ロゴ音）はここで先読みしておき、TAP TO START の瞬間に
+   読み込み待ちで無音になる事故を防ぐ（従来は入場後に遅延先読みしていた
+   ため、初回タップでは鳴らないことがあった）。BGM は自動再生が許可される
+   環境（AudioContext が即 running になる場合）ではタイトル表示中から開始し、
+   許可されない環境では従来通り最初のタップで始まる。あわせて、ヘルプ画面
+   などスプラッシュ外の要素への最初のタップでも開始できるよう、文書全体で
+   一度だけ受け止める */
+try{ preloadCriticalSe(); }catch(e){}
+try{ if(S.sound){ ac(); if(AC && AC.state==="running") startBGM(); } }catch(e){}
+document.addEventListener("pointerdown", function titleBgmArm(){
+  document.removeEventListener("pointerdown", titleBgmArm, true);
+  const sp=$("splash");
+  if(sp && !sp.classList.contains("hide")){ try{ ac(); if(AC && AC.state==="suspended") AC.resume(); if(S.sound) startBGM(); }catch(e){} }
+}, true);
 $("splash").addEventListener("click", e=>{ if(e.target.id!=="splashHelpBtn") dismissSplash(); });
 /* タイトル背景の自動選択：時刻 06:00–18:00 夜明け／それ以外 夜、縦横で SP/PC。
    背景位置はセイラがタイトル文字に隠れないようパターン別に調整済み */
@@ -15300,10 +15393,10 @@ function rotateStageEvent(){
    その舞台の映像を順に切り替える。目・顎のアンカーは素材ごとの実測値で、
    fitCruiseFace が目＝液晶高さ64%・顎91%以内を全サイズで保証する */
 const STAGE_CRUISE = {
-  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42}, {key:"cruiseSpaceW", wide:true} ],
-  train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56}, {key:"cruiseTrainW", wide:true} ],
-  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsW", wide:true} ],
-  city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68}, {key:"cruiseCityW", wide:true} ]
+  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42}, {key:"cruiseSpaceW", wide:true}, {key:"cruiseSpaceV", wide:true} ],
+  train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56}, {key:"cruiseTrainW", wide:true}, {key:"cruiseTrainV", wide:true} ],
+  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsW", wide:true}, {key:"cruiseObsV", wide:true} ],
+  city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68}, {key:"cruiseCityW", wide:true}, {key:"cruiseCityV", wide:true} ]
 };
 const stageCruiseCount = {};
 window.__cruiseKey = "cruise";
@@ -15331,6 +15424,9 @@ function applyStageCruise(stageId){
   }catch(e){}
 }
 window.__applyStageCruise = applyStageCruise;
+/* 巡航映像が1本終わるたびの送り先：同じ舞台のリストを次へ進める
+   （vidCruise の ended ハンドラから呼ばれる） */
+window.__cruiseAdvance = function(){ applyStageCruise(window.__stageId || "space"); };
 function setStage(id, announce){
   const st=stageById(id);
   stageIdx=STAGES.indexOf(st);
