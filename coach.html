@@ -2643,6 +2643,7 @@ async function fetchCoachResponse(path,opts){
  let data;try{data=await r.json()}catch(error){if(r.ok&&opts.strictCoachRead)throw new TypeError('応答を確認できませんでした。');}
  if(!r.ok){const err=new Error(data?.error||'通信エラー ('+r.status+')');err.status=r.status;throw err}
  if(opts.strictCoachRead&&(!data||typeof data!=='object'||Array.isArray(data)))throw new TypeError('応答を確認できませんでした。');
+ opts.coachReceipt?.(r.headers.get('X-Coach-Read-Scope'));
  return data??{};
 }
 async function request(path,opts={}){
@@ -2656,11 +2657,12 @@ async function request(path,opts={}){
  for(let attempt=0;attempt<2;attempt++){
   assertCurrent();
   try{
-   const data=await fetchCoachResponse(path,{...opts,strictCoachRead:true});
+   let receipt=null;
+   const data=await fetchCoachResponse(path,{...opts,strictCoachRead:true,coachReceipt:value=>{receipt=value;}});
    assertCurrent();
-   if(remember){
+   if(remember&&receipt){
     privateReadBodies.delete(path);
-    privateReadBodies.set(path,{data,generation,token:t,until:Date.now()+coachReadLifetime});
+    privateReadBodies.set(path,{data,generation,token:t,receipt,until:Date.now()+coachReadLifetime});
     if(privateReadBodies.size>24)privateReadBodies.delete(privateReadBodies.keys().next().value);
    }
    return data;
@@ -2681,7 +2683,10 @@ async function request(path,opts={}){
  try{authorization=await fetchCoachResponse('/api/kp/coach/read-access?'+params,{headers:{Authorization:bearer},strictCoachRead:true});}
  catch(error){privateReadBodies.delete(path);throw error;}
  assertCurrent();
- if(authorization?.authorized!==true||saved.until<=Date.now()||privateReadBodies.get(path)!==saved)throw failure;
+ if(authorization?.authorized!==true||authorization.scope!==saved.receipt||saved.until<=Date.now()||privateReadBodies.get(path)!==saved){
+  if(privateReadBodies.get(path)===saved)privateReadBodies.delete(path);
+  throw failure;
+ }
  setStatus('直近に読み込んだ保存済みの内容を表示しています。');
  return saved.data;
 }

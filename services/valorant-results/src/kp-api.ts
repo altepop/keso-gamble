@@ -416,12 +416,28 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
  }
  throw Error('他の操作と重なりました。残高を更新してもう一度お試しください。');
 }
+// The receipt identifies the exact server-authorized account set for a stale display.
+const coachReadReceipts=new Map<string,Promise<string>>();
+function coachReadReceipt(guild:string,owner:string,subject:string,ids:readonly string[]){
+ const key=JSON.stringify([guild,owner,subject,[...ids].sort()]);
+ let receipt=coachReadReceipts.get(key);
+ if(!receipt){
+  receipt=kpHash(key);
+  coachReadReceipts.set(key,receipt);
+  if(coachReadReceipts.size>64)coachReadReceipts.delete(coachReadReceipts.keys().next().value!);
+ }
+ return receipt;
+}
 export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferPostCommit?:(job:Promise<void>)=>void):Promise<Response>{
  const origin=request.headers.get('Origin');const origins=['https://altepop.github.io','https://'+discord.applicationId+'.discordsays.com'];
  if(origin&&!origins.includes(origin))return new Response('Forbidden origin',{status:403});
  const headers:Record<string,string>={'Cache-Control':'no-store','Vary':'Origin'};
  if(origin)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'});
  const response=(body:unknown,status=200)=>Response.json(publicFestivalResponse(body),{status,headers});
+ const coachReadHeaders=async(owner:{guild:string;user:string},subject:string,ids:readonly string[])=>({
+  ...headers,'X-Coach-Read-Scope':await coachReadReceipt(owner.guild,owner.user,subject,ids),
+  'Access-Control-Expose-Headers':'X-Coach-Read-Scope'
+ });
  const coachStep=async<T>(step:'IDENTITY'|'GOALS'|'PRACTICE'|'COVERAGE'|'REPORT',load:()=>Promise<T>):Promise<T>=>{
   try{return await load();}catch(e){throw Object.assign(new Error('Coaching read failed'),{cause:e,coachReadStep:step});}
  };
@@ -563,8 +579,9 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       if(identity.status!=='linked')return response({error:'この表示は利用できません。'},404);
       if(verifiedCoach?.optionalMode??await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
       const person=params.get('person')??identity.person;
-      if(person!==identity.person&&!identity.accounts.some(a=>a.profile===person))return response({error:'この表示は利用できません。'},404);
-      return response({authorized:true});
+      const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
+      if(!ids.length)return response({error:'この表示は利用できません。'},404);
+      return response({authorized:true,scope:await coachReadReceipt(owner.guild,owner.user,identity.subjectId,ids)});
     }
     if(path==='/api/kp/coach/positions'||path==='/api/kp/coach/positions/matches'){
       const identity=verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user);
@@ -582,11 +599,11 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
        const ids=accounts.map(a=>a.puuid);
        if(path==='/api/kp/coach/positions'){
         const body=await readPositionRollupBody(env.COACH_POSITION_ARCHIVE,ids);
-        return new Response(body,{headers:{...headers,'Content-Type':'application/json'}});
+        return new Response(body,{headers:{...await coachReadHeaders(owner,identity.subjectId,ids),'Content-Type':'application/json'}});
        }
        const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,ids,cursor,
         new URL(request.url).searchParams.get('limit')==='5'?5:undefined);
-       return new Response(page.body,{headers:{...headers,'Content-Type':'application/json'}});
+       return new Response(page.body,{headers:{...await coachReadHeaders(owner,identity.subjectId,ids),'Content-Type':'application/json'}});
       }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }
     if(path==='/api/kp/coach/report/section'){
@@ -603,14 +620,14 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
        if(!stored)return response({error:'新しい診断の準備中です。'},404);
        const expected=params.get('revision');
        if(expected!==null&&expected!==stored.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
-       return new Response(stored.body,{headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
+       return new Response(stored.body,{headers:{...await coachReadHeaders(owner,identity.subjectId,ids),'Content-Type':'application/json; charset=utf-8'}});
       }
       const data=section==='rounds'&&prefetchSection&&verifiedCoach?verifiedCoach.savedRounds:
        await readCoachReportSnapshotSection(env.DB,ids,section);
       if(!data)return response({error:'新しい診断の準備中です。'},404);
       const expected=params.get('revision');
       if(expected!==null&&expected!==data.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
-      return coachReportSectionResponse(section,data,headers);
+      return coachReportSectionResponse(section,data,await coachReadHeaders(owner,identity.subjectId,ids));
     }
     if(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'].includes(path)){
       const identity=await coachStep('IDENTITY',async()=>verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user));

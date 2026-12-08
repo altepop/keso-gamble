@@ -789,7 +789,7 @@ async function openPrimaryMission(page){
    const ctx=await browser.newContext({viewport:{width:375,height:812}});
    await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
    const requested=[],positionRequests=[];
-   let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200;
+   let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200,verifiedScope='scope-a';
    const whole=projectCoachSelfReport(makeMember('神戸'));
    const {roundContribution,roundContext,roundSequence,fullDiagnosis,matchTrend,matchFeedback,...summary}=whole;
    const {timeline,...performance}=summary.performance;
@@ -802,13 +802,14 @@ async function openPrimaryMission(page){
      assert.equal(request.headers().authorization,'Bearer '+token);
      assert.equal(url.searchParams.get('route'),'/api/kp/coach/positions');
      assert.equal(url.searchParams.get('person'),'VDK');
-     return route.fulfill({status:revalidate,json:revalidate===200?{authorized:true}:{error:'この表示は利用できません。'}});
+     return route.fulfill({status:revalidate,json:revalidate===200?{authorized:true,scope:verifiedScope}:{error:'この表示は利用できません。'}});
     }
     if(url.pathname==='/api/kp/coach/positions'&&url.searchParams.get('person')==='VDK'){
      readAttempts++;
      assert.equal(request.headers().authorization,'Bearer '+token);
      const status=readStatus==='once'?(readAttempts===1?503:200):readStatus;
-     return route.fulfill({status,json:status===200?{positionCoverage:{sampleMatches:5}}:{error:'通信エラー'}});
+     return route.fulfill({status,headers:{'X-Coach-Read-Scope':'scope-a','Access-Control-Expose-Headers':'X-Coach-Read-Scope'},
+      json:status===200?{positionCoverage:{sampleMatches:5}}:{error:'通信エラー'}});
     }
     if(url.pathname==='/api/kp/coach/positions/matches'){
      assert.equal(request.headers().authorization,'Bearer '+token);
@@ -869,14 +870,18 @@ async function openPrimaryMission(page){
    revalidate=403;readAttempts=0;
    assert.deepEqual(await doRead(),{failed:true,status:403});
    assert.equal(readAttempts,2);assert.equal(readAccessCalls,2);
+   readStatus=200;await doRead();
+   revalidate=200;verifiedScope='scope-b';readStatus=503;readAttempts=0;
+   assert.deepEqual(await doRead(),{failed:true,status:503});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
    readStatus=401;readAttempts=0;
    assert.deepEqual(await doRead(),{failed:true,status:401});
-   assert.equal(readAttempts,1);assert.equal(readAccessCalls,2);
+   assert.equal(readAttempts,1);assert.equal(readAccessCalls,3);
    readStatus=200;await doRead();
    await staged.evaluate(()=>window.clearCoachView());
    readStatus=503;readAttempts=0;
    assert.deepEqual(await doRead(),{failed:true,status:503});
-   assert.equal(readAttempts,2);assert.equal(readAccessCalls,2);
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
    assert.deepEqual(errors,[]);
    assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await ctx.close();

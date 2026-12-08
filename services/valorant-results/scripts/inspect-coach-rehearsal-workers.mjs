@@ -18,16 +18,21 @@ async function get(path){
 const workers=await get('/workers/scripts');
 const production=await get('/workers/scripts/valorant-results/settings');
 const protectedBindings=new Set(production.result?.bindings?.filter(b=>b.type==='d1').map(b=>b.id));
-const candidates=(Array.isArray(workers.result)?workers.result:[])
- .map(w=>w.id).filter(id=>typeof id==='string'&&/^[a-z0-9-]*coach[a-z0-9-]*$/.test(id)&&/(test|bench|rehears|stag|preview|dev)/.test(id));
-const details=await Promise.all(candidates.map(async id=>{
+const ids=(Array.isArray(workers.result)?workers.result:[])
+ .map(w=>w.id).filter(id=>typeof id==='string'&&/^[a-z0-9-]+$/.test(id)&&id!=='valorant-results');
+const inspections=await Promise.all(ids.map(async id=>{
  const settings=await get('/workers/scripts/'+id+'/settings');
  const bindings=settings.result?.bindings?.filter(b=>b.type==='d1')??[];
  const bindingAttestation=production.result&&bindings.length>0
   ?!bindings.some(b=>protectedBindings.has(b.id)):null;
- return {id,settingsStatus:settings.status,d1Count:bindings.length,noKnownProductionBindings:bindingAttestation,
+ const names=new Set(bindings.map(b=>b.name));
+ const candidate=(id.includes('coach')&&/(test|bench|rehears|stag|preview|dev)/.test(id))||
+  (names.has('PRIMARY')&&names.has('ARCHIVE'))||
+  (bindingAttestation===true&&names.has('DB')&&names.has('COACH_POSITION_ARCHIVE'));
+ return {id,candidate,settingsStatus:settings.status,d1Count:bindings.length,noKnownProductionBindings:bindingAttestation,
   observability:Boolean(settings.result?.observability?.enabled)};
 }));
 console.log('COACH_DEPLOYED_INVENTORY '+JSON.stringify({listStatus:workers.status,listVisible:Array.isArray(workers.result),
  knownWorkerCount:Array.isArray(workers.result)?workers.result.length:null,listPages:workers.pages,
- productionSettingsStatus:production.status,candidates:details,mutations:0}));
+ productionSettingsStatus:production.status,otherSettingsChecked:inspections.length,
+ otherSettingsStatuses:inspections.map(x=>x.settingsStatus),candidates:inspections.filter(x=>x.candidate),mutations:0}));
