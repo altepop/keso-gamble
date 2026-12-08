@@ -6,6 +6,7 @@ import {readFileSync,writeFileSync,appendFileSync,existsSync,statSync} from 'nod
 import {resolve,relative} from 'node:path';
 import {build} from 'esbuild';
 import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from '../../../scripts/d1-daily-guard.mjs';
+import {accountBudget,localSelect,snapshot,compareSnapshots} from './coach-seed-prefix.mjs';
 const DB_NAMES={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
 const WORKERS={light:'keso-coach-rehearsal-light-950',load:'keso-coach-rehearsal-load-950'};
 const FIXTURE='e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0';
@@ -65,14 +66,18 @@ function routeFor(mode,cursor){
  if(mode==='rollup')return '/api/kp/coach/positions';
  return '/api/kp/coach/positions/matches?before='+encodeURIComponent(cursor??'');
 }
-export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,remoteWrites}){
+export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,remoteWrites,finalRuntime,workerName}){
  const op=validateOperator();
  safeAssert(manifest===FIXTURE&&remoteWrites===0,'Unverified fixture or source writes');
  safeAssert([1,2,3].includes(rep),'One repetition per invocation');
  safeAssert(!existsSync(op.output),'Evidence path already exists');
  const headers={Authorization:'Bearer '+op.token};
  const base='https://api.cloudflare.com/client/v4/accounts/'+op.account;
- let created=0;
+ safeAssert(existsSync(op.state)&&(statSync(op.state).mode&0o077)===0,'Existing private seed checkpoint required');
+ const state=JSON.parse(readFileSync(op.state,'utf8'));
+ safeAssert(state.account===op.account&&state.manifest===manifest&&state.fixtureDigest===digest(journal)&&/^[a-f0-9]{64}$/.test(state.gate??'')&&/^[a-f0-9]{64}$/.test(state.seedFinalDigest??'')&&state.completed.length===rep-1&&state.completed.every((v,i)=>v===i+1),'Invalid verified seed state');
+ safeAssert(rep===1?['seed-verified','ready'].includes(state.status):state.status==='ready'&&state.lastVerdict==='candidate-pass','Invalid repetition state');
+ assertNewIds(state.ids,state.protectedIds);
  async function api(path,{method='GET',body,form,allow403=false}={}){
   const r=await fetch(base+path,{method,headers:form?headers:{...headers,'Content-Type':'application/json'},body:form??(body===undefined?undefined:JSON.stringify(body)),redirect:'error',signal:AbortSignal.timeout(30000)});
   if(allow403&&r.status===403)return null;
@@ -102,7 +107,12 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   safeAssert(r.ok,'D1 usage permission unavailable');
   const j=await r.json(),accounts=j.data?.viewer?.accounts;
   safeAssert(!j.errors?.length&&accounts?.length===1&&dailyAnalyticsCoverage(accounts[0],day).complete,'Incomplete shared D1 usage');
-  return {day,rows:sumDailyRows(accounts[0],day),writes:sumDailyWrittenRows(accounts[0],day),estimated:true};
+  const groups=accounts[0].d1AnalyticsAdaptiveGroups.filter(x=>x.dimensions?.date===day);
+  safeAssert(groups.every(x=>typeof x.dimensions.databaseId==='string'&&Number.isSafeInteger(Number(x.sum?.rowsWritten))&&Number(x.sum.rowsWritten)>=0),'D1 breakdown unavailable');
+  const seedWrites=groups.filter(x=>Object.values(state.ids).includes(x.dimensions.databaseId)).reduce((n,x)=>n+Number(x.sum.rowsWritten),0);
+  const writes=sumDailyWrittenRows(accounts[0],day),rows=sumDailyRows(accounts[0],day),elapsed=(Date.now()-Date.parse(day+'T00:00:00Z'))/3600000;
+  safeAssert(seedWrites<=writes&&elapsed>0&&elapsed<24,'Invalid D1 breakdown');
+  return {day,rows,writes,seedWrites,paceProjection:Math.ceil((writes-seedWrites)*24/elapsed),estimated:true};
  }
  async function freePlan(){
   const j=await api('/subscriptions?per_page=100',{allow403:true});
@@ -118,6 +128,8 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  function attest(inv,state){
   assertNewIds(state.ids,state.protectedIds);
   for(const [key,name] of Object.entries(DB_NAMES))safeAssert(inv.names.get(name)===state.ids[key],'Dedicated D1 identity mismatch');
+  safeAssert(state.protectedIds.every(id=>[...inv.names.values()].includes(id)),'Protected ID missing');
+  safeAssert(Object.keys(inv.settings).length===Object.keys(state.originalSettings).length+2,'Unexpected Worker inventory');
   for(const [name,old] of Object.entries(state.originalSettings))safeAssert(inv.settings[name]?.hash===old.hash,'Existing Worker settings changed; stop');
   for(const [role,name] of Object.entries(WORKERS)){
    const s=inv.settings[name];safeAssert(s&&s.d1.length===2&&s.d1.every(b=>state.ids[b.name]===b.id)&&s.bindingNames.every(b=>['PRIMARY','ARCHIVE','BENCH_GATE','BENCH_ROLE'].includes(b)),'Unexpected rehearsal bindings');
@@ -127,71 +139,62 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   for(const [name,s] of Object.entries(inv.settings))if(!Object.values(WORKERS).includes(name))safeAssert(!s.d1.some(b=>Object.values(state.ids).includes(b.id)),'Post-create existing binding overlap');
  }
  const plan=await freePlan(),initial=await budget(),before=await inventory();
- safeAssert(initial.rows<=2300000&&initial.writes<=40000,'Insufficient conservative one-repetition headroom');
- safeLog(op.output,{type:'preflight',plan,initial,manifest,rep,mutations:0});
- let state;
- if(existsSync(op.state)){
-  safeAssert((statSync(op.state).mode&0o077)===0,'State file permissions not private');
-  state=JSON.parse(readFileSync(op.state,'utf8'));
-  safeAssert(state.account===op.account&&state.manifest===manifest&&state.status==='ready'&&/^[a-f0-9]{64}$/.test(state.gate??'')&&state.completed.length===rep-1&&state.completed.every((v,i)=>v===i+1)&&state.lastVerdict==='candidate-pass','Invalid resume state or previous repetition did not pass');
-  safeAssert(state.fixtureDigest===digest(journal),'Fixture differs from prior repetition');
-  attest(before,state);
- }else{
-  safeAssert(rep===1,'Repetition one must provision fixture first');
-  safeAssert(before.names.size<=8&&Object.values(DB_NAMES).every(n=>!before.names.has(n))&&Object.values(WORKERS).every(n=>!before.settings[n]),'Name collision or insufficient D1 slots');
-  const bundle=await build({stdin:{contents:compileWorkerSource(sourceEntry),resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
-  const module=bundle.outputFiles[0].text;
-  state={status:'creating',account:op.account,manifest,fixtureDigest:digest(journal),ids:{},protectedIds:before.protectedIds,originalSettings:before.settings,gate:randomBytes(32).toString('hex'),completed:[]};
-  safeWrite(op.state,state);
-  for(const [key,name] of Object.entries(DB_NAMES)){
-   const fresh=await inventory();safeAssert(!fresh.names.has(name)&&Object.values(WORKERS).every(n=>!fresh.settings[n]),'Name collision before create');
-   const d=(await api('/d1/database',{method:'POST',body:{name}})).result;created++;
-   safeAssert(uuid.test(d.uuid??'')&&!fresh.protectedIds.includes(d.uuid)&&!state.protectedIds.includes(d.uuid),'Returned ID overlaps protected database');
-   state.ids[key]=d.uuid;safeWrite(op.state,state);
-  }
-  assertNewIds(state.ids,state.protectedIds);
-  const seeded=await inventory();
-  for(const [key,name] of Object.entries(DB_NAMES))safeAssert(seeded.names.get(name)===state.ids[key],'Post-create ID check failed');
-  for(const [name,old] of Object.entries(state.originalSettings))safeAssert(seeded.settings[name]?.hash===old.hash,'Existing Worker settings changed');
-  let rowsWritten=0;
-  for(const key of ['PRIMARY','ARCHIVE']){
-   for(const group of journal[key]){
-    const batch=group.map(q=>({sql:q.sql,params:q.params}));
-    safeAssert(batch.every(q=>q.params.every(v=>v===null||typeof v==='string'||typeof v==='number')),'Unsupported fixture parameter type');
-    safeAssert(batch.every(q=>!/^\s*(ATTACH|DETACH|PRAGMA)\b/i.test(q.sql)),'Unexpected fixture SQL');
-    safeAssert(!state.protectedIds.includes(state.ids[key]),'Seed target is protected');
-    // Preserve local transaction groups. No automatic retry of mutations.
-    const j=await api('/d1/database/'+state.ids[key]+'/query',{method:'POST',body:{batch}});
-    safeAssert(Array.isArray(j.result)&&j.result.every(x=>x.success===true),'Fixture seed batch rejected');
-    rowsWritten+=j.result.reduce((n,x)=>n+Number(x.meta?.rows_written??0),0);
-    safeAssert(rowsWritten<=40000,'Fixture write reservation exhausted');
-   }
-  }
-  const seedCheck=await api('/d1/database/'+state.ids.ARCHIVE+'/query',{method:'POST',body:{sql:'SELECT COUNT(*) AS n FROM archived_positions',params:[]}});
-  safeAssert(Number(seedCheck.result?.[0]?.results?.[0]?.n)===520,'Remote fixture count mismatch');
-  const verified=[];let last='';
-  for(let page=0;page<66;page++){
-   const result=await api('/d1/database/'+state.ids.ARCHIVE+'/query',{method:'POST',body:{sql:'SELECT id,digest,at,coordinates FROM archived_positions WHERE id>? ORDER BY id LIMIT 8',params:[last]}});
-   const rows=result.result?.[0]?.results;safeAssert(Array.isArray(rows)&&result.result[0].meta?.rows_written===0,'Remote fixture verification failed');
-   if(!rows.length)break;verified.push(...rows.map(x=>[x.id,x.digest,x.at,x.coordinates]));last=rows.at(-1).id;
-  }
-  safeAssert(verified.length===520&&digest(verified)===FIXTURE,'Remote fixture digest mismatch');
+ const daily=state.seedBudget?.day===initial.day?state.seedBudget:null;
+ safeAssert(!daily||daily.pendingReserved===0,'Unresolved seed write');
+ const forecast=(b,readLimit=2300000)=>accountBudget({day:b.day,initialDay:initial.day,observed:b.writes,baseline:daily?.baseline??initial.writes,confirmedActualNew:daily?.confirmedActualNew??0,pendingReserved:daily?.pendingReserved??0,seedPriorActualToday:daily?.seedPriorActualToday??initial.seedWrites,chargedNew:daily?.chargedNew??0,cost:0,reads:b.rows,paceProjection:b.paceProjection,readLimit});
+ const gate=forecast(initial);
+ safeLog(op.output,{type:'preflight',plan,initial,safety:gate,manifest,rep,mutations:0});
+ safeAssert(gate.ok,'Account forecast or read gate');
+ attest(before,state);
+ // Complete read-only proof against the original fully reconstructed
+ // fixture, before replacing the two already attested smoke scripts.
+ let verificationReads=0;
+ async function select(role,sql,params=[]){
+  safeAssert(Object.hasOwn(DB_NAMES,role)&&/^SELECT\b/i.test(sql)&&!state.protectedIds.includes(state.ids[role]),'Read-only verification target');
+  const j=await api('/d1/database/'+state.ids[role]+'/query',{method:'POST',body:{sql,params}});
+  safeAssert(j.result?.length===1&&j.result[0].success===true&&j.result[0].meta?.rows_written===0,'Fixture SELECT failed');
+  verificationReads+=Number(j.result[0].meta.rows_read??0);safeAssert(verificationReads<=300000,'Verification read reservation');
+  return j.result[0].results;
+ }
+ const verified={};
+ for(const role of Object.keys(DB_NAMES)){
+  const db=await finalRuntime.getD1Database(role,workerName);
+  const expected=await snapshot((sql,params)=>localSelect(db,sql,params),db);
+  const actual=await snapshot((sql,params)=>select(role,sql,params),db);
+  verified[role]=compareSnapshots(expected,actual);
+  safeLog(op.output,{type:'bridge-table-digests',role,comparison:verified[role],expected:expected.tables,actual:actual.tables});
+  safeAssert(verified[role].ok,'Full fixture table mismatch');
+ }
+ const raw=await select('ARCHIVE','SELECT id,digest,at,coordinates FROM archived_positions ORDER BY id');
+ safeAssert(raw.length===520&&digest(raw.map(x=>[x.id,x.digest,x.at,x.coordinates]))===FIXTURE&&digest(verified)===state.seedFinalDigest,'Verified seed digest mismatch');
+ safeLog(op.output,{type:'bridge-fixture-verified',manifest:FIXTURE,seedFinalDigest:state.seedFinalDigest,verificationReads,sourceWrites:0});
+ if(state.status==='seed-verified'){
+  safeAssert(rep===1&&state.smoke?.status==='smoke-complete'&&Object.keys(state.smoke.settings??{}).length===2,'Complete smoke state required');
+  for(const name of Object.values(WORKERS))safeAssert(before.settings[name]?.hash===state.smoke.settings[name],'Smoke settings changed');
+  const module=(await build({stdin:{contents:compileWorkerSource(sourceEntry),resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
+  const moduleHash=createHash('sha256').update(module).digest('hex');
+  state.status='bridging';state.bridge={moduleHash,updated:[],settings:{}};safeWrite(op.state,state);
   for(const [role,name] of Object.entries(WORKERS)){
-   const fresh=await inventory();safeAssert(!fresh.settings[name],'Worker name collision');
-   const form=new FormData();
+   const current=await inventory();attest(current,state);
+   for(const n of Object.values(WORKERS))safeAssert(current.settings[n]?.hash===(state.bridge.settings[n]??state.smoke.settings[n]),'Dedicated Worker changed before bridge');
+   const safety=forecast(await budget());safeAssert(safety.ok,'Bridge forecast gate');
    const bindings=Object.entries(state.ids).map(([name,id])=>({type:'d1',name,id}));
    bindings.push({type:'secret_text',name:'BENCH_GATE',text:state.gate},{type:'plain_text',name:'BENCH_ROLE',text:role});
-   const metadata={main_module:'worker.mjs',compatibility_date:'2026-10-24',bindings,observability:{enabled:true,head_sampling_rate:1}};
+   const form=new FormData(),metadata={main_module:'worker.mjs',compatibility_date:'2026-10-24',bindings,observability:{enabled:true,logs:{enabled:true,invocation_logs:true,head_sampling_rate:1}}};
    form.set('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}),'metadata.json');
    form.set('worker.mjs',new Blob([module],{type:'application/javascript+module'}),'worker.mjs');
-   await api('/workers/scripts/'+name,{method:'PUT',form});created++;
-   await api('/workers/scripts/'+name+'/subdomain',{method:'POST',body:{enabled:true,previews_enabled:false}});
+   await api('/workers/scripts/'+name,{method:'PUT',form});
+   const after=await inventory();attest(after,state);
+   state.bridge.updated.push(role);state.bridge.settings[name]=after.settings[name].hash;safeWrite(op.state,state);
+   safeLog(op.output,{type:'bridge-worker',role,moduleHash,existingWorkersUnchanged:true,distinctIds:true});
   }
   attest(await inventory(),state);state.status='ready';safeWrite(op.state,state);
-  safeLog(op.output,{type:'provision',created,rowsWritten,protectedIdCount:state.protectedIds.length,newIdsDistinct:true,sourceWrites:0,fixtureRows:520});
+ }else{
+  safeAssert(state.bridge?.updated?.length===2&&Object.values(WORKERS).every(n=>before.settings[n]?.hash===state.bridge.settings[n]),'Ready module not attested');
  }
- const startBudget=await budget();
- safeAssert(startBudget.day===initial.day&&startBudget.rows<=2300000&&startBudget.writes<=70000,'Quota changed during preparation');
+ const startBudget=await budget(),startSafety=forecast(startBudget);
+ safeAssert(startSafety.ok,'Quota changed during preparation');
+ safeLog(op.output,{type:'measurement-start',rep,seedFinalDigest:state.seedFinalDigest,budget:startBudget,safety:startSafety});
  const host=role=>'https://'+WORKERS[role]+'.'+before.subdomain+'.workers.dev';
  const runId=randomBytes(8).toString('hex');
  let attemptCount=0,logical=0,failures=0,backgroundFailures=0;
@@ -236,7 +239,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  }
  const sizes=rep%2?[250,520]:[520,250];
  for(let round=0;round<60;round++){
-  if(round%10===0){const b=await budget();safeAssert(b.day===initial.day&&b.rows<=3400000&&b.writes<=70000,'Mid-repetition quota gate');safeLog(op.output,{type:'budget',rep,round,...b});}
+  if(round%10===0){const b=await budget(),safety=forecast(b,3400000);safeLog(op.output,{type:'budget',rep,round,...b,safety});safeAssert(safety.ok,'Mid-repetition quota gate');}
   const order=(round+rep)%2?modes:[...modes].reverse(),suites=(round+rep)%2?['light-only','separated']:['separated','light-only'];
   for(const size of (round%2?[...sizes].reverse():sizes))for(const suite of suites)for(const mode of order)for(const part of (mode==='page'?[1,2]:[null])){
    const key=suite+':'+size,cursor=cursors.get(key)??null,expected=await localCall(size,mode,cursor);
