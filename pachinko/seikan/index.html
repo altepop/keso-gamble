@@ -630,7 +630,7 @@
      役割分担：環境映像＝舞台提示（vidReach／vidOverlay）、セイラ映像＝
      キャラクターの反応（vidSeira／vidOverlay2）を上に重ねる二段構成。
      巡航（vidCruise）は通常時の背面。いずれも無音（§30：音は既存音響系） */
-  .lcdvid.cruise{opacity:0;transition:opacity .9s,visibility 0s linear .9s;object-fit:contain;object-position:50% 0%;transform:translateY(-2%) scale(1.3);-webkit-mask-image:linear-gradient(180deg,#000 58%,transparent 68%);mask-image:linear-gradient(180deg,#000 58%,transparent 68%);}
+  .lcdvid.cruise{opacity:0;transition:opacity .9s,visibility 0s linear .9s;inset:auto;left:-7.3%;top:37%;width:116.6%;height:60%;object-fit:cover;object-position:50% 50%;-webkit-mask-image:linear-gradient(180deg,transparent 0%,#000 12%,#000 100%);mask-image:linear-gradient(180deg,transparent 0%,#000 12%,#000 100%);}
   .lcdvid.cruise.on{opacity:.95;visibility:visible;transition:opacity .9s;}
   .lcdvid.seira{z-index:1;opacity:0;transition:opacity .6s,visibility 0s linear .6s;}
   .lcdvid.seira.on{opacity:1;visibility:visible;transition:opacity .6s;}
