@@ -1,0 +1,62 @@
+name: Coach seed capacity read-only
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-seed-capacity-readonly.yml']
+permissions:
+  contents: read
+jobs:
+  capacity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Account-wide D1 writes and historical non-rehearsal pace (no writes)
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          assert.match(account??'',/^[a-f0-9]{32}$/i);assert.ok(token);
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'},base='https://api.cloudflare.com/client/v4';
+          const inv=await fetch(base+'/accounts/'+account+'/d1/database?per_page=100',{headers,redirect:'error',signal:AbortSignal.timeout(20000)});
+          assert.ok(inv.ok,'Inventory unavailable');
+          const d=await inv.json();assert.ok(d.success&&d.result.length<100&&(d.result_info?.total_pages??1)===1);
+          const dedicated=new Set(d.result.filter(x=>['keso-coach-rehearsal-primary-950','keso-coach-rehearsal-archive-950'].includes(x.name)).map(x=>x.uuid));
+          assert.equal(dedicated.size,2);
+          const now=new Date(),day=now.toISOString().slice(0,10);
+          const first=new Date(Date.parse(day+'T00:00:00Z')-7*86400000).toISOString().slice(0,10);
+          async function gql(query,variables,label){
+            const r=await fetch(base+'/graphql',{method:'POST',headers,body:JSON.stringify({query,variables}),redirect:'error',signal:AbortSignal.timeout(25000)});
+            const j=await r.json();if(!r.ok||j.errors?.length||j.data?.viewer?.accounts?.length!==1){console.log('CAPACITY_QUERY_UNAVAILABLE '+label+' HTTP '+r.status);return null;}
+            return j.data.viewer.accounts[0].d1AnalyticsAdaptiveGroups;
+          }
+          const q='query($accountTag:string!,$first:Date!,$day:Date!){viewer{accounts(filter:{accountTag:$accountTag}){d1AnalyticsAdaptiveGroups(limit:1000,filter:{date_geq:$first,date_leq:$day},orderBy:[date_DESC]){dimensions{date databaseId}sum{rowsRead rowsWritten}}}}}';
+          const rows=await gql(q,{accountTag:account,first,day},'daily');
+          assert.ok(Array.isArray(rows)&&rows.length>0&&rows.length<1000,'Daily coverage unavailable');
+          const days={};
+          for(const x of rows){
+            const date=x.dimensions.date,id=x.dimensions.databaseId,w=Number(x.sum.rowsWritten),r=Number(x.sum.rowsRead);
+            assert.ok(Number.isSafeInteger(w)&&w>=0&&Number.isSafeInteger(r)&&r>=0);
+            const s=days[date]??={totalWrites:0,totalReads:0,seedWrites:0,nonSeedWrites:0,groups:0};
+            s.totalWrites+=w;s.totalReads+=r;s.groups++;
+            if(dedicated.has(id))s.seedWrites+=w;else s.nonSeedWrites+=w;
+          }
+          assert.ok(days[day],'Current day missing');
+          const h=(now.getTime()-Date.parse(day+'T00:00:00Z'))/3600000;
+          const remain=24-h,live=days[day];
+          const history=Object.entries(days).filter(([k])=>k!==day).sort(([a],[b])=>a.localeCompare(b));
+          const expectedDays=Array.from({length:7},(_,i)=>new Date(Date.parse(first+'T00:00:00Z')+i*86400000).toISOString().slice(0,10));
+          const completeHistory=expectedDays.every(k=>Object.hasOwn(days,k));
+          const historicalMean=completeHistory?history.reduce((s,[,x])=>s+x.nonSeedWrites,0)/7:null;
+          const historicalMax=completeHistory?Math.max(...history.map(([,x])=>x.nonSeedWrites)):null;
+          const todayRate=h>0?live.nonSeedWrites/h:null;
+          const projectedRemaining=todayRate===null?null:Math.ceil(todayRate*remain);
+          const remainingSeed=42473,margin=5000;
+          console.log('COACH_CAPACITY '+JSON.stringify({utc:now.toISOString(),day,elapsedHours:h,remainingHours:remain,estimated:true,inventoryCount:d.result.length,dedicatedCount:dedicated.size,today:live,remainingFreeWrites:Math.max(0,100000-live.totalWrites),history:Object.fromEntries(history),completeHistory,historicalMean,historicalMax,todayRate,projectedRemaining,scenarios:[40000,60000].map(cap=>({cap,seedRemaining:remainingSeed,remainingTodayAfterFullSeed:100000-live.totalWrites-remainingSeed,afterFullSeedAndNormalPace:projectedRemaining===null?null:100000-live.totalWrites-remainingSeed-projectedRemaining,afterFullSeedNormalAndMargin:projectedRemaining===null?null:100000-live.totalWrites-remainingSeed-projectedRemaining-margin,afterAdditionalCap:100000-live.totalWrites-cap,newDayWorstNormalRoom:100000-cap})),mutations:0}));
+          NODE
