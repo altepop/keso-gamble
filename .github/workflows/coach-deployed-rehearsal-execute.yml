@@ -7,6 +7,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 concurrency:
   group: coach-isolated-rehearsal-950
   cancel-in-progress: false
@@ -52,6 +53,8 @@ jobs:
           const jobs=await gh('/actions/runs/'+ci.id+'/jobs?per_page=100');
           for(const name of ['check','Browser (core)','Browser (extended)','browser'])assert.ok(jobs.jobs.some(j=>j.name===name&&j.conclusion==='success'),'Mandatory job missing');
           assert.ok(jobs.jobs.every(j=>['success','skipped'].includes(j.conclusion)),'Unexpected failed parent job');
+          const artifacts=await gh('/actions/runs/'+ci.id+'/artifacts?per_page=100');
+          assert.ok(artifacts.artifacts.some(a=>a.name==='coach-v6-comparison'&&!a.expired),'Japanese/v6 evidence missing');
           const pr=await gh('/pulls/950');
           assert.equal(pr.draft,true);assert.equal(pr.head.sha,process.env.GITHUB_SHA);
           if(approval.repetition===1)assert.equal(approval.priorRunId,null);
