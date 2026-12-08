@@ -49,7 +49,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   check(byName.size===d.result.length&&allIds.size===d.result.length,'DUPLICATE_INVENTORY');
   check(Object.entries(NAMES).every(([role,name])=>byName.get(name)===state.ids[role]),'DEDICATED_ID_MISMATCH');
   check(state.protectedIds.every(id=>allIds.has(id)),'PROTECTED_ID_MISSING');
-  const smokeSettings=(state.smoke?.status==='smoke-complete'||smoke&&['created','telemetry-incomplete','background-failed'].includes(state.smoke?.status))?state.smoke.settings:{};
+  const smokeSettings=(state.smoke?.status==='smoke-complete'||(audit||smoke)&&['created','telemetry-incomplete','background-failed'].includes(state.smoke?.status))?state.smoke.settings:{};
   const allowed=[...Object.keys(state.originalSettings),...Object.keys(smokeSettings)];
   check(Object.keys(smokeSettings).every(n=>WORKERS.includes(n))&&w.result.length===allowed.length&&w.result.every(x=>allowed.includes(x.id)),'WORKER_INVENTORY_CHANGED');
   for(const x of w.result){

@@ -1,5 +1,5 @@
 name: Coach isolated seed prefix audit (read-only)
-# Revalidate after forecast budget and verified-seed bridge changes.
+# Revalidate exact existing dedicated state after the failed smoke; no resource mutation.
 on:
   push:
     branches: [feat/coach-position-archive-write-20261208]
@@ -29,7 +29,7 @@ jobs:
       - uses: actions/download-artifact@v8
         with:
           name: coach-950-encrypted-state
-          run-id: 47967774112
+          run-id: 47975322471
           github-token: ${{ github.token }}
           path: ${{ runner.temp }}/coach-seed-state
       - name: Restore dedicated rehearsal state in private runner
