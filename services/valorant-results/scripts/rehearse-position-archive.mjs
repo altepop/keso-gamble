@@ -496,13 +496,14 @@ try{
    if(!probe)return {result,started,finished,cpuMs};
    const boundaries=[before,...checkpointNames.map(name=>marks[name]),end];
    assert.ok(boundaries.every((value,i)=>Number.isFinite(value)&&(!i||value>=boundaries[i-1])));
-   const authD1=marks.authD1End-marks.authD1Start,readD1=marks.read-marks.authenticated;
+   const authD1=marks.authD1End-marks.authD1Start,readWindow=marks.read-marks.authenticated;
+   const readD1=['section-overview','section-details','page','rollup'].includes(mode)?readWindow:0;
    const stored=['auth','section-round-detail','page','rollup'].includes(mode);
    return {result,started,finished,cpuMs,phaseCpuMs:{
     authentication:marks.authD1Start-before+marks.authenticated-marks.authD1End,
-    d1Query:authD1+(readD1),authD1,readD1,
+    d1Query:authD1+readD1,authD1,readD1,
     calculation:0,jsonFormatting:stored?0:marks.formatted-marks.calculated,
-    response:marks.responded-marks.formatted,checkpointAndTransport:marks.calculated-marks.read+
+    response:marks.responded-marks.formatted,checkpointAndTransport:readWindow-readD1+marks.calculated-marks.read+
      (stored?marks.formatted-marks.calculated:0)+end-marks.responded}};
   }finally{if(probe)phaseSamples.delete(probe);}
  }
@@ -540,7 +541,16 @@ try{
  for(const size of [250,520])for(const suite of suites)for(const mode of modes)for(const part of (mode==='page'?[1,2]:[null])){
   const samples=trials.filter(x=>x.size===size&&x.suite===suite&&x.mode===mode&&x.part===part),sorted=samples.map(s=>s.cpuMs).sort((a,b)=>a-b);
   assert.equal(samples.length,60);assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
+  const exceeds=samples.filter(x=>x.cpuMs>=10);
+  const domains=['authentication','authD1','readD1','calculation','jsonFormatting','response','checkpointAndTransport'];
+  const spikes=Object.fromEntries(domains.map(stage=>[stage,0]));
+  for(const sample of exceeds){
+   const maximum=domains.reduce((largest,stage)=>sample.phaseCpuMs[stage]>sample.phaseCpuMs[largest]?stage:largest);
+   spikes[maximum]++;
+  }
+  const worst=exceeds.reduce((peak,x)=>!peak||x.cpuMs>peak.cpuMs?x:peak,null);
   measurements.push({size,suite,mode,part,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
+   exceeds:exceeds.length,dominantStages:spikes,worst:worst?{round:worst.round,cpuMs:worst.cpuMs,phaseCpuMs:worst.phaseCpuMs}:null,
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
