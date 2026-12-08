@@ -75,9 +75,9 @@ export function reserveCost(rows){
  check(Number.isSafeInteger(rows)&&rows>=0,'INVALID_COST');
  return Math.ceil(rows*1.2)+32;
 }
-export function accountBudget({day,initialDay,observed,baseline,confirmedActualNew,pendingReserved,seedPriorActualToday,chargedNew,cost,reads,paceProjection,intervalCharged=0,intervalLimit=LIMIT}){
+export function accountBudget({day,initialDay,observed,baseline,confirmedActualNew,pendingReserved,seedPriorActualToday,chargedNew,cost,reads,paceProjection,intervalCharged=0,intervalLimit=LIMIT,readLimit=2300000}){
  check([observed,baseline,confirmedActualNew,pendingReserved,seedPriorActualToday,chargedNew,cost,reads,paceProjection,intervalCharged,intervalLimit].every(x=>Number.isSafeInteger(x)&&x>=0),'INVALID_BUDGET');
- check(intervalLimit<=LIMIT&&confirmedActualNew+pendingReserved<=chargedNew&&seedPriorActualToday<=baseline,'INVALID_BUDGET_STATE');
+ check([2300000,3400000].includes(readLimit)&&intervalLimit<=LIMIT&&confirmedActualNew+pendingReserved<=chargedNew&&seedPriorActualToday<=baseline,'INVALID_BUDGET_STATE');
  const conservative=Math.max(observed,baseline+confirmedActualNew+pendingReserved);
  const seedActualToday=seedPriorActualToday+confirmedActualNew+pendingReserved;
  const productionAccrued=Math.max(0,conservative-seedActualToday);
@@ -85,7 +85,7 @@ export function accountBudget({day,initialDay,observed,baseline,confirmedActualN
  const productionRemainder=Math.max(0,forecastTotal-productionAccrued);
  const accountRoom=100000-conservative-MARGIN-productionRemainder;
  const available=Math.max(0,Math.min(LIMIT-chargedNew,intervalLimit-intervalCharged,accountRoom));
- return {ok:day===initialDay&&reads<=2300000&&cost<=available&&accountRoom>=0,conservative,seedActualToday,productionAccrued,forecastTotal,productionRemainder,accountRoom,available,chargedNew,pendingReserved,confirmedActualNew};
+ return {ok:day===initialDay&&reads<=readLimit&&cost<=available&&accountRoom>=0&&chargedNew+cost<=LIMIT&&intervalCharged+cost<=intervalLimit,conservative,seedActualToday,productionAccrued,forecastTotal,productionRemainder,accountRoom,available,chargedNew,pendingReserved,confirmedActualNew};
 }
 export function canReserve(input){return accountBudget(input).ok;}
 export async function applyLocal(db,batch){

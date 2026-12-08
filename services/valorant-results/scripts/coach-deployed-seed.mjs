@@ -193,8 +193,10 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   let confirmedActualNew=sameDay?state.seedBudget.confirmedActualNew:0;
   check([prior,baseline,seedPriorActualToday,confirmedActualNew].every(x=>Number.isSafeInteger(x)&&x>=0),'BAD_DAILY_CHECKPOINT');
   charged=prior;
-  const intervalLimit=Number(process.env.COACH_SEED_INTERVAL_LIMIT??5000);
-  check(Number.isSafeInteger(intervalLimit)&&intervalLimit>0&&intervalLimit<=LIMIT,'INVALID_INTERVAL_LIMIT');
+  const requestedLimit=Number(process.env.COACH_SEED_INTERVAL_LIMIT??5000);
+  check(Number.isSafeInteger(requestedLimit)&&requestedLimit>0&&requestedLimit<=LIMIT,'INVALID_INTERVAL_LIMIT');
+  const atStart=accountBudget({day:start.day,initialDay:start.day,observed:start.writes,baseline,confirmedActualNew,pendingReserved:0,seedPriorActualToday,chargedNew:charged,cost:0,reads:start.reads,paceProjection:start.paceProjection,intervalLimit:requestedLimit});
+  const intervalLimit=atStart.ok?Math.min(requestedLimit,atStart.available):0;
   let intervalCharged=0;
   const budgetFor=(b,cost)=>accountBudget({day:b.day,initialDay:start.day,observed:b.writes,baseline,confirmedActualNew,pendingReserved:state.seedBudget?.pendingReserved??0,seedPriorActualToday,chargedNew:charged,cost,reads:b.reads,paceProjection:b.paceProjection,intervalCharged,intervalLimit});
   state.status='seeding';state.seedCheckpoint=cp;state.seedBudget={day:start.day,baseline,seedPriorActualToday,chargedNew:charged,confirmedActualNew,pendingReserved:0};save(op.state,state);

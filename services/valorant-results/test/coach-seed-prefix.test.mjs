@@ -16,7 +16,8 @@ test('new reservations are separate from existing seed; account forecast, lag an
  assert.equal(canReserve(base),true);
  const after={...base,confirmedActualNew:864,chargedNew:1069,intervalCharged:1069,cost:1060};
  assert.equal(accountBudget(after).available,1137);
- assert.equal(canReserve(after),true);
+ assert.equal(canReserve(after),true); // account-only room recovers unused reservation
+ assert.equal(canReserve({...after,intervalLimit:2001}),false); // actual first interval is frozen at its starting reservation
  const twice={...after,confirmedActualNew:1720,chargedNew:2129,intervalCharged:2129,cost:1064};
  assert.equal(accountBudget(twice).available,281);
  assert.equal(canReserve(twice),false);
