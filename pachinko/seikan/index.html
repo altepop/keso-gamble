@@ -568,8 +568,8 @@
   .modebar .left.hint{color:#ffd76e;text-shadow:0 0 10px rgba(255,190,60,.8);}
   /* PUSHボタン：筐体に嵌め込まれた物理部品として再設計。金属ベゼルの受け座、
      樹脂ドームの膨らみ、押し込みの沈み（:active）まで造形で表現する */
-  .chancebtn{position:absolute;left:50%;bottom:44px;transform:translateX(var(--cbx,-50%));z-index:8;display:none;
-    width:104px;height:104px;border-radius:50%;cursor:pointer;padding:10px;white-space:normal;line-height:1.2;word-break:keep-all;
+  .chancebtn{position:absolute;left:50%;bottom:4px;transform:translateX(var(--cbx,-50%));z-index:8;display:none;
+    width:96px;height:96px;border-radius:50%;cursor:pointer;padding:10px;white-space:normal;line-height:1.2;word-break:keep-all;
     border:3px solid #fff6d8;
     font-family:var(--gothic);font-weight:900;font-size:15px;letter-spacing:.04em;color:#2a1f05;
     background:radial-gradient(circle at 50% 30%, #fffbe8 0%, #fff6d8 26%, #e6c877 58%, #b8912f 88%, #8a6a1f);
@@ -816,6 +816,9 @@
      より上にして、長文でも全文が前面で読める */
   .lcd.btn-on .chancebtn{left:auto;right:14px;--cbx:0px;}
   .lcd.btn-on .resgauge,.lcd.btn-on .routeprog,.lcd.btn-on .stagebar{margin-right:158px;}
+  .lcd.wait-on .routeprog{transform:translateY(-50px);padding:5px 10px 6px;}
+  .lcd.wait-on .routeprog .rp-visual{height:20px;}
+  .lcd.btn-on .waitnote{margin-right:158px;}
   /* ボタン場面の吹き出し：横並びのままだと顔の分だけ本文が狭まり、
      吹き出しの右端がボタンのグローと拡大アニメーションに食い込んで
      隠れる。ボタン表示中は顔を吹き出しの上に載せる縦積みに変え、
@@ -4172,6 +4175,7 @@ body.layout-kabd .lcd.btn-on .guide{display:none;}
 body.layout-kabd .modebar{top:calc(env(safe-area-inset-top) + 46px);}
 body.layout-kabd .totalbar{top:calc(env(safe-area-inset-top) + 78px);}
 body.layout-kabd .waitnote{white-space:normal; width:calc(100% - 16px); max-width:none; text-align:center; font-size:11px; line-height:1.35;}
+  body.layout-kabd .lcd.btn-on .waitnote{left:8px;transform:none;width:calc(100% - 132px);}
 /* ボタン造形をタイトル画級へ：生成スプライト（真鍮×象牙エナメル×星図）を面に使う */
 .chancebtn{
   background-image:url(assets/btn-push.webp) !important; background-size:cover !important; background-position:center !important; background-repeat:no-repeat !important;
@@ -6242,11 +6246,11 @@ window.__flowLogPush = flowLog;
    ようにする（演出が固まったように見える状態との区別） */
 function waitNoteShow(text){
   const el = document.getElementById("waitNote");
-  if(el){ el.textContent = text; el.classList.add("show"); }
+  if(el){ el.textContent = text; el.classList.add("show"); const L=document.getElementById("lcd"); if(L) L.classList.add("wait-on"); }
 }
 function waitNoteHide(){
   const el = document.getElementById("waitNote");
-  if(el) el.classList.remove("show");
+  if(el){ el.classList.remove("show"); const L=document.getElementById("lcd"); if(L) L.classList.remove("wait-on"); }
 }
 
 /* ---------- Web Audio（全て生成音） ----------
@@ -9024,8 +9028,10 @@ const CLIPS2 = {
   stloopA: "assets/video60s/st-loop-amb-v2.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
   cruise:  "assets/video60s/seira-cruise-v4.mp4",
   cruiseSpaceA:"assets/video60s/seira-cruise-space-a.mp4", cruiseSpaceB:"assets/video60s/seira-cruise-space-b.mp4",
-  cruiseTrainA:"assets/video60s/seira-cruise-train-a.mp4", cruiseTrainB:"assets/video60s/seira-cruise-train-b.mp4",
-  cruiseObsA:"assets/video60s/seira-cruise-obs-a.mp4", cruiseCityA:"assets/video60s/seira-cruise-city-a.mp4",
+  cruiseTrainA:"assets/video60s/seira-cruise-train-a.mp4", cruiseTrainB:"assets/video60s/seira-cruise-train-b.mp4", cruiseTrainC:"assets/video60s/seira-cruise-train-c.mp4",
+  cruiseObsA:"assets/video60s/seira-cruise-obs-a.mp4", cruiseObsB:"assets/video60s/seira-cruise-obs-b.mp4", cruiseObsC:"assets/video60s/seira-cruise-obs-c.mp4",
+  cruiseCityA:"assets/video60s/seira-cruise-city-a.mp4", cruiseCityB:"assets/video60s/seira-cruise-city-b.mp4", cruiseCityC:"assets/video60s/seira-cruise-city-c.mp4",
+  cruiseSpaceC:"assets/video60s/seira-cruise-space-c2.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c2.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b2.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c2.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b2.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4"
@@ -9040,8 +9046,10 @@ const POSTERS2 = {
   stloopA: "assets/video-poster-st-ambient.webp",
   cruise:  "assets/video-poster-cruise-v4.webp",
   cruiseSpaceA:"assets/video-poster-cruise-space-a.webp", cruiseSpaceB:"assets/video-poster-cruise-space-b.webp",
-  cruiseTrainA:"assets/video-poster-cruise-train-a.webp", cruiseTrainB:"assets/video-poster-cruise-train-b.webp",
-  cruiseObsA:"assets/video-poster-cruise-obs-a.webp", cruiseCityA:"assets/video-poster-cruise-city-a.webp",
+  cruiseTrainA:"assets/video-poster-cruise-train-a.webp", cruiseTrainB:"assets/video-poster-cruise-train-b.webp", cruiseTrainC:"assets/video-poster-cruise-train-c.webp",
+  cruiseObsA:"assets/video-poster-cruise-obs-a.webp", cruiseObsB:"assets/video-poster-cruise-obs-b.webp", cruiseObsC:"assets/video-poster-cruise-obs-c.webp",
+  cruiseCityA:"assets/video-poster-cruise-city-a.webp", cruiseCityB:"assets/video-poster-cruise-city-b.webp", cruiseCityC:"assets/video-poster-cruise-city-c.webp",
+  cruiseSpaceC:"assets/video-poster-cruise-space-c2.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c2.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b2.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c2.webp", cruiseCityB2:"assets/video-poster-cruise-city-b2.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
   voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
@@ -9107,6 +9115,16 @@ const CLIP_REGISTRY = {
   cruiseTrainB:{ sd:{src:"assets/video60s/seira-cruise-train-b.mp4",sha256:"ba98bd0b4e198d8ed27b72e033ca8211ed224436296ee19f723fd90b1cdcdfb3",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-b.mp4",sha256:"c81b8546daa8a06a24c54b0c34e79bde0964494a41e37b30d9b2af272a5cb27b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseObsA:{ sd:{src:"assets/video60s/seira-cruise-obs-a.mp4",sha256:"afc67d5cf0982508ab890704193c9344d13a82249ec5cd86179206f3226f99f3",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-a.mp4",sha256:"67952ad1f0340546f3d226cafa80d0d833446f878c8a2c8868c7463d95446d7b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseCityA:{ sd:{src:"assets/video60s/seira-cruise-city-a.mp4",sha256:"b734ec86545d900252ee7a6aeded5b99866a09661d81ef3a052bb4faf468621c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:11.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-a.mp4",sha256:"2bf6cc64986286d8325859e50229aeccf1cbc031af1f9733f32247bdad83dff9",w:672,h:1344,aspect:"1:2",fps:60.0,dur:11.9,codec:"h264"} },
+  cruiseTrainC:{ sd:{src:"assets/video60s/seira-cruise-train-c.mp4",sha256:"b6eebbfd2117e62509ffef512042a8163cf2140a855d94c28d2febcc35b224a5",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-c.mp4",sha256:"c20e2ac0ce9f5410bf7169b6e2ce4d40f097836509f40966adc7bce246deec20",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseObsB:{ sd:{src:"assets/video60s/seira-cruise-obs-b.mp4",sha256:"53f2ce7819b247aa0ec67e6db2b726a81a573af46e128f22b979134ca84ff0d0",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-b.mp4",sha256:"f4f5ae3fcf9e41069c1e83f25b28cfb89e6abfd3ce7e7db141ba6b2cf0f434df",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseObsC:{ sd:{src:"assets/video60s/seira-cruise-obs-c.mp4",sha256:"e2beef64f9e58670b5a7c3cf88c4e729be1378ced00c89bde94a4f371f921b2c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-c.mp4",sha256:"895c397baefb87821101d64daa963802caabdb506c167328fd240fdc62fced26",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseCityB:{ sd:{src:"assets/video60s/seira-cruise-city-b.mp4",sha256:"12f6298ff73b78506d757752e618ecbc8e2c51697d6427be749d25a63fbd18b8",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-b.mp4",sha256:"6a50b96f34dd2681b465728c59066cd029015dfa947ba5e05ff21c5c26891abf",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseSpaceC:{ sd:{src:"assets/video60s/seira-cruise-space-c2.mp4",sha256:"bf2a9dc27290f645da61e9677b7f6d1ce8c3c6ec82f62578087ce8d5e164ba0c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-c2.mp4",sha256:"c4041df3f06674356bf4ac43c663477b57a0efbd74894e892d54512796f9818f",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseTrainC2:{ sd:{src:"assets/video60s/seira-cruise-train-c2.mp4",sha256:"5d0b0dd45436c4a6f7077c13cf779499503eb1baedbc8c0acbdb56668d681f55",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-c2.mp4",sha256:"cce9e49e0a2097e0e87c6a8c28f6b40e357ea9d073c7e0524f52fc1a1f1cce0a",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseObsB2:{ sd:{src:"assets/video60s/seira-cruise-obs-b2.mp4",sha256:"ae452aa9c2b04ce9a587f4e481508ec6b26005b39a31c6c36e892b37e1d6b54d",w:528,h:1056,aspect:"1:2",fps:60.0,dur:4.3,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-b2.mp4",sha256:"c08d5cbd108cbf412db195fbd20c48e6997b8461f666e926d37b5e4b40a1d3ac",w:672,h:1344,aspect:"1:2",fps:60.0,dur:4.3,codec:"h264"} },
+  cruiseObsC2:{ sd:{src:"assets/video60s/seira-cruise-obs-c2.mp4",sha256:"3ef4acf052592f593dd47339d442941cdab75a9e3672fbfbeb71d4c9131b8346",w:528,h:1056,aspect:"1:2",fps:60.0,dur:8.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-c2.mp4",sha256:"4df769c14c028b10bfebce328131a0b6bfb9b7f45db885742068ff2ac5a12dc4",w:672,h:1344,aspect:"1:2",fps:60.0,dur:8.9,codec:"h264"} },
+  cruiseCityB2:{ sd:{src:"assets/video60s/seira-cruise-city-b2.mp4",sha256:"62d6f3a0c8b74cebc909f619b8d34e5f605405babb19d87c5989299ca4971379",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-b2.mp4",sha256:"6a5ac1b1f6b1de87d37fb8230799b1d477bf849bf29bf4e6c703282ebce9f497",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseCityC:{ sd:{src:"assets/video60s/seira-cruise-city-c.mp4",sha256:"2c36bfd9ecf95b55b3148fc25d126b245aad2695560553b9922500fb4e84198b",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-c.mp4",sha256:"5471c8a67860e2d9ad1ffb47fa85d46e032b47face8e233574911b30ba8ac54e",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   result:{ sd:{src:"assets/video60s/seira-result.mp4",sha256:"420c4a308aa54c4bae98cf3fcf51e5f92626504e5aa30e6294d0d07890103224",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-result.mp4",sha256:"d98f53ec5a7538d37c59b115745c3939d8ed5350404af66ad2996a91eda63760",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} }
@@ -14014,7 +14032,7 @@ async function runSpin(hold, sess){
         cutinEl.className="cutin show rainbow cu-"+perf.cu; lampFlash(); burstFx("dust", ["#ff8fa5","#ffd76e","#7dffce","#7fd4ff","#d3a6ff","#ffffff"], 140);
         await sleep(2000); cutinEl.classList.remove("show");
         /* 最終図柄：残像つき超スローで粘り、溜めの果てに止まる */
-        setMsg(isHit && !revive ? "決まれえええ！！" : "頼む…頼む…！","max");
+        setMsg("決まれ…決まれ…！！","max");
         await cutinBarrage(perf.route, 2, stopNums[0]);
         await waitChanceButton(perf.cu);   /* 当落ボタン：押しても抽選は変わらない */
         if(!alive()) return;
@@ -14022,7 +14040,6 @@ async function runSpin(hold, sess){
         if(!alive()) return;
         /* 必殺技：覚醒した力を"行使"する場面。決着の直前に
            起動→発動（決め台詞）→結果（系統固有の障害の解決）を見せる */
-        if(isHit && !revive){ await skillSequence(perf.route); if(!alive()) return; }
         if(perf.full && perf.fullKind==="finale"){
           /* 全画面のまま最後の数字が決まる：全画面演出と最終図柄を並行させる */
           const fpH = finalReel(stopNums, isHit, 2, revive, perf.route);
@@ -14031,10 +14048,11 @@ async function runSpin(hold, sess){
         } else {
           await finalReel(stopNums, isHit, 2, revive, perf.route);
         }
+        if(isHit && !revive){ await skillSequence(perf.route); if(!alive()) return; }
       } else {
         /* 最終図柄：超スローで粘り、溜めの果てに止まる */
         const finMsg={orbit:"……来たれッ！！", crystal:"結晶よ、砕けるな…！", voyage:"全艦、突入――！！"};
-        setMsg(isHit && !revive ? (finMsg[perf.route]||finMsg.orbit) : "逸れるな…逸れるな…！","max");
+        setMsg(finMsg[perf.route]||finMsg.orbit,"max");
         await cutinBarrage(perf.route, 1, stopNums[0]);
         await waitChanceButton(perf.cu);   /* 当落ボタン：押しても抽選は変わらない */
         if(!alive()) return;
@@ -15210,10 +15228,10 @@ function rotateStageEvent(){
    その舞台の映像を順に切り替える。目・顎のアンカーは素材ごとの実測値で、
    fitCruiseFace が目＝液晶高さ64%・顎91%以内を全サイズで保証する */
 const STAGE_CRUISE = {
-  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceA", eye:0.46, chin:0.58}, {key:"cruiseSpaceB", eye:0.38, chin:0.50} ],
-  train:[ {key:"cruiseTrainA", eye:0.46, chin:0.58}, {key:"cruiseTrainB", eye:0.36, chin:0.48} ],
-  obs:[ {key:"cruiseObsA", eye:0.42, chin:0.54} ],
-  city:[ {key:"cruiseCityA", eye:0.40, chin:0.54} ]
+  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42} ],
+  train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56} ],
+  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65} ],
+  city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68} ]
 };
 const stageCruiseCount = {};
 window.__cruiseKey = "cruise";
@@ -15233,7 +15251,8 @@ function applyStageCruise(stageId){
       if(src && vc.getAttribute("src") !== src){
         vc.src = src;
         if(POSTERS2[pickC.key]) vc.poster = POSTERS2[pickC.key];
-        if(!vc.paused) { try{ vc.play(); }catch(e){} }
+        try{ vc.load(); }catch(e){}
+        if(vc.classList.contains("on")) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
       }
     }
   }catch(e){}
@@ -15602,8 +15621,8 @@ window.__openHelp=openHelp;
       await cutinBarrage(route,2,n);
       await waitChanceButton("rainbow");
       await climaxBuild(2,route);
-      if(isHit && !revive) await skillSequence(route);
       await finalReel(stopNums,isHit,2,revive,route);
+      if(isHit && !revive) await skillSequence(route);
     }
     if(isHit) await hitCoda(false); else await sleep(400);
   }
