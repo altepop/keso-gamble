@@ -764,11 +764,10 @@ async function openPrimaryMission(page){
   {
    const retryContext=await browser.newContext({viewport:{width:375,height:812}});
    await retryContext.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
-   let firstReport=true;
+   let reportAttempts=0;
    await retryContext.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
     const url=new URL(route.request().url());
-    if(url.pathname==='/api/kp/coach/me'&&firstReport){
-     firstReport=false;
+    if(url.pathname==='/api/kp/coach/me'&&++reportAttempts<=2){
      return route.fulfill({status:503,json:{error:'コーチングの分析情報を読み込めませんでした。診断コード：COACH_REPORT',code:'COACH_REPORT'}});
     }
     return route.fulfill({json:{...state,report:projectCoachSelfReport(makeMember('神戸'))}});
@@ -779,8 +778,10 @@ async function openPrimaryMission(page){
    assert.equal(await page.locator('#connection').isVisible(),false,'do not ask the linked user to type a 48-digit code');
    assert.equal(await page.locator('#code').isVisible(),false);
    assert.match(await page.locator('#coach-ui-message').innerText(),/COACH_REPORT/);
+   assert.equal(reportAttempts,2,'automatic retry is bounded before manual recovery');
    await page.locator('#coach-retry').click();
    await openPrimaryMission(page);
+   assert.equal(reportAttempts,3,'manual recovery is one new read');
    assert.equal(await page.locator('#coach-retry-panel').isVisible(),false);
    assert.equal(await page.locator('#connection').isVisible(),false);
    await retryContext.close();
