@@ -78,3 +78,43 @@ jobs:
           console.log('COACH_FORENSIC '+JSON.stringify({stateStatus:state.status,recordedIdCount:Object.keys(state.ids).length,completed:state.completed,preflight:pre?{plan:pre.plan,initial:pre.initial,manifest:pre.manifest,rep:pre.rep}:null,records:evidence.reduce((a,x)=>(a[x.type]=(a[x.type]??0)+1,a),{}),originalWorkerCount:existing.length,originalSettingsUnchanged:unchanged,protectedIdsPresent:state.protectedIds.every(id=>dbs.result.some(d=>d.uuid===id)),dedicated,workers:workerNames.map(name=>({role:name.endsWith('light-950')?'light':'load',exists:Boolean(settings[name]),bindingOverlap:settings[name]?.ids.some(id=>productionIds.has(id))??false})),current,mutations:0}));
           NODE
           rm -rf "$RUNNER_TEMP/forensic"
+  local-seed-cost:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Fixed comparison worktrees
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
+      - run: npm ci
+        working-directory: services/valorant-results
+      - name: Reconstruct local write cost in exact original remote seed order (no cloud writes)
+        working-directory: services/valorant-results
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"
+          export COACH_POSITION_LEGACY_SOURCE="$RUNNER_TEMP/coach-legacy"
+          unset COACH_DEPLOYED_REHEARSAL
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,writeFileSync} from 'node:fs';
+          const path='scripts/rehearse-position-archive.mjs';
+          let s=readFileSync(path,'utf8');
+          function r(a,b){assert.equal(s.split(a).length,2);s=s.replace(a,b);}
+          r('const fixtureJournal=deployed?{PRIMARY:[],ARCHIVE:[]}:null;','const fixtureJournal={PRIMARY:[],ARCHIVE:[]};const costs={PRIMARY:[],ARCHIVE:[]};');
+          r('function mirrorFixture(original,copy,journal=null){','function mirrorFixture(original,copy,journal=null){\n const cost=journal===fixtureJournal.PRIMARY?costs.PRIMARY:costs.ARCHIVE;');
+          r('if(journal)journal.push([{sql,params}]);return result;','if(journal)journal.push([{sql,params}]);cost.push({writes:result.meta?.rows_written??0,summaries:0});return result;');
+          r('if(journal)journal.push([{sql,params:[]}]);return result;','if(journal)journal.push([{sql,params:[]}]);cost.push({writes:result.meta?.rows_written??0,summaries:0});return result;');
+          r('if(journal)journal.push(statements.map(q=>({sql:q.sql,params:q.params})));return results;','if(journal)journal.push(statements.map(q=>({sql:q.sql,params:q.params})));cost.push({writes:results.reduce((n,x)=>n+(x.meta?.rows_written??0),0),summaries:statements.filter(q=>/INSERT\\s+INTO\\s+archived_position_summaries/i.test(q.sql)).length});return results;');
+          r(" if(deployed){\n  stage='explicit-isolated-deployment';"," if(!deployed){\n  let total=0,summaries=0,crossing=null,at104=null,primaryTotal=0;\n  for(const role of ['PRIMARY','ARCHIVE']){for(const [group,c] of costs[role].entries()){const before=total;total+=c.writes;summaries+=c.summaries;if(!crossing&&total>40000)crossing={role,group:group+1,before,total,summaries};if(role==='ARCHIVE'&&summaries===104&&c.summaries)at104={group:group+1,total};}if(role==='PRIMARY')primaryTotal=total;}\n  console.log('COACH_LOCAL_SEED_COST '+JSON.stringify({primaryTotal,total,summaries,crossing,at104,groups:{primary:costs.PRIMARY.length,archive:costs.ARCHIVE.length},sourceWrites:remoteWrites,cloudMutations:0,scope:'local D1 metadata reconstruction; not exact remote counter'}));\n }else if(deployed){\n  stage='explicit-isolated-deployment';");
+          writeFileSync(path,s);
+          NODE
+          node --experimental-strip-types scripts/rehearse-position-archive.mjs
