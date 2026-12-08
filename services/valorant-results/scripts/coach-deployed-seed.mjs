@@ -7,10 +7,11 @@ const MANIFEST='e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0
 const NAMES={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
 const WORKERS=['keso-coach-rehearsal-light-950','keso-coach-rehearsal-load-950'];
 function save(path,state){const tmp=path+'.next';writeFileSync(tmp,JSON.stringify(state),{mode:0o600,flag:'wx'});renameSync(tmp,path);}
-export async function runSeedStage({journal,createRuntime,workerName,manifest,remoteWrites,phase,call,finalRuntime}){
- const op=validateOperator(),audit=phase==='audit';
- check(audit||phase==='seed','INVALID_PHASE');
- check(audit||process.env.COACH_SEED_WRITE_AUTH==='950-SEED-ONLY','SEED_WRITE_NOT_AUTHORIZED');
+export async function runSeedStage({journal,createRuntime,workerName,manifest,remoteWrites,phase,call,finalRuntime,sourceEntry}){
+ const op=validateOperator(),audit=phase==='audit',smoke=phase==='smoke';
+ check(audit||smoke||phase==='seed','INVALID_PHASE');
+ check(audit||smoke||process.env.COACH_SEED_WRITE_AUTH==='950-SEED-ONLY','SEED_WRITE_NOT_AUTHORIZED');
+ check(!smoke||process.env.COACH_SMOKE_AUTH==='950-SMOKE-ONLY','SMOKE_NOT_AUTHORIZED');
  check(manifest===MANIFEST&&remoteWrites===0,'SOURCE_FIXTURE_MISMATCH');
  check(existsSync(op.state)&&!existsSync(op.output)&&(statSync(op.state).mode&0o077)===0,'STATE_OR_EVIDENCE_INVALID');
  const state=JSON.parse(readFileSync(op.state,'utf8'));
@@ -21,7 +22,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
  let stage='preflight',reads=0,attempted=0,confirmed=0,charged=0,runtime;
  function record(x){appendFileSync(op.output,JSON.stringify(x)+'\n',{mode:0o600});console.log('COACH_SEED '+JSON.stringify(x));}
  async function api(path,body,mutating=false,allow403=false){
-  if(mutating){check(!audit,'AUDIT_MUTATION_DENIED');attempted++;}
+  if(mutating){check(phase==='seed'&&!audit&&!smoke,'AUDIT_MUTATION_DENIED');attempted++;}
   const r=await fetch(base+path,{method:body?'POST':'GET',headers,body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(30000)});
   if(allow403&&r.status===403)return null;
   check(r.ok,'CLOUDFLARE_HTTP_'+r.status);
@@ -42,15 +43,22 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   check(byName.size===d.result.length&&allIds.size===d.result.length,'DUPLICATE_INVENTORY');
   check(Object.entries(NAMES).every(([role,name])=>byName.get(name)===state.ids[role]),'DEDICATED_ID_MISMATCH');
   check(state.protectedIds.every(id=>allIds.has(id)),'PROTECTED_ID_MISSING');
-  check(w.result.length===Object.keys(state.originalSettings).length&&w.result.every(x=>Object.hasOwn(state.originalSettings,x.id)&&!WORKERS.includes(x.id)),'WORKER_INVENTORY_CHANGED');
+  const smokeSettings=state.smoke?.status==='smoke-complete'?state.smoke.settings:{};
+  const allowed=[...Object.keys(state.originalSettings),...Object.keys(smokeSettings)];
+  check(Object.keys(smokeSettings).every(n=>WORKERS.includes(n))&&w.result.length===allowed.length&&w.result.every(x=>allowed.includes(x.id)),'WORKER_INVENTORY_CHANGED');
   for(const x of w.result){
    check(/^[a-zA-Z0-9_-]+$/.test(x.id),'BAD_WORKER_NAME');
    const s=(await api('/workers/scripts/'+x.id+'/settings')).result;
-   check(hash(s)===state.originalSettings[x.id].hash&&Array.isArray(s.bindings),'EXISTING_WORKER_CHANGED');
-   check(!s.bindings.some(b=>b.type==='d1'&&Object.values(state.ids).includes(b.id)),'PRODUCTION_BINDING_OVERLAP');
+   check(Array.isArray(s.bindings),'WORKER_BINDINGS_UNAVAILABLE');
+   if(Object.hasOwn(state.originalSettings,x.id)){
+    check(hash(s)===state.originalSettings[x.id].hash,'EXISTING_WORKER_CHANGED');
+    check(!s.bindings.some(b=>b.type==='d1'&&Object.values(state.ids).includes(b.id)),'PRODUCTION_BINDING_OVERLAP');
+   }else{
+    check(hash(s)===smokeSettings[x.id]&&s.bindings.length===4&&Object.entries(state.ids).every(([name,id])=>s.bindings.some(b=>b.type==='d1'&&b.name===name&&b.id===id)),'SMOKE_SETTINGS_CHANGED');
+   }
   }
   for(const [name,id] of byName)if(!Object.values(NAMES).includes(name))check(!Object.values(state.ids).includes(id),'PRODUCTION_ID_OVERLAP');
-  return {originalWorkers:w.result.length,protectedIds:state.protectedIds.length,dedicated:2,distinct:true};
+  return {originalWorkers:Object.keys(state.originalSettings).length,smokeWorkers:Object.keys(smokeSettings).length,protectedIds:state.protectedIds.length,dedicated:2,distinct:true};
  }
  async function select(role,sql,params=[]){
   check(Object.hasOwn(NAMES,role)&&/^SELECT\b/i.test(sql)&&!state.protectedIds.includes(state.ids[role]),'SELECT_ONLY_TARGET_VIOLATION');
@@ -120,6 +128,12 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   for(const role of Object.keys(NAMES))finalLocal[role]=await snapshot((sql,params)=>localSelect(db[role],sql,params),db[role]);
   record({type:'cost-plan',found,remainingGroups:costs.length,remainingRows:remaining,reservedRows:reserved,through250,fullRows:prefixCost+remaining,costs,latestBudget:await budget(),reads,mutations:attempted});
   if(audit){record({type:'audit-complete',prefixDigest,mutations:0,reads});return;}
+  if(smoke){
+   stage='non-judgment-smoke';check(!state.smoke,'SMOKE_STATE_ALREADY_EXISTS');
+   const {runSmoke}=await import('./coach-seed-smoke.mjs');
+   await runSmoke({state,op,sourceEntry,record,save,verifyBefore:inventory,budget});
+   return;
+  }
   // The separately authorized seed path replays from a fresh local prefix,
   // verifies every remote result at end of interval, and checkpoints before
   // and after each write. No ambiguous response is ever retried in this run.
