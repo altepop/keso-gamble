@@ -1,0 +1,62 @@
+name: Coach isolated seed prefix audit (read-only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-seed-prefix-audit.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: coach-isolated-rehearsal-950
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Original comparison revisions and private runner directories
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d1ef7279
+          install -d -m 700 "$RUNNER_TEMP/coach-seed-state" "$RUNNER_TEMP/coach-seed-evidence"
+      - uses: actions/download-artifact@v8
+        with:
+          name: coach-950-encrypted-state
+          run-id: 47967774112
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/coach-seed-state
+      - name: Restore dedicated rehearsal state in private runner
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/coach-seed-state/state.sealed" "$RUNNER_TEMP/coach-seed-state/state.json"
+      - run: npm ci
+        working-directory: services/valorant-results
+      - name: SELECT-only prefix audit and 250 subset local replay
+        working-directory: services/valorant-results
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COACH_DEPLOYED_REHEARSAL: 950-EXPLICITLY-APPROVED
+          COACH_FREE_CONFIRMATION: dashboard-free
+          COACH_SEED_PHASE: audit
+          COACH_BENCH_REPETITION: '1'
+        run: |
+          export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"
+          export COACH_POSITION_LEGACY_SOURCE="$RUNNER_TEMP/coach-legacy"
+          export COACH_DEPLOYED_STATE="$RUNNER_TEMP/coach-seed-state/state.json"
+          export COACH_DEPLOYED_OUTPUT="$RUNNER_TEMP/coach-seed-evidence/audit.jsonl"
+          unset COACH_SEED_WRITE_AUTH
+          node --experimental-strip-types scripts/rehearse-position-archive.mjs
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coach-950-prefix-audit
+          path: ${{ runner.temp }}/coach-seed-evidence/audit.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
