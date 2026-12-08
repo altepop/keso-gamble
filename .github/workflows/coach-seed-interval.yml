@@ -43,6 +43,9 @@ jobs:
           assert.ok(Number.isSafeInteger(m.auditRunId)&&m.auditRunId>0);
           assert.ok(Number.isSafeInteger(m.priorRunId)&&m.priorRunId>0);
           assert.ok(Number.isSafeInteger(m.interval)&&m.interval>0);
+          assert.ok(Number.isSafeInteger(m.intervalLimit)&&m.intervalLimit>0&&m.intervalLimit<=40000);
+          if(m.interval===1)assert.ok(m.intervalLimit<=5000);
+          else assert.equal(m.riskApproval,'USER-EXPLICIT-SECOND-INTERVAL');
           const gh=async path=>{
             const r=await fetch('https://api.github.com/repos/altepop/keso-gamble'+path,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json'},redirect:'error'});
             assert.ok(r.ok,'GitHub evidence unavailable');return r.json();
@@ -64,11 +67,11 @@ jobs:
           const artifacts=await gh('/actions/runs/'+m.auditRunId+'/artifacts?per_page=100');
           assert.ok(artifacts.artifacts.some(a=>a.name==='coach-950-prefix-audit'&&!a.expired));
           const prior=await gh('/actions/runs/'+m.priorRunId);
-          if(m.interval===1){assert.equal(m.priorRunId,47967774112);assert.equal(prior.conclusion,'failure');}
+          if(m.interval===1){assert.equal(prior.name,'Coach isolated smoke (approval only)');assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');}
           else{assert.equal(prior.name,'Coach isolated seed interval (approval only)');assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');}
           const priorArtifacts=await gh('/actions/runs/'+m.priorRunId+'/artifacts?per_page=100');
           assert.ok(priorArtifacts.artifacts.some(a=>a.name==='coach-950-encrypted-state'&&!a.expired));
-          appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\nlimit='+m.intervalLimit+'\n');
           NODE
       - name: Fixed comparisons and private runner directories
         run: |
@@ -98,6 +101,7 @@ jobs:
           COACH_FREE_CONFIRMATION: dashboard-free
           COACH_SEED_PHASE: seed
           COACH_SEED_WRITE_AUTH: 950-SEED-ONLY
+          COACH_SEED_INTERVAL_LIMIT: ${{ steps.gate.outputs.limit }}
           COACH_BENCH_REPETITION: '1'
         run: |
           export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"
