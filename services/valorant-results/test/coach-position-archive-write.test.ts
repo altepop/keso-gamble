@@ -7,7 +7,7 @@ import {compactCompetitivePositions} from '../src/coach-position-storage.ts';
 import {projectPositionEvidence,POSITION_INDEX_SCHEMA,ARCHIVE_VARIANT_SCHEMA} from '../src/coach-position-projection.ts';
 import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
-import {POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,parsePositionCursor,positionOwnerKey,readPositionPage,readPositionRollup} from '../src/coach-position-rollup.ts';
+import {POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,parsePositionCursor,positionOwnerKey,readPositionPage,readPositionRollup,readPositionRollupBody} from '../src/coach-position-rollup.ts';
 import {attachPositionSummaries,POSITION_SUMMARY_SCHEMA} from '../src/coach-position-summary.ts';
 function match():any{
  const players=Array.from({length:10},(_,i)=>({puuid:'p'+i,team_id:i<5?'Blue':'Red'}));
@@ -102,6 +102,10 @@ test('stored pages follow cursor boundaries after inserts, replacements and dele
   assert.equal((await page(JSON.stringify({at:1,id:'m1'}))).nextCursor,null);
   save(20,8);
   remove.run(scope,POSITION_ROLLUP_VERSION,'m12');
+  for(const id of ['player','other']){
+   const {queries,rowsRead,...expected}=await readPositionRollup(f.db,[id]);
+   assert.deepEqual(JSON.parse(await readPositionRollupBody(f.db,[id])),expected);
+  }
   const revised=await page();
   assert.deepEqual(revised.items.map((item:{endedAt:number})=>item.endedAt),[21,19,18,17,16,15,14,13,11,10]);
   assert.deepEqual((await page(first.nextCursor)).items.map((item:{endedAt:number})=>item.endedAt),[11,10,9,8,8,7,6,5,4,3]);

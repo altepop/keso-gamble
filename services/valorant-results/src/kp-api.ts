@@ -1,5 +1,5 @@
-import {coachReportSectionResponse,readCoachReportSnapshotSection} from './coach-report-storage.ts';
-import {parsePositionCursor,readPositionPage,readPositionRollup} from './coach-position-rollup.ts';
+import {coachReportSectionResponse,readCoachReportSnapshotSection,readCoachRoundDetailBody} from './coach-report-storage.ts';
+import {parsePositionCursor,readPositionPage,readPositionRollupBody} from './coach-position-rollup.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
 import {readPrivateRecords,savePrivateRecord,readPrivateBody,privatePracticeState,PrivateRecordError} from './coach-private-records.ts';
@@ -469,8 +469,10 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   ].includes(path);
   const reportSection=path==='/api/kp/coach/report/section'&&request.method==='GET'&&env.COACH_REPORT_INDEX_READY==='true'
    ?new URL(request.url).searchParams:null;
-  const prefetchRounds=reportSection?.get('section')==='rounds'?{person:reportSection.get('person')}:undefined;
-  const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token,Date.now(),prefetchRounds):null;
+  const requestedSection=reportSection?.get('section');
+ const prefetchSection=reportSection&&(requestedSection==='rounds'||requestedSection==='round-detail')
+  ?{person:reportSection.get('person'),kind:requestedSection}:undefined;
+  const coachSession=token&&usesCoachSession?await readCoachSession(env.DB,mapping,token,Date.now(),prefetchSection):null;
   const verifiedCoach=coachSession?.kind==='verified'?coachSession:null;
   const owner=verifiedCoach?.owner??(token&&coachSession?.kind!=='unauthorized'?await kpSession(env,token):null);
   if(!owner||owner.guild!==mapping.guildId||(!verifiedCoach&&!await isKpParticipant(env,mapping,owner.user)))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
@@ -567,9 +569,8 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
        if(!accounts.length)return response({error:'この表示は利用できません。'},404);
        const ids=accounts.map(a=>a.puuid);
        if(path==='/api/kp/coach/positions'){
-        const {positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage}
-         =await readPositionRollup(env.COACH_POSITION_ARCHIVE,ids);
-        return response({positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage});
+        const body=await readPositionRollupBody(env.COACH_POSITION_ARCHIVE,ids);
+        return new Response(body,{headers:{...headers,'Content-Type':'application/json'}});
        }
        const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,ids,cursor,
         new URL(request.url).searchParams.get('limit')==='5'?5:undefined);
@@ -585,7 +586,14 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const person=params.get('person')??identity.person;
       const ids=(person===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===person)).map(a=>a.puuid);
       if(!ids.length)return response({error:'この表示は利用できません。'},404);
-      const data=section==='rounds'&&prefetchRounds&&verifiedCoach?verifiedCoach.savedRounds:
+      if(section==='round-detail'){
+       const stored=prefetchSection&&verifiedCoach?verifiedCoach.savedRoundDetail:await readCoachRoundDetailBody(env.DB,ids);
+       if(!stored)return response({error:'新しい診断の準備中です。'},404);
+       const expected=params.get('revision');
+       if(expected!==null&&expected!==stored.revision)return response({error:'診断が更新されました。概要を読み込み直してください。'},409);
+       return new Response(stored.body,{headers:{...headers,'Content-Type':'application/json; charset=utf-8'}});
+      }
+      const data=section==='rounds'&&prefetchSection&&verifiedCoach?verifiedCoach.savedRounds:
        await readCoachReportSnapshotSection(env.DB,ids,section);
       if(!data)return response({error:'新しい診断の準備中です。'},404);
       const expected=params.get('revision');

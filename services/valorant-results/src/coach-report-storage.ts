@@ -1,6 +1,7 @@
 // Installed only by the explicitly approved report preparation, not the deploy workflow.
 export const COACH_REPORT_VERSION=1;
 export const COACH_REPORT_SECTIONS_VERSION=3;
+export const COACH_ROUND_DETAIL_BODY_VERSION=1;
 const candidates='coach_report_candidates', revisions='coach_report_revisions', facts='coach_report_round_facts';
 function roundOpenings(kills:string){
  return `(SELECT json_group_array(json_array(round_id,killer,victim,time))
@@ -22,6 +23,18 @@ export const COACH_REPORT_SCHEMA=[
  `CREATE TABLE IF NOT EXISTS coach_report_sections(scope TEXT NOT NULL,version INTEGER NOT NULL,
    stamp TEXT NOT NULL,overview TEXT NOT NULL,rounds TEXT NOT NULL,details TEXT NOT NULL,round_detail TEXT NOT NULL,
    PRIMARY KEY(scope,version))`,
+ `CREATE TABLE IF NOT EXISTS coach_round_detail_bodies(scope TEXT NOT NULL,version INTEGER NOT NULL,body_version INTEGER NOT NULL,
+  stamp TEXT NOT NULL,body TEXT NOT NULL CHECK(json_valid(body)),PRIMARY KEY(scope,version,body_version)) WITHOUT ROWID`,
+ ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_round_detail_body_${op.toLowerCase()}_v${COACH_ROUND_DETAIL_BODY_VERSION}
+  AFTER ${op} ON coach_report_sections BEGIN
+   INSERT INTO coach_round_detail_bodies(scope,version,body_version,stamp,body)
+    VALUES(NEW.scope,NEW.version,${COACH_ROUND_DETAIL_BODY_VERSION},NEW.stamp,
+     json_object('section','round-detail','revision',NEW.stamp,'data',json(NEW.round_detail)))
+    ON CONFLICT(scope,version,body_version) DO UPDATE SET stamp=excluded.stamp,body=excluded.body;
+ END`),
+ `CREATE TRIGGER IF NOT EXISTS coach_round_detail_body_delete AFTER DELETE ON coach_report_sections BEGIN
+  DELETE FROM coach_round_detail_bodies WHERE scope=OLD.scope AND version=OLD.version;
+ END`,
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_report_roster_${op.toLowerCase()} AFTER ${op} ON valorant_match_rosters BEGIN
    INSERT INTO ${revisions}(puuid,revision) SELECT puuid,1 FROM ${candidates} WHERE match_id=NEW.match_id
     ON CONFLICT(puuid) DO UPDATE SET revision=revision+1;
@@ -141,5 +154,18 @@ export async function readCoachReportSection(db:D1Database,ids:readonly string[]
 export function coachReportSectionResponse(section:ReportSection,snapshot:{payload:string;revision:string},init?:HeadersInit){
  const headers=new Headers(init);
  headers.set('Content-Type','application/json; charset=utf-8');
- return new Response(`{"section":${JSON.stringify(section)},"revision":${JSON.stringify(snapshot.revision)},"data":${snapshot.payload}}`,{headers});
+ return new Response(coachReportSectionBody(section,snapshot),{headers});
+}
+export function coachReportSectionBody(section:ReportSection,snapshot:{payload:string;revision:string}){
+ return `{"section":${JSON.stringify(section)},"revision":${JSON.stringify(snapshot.revision)},"data":${snapshot.payload}}`;
+}
+
+export async function readCoachRoundDetailBody(db:D1Database,ids:readonly string[]){
+ const ordered=sortedIds(ids);
+ if(!ordered.length||ordered.length>2)throw Error('Invalid coach report owner');
+ const checks=ordered.map(()=>`COALESCE((SELECT revision FROM ${revisions} WHERE puuid=?),0)`).join(',');
+ return await db.prepare(`SELECT body,stamp AS revision FROM coach_round_detail_bodies
+  WHERE scope=? AND version=? AND body_version=? AND stamp=json_array(${checks})`)
+  .bind(JSON.stringify(ordered),COACH_REPORT_SECTIONS_VERSION,COACH_ROUND_DETAIL_BODY_VERSION,...ordered)
+  .first<{body:string;revision:string}>()??null;
 }

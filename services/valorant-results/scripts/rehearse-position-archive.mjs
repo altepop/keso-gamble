@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {createHash} from 'node:crypto';
 import {createServer} from 'node:http';
 import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
@@ -61,16 +61,12 @@ function ms(cpu){return (cpu.user+cpu.system)/1000;}
 const workerName='coach-archive-rehearsal';
 assert.ok(env.COACH_MAIN_SOURCE);
 const main=JSON.stringify(env.COACH_MAIN_SOURCE+'/services/valorant-results/src/coach-member-report.ts');
-const {publicKey,privateKey}=generateKeyPairSync('ed25519');
-const message='synthetic Discord verification cost fixture';
-const keyBytes=Array.from(publicKey.export({format:'der',type:'spki'}));
-const signature=Array.from(sign(null,Buffer.from(message),privateKey));
 const phaseSamples=new Map();
 let nextProbe=0;
 const checkpointServer=createServer((request,response)=>{
  const [,id,phase]=new URL(request.url,'http://localhost').pathname.split('/');
  const sample=phaseSamples.get(id);
- if(!sample||!['authenticated','read','formatted'].includes(phase)||Object.hasOwn(sample.marks,phase)){
+ if(!sample||!['authD1Start','authD1End','authenticated','read','calculated','formatted','responded'].includes(phase)||Object.hasOwn(sample.marks,phase)){
   response.writeHead(400).end();return;
  }
  sample.marks[phase]=cpu(sample.pid);
@@ -81,12 +77,13 @@ checkpointServer.unref();
 const checkpoints='http://127.0.0.1:'+checkpointServer.address().port;
 assert.ok(env.COACH_POSITION_LEGACY_SOURCE);
 const legacy=JSON.stringify(env.COACH_POSITION_LEGACY_SOURCE+'/services/valorant-results/src/coach-position-rollup.ts');
+const checkpointNames=['authD1Start','authD1End','authenticated','read','calculated','formatted','responded'];
 const sourceEntry=`
-import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
+import {readPositionRollup,readPositionRollupBody,readPositionPage,parsePositionCursor} from './src/coach-position-rollup.ts';
 import {readPositionPage as legacyPage} from ${legacy};
 import {readCoachMemberReport} from './src/coach-member-report.ts';
 import {readCoachMemberReport as mainReport} from ${main};
-import {coachReportSectionResponse,readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
+import {coachReportSectionBody,readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
 import {projectCoachSelfReport} from './src/coach-self-report.ts';
 import {readCoachSession} from './src/coach-identity.ts';
 const replay=new Map(),outputs=new Map();
@@ -97,49 +94,57 @@ export default {async fetch(request,env){
  const stats={queries:0,rowsRead:0};
  const probe=request.headers.get('X-Bench-Probe');
  const mark=async phase=>{
+  if(!probe)return;
   const res=await fetch(${JSON.stringify(checkpoints)}+'/'+probe+'/'+phase,{method:'POST'});
   if(!res.ok)throw Error('Invalid CPU checkpoint');
  };
- const wrap=(db,replace=false)=>({prepare(sql){
+ const wrap=(db,replace=false,auth=false)=>({prepare(sql){
   const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):
    sql;
   return {bind(...params){const stmt=db.prepare(adjusted).bind(...params);return {
-   async all(){const r=await stmt.all();stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;},
+   async all(){
+    if(auth&&probe)await mark('authD1Start');
+    const r=await stmt.all();
+    if(auth&&probe)await mark('authD1End');
+    stats.queries++;stats.rowsRead+=r.meta.rows_read;return r;
+   },
    async first(){const r=await this.all();return r.results[0]??null;}
   };}};
  }});
  const replaceMode=mode==='report-main';
  const indexed=wrap(env.PRIMARY,true);
- if(mode==='rollup'||mode==='page'||mode==='page-pair'||mode==='legacy-page'||mode==='auth'||mode.startsWith('section-')){
-  const identityDb=wrap(env.PRIMARY),key=await crypto.subtle.importKey('spki',new Uint8Array(${JSON.stringify(keyBytes)}),'Ed25519',false,['verify']);
-  if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
-   return new Response('verification failed',{status:401});
-  const mapping={guildId:'fixture-guild-'+count,accounts:[{riotId:'Dolly#SDGs',discordUserId:'000000000000000001'}]};
-  const session=await readCoachSession(identityDb,mapping,request.headers.get('Authorization').slice(7),Date.now(),mode==='section-rounds'?{person:'VDK'}:undefined);
+ if(mode==='rollup'||mode==='legacy-rollup'||mode==='page'||mode==='page-pair'||mode==='legacy-page'||mode==='auth'||mode==='legacy-round-detail'||mode.startsWith('section-')){
+  const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
+  if(!token)return new Response('identity failed',{status:401});
+  const identityDb=wrap(env.PRIMARY),mapping={guildId:'fixture-guild-'+count,accounts:[{riotId:'Dolly#SDGs',discordUserId:'000000000000000001'}]};
+  const joined=mode==='section-rounds'?'rounds':mode==='section-round-detail'?'round-detail':null;
+  const session=await readCoachSession(wrap(env.PRIMARY,false,true),mapping,token,Date.now(),joined?{person:'VDK',kind:joined}:undefined);
   if(session.kind!=='verified'||session.identity.status!=='linked'||session.optionalMode)return new Response('identity failed',{status:403});
   const ids=session.identity.accounts.map(x=>x.puuid);
-  if(mode==='auth')return Response.json({count,...stats});
-  if(mode.startsWith('section-')){
-   const section=mode.slice(8),snapshot=section==='rounds'?session.savedRounds:await readCoachReportSnapshotSection(identityDb,ids,section);
-   if(!snapshot)return new Response('snapshot missing',{status:404});
-   return coachReportSectionResponse(section,snapshot,{'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)});
-  }
-  if(mode==='rollup'){
-   const r=await readPositionRollup(wrap(env.ARCHIVE),ids);
-   return Response.json({count:r.positionCoverage.sampleMatches,...stats,coverage:r.positionCoverage,maps:r.mapPositionCoverage});
-  }
-  const cursor=url.searchParams.get('cursor');
-  const position=cursor?JSON.parse(cursor):null;
-  if(mode==='legacy-page'){
-   const r=await legacyPage(wrap(env.ARCHIVE),ids,position);
-   return Response.json({items:r.items,nextCursor:r.nextCursor});
-  }
   if(probe)await mark('authenticated');
-  const r=await readPositionPage(wrap(env.ARCHIVE),ids,position,mode==='page-pair'?undefined:5);
+  const section=mode.startsWith('section-')?mode.slice(8):mode==='legacy-round-detail'?'round-detail':null;
+  let body=null,snapshot=null;
+  if(mode==='rollup')body=await readPositionRollupBody(wrap(env.ARCHIVE),ids);
+  else if(mode==='legacy-rollup'){
+   const {rowsRead,queries,...data}=await readPositionRollup(wrap(env.ARCHIVE),ids);
+   return Response.json(data);
+  }else if(mode==='page'||mode==='page-pair'){
+   const r=await readPositionPage(wrap(env.ARCHIVE),ids,parsePositionCursor(url.searchParams.get('cursor')),mode==='page-pair'?undefined:5);
+   body=r.body;
+  }else if(mode==='legacy-page'){
+   const r=await legacyPage(wrap(env.ARCHIVE),ids,parsePositionCursor(url.searchParams.get('cursor')));
+   return Response.json({items:r.items,nextCursor:r.nextCursor});
+  }else if(mode==='auth')body='{"ok":true}';
+  else if(mode==='section-round-detail')body=session.savedRoundDetail?.body??null;
+  else if(section)snapshot=joined?session.savedRounds:await readCoachReportSnapshotSection(identityDb,ids,section);
   if(probe)await mark('read');
-  const result=new Response(r.body,{headers:{'Content-Type':'application/json',
-   'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)}});
+  if(probe)await mark('calculated');
+  if(snapshot)body=coachReportSectionBody(section,snapshot);
+  if(body===null)return new Response('snapshot missing',{status:404});
   if(probe)await mark('formatted');
+  const result=new Response(body,{headers:{'Content-Type':'application/json',
+   'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)}});
+  if(probe)await mark('responded');
   return result;
  }
  if(mode==='candidate'){
@@ -413,9 +418,9 @@ try{
  stage='workerd-cpu';
  const repetitions=Number(env.COACH_BENCH_REPETITION??1);
  assert.ok([1,2,3].includes(repetitions));
- const modes=['section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
+ const modes=['auth','section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
  const trials=[];
- const cursors=new Map(),diagnostics=[];
+ const cursors=new Map();
  async function call(target,size,mode,cursor=null,probe=null){
   assert.ok(target!==lightRuntime||modes.includes(mode),'Recalculation is prohibited in the dedicated read process');
   const url=new URL('http://cpu.local/');
@@ -428,8 +433,10 @@ try{
   const body=await response.json();
   if(mode==='page'||mode==='page-pair')return {payload:body,cursor:body.nextCursor,queries:Number(response.headers.get('X-Bench-Queries')),
    rowsRead:Number(response.headers.get('X-Bench-Rows'))};
-  if(mode==='legacy-page')return body;
-  if(mode==='rollup')assert.equal(body.count,size);
+  if(mode==='legacy-page'||mode==='legacy-rollup'||mode==='legacy-round-detail')return body;
+  if(mode==='rollup')assert.equal(body.positionCoverage.sampleMatches,size);
+  if(mode==='auth'||mode==='rollup')return {payload:body,queries:Number(response.headers.get('X-Bench-Queries')),
+   rowsRead:Number(response.headers.get('X-Bench-Rows'))};
   if(mode.startsWith('report'))assert.equal(body.count,250);
   if(!mode.startsWith('section-'))return body;
   assert.equal(body.section,mode.slice(8));
@@ -452,8 +459,16 @@ try{
   for(let warm=0;warm<6;warm++)await call(runtime,size,'report');
  }
  stage='page-equivalence';
- let matchingPages=0;
+ let matchingPages=0,matchingNewPayloads=0;
  for(const size of sizes){
+  const rollup=await call(runtime,size,'rollup');
+  assert.deepEqual(rollup.payload,await call(runtime,size,'legacy-rollup'));
+  const detail=await call(runtime,size,'section-round-detail');
+  const legacyDetail=await call(runtime,size,'legacy-round-detail');
+  assert.deepEqual({section:'round-detail',revision:detail.revision,data:detail.payload},legacyDetail);
+  assert.equal(detail.queries,1);
+  assert.equal(rollup.queries,2);
+  matchingNewPayloads+=2;
   let cursor=null,seen=0;
   do{
    const page=await call(runtime,size,'page-pair',cursor);
@@ -479,10 +494,16 @@ try{
    const finished=performance.now(),end=cpu(pid),cpuMs=end-before;
    assert.ok(cpuMs>=0);
    if(!probe)return {result,started,finished,cpuMs};
-   assert.ok(before<=marks.authenticated&&marks.authenticated<=marks.read&&marks.read<=marks.formatted&&marks.formatted<=end);
+   const boundaries=[before,...checkpointNames.map(name=>marks[name]),end];
+   assert.ok(boundaries.every((value,i)=>Number.isFinite(value)&&(!i||value>=boundaries[i-1])));
+   const authD1=marks.authD1End-marks.authD1Start,readD1=marks.read-marks.authenticated;
+   const stored=['auth','section-round-detail','page','rollup'].includes(mode);
    return {result,started,finished,cpuMs,phaseCpuMs:{
-    authentication:marks.authenticated-before,d1Query:marks.read-marks.authenticated,
-    calculation:0,jsonFormatting:0,response:marks.formatted-marks.read,transport:end-marks.formatted}};
+    authentication:marks.authD1Start-before+marks.authenticated-marks.authD1End,
+    d1Query:authD1+(readD1),authD1,readD1,
+    calculation:0,jsonFormatting:stored?0:marks.formatted-marks.calculated,
+    response:marks.responded-marks.formatted,checkpointAndTransport:marks.calculated-marks.read+
+     (stored?marks.formatted-marks.calculated:0)+end-marks.responded}};
   }finally{if(probe)phaseSamples.delete(probe);}
  }
  for(let round=0;round<60;round++){
@@ -495,39 +516,23 @@ try{
     const key=suite+':'+size, cursor=cursors.get(key)??null;
     let light,report=null,overlap=0;
     const reportFirst=(round+repetitions)%2===1;
-    const diagnose=async()=>{
-     const phase=()=>measure(lightRuntime,lightPid,size,mode,cursor,true);
-     const heavy=()=>measure(runtime,coLocatedPid,size,'report',null);
-     let sample,overlapMs=0;
-     if(suite==='separated'){
-      let load;
-      if(reportFirst)[load,sample]=await Promise.all([heavy(),phase()]);
-      else [sample,load]=await Promise.all([phase(),heavy()]);
-      overlapMs=Math.min(load.finished,sample.finished)-Math.max(load.started,sample.started);
-      assert.ok(overlapMs>0);
-     }else sample=await phase();
-     diagnostics.push({suite,size,mode,part,round:round+1,cpuMs:sample.cpuMs,phaseCpuMs:sample.phaseCpuMs,
-      rowsRead:sample.result.rowsRead,queries:sample.result.queries,overlapMs});
-    };
-    if(mode==='page'&&reportFirst)await diagnose();
     if(suite==='separated'){
-     const requestLight=()=>measure(lightRuntime,lightPid,size,mode,cursor);
+     const requestLight=()=>measure(lightRuntime,lightPid,size,mode,cursor,true);
      const requestReport=()=>measure(runtime,coLocatedPid,size,'report',null);
      if(reportFirst)[report,light]=await Promise.all([requestReport(),requestLight()]);
      else [light,report]=await Promise.all([requestLight(),requestReport()]);
      overlap=Math.max(0,Math.min(light.finished,report.finished)-Math.max(light.started,report.started));
      assert.ok(overlap>0,'Separated load requests did not overlap');
     }else{
-     light=await measure(lightRuntime,lightPid,size,mode,cursor);
+     light=await measure(lightRuntime,lightPid,size,mode,cursor,true);
     }
-    const {result,cpuMs}=light;
+    const {result,cpuMs,phaseCpuMs}=light;
     if(mode==='page'){
      if(part===2&&(round+1)%(size/10)===0)cursors.delete(key);
      else cursors.set(key,result.cursor);
     }
     trials.push({suite,size,mode,part,round:round+1,reportFirst:suite==='light-only'?null:reportFirst,
-     cpuMs,rowsRead:result.rowsRead,queries:result.queries,reportCpuMs:report?.cpuMs??null,overlapMs:overlap});
-    if(mode==='page'&&!reportFirst)await diagnose();
+     cpuMs,phaseCpuMs,rowsRead:result.rowsRead,queries:result.queries,reportCpuMs:report?.cpuMs??null,overlapMs:overlap});
    }
   }
  }
@@ -540,15 +545,14 @@ try{
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
  const meta={repetition:repetitions,fixtureManifest:EXPECTED_RECOVERY,fixtureCopies:2,processesDistinct:coLocatedPid!==lightPid,
-  remoteWrites,matchingPages,
-  stageScope:'Diagnostic companion requests sample Workerd schedstat at HTTP checkpoints. Stage attribution includes checkpoint overhead; threshold trials are uninstrumented and paired by suite, size and round. The stored page needs no calculation or serialization.',
-  scope:'Workerd process CPU including its local D1; Ed25519 and indexed KP session/ownership checks included. Separated report and private requests overlap. No production deployment or outlier removal.'};
- writeFileSync(env.COACH_BENCH_OUTPUT??'coach-separation-trials.json',JSON.stringify({...meta,trials,diagnostics,measurements},null,2)+'\n');
+  remoteWrites,matchingPages,matchingNewPayloads,
+  stageScope:'All threshold trials sample their own Workerd process schedstat through HTTP checkpoints. Local D1 and checkpoint overhead are included. The auth D1 phase includes the data JOIN for rounds and round evidence and cannot be split inside one SQL statement.',
+  scope:'Warm KP route with production Bearer format, SHA-256 session lookup, ownership and optional limits. No Ed25519 because Discord interaction signatures are not used for browser GET requests. Separated report and private requests overlap. No production deployment or outlier removal.'};
+ writeFileSync(env.COACH_BENCH_OUTPUT??'coach-separation-trials.json',JSON.stringify({...meta,trials,measurements},null,2)+'\n');
  console.log('ARCHIVE_SEPARATION_WORKER '+JSON.stringify({...meta,measurements,trialCount:trials.length,
-  overlapping:trials.filter(x=>x.overlapMs>0).length,diagnosticCount:diagnostics.length,
-  pageExceedances:trials.filter(x=>x.mode==='page'&&x.cpuMs>=10).map(x=>({
-   trial:x,companion:diagnostics.find(d=>d.suite===x.suite&&d.size===x.size&&d.round===x.round&&d.part===x.part)})),
-  diagnosticExceedances:diagnostics.filter(x=>x.cpuMs>=10)}));
+  overlapping:trials.filter(x=>x.overlapMs>0).length,
+  exceedanceCount:trials.filter(x=>x.cpuMs>=10).length,
+  exceedanceExamples:trials.filter(x=>x.cpuMs>=10).sort((a,b)=>b.cpuMs-a.cpuMs).slice(0,12)}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+

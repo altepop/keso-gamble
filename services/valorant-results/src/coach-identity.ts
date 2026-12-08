@@ -1,4 +1,4 @@
-import {COACH_REPORT_SECTIONS_VERSION} from './coach-report-storage.ts';
+import {COACH_REPORT_SECTIONS_VERSION,COACH_ROUND_DETAIL_BODY_VERSION} from './coach-report-storage.ts';
 import type {KpMapping} from './kp.ts';
 import {kpHash} from './kp-session-hash.ts';
 import {D1_OPTIONAL_DAY_KEY,d1OptionalModeActive} from './d1-optional-mode.ts';
@@ -83,12 +83,18 @@ export async function resolveCoachIdentity(db:D1Database,mapping:KpMapping,user:
  return identityFromRows(result.results,configured[0].riotId,user);
 }
 /** Indexed session, owner, aliases and optional-read policy in one D1 round trip. */
-export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now(),rounds?:{person:string|null}){
- const profile=rounds?.person;
- const personKey=rounds?COACH_PERSONS.find(p=>p.label===profile)?.key??null:null;
- const alias=rounds?COACH_PERSONS.flatMap(p=>[...p.accounts]).find(a=>a.profile===profile)?.riotId??null:null;
- const sectionFields=rounds?', saved.scope AS section_scope,saved.rounds AS section_payload,saved.stamp AS section_revision':'';
- const sectionJoin=rounds?`LEFT JOIN coach_report_sections saved ON saved.version=? AND a.puuid=(
+export async function readCoachSession(db:D1Database,mapping:KpMapping,token:string,now=Date.now(),section?:{person:string|null;kind?:'rounds'|'round-detail'}){
+ const profile=section?.person,detail=section?.kind==='round-detail';
+ const personKey=section?COACH_PERSONS.find(p=>p.label===profile)?.key??null:null;
+ const alias=section?COACH_PERSONS.flatMap(p=>[...p.accounts]).find(a=>a.profile===profile)?.riotId??null:null;
+ const sectionFields=section?`, saved.scope AS section_scope,${detail?'saved.body':'saved.rounds'} AS section_payload,saved.stamp AS section_revision`:'';
+ const sectionJoin=section?`LEFT JOIN ${detail?'coach_round_detail_bodies':'coach_report_sections'} saved ON saved.version=?
+  ${detail?`AND saved.body_version=${COACH_ROUND_DETAIL_BODY_VERSION} AND s.expires=-1
+   AND EXISTS(SELECT 1 FROM coach_profile_accounts own
+    WHERE own.guild=p.guild AND own.subject_id=p.subject_id AND own.puuid=k.puuid)
+   AND NOT EXISTS(SELECT 1 FROM coach_profile_accounts own JOIN kp_accounts other
+    ON other.guild=own.guild AND other.puuid=own.puuid AND other.user<>s.user
+    WHERE own.guild=p.guild AND own.subject_id=p.subject_id)`:''} AND a.puuid=(
    SELECT MIN(owned.puuid) FROM coach_profile_accounts owned WHERE owned.guild=p.guild AND owned.subject_id=p.subject_id
   ) AND (saved.scope,saved.stamp)=(
    SELECT json_group_array(puuid),json_group_array(revision) FROM (
@@ -105,7 +111,7 @@ export async function readCoachSession(db:D1Database,mapping:KpMapping,token:str
   ${identityJoins}
   ${sectionJoin}
   WHERE s.hash=? AND s.guild=? AND (s.expires=-1 OR s.expires>?)`)
-  .bind(D1_OPTIONAL_DAY_KEY,...(rounds?[COACH_REPORT_SECTIONS_VERSION,profile??null,personKey,alias]:[]),await kpHash(token),mapping.guildId,now)
+  .bind(D1_OPTIONAL_DAY_KEY,...(section?[COACH_REPORT_SECTIONS_VERSION,profile??null,personKey,alias]:[]),await kpHash(token),mapping.guildId,now)
   .all<IdentityRow&{session_user:string;session_expiry:number;d1_day:string|null;
    section_scope?:string|null;section_payload?:string|null;section_revision?:string|null}>();
  const first=result.results[0];
@@ -116,12 +122,13 @@ export async function readCoachSession(db:D1Database,mapping:KpMapping,token:str
  if(first.session_expiry!==-1||configured.length!==1)return {kind:'legacy'} as const;
  const optionalMode=d1OptionalModeActive(first.d1_day,now);
  const identity=identityFromRows(result.results.filter(row=>row.subject_id!==null),configured[0].riotId,first.session_user);
- const ids=rounds&&!optionalMode&&identity.status==='linked'?(profile==null||profile===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===profile)).map(a=>a.puuid):[];
+ const ids=section&&!optionalMode&&identity.status==='linked'?(profile==null||profile===identity.person?identity.accounts:identity.accounts.filter(a=>a.profile===profile)).map(a=>a.puuid):[];
  const scope=JSON.stringify([...new Set(ids)].sort());
- const saved=rounds&&!optionalMode&&ids.length?result.results.find(row=>row.section_scope===scope):undefined;
- const savedRounds=saved&&typeof saved.section_payload==='string'&&typeof saved.section_revision==='string'
+ const saved=section&&!optionalMode&&ids.length?result.results.find(row=>row.section_scope===scope):undefined;
+ const snapshot=saved&&typeof saved.section_payload==='string'&&typeof saved.section_revision==='string'
   ?{payload:saved.section_payload,revision:saved.section_revision}:null;
- return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},identity,optionalMode,savedRounds} as const;
+ return {kind:'verified',owner:{user:first.session_user,guild:mapping.guildId},identity,optionalMode,savedRounds:detail?null:snapshot,
+  savedRoundDetail:detail&&snapshot?{body:snapshot.payload,revision:snapshot.revision}:null} as const;
 }
 
 export function publicCoachIdentity(identity:CoachIdentity){

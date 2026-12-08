@@ -45,7 +45,57 @@ function refreshPages(row:'NEW'|'OLD',pageLimit:PageLimit){
   ON CONFLICT(scope,version,page_version,page_size,ended_at,match_id) DO UPDATE SET body=excluded.body
    WHERE ${pages}.body<>excluded.body;`;
 }
+
+const rollupBodies='archived_position_rollup_bodies';
+const rollupBodyVersion=1;
+const emptyRollupCounts=Object.fromEntries(columns.map(n=>[n,0])) as Counts;
+function rollupCoverageSql(alias:string){
+ const v=(n:string)=>alias+'.'+n;
+ return `'sampleMatches',${v('matches')},'verifiedPositionMatches',${v('verified')},
+  'missingOrInvalidPositionMatches',${v('matches')}-${v('verified')},
+  'observedOwnVictimEvents',${v('deaths')},'knownOwnVictimLocations',${v('located_deaths')},
+  'observedOwnKillerEvents',${v('kills')},'knownOwnKillerLocations',${v('located_kills')}`;
+}
+function rollupParitySql(alias:string){
+ const v=(n:string)=>alias+'.'+n;
+ return `'sampleMatches',${v('matches')},'comparableMatches',${v('comparable')},
+  'consistentMatches',${v('consistent')},'mismatchedMatches',${v('mismatched')},
+  'unavailableMatches',${v('matches')}-${v('comparable')}`;
+}
+const rollupGuidance='専用アーカイブに保存された全期間の試合です。整合性は保存時に照合しています。';
+const literal=(value:string)=>"'"+value.replaceAll("'","''")+"'";
+const mapValues=pool.map((map,i)=>`(${i},${literal(map)})`).join(',');
+function rollupJson(row:'OLD'|'NEW'){
+ const meta=`'version',${literal(String(COACH_COMPETITIVE_MAP_POOL_VERSION))},'historicalMatches',h.matches,
+  'unknownMapMatches',u.matches,'sampleMatches',o.matches,'analysisOnly',json('true'),'guidance',${literal(rollupGuidance)}`;
+ return `WITH source AS (
+   SELECT map_bucket,${columns.join(',')} FROM ${totals} WHERE scope=${row}.scope AND version=${row}.version
+  ), overall AS (SELECT ${columns.map(n=>`COALESCE(SUM(${n}),0) AS ${n}`).join(',')} FROM source),
+  categories AS (
+   SELECT COALESCE(SUM(matches) FILTER (WHERE map_bucket='@historical'),0) AS historical,
+    COALESCE(SUM(matches) FILTER (WHERE map_bucket='@unknown'),0) AS unknown,
+    COALESCE(SUM(comparable) FILTER (WHERE map_bucket='@historical'),0) AS historical_comparable,
+    COALESCE(SUM(comparable) FILTER (WHERE map_bucket='@unknown'),0) AS unknown_comparable FROM source
+  ), map_list(idx,map) AS (VALUES ${mapValues}), maps AS (
+   SELECT list.map,${columns.map(n=>`COALESCE(s.${n},0) AS ${n}`).join(',')}
+    FROM map_list list LEFT JOIN source s ON s.map_bucket=list.map ORDER BY list.idx
+  )
+  SELECT json_object(
+   'positionCoverage',json_object(${rollupCoverageSql('o')},'guidance',${literal(rollupGuidance)}),
+   'positionEventParity',json_object(${rollupParitySql('o')},'guidance',${literal(rollupGuidance)}),
+   'mapPositionCoverage',json_object(${meta},'pool',
+     (SELECT json_group_array(json_object('map',m.map,${rollupCoverageSql('m')},'status',
+       CASE WHEN m.matches=0 THEN '未収集' WHEN m.verified=0 THEN '位置データ未取得' WHEN m.verified<5 THEN 'まだ分かりません' ELSE '取得状況を確認可能' END)) FROM maps m)),
+   'mapPositionEventParity',json_object(${meta},'historicalComparableMatches',h.comparable,'unknownMapComparableMatches',u.comparable,'pool',
+     (SELECT json_group_array(json_object('map',m.map,${rollupParitySql('m')},'status',
+       CASE WHEN m.matches=0 THEN '未収集' WHEN m.comparable=0 THEN '比較不能' ELSE '整合性を確認可能' END)) FROM maps m)),
+   'locationCoverage',json_object('observed',o.coordinates,'slots',o.slots,'directions',o.directions,'frames',o.frames)
+  ) FROM overall o CROSS JOIN (SELECT historical AS matches,historical_comparable AS comparable FROM categories) h
+   CROSS JOIN (SELECT unknown AS matches,unknown_comparable AS comparable FROM categories) u`;
+}
 export const POSITION_ROLLUP_SCHEMA=[
+ `CREATE TABLE IF NOT EXISTS ${rollupBodies}(scope TEXT NOT NULL,version INTEGER NOT NULL,body_version INTEGER NOT NULL,
+  body TEXT NOT NULL CHECK(json_valid(body)),PRIMARY KEY(scope,version,body_version)) WITHOUT ROWID`,
  `CREATE TABLE IF NOT EXISTS ${pages}(scope TEXT NOT NULL,version INTEGER NOT NULL,page_version INTEGER NOT NULL,page_size INTEGER NOT NULL,
   ended_at INTEGER NOT NULL,match_id TEXT NOT NULL,body TEXT NOT NULL CHECK(json_valid(body)),
   PRIMARY KEY(scope,version,page_version,page_size,ended_at,match_id)) WITHOUT ROWID`,
@@ -54,6 +104,16 @@ export const POSITION_ROLLUP_SCHEMA=[
  `CREATE INDEX IF NOT EXISTS coach_position_owner_page ON ${members}(scope,version,ended_at DESC,match_id DESC)`,
  `CREATE INDEX IF NOT EXISTS coach_position_members_by_match ON ${members}(match_id,version)`,
  `CREATE TABLE IF NOT EXISTS ${totals}(scope TEXT NOT NULL, version INTEGER NOT NULL, map_bucket TEXT NOT NULL, ${countSql}, PRIMARY KEY(scope,version,map_bucket))`,
+ ...['INSERT','UPDATE','DELETE'].map(op=>{
+  const row=op==='DELETE'?'OLD':'NEW';
+  return `CREATE TRIGGER IF NOT EXISTS coach_position_rollup_body_${op.toLowerCase()}_v${rollupBodyVersion}
+   AFTER ${op} ON ${totals} BEGIN
+    INSERT INTO ${rollupBodies}(scope,version,body_version,body)
+    VALUES(${row}.scope,${row}.version,${rollupBodyVersion},(${rollupJson(row)}))
+    ON CONFLICT(scope,version,body_version) DO UPDATE SET body=excluded.body
+     WHERE body<>excluded.body;
+   END`;
+ }),
  `CREATE TRIGGER IF NOT EXISTS coach_position_owner_subtract AFTER DELETE ON ${members} BEGIN
   UPDATE ${totals} SET ${columns.map(n=>n+'='+n+'-OLD.'+n).join(',')}
    WHERE scope=OLD.scope AND version=OLD.version AND map_bucket=OLD.map_bucket;
@@ -124,7 +184,7 @@ export async function readPositionGroups(db:D1Database){
  }
  return [...groups.values()].filter(x=>x.length===2&&x.every(id=>typeof id==='string'&&id.length>0&&id.length<=128));
 }
-const empty=()=>Object.fromEntries(columns.map(n=>[n,0])) as Counts;
+const empty=()=>({...emptyRollupCounts});
 const coverage=(v:Counts)=>({sampleMatches:v.matches,verifiedPositionMatches:v.verified,
  missingOrInvalidPositionMatches:v.matches-v.verified,observedOwnVictimEvents:v.deaths,knownOwnVictimLocations:v.located_deaths,
  observedOwnKillerEvents:v.kills,knownOwnKillerLocations:v.located_kills});
@@ -134,12 +194,15 @@ export async function readPositionRollup(db:D1Database,ids:readonly string[]){
  if(!ids.length||ids.length>2)throw Error('Invalid position scope');
  const result=await db.prepare(`SELECT map_bucket,${columns.join(',')} FROM ${totals} WHERE scope=? AND version=?`)
   .bind(positionOwnerKey(ids),POSITION_ROLLUP_VERSION).all<Counts&{map_bucket:string}>();
- const byMap=new Map(result.results.map(r=>[r.map_bucket,r]));
+ return {...formatPositionRollup(result.results),rowsRead:result.meta?.rows_read??0,queries:1};
+}
+function formatPositionRollup(rows:readonly (Counts&{map_bucket:string})[]){
+ const byMap=new Map(rows.map(r=>[r.map_bucket,r]));
  const overall=empty();
  for(const v of byMap.values())for(const n of columns)overall[n]+=v[n];
  const history=byMap.get('@historical')??empty(),unknown=byMap.get('@unknown')??empty();
  const extra={version:COACH_COMPETITIVE_MAP_POOL_VERSION,historicalMatches:history.matches,unknownMapMatches:unknown.matches,sampleMatches:overall.matches,analysisOnly:true};
- const guidance='専用アーカイブに保存された全期間の試合です。整合性は保存時に照合しています。';
+ const guidance=rollupGuidance;
  return {
   positionCoverage:{...coverage(overall),guidance},
   positionEventParity:{...parity(overall),guidance},
@@ -148,9 +211,15 @@ export async function readPositionRollup(db:D1Database,ids:readonly string[]){
   })},
   mapPositionEventParity:{...extra,guidance,historicalComparableMatches:history.comparable,unknownMapComparableMatches:unknown.comparable,
    pool:pool.map(map=>{const v=byMap.get(map)??empty();return {map,...parity(v),status:!v.matches?'未収集':!v.comparable?'比較不能':'整合性を確認可能'};})},
-  locationCoverage:{observed:overall.coordinates,slots:overall.slots,directions:overall.directions,frames:overall.frames},
-  rowsRead:result.meta?.rows_read??0,queries:1
+  locationCoverage:{observed:overall.coordinates,slots:overall.slots,directions:overall.directions,frames:overall.frames}
  };
+}
+const emptyRollupBody=JSON.stringify(formatPositionRollup([]));
+export async function readPositionRollupBody(db:D1Database,ids:readonly string[]){
+ if(!ids.length||ids.length>2)throw Error('Invalid position scope');
+ const page=await db.prepare(`SELECT body FROM ${rollupBodies} WHERE scope=? AND version=? AND body_version=?`)
+  .bind(positionOwnerKey(ids),POSITION_ROLLUP_VERSION,rollupBodyVersion).all<{body:string}>();
+ return page.results[0]?.body??emptyRollupBody;
 }
 type Cursor={at:number;id:string};
 export function parsePositionCursor(value:string|null):Cursor|null{

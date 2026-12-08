@@ -85,3 +85,42 @@ test('one-query round snapshot handles linked aliases, stale revisions and other
   assert.equal(stale.kind==='verified'&&stale.savedRounds,null);
  }finally{f.close();}
 });
+
+test('saved round evidence SQL joins only the current snapshot of a valid owner session',async()=>{
+ const f=await selfFixture();try{
+  const token='c'.repeat(48),hash=await kpHash(token),user=f.mapping.accounts[0].discordUserId;
+  f.sql.exec('CREATE TABLE IF NOT EXISTS kp_sessions(hash TEXT PRIMARY KEY,guild TEXT,user TEXT,expires INTEGER);CREATE TABLE IF NOT EXISTS kp_settings(key TEXT PRIMARY KEY,value TEXT);');
+  for(const ddl of COACH_REPORT_SCHEMA.filter(sql=>/CREATE TABLE IF NOT EXISTS coach_report_(revisions|sections)|coach_round_detail_bod/.test(sql)))f.sql.exec(ddl);
+  const insert=f.sql.prepare('INSERT INTO coach_report_sections VALUES (?,?,?,?,?,?,?)');
+  const scope=JSON.stringify(['private-puuid-0-0','private-puuid-0-1']);
+  insert.run(scope,COACH_REPORT_SECTIONS_VERSION,'[0,0]','{}','{}','{}','{"fullDiagnosis":{"ok":true}}');
+  f.sql.prepare('INSERT INTO kp_sessions VALUES (?,?,?,-1)').run(hash,f.mapping.guildId,user);
+  const raw:Array<{section_payload?:string|null}[]>=[],calls:string[]=[];
+  const db={prepare(sql:string){calls.push(sql);return {bind(...args:unknown[]){return {async all(){
+   const rows=f.sql.prepare(sql).all(...args as never[]);raw.push(rows);return {results:rows};
+  }};}};}} as unknown as D1Database;
+  const get=(person='神戸',bearer=token)=>readCoachSession(db,f.mapping,bearer,100,{person,kind:'round-detail'});
+  const owned=await get();
+  assert.equal(calls.length,1);
+  assert.ok(owned.kind==='verified'&&owned.savedRoundDetail);
+  assert.deepEqual(JSON.parse(owned.savedRoundDetail.body),{section:'round-detail',revision:'[0,0]',data:{fullDiagnosis:{ok:true}}});
+  assert.equal((await get('神戸','d'.repeat(48))).kind,'unauthorized');
+  assert.deepEqual(raw.at(-1),[]);
+  for(const person of ['VDK','unknown']){
+   const foreign=await get(person);
+   assert.equal(foreign.kind==='verified'&&foreign.savedRoundDetail,null);
+   assert.ok(raw.at(-1)?.every(r=>r.section_payload==null));
+  }
+  f.sql.prepare('UPDATE coach_round_detail_bodies SET body_version=0').run();
+  await get();
+  assert.ok(raw.at(-1)?.every(r=>r.section_payload==null));
+  f.sql.prepare('UPDATE coach_round_detail_bodies SET body_version=1').run();
+  f.sql.prepare('INSERT INTO coach_report_revisions VALUES (?,1)').run('private-puuid-0-1');
+  const stale=await get();
+  assert.equal(stale.kind==='verified'&&stale.savedRoundDetail,null);
+  assert.ok(raw.at(-1)?.every(r=>r.section_payload==null));
+  f.sql.prepare('UPDATE kp_sessions SET expires=100').run();
+  assert.equal((await get()).kind,'unauthorized');
+  assert.deepEqual(raw.at(-1),[]);
+ }finally{f.close();}
+});
