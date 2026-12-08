@@ -9016,15 +9016,18 @@ const POSTERS = {
    - awaken＝覚醒ステージ（縦型）／zenkai＝全回転シーンの背面
    - result＝大当たり成功時の結果カード背景のみ（§26） */
 const CLIPS2 = {
-  orbitA:  "assets/video60s/amb-orbit.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
-  crystalA:"assets/video60s/amb-crystal.mp4",   crystalS:"assets/video60s/seira-crystal.mp4",
-  voyageA: "assets/video60s/amb-voyage.mp4",    voyageS: "assets/video60s/seira-voyage.mp4",
-  jackpotA:"assets/video60s/amb-jackpot.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
+  orbitA:  "assets/video60s/amb-orbit-v2.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
+  crystalA:"assets/video60s/amb-crystal-v2.mp4",   crystalS:"assets/video60s/seira-crystal.mp4",
+  voyageA: "assets/video60s/amb-voyage-v2.mp4",    voyageS: "assets/video60s/seira-voyage.mp4",
+  jackpotA:"assets/video60s/amb-jackpot-v2.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
   stentryA:"assets/video60s/amb-st-entry.mp4",  stentryS:"assets/video60s/seira-st-entry.mp4",
-  stloopA: "assets/video60s/st-loop-amb.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
+  stloopA: "assets/video60s/st-loop-amb-v2.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
   cruise:  "assets/video60s/seira-cruise-v4.mp4",
+  cruiseSpaceA:"assets/video60s/seira-cruise-space-a.mp4", cruiseSpaceB:"assets/video60s/seira-cruise-space-b.mp4",
+  cruiseTrainA:"assets/video60s/seira-cruise-train-a.mp4", cruiseTrainB:"assets/video60s/seira-cruise-train-b.mp4",
+  cruiseObsA:"assets/video60s/seira-cruise-obs-a.mp4", cruiseCityA:"assets/video60s/seira-cruise-city-a.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
-  zenkai:  "assets/video60s/seira-zenkai.mp4",
+  zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4"
 };
 const POSTERS2 = {
@@ -9036,6 +9039,12 @@ const POSTERS2 = {
   stloopS: "assets/video-poster-stloop.webp",
   stloopA: "assets/video-poster-st-ambient.webp",
   cruise:  "assets/video-poster-cruise-v4.webp",
+  cruiseSpaceA:"assets/video-poster-cruise-space-a.webp", cruiseSpaceB:"assets/video-poster-cruise-space-b.webp",
+  cruiseTrainA:"assets/video-poster-cruise-train-a.webp", cruiseTrainB:"assets/video-poster-cruise-train-b.webp",
+  cruiseObsA:"assets/video-poster-cruise-obs-a.webp", cruiseCityA:"assets/video-poster-cruise-city-a.webp",
+  orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
+  voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
+  stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
   awaken:  "assets/video-poster-awaken.webp",
   zenkai:  "assets/video-poster-zenkai.webp",
   result:  "assets/video-poster-result.webp"
@@ -9079,21 +9088,27 @@ const POSTERS2 = {
    実体になる場合は vqResolveEntry が HQ 不可として SD へ
    フォールバックし、その旨をログと設定画面へ明示する */
 const CLIP_REGISTRY = {
-  orbitA:{ sd:{src:"assets/video60s/amb-orbit.mp4",sha256:"d7d7768ad51fe5451abec638bc9da5a9f2dab4ec42278c24e0bd85753e53469e",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-orbit.mp4",sha256:"d77bb8e500cd61d80818dfebfdd8e9170ba79cfdc42013691dc1548b0956dcec",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  orbitA:{ sd:{src:"assets/video60s/amb-orbit-v2.mp4",sha256:"bac9e8339a0f4f0f742fefe6c31c1f330d4575f67671641994c9a6c9da3e8e0e",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-orbit-v2.mp4",sha256:"ca18078a9bddb40d12c22454991def07ae25a7be43d2cd7439f6c654fb5f89c1",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   orbitS:{ sd:{src:"assets/video60s/seira-orbit.mp4",sha256:"d77d5906b46a5517ba6efadd5dfe3fda728d34693096bb8ca8272b3587f617fc",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-orbit.mp4",sha256:"e3c399d980550a1a3f12cba2bbe55584910c7e1e519ab15cc3fb828b51765e4c",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  crystalA:{ sd:{src:"assets/video60s/amb-crystal.mp4",sha256:"f4d4d3ccbe64bdd4193dec14c99485c8876f3d5f84c2e004439af9b994da6bff",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-crystal.mp4",sha256:"99171e67f54c1a0cb350c417156074d2dc8c6be553d8d7d47f183f0a4e218a97",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  crystalA:{ sd:{src:"assets/video60s/amb-crystal-v2.mp4",sha256:"eb10ce6dd31137d57540bfdbe6441d17b2d39ad121c08aaf5af4ea936c88e925",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-crystal-v2.mp4",sha256:"6565c038130e8215c0bbe3ecbd70bea169f64dc2eedd7f5bea982f2a44a978d7",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   crystalS:{ sd:{src:"assets/video60s/seira-crystal.mp4",sha256:"cb94629ce6bc4eef25845107047874832c3b81616c9fd3e3d053a5832ad0b5ea",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-crystal.mp4",sha256:"7a52e8b7d8207866ff0a87bebfae8737c95cc27505129eaab4beb9f2e0f9fa3d",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  voyageA:{ sd:{src:"assets/video60s/amb-voyage.mp4",sha256:"34daafd794245082dc53290d69023e4eb92e5ac93a605ae78001df6866f91df5",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-voyage.mp4",sha256:"b8558326714b0ee95c82f5dff7749d947d7bf2d22d99bb4192be393bdc79b333",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  voyageA:{ sd:{src:"assets/video60s/amb-voyage-v2.mp4",sha256:"32624f923706fba76a948170b90c9d66ca81c3c49f1cd5067a6eaea8ad675fe8",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-voyage-v2.mp4",sha256:"bdfb18039e1c958b713890ee1fe5eebb66a0c0878763a9d46bacd9b88e94a55b",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   voyageS:{ sd:{src:"assets/video60s/seira-voyage.mp4",sha256:"7279a117ac184a0d5397b4a56f1841457a45a49a6412b52dc42682e46a63abed",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-voyage.mp4",sha256:"b9c43389c1094103e4b44996e7c240a354c0db3dadf1f02d83f7ca8593d1635a",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  jackpotA:{ sd:{src:"assets/video60s/amb-jackpot.mp4",sha256:"c959ec1262dce4038714a44e47920eefb75c8fed53b8477ae5505481c0a5e4ab",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-jackpot.mp4",sha256:"7f7d8e3969edf6d730a7803d69da4b4d2f3f4426324d00253e7e1ea1c6c838ab",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  jackpotA:{ sd:{src:"assets/video60s/amb-jackpot-v2.mp4",sha256:"f873f8c6fdc8147afeccf25c454117d57ced2ef63cea8c2187f90a1634b38306",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-jackpot-v2.mp4",sha256:"aa11b9efc3a81518238e5b6114e322c827c81cc71122db3426bf2b9da998136e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   jackpotS:{ sd:{src:"assets/video60s/seira-jackpot.mp4",sha256:"cf66b645e58da6a8fa4edff8af97e00a9da3160eb48a06cb2a1ea6bc44b11cb0",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-jackpot.mp4",sha256:"8f0db55ba00f8350c43d641418c5922fac009a8f2b0453ada9d8b92a7ff0f530",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   stentryA:{ sd:{src:"assets/video60s/amb-st-entry.mp4",sha256:"92b0457dd894496fbd8703f690ef6b2162b6360137ab06407b27f3b9dd439137",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-st-entry.mp4",sha256:"2a3119368aa78835f99b21f93cfb5799e9d0cdfa10d4da79db237fb7003d2d23",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   stentryS:{ sd:{src:"assets/video60s/seira-st-entry.mp4",sha256:"47e029f9df1c6ca1f06765b6c634c6f14013f1ab6373e9caae9d1af35965e293",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-entry.mp4",sha256:"feb0c7d6c61a34c3b7523b831bb1f5bf12c6efcfce23ced125fbabbb8c343c9e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  stloopA:{ sd:{src:"assets/video60s/st-loop-amb.mp4",sha256:"a29bcecfb7c864c53485c2ed2983eebf7062dcf9a25b080a6be893a7d7e8014a",w:960,h:540,aspect:"16:9",fps:60.0,dur:6.4,codec:"h264"}, hq:{src:"assets/video60-full/st-loop-amb.mp4",sha256:"0bea4ecbf1e4c340e8269242faeeae4448caa2b7b58bce54c4a5de95f6c00309",w:1280,h:720,aspect:"16:9",fps:60.0,dur:6.4,codec:"h264"} },
+  stloopA:{ sd:{src:"assets/video60s/st-loop-amb-v2.mp4",sha256:"7c78126f87961e9f52cacd5bb6ad54984b1e91c22f29393d39b7a998c03aa946",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/st-loop-amb-v2.mp4",sha256:"4239c338de3cc1c1183fa72e6bc7a9cc4eaacb4d9c89bfbbd1faccd4e216aacc",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   stloopS:{ sd:{src:"assets/video60s/seira-st-loop.mp4",sha256:"aef24047516b012eaa365bf2a6abfb799155ed3cde6f66655afa35c53e40dba4",w:960,h:480,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-loop.mp4",sha256:"3fb26991a4468431473091531f839657eff126045ff0af26d743d3e44610fa8c",w:1344,h:672,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"} },
   cruise:{ sd:{src:"assets/video60s/seira-cruise-v4.mp4",sha256:"b4d19533c60ec45da2778bba3f787c46f9ed1a3270f109b0f8cf315c9db351f0",w:528,h:1056,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-v4.mp4",sha256:"7700dab0b7794da6c07478e84fa86512dd997afe3dd4cdd95e611a07073ab58f",w:672,h:1344,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"} },
+  cruiseSpaceA:{ sd:{src:"assets/video60s/seira-cruise-space-a.mp4",sha256:"b319adbe79a0a1a930f29e2d5f3068598d3037289d0bce99d4cfde3aab34afcf",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-a.mp4",sha256:"0cbdacca2b05c6d9faf2cc051bdd03fe2c6c9600d47c13e24e4216cd7680163b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseSpaceB:{ sd:{src:"assets/video60s/seira-cruise-space-b.mp4",sha256:"067086544dbb11164ff95e72986ceb225730ff2f0fc43fbe82bc0ec1e954d7bd",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-b.mp4",sha256:"8f9cf11d4aba5cbee8a2a03fd6ce74b46d210ce7617cc1a579df75fd6000eb77",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseTrainA:{ sd:{src:"assets/video60s/seira-cruise-train-a.mp4",sha256:"901bf259b28370f9a0d3707a37e642a910b061d2c9eaaf6fb338131401b5f05d",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-a.mp4",sha256:"2f6a6df8db815fb601976785ea6858103411616c2401f59d65653656bfb76429",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseTrainB:{ sd:{src:"assets/video60s/seira-cruise-train-b.mp4",sha256:"ba98bd0b4e198d8ed27b72e033ca8211ed224436296ee19f723fd90b1cdcdfb3",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-b.mp4",sha256:"c81b8546daa8a06a24c54b0c34e79bde0964494a41e37b30d9b2af272a5cb27b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseObsA:{ sd:{src:"assets/video60s/seira-cruise-obs-a.mp4",sha256:"afc67d5cf0982508ab890704193c9344d13a82249ec5cd86179206f3226f99f3",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-a.mp4",sha256:"67952ad1f0340546f3d226cafa80d0d833446f878c8a2c8868c7463d95446d7b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseCityA:{ sd:{src:"assets/video60s/seira-cruise-city-a.mp4",sha256:"b734ec86545d900252ee7a6aeded5b99866a09661d81ef3a052bb4faf468621c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:11.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-a.mp4",sha256:"2bf6cc64986286d8325859e50229aeccf1cbc031af1f9733f32247bdad83dff9",w:672,h:1344,aspect:"1:2",fps:60.0,dur:11.9,codec:"h264"} },
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
-  zenkai:{ sd:{src:"assets/video60s/seira-zenkai.mp4",sha256:"e7fa3cdef34362b2a52b1d9b6d292abcfdf44d6b1a5ae228c262126aaa6a210a",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai.mp4",sha256:"8c88a5276d240460da6e0ae6480019655629d90a1a6b557368926368529d023a",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   result:{ sd:{src:"assets/video60s/seira-result.mp4",sha256:"420c4a308aa54c4bae98cf3fcf51e5f92626504e5aa30e6294d0d07890103224",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-result.mp4",sha256:"d98f53ec5a7538d37c59b115745c3939d8ed5350404af66ad2996a91eda63760",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} }
 };
 window.__clipRegistry = CLIP_REGISTRY;
@@ -10192,7 +10207,7 @@ function syncCruiseMovie(){
       }
       if(vidCruise.paused && !fxReduced()){
         vidCruise.loop = true;   /* 素材自体が往復ループ化済み：継ぎ目なしで流し続ける */
-        if(!vidCruise.getAttribute("src")) vidCruise.src=CLIPS2.cruise;
+        if(!vidCruise.getAttribute("src")) vidCruise.src=CLIPS2[window.__cruiseKey || "cruise"] || CLIPS2.cruise;
         vidCruise.classList.add("on"); vidCruise._hk = "cruise";
         perfTransLog("movie.start", "vidCruise");
         tryPlay(vidCruise, ()=>{ vidCruise.classList.remove("on"); }, "cruise");
@@ -10239,7 +10254,8 @@ try{
 (function fitCruiseFace(){
   const lcdEl = document.getElementById("lcd");
   if(!lcdEl) return;
-  const EYE = 0.441, CHIN = 0.552;      /* 素材内の目・顎（基準ポーズ実測） */
+  let EYE = 0.441, CHIN = 0.552;      /* 素材内の目・顎（基準ポーズ実測・素材ごとに差し替え） */
+  window.__setCruiseAnchors = function(eye, chin){ if(eye > 0 && chin > eye){ EYE = eye; CHIN = chin; fit(); } };
   const EYE_Y = 0.64, CHIN_Y = 0.91;    /* 液晶高さに対する目標位置 */
   let last = null;
   function fit(){
@@ -15189,6 +15205,40 @@ function rotateStageEvent(){
     setStageEvent(pick(stageById(window.__stageId).events), false);
   }
 }
+
+/* 【場面別巡航映像・2026-12-08】舞台ごとに巡航映像を持ち、舞台へ入るたびに
+   その舞台の映像を順に切り替える。目・顎のアンカーは素材ごとの実測値で、
+   fitCruiseFace が目＝液晶高さ64%・顎91%以内を全サイズで保証する */
+const STAGE_CRUISE = {
+  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceA", eye:0.46, chin:0.58}, {key:"cruiseSpaceB", eye:0.38, chin:0.50} ],
+  train:[ {key:"cruiseTrainA", eye:0.46, chin:0.58}, {key:"cruiseTrainB", eye:0.36, chin:0.48} ],
+  obs:[ {key:"cruiseObsA", eye:0.42, chin:0.54} ],
+  city:[ {key:"cruiseCityA", eye:0.40, chin:0.54} ]
+};
+const stageCruiseCount = {};
+window.__cruiseKey = "cruise";
+function applyStageCruise(stageId){
+  const list = STAGE_CRUISE[stageId] || STAGE_CRUISE.space;
+  const n = stageCruiseCount[stageId] || 0;
+  stageCruiseCount[stageId] = n + 1;
+  const pickC = list[n % list.length];
+  window.__cruiseKey = pickC.key;
+  if(window.__setCruiseAnchors) window.__setCruiseAnchors(pickC.eye, pickC.chin);
+  try{
+    const vc = document.getElementById("vidCruise");
+    if(vc){
+      const want = (typeof vqResolveActive === "function") ? vqResolveActive() : "sd";
+      const res = (typeof vqResolveEntry === "function") ? vqResolveEntry(pickC.key, want) : null;
+      const src = (res && res.src) ? res.src : CLIPS2[pickC.key];
+      if(src && vc.getAttribute("src") !== src){
+        vc.src = src;
+        if(POSTERS2[pickC.key]) vc.poster = POSTERS2[pickC.key];
+        if(!vc.paused) { try{ vc.play(); }catch(e){} }
+      }
+    }
+  }catch(e){}
+}
+window.__applyStageCruise = applyStageCruise;
 function setStage(id, announce){
   const st=stageById(id);
   stageIdx=STAGES.indexOf(st);
@@ -15197,6 +15247,7 @@ function setStage(id, announce){
   const art=$("stageArt"); if(art) art.innerHTML=st.art;
   const nm=$("stageName"); if(nm) nm.textContent=st.name;
   setStageEvent(pick(st.events), false);
+  applyStageCruise(st.id);
   const note=$("dbgStageNote"); if(note) note.textContent="現在の舞台："+st.name;
   document.querySelectorAll(".dbg-stage").forEach(function(b){ b.classList.toggle("sel", b.getAttribute("data-stage")===st.id); });
   if(announce){
