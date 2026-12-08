@@ -4,6 +4,7 @@ const owner = '606119536697278464';
 const sha = 'c4de91c9475342a307a0eaf18ff4f2f12bc38085';
 const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
 const authPath = '/seikan-auth';
+const entryPages = new Set(['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html']);
 const sessionName = '__Host-seikan';
 const stateName = '__Host-seikan-oauth';
 const runName = '__Host-seikan-run';
@@ -11,6 +12,11 @@ const encoder = new TextEncoder();
 
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer'};
 const notFound = () => new Response(null,{status:404,headers});
+const pageNotFound = () => new Response(
+  '<!doctype html><html lang="ja"><meta charset="utf-8"><title>ページが見つかりません</title><h1>ページが見つかりません。</h1></html>',
+  {status:404,headers:{...headers,'Content-Type':'text/html; charset=utf-8',
+    'Content-Security-Policy':"default-src 'none'; base-uri 'none'; frame-ancestors 'none'"}});
+
 const cookie = (name,value,age) => name+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Lax';
 const readCookie = (request,name)=>request.headers.get('Cookie')?.split(';').map(s=>s.trim())
   .find(s=>s.startsWith(name+'='))?.slice(name.length+1);
@@ -30,12 +36,13 @@ async function issue(env) {
   const value = owner+'.'+(Date.now()+4*3600000)+'.'+nonce();
   return value+'.'+hex(await crypto.subtle.sign('HMAC',await key(env),encoder.encode(value)));
 }
-async function allowed(request,env) {
+async function sessionOwner(request,env) {
   const value = readCookie(request,sessionName);
   const match = /^(\d+)\.(\d+)\.([a-f0-9]{32})\.([a-f0-9]{64})$/.exec(value??'');
-  if (!match || match[1]!==owner || +match[2]<=Date.now()) return false;
+  if (!match || +match[2]<=Date.now()) return null;
   const signature = Uint8Array.from(match[4].match(/../g),b=>parseInt(b,16));
-  return crypto.subtle.verify('HMAC',await key(env),signature,encoder.encode(match.slice(1,4).join('.')));
+  const valid = await crypto.subtle.verify('HMAC',await key(env),signature,encoder.encode(match.slice(1,4).join('.')));
+  return valid ? match[1] : null;
 }
 function loginError(stage,status=502) {
   console.warn('seikan_auth_failure',stage);
@@ -44,7 +51,6 @@ function loginError(stage,status=502) {
     'STATE-MISMATCH':'認証の照合情報が一致しません。ログインを開始し直してください。',
     'CODE-MISSING':'Discordから認証コードが返りませんでした。もう一度認証してください。',
     'ACCESS-DENIED':'Discordでの認証がキャンセルされました。',
-    'OWNER-MISMATCH':'現在のDiscordアカウントは、この本人限定テスト環境の利用対象ではありません。',
     'CLIENT-ID':'Discordログイン設定を管理者に確認してください。',
     'CONFIG':'Discordログイン設定を管理者に確認してください。'
   };
@@ -84,7 +90,7 @@ async function login(request,env,url) {
     const user=await fetch('https://discord.com/api/v10/users/@me',{redirect:'manual',signal:AbortSignal.timeout(12000),headers:{Authorization:'Bearer '+access}});
     if(!user.ok)return loginError('IDENTITY-HTTP-'+user.status);
     stage='IDENTITY-JSON';
-    if((await user.json()).id!==owner)return loginError('OWNER-MISMATCH',403);
+    if((await user.json()).id!==owner)return pageNotFound();
     stage='SESSION-SIGN';
     const session=await issue(env);
     stage='SESSION-REDIRECT';
@@ -133,7 +139,11 @@ export default {
     const isAuth=request.method==='GET'&&[authPath,authPath+'/callback'].includes(url.pathname);
     if(!env.SEIKAN_COOKIE_SECRET||env.SEIKAN_COOKIE_SECRET.length<32||!env.SEIKAN_DISCORD_CLIENT_ID||!env.SEIKAN_DISCORD_CLIENT_SECRET)return isAuth?loginError('CONFIG',503):notFound();
     if(isAuth)return login(request,env,url);
-    if (!await allowed(request,env)) return notFound();
+    const identity=await sessionOwner(request,env);
+    if (identity!==owner) {
+      if (request.method==='GET' && entryPages.has(url.pathname)) return identity===null ? redirect(authPath) : pageNotFound();
+      return notFound();
+    }
     if (request.method==='GET' && ['/pachinko','/pachinko/','/pachinko/hall.js'].includes(url.pathname)) {
       const isScript=url.pathname.endsWith('.js');
       const asset=await env.HALL.fetch(new Request(new URL(isScript?'/hall.js':'/index.html',url)));

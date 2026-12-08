@@ -96,17 +96,29 @@ jobs:
             printf '%s' "$SEIKAN_SOURCE_SECRET" |
               npm exec --yes --package=wrangler@4.152.0 -- wrangler secret put SEIKAN_DISCORD_CLIENT_SECRET --name keso-seikan-test
           fi
-      - name: Verify the unauthenticated paths return 404
+      - name: Verify anonymous page redirects and protected content
         run: |
           origin=https://keso-seikan-test.tealeaforest.workers.dev
           for attempt in 1 2 3 4 5 6; do
-            if test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/pachinko")" = 404; then break; fi
+            if test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/pachinko")" = 303; then break; fi
             sleep 3
           done
-          for path in /pachinko /pachinko/seikan /pachinko/seikan/ /pachinko/seikan/index.html /pachinko/seikan/assets/probe.mp4 /pachinko/api/draw; do
+          response_headers=$(mktemp)
+          for path in /pachinko /pachinko/seikan /pachinko/seikan/ /pachinko/seikan/index.html; do
+            code=$(curl --silent --show-error --max-time 15 -D "$response_headers" -o /dev/null -w '%{http_code}' "$origin$path")
+            location=$(awk -F ': *' 'tolower($1) == "location" {sub(/\r$/,"",$2); print $2}' "$response_headers")
+            mime=$(awk -F ': *' 'tolower($1) == "content-type" {sub(/\r$/,"",$2); print $2}' "$response_headers")
+            echo "GET $path $code Location=$location Content-Type=$mime"
+            test "$code" = 303
+            test "$location" = /seikan-auth
+            test "$mime" = 'text/html; charset=utf-8'
+          done
+          for path in /pachinko/hall.js /pachinko/seikan/assets/probe.mp4 /pachinko/api/draw; do
             method=GET
             if test "$path" = /pachinko/api/draw; then method=POST; fi
-            code=$(curl --silent --show-error --max-time 15 -X "$method" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' "$origin$path")
-            echo "$path $code"
+            code=$(curl --silent --show-error --max-time 15 -D "$response_headers" -X "$method" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' "$origin$path")
+            location=$(awk -F ': *' 'tolower($1) == "location" {sub(/\r$/,"",$2); print $2}' "$response_headers")
+            echo "$method $path $code Location=$location"
             test "$code" = 404
+            test -z "$location"
           done
