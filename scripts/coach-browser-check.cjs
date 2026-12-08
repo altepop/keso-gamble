@@ -788,6 +788,12 @@ async function openPrimaryMission(page){
   {
    const ctx=await browser.newContext({viewport:{width:375,height:812}});
    await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
+   await ctx.route('http://127.0.0.1:18784/coach.html',async route=>{
+    const response=await route.fetch(),page=await response.text();
+    const seam='const coachGoals=globalThis.KesoCoachGoals.create';
+    assert.ok(page.includes(seam));
+    await route.fulfill({response,body:page.replace(seam,'window.__coachRecoveryTest={request,clearCoachView};\n'+seam)});
+   });
    const requested=[],positionRequests=[];
    let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200,verifiedScope='scope-a',noteWrites=0;
    const whole=projectCoachSelfReport(makeMember('神戸'));
@@ -861,7 +867,7 @@ async function openPrimaryMission(page){
    assert.ok(displayed.slice(0,5).every(text=>text.includes('Ascent'))&&displayed.slice(5).every(text=>text.includes('Split')));
    assert.deepEqual(positionRequests,[null,'second-half']);
    const doRead=()=>staged.evaluate(async t=>{
-    try{return await window.request('/api/kp/coach/positions?person=VDK',{headers:{Authorization:'Bearer '+t}});}
+    try{return await window.__coachRecoveryTest.request('/api/kp/coach/positions?person=VDK',{headers:{Authorization:'Bearer '+t}});}
     catch(e){return {failed:true,status:e.status};}
    },token);
    readStatus='once';readAttempts=0;
@@ -882,12 +888,12 @@ async function openPrimaryMission(page){
    assert.deepEqual(await doRead(),{failed:true,status:401});
    assert.equal(readAttempts,1);assert.equal(readAccessCalls,3);
    readStatus=200;await doRead();
-   await staged.evaluate(()=>window.clearCoachView());
+   await staged.evaluate(()=>window.__coachRecoveryTest.clearCoachView());
    readStatus=503;readAttempts=0;
    assert.deepEqual(await doRead(),{failed:true,status:503});
    assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
    const writeStatus=await staged.evaluate(async t=>{
-    try{await window.request('/api/kp/coach/notes',{method:'POST',headers:{Authorization:'Bearer '+t}});}
+    try{await window.__coachRecoveryTest.request('/api/kp/coach/notes',{method:'POST',headers:{Authorization:'Bearer '+t}});}
     catch(e){return e.status;}
    },token);
    assert.equal(writeStatus,503);assert.equal(noteWrites,1);
