@@ -358,6 +358,14 @@
   .lcd-head .holds{position:static;flex:0 0 auto;padding:2px 7px;gap:5px;}
   .lcd-head .holds .lbl{display:none;}
   .lcd-head .hold{width:20px;height:20px;}
+  /* 【重なり解消の担保】ヘッダ行は折り返さない：狭幅でも星玉が次の行
+     （メッセージ帯）へ落ちて文字に重なる余地を無くす。中央の状態表示が
+     先に縮み、星玉と局名は常に元の大きさ・位置を保つ */
+  .lcd-head{flex-wrap:nowrap;}
+  .lcd-head .ttl{flex:0 0 auto;white-space:nowrap;}
+  .lcd-head #lcdState{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .lcd-head .holds{flex-shrink:0;}
+  @media (max-width:360px){ .lcd-head .hold{width:17px;height:17px;} .lcd-head #lcdState{font-size:8.5px;letter-spacing:.14em;} }
   .holds .lbl{font-size:10px;color:var(--gold);letter-spacing:.24em;margin-right:2px;font-weight:800;font-family:var(--mincho);text-shadow:0 1px 3px rgba(0,0,0,.9);}
   .hold{width:22px;height:22px;border-radius:50%;background:rgba(10,16,30,.85);border:1px solid rgba(160,175,205,.55);transition:all .25s;}
   .hold.up{animation:holdup .6s cubic-bezier(.2,2,.4,1);}
@@ -881,6 +889,7 @@
   @keyframes spBlink{0%,100%{opacity:1}50%{opacity:.25}}
   .splash .help-btn{position:absolute;top:max(14px, env(safe-area-inset-top));right:14px;z-index:2;background:linear-gradient(180deg, rgba(24,34,60,.72), rgba(8,12,24,.78));color:#e6c877;border:1px solid rgba(230,200,119,.55);border-radius:999px;padding:8px 14px;font-size:12px;font-family:var(--mincho);letter-spacing:.12em;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(255,246,216,.22), 0 4px 14px rgba(0,0,0,.5);}
   .splash .sp-note{margin-top:12px;font-size:10.5px;color:#9aa7c7;letter-spacing:.08em;text-shadow:0 1px 3px #000;}
+  .splash.sound-on .sp-note{color:#e6c877;}
 
   /* --- 専属秘書：ST中・常時の常駐表示（液晶左下） --- */
   .guide{position:absolute;left:6px;bottom:6px;z-index:7;display:flex;align-items:flex-end;gap:6px;max-width:78%;pointer-events:none;}
@@ -4461,7 +4470,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
   <div class="splash-in">
     <img class="sp-unit" src="assets/title-unit.png" alt="星環機関 STELLAR RING INSTITUTE">
     <button class="tap-start" id="splashStartBtn" type="button"><span class="ts-main">TAP TO START</span><span class="ts-sub">巡航を開始する</span></button>
-    <div class="sp-note">音は最初から入っています（音量10%）<br>調整は遊技画面の「設定」から</div>
+    <div class="sp-note">タップでタイトル音楽が流れます（音量10%）<br>調整は遊技画面の「設定」から</div>
   </div>
 </div>
 <!-- PC専用レイアウト（§7）の左カラム：セイラの立ち絵パネル。
@@ -10279,18 +10288,24 @@ vidCruise.addEventListener("ended", ()=>{
      巡航が「ループ再生」に見えてしまうため、1本終わるたびに同じ舞台の
      次の映像へ進む。舞台の映像リストに次の1本が無い場合だけ従来通り
      頭へ戻す。切り替えの間はポスターが繋ぐ */
+  /* 【2026-12-08深夜】切替には短い暗転フェードを挟む：終わった瞬間に
+     次の映像へ跳ぶと継ぎ目が「ループの境目」として見えるため、一度
+     フェードアウトしてから次の映像をフェードインし、場面転換として
+     読めるようにする */
   cruiseCancelWait();
   if(S.mode!=="normal" || fxReduced()){ vidCruise.classList.remove("on"); return; }
   if(foregroundMovieActive()){ vidCruise.classList.remove("on"); return; }
-  const beforeSrc = vidCruise.getAttribute("src");
-  if(window.__cruiseAdvance){ try{ window.__cruiseAdvance(); }catch(e){} }
-  if(vidCruise.getAttribute("src") !== beforeSrc){
+  vidCruise.classList.remove("on");
+  const sess = sessionId;
+  setTimeout(()=>{
+    if(sess!==sessionId) return;
+    if(S.mode!=="normal" || fxReduced() || foregroundMovieActive()) return;
+    const beforeSrc = vidCruise.getAttribute("src");
+    if(window.__cruiseAdvance){ try{ window.__cruiseAdvance(); }catch(e){} }
+    if(vidCruise.getAttribute("src") === beforeSrc){ try{ vidCruise.currentTime=0; }catch(e){} }
     vidCruise.classList.add("on");
-    return;   /* 送り先の適用処理（__cruiseAdvance→applyStageCruise）が再生まで担う */
-  }
-  try{ vidCruise.currentTime=0; }catch(e){}
-  vidCruise.classList.add("on");
-  tryPlay(vidCruise, ()=>vidCruise.classList.remove("on"), "cruise");
+    tryPlay(vidCruise, ()=>vidCruise.classList.remove("on"), "cruise");
+  }, 430);
 });
 vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); vidCruise.classList.remove("on"); }, true);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
@@ -12682,8 +12697,8 @@ function renderBoardBase(){
      小さな穴へ玉が落ち込む造形に寄せる。判定・物理は従来通り */
   function drawPocket(cx, cy, w, h, rimA, rimB, holeCol, activeGlow){
     const y0 = cy;
-    const mw = Math.min(20, w*0.4);   /* 口の幅：玉（直径10）が落ち込む狭い受け口 */
-    const cheek = mw/2 + 9;           /* 頬の広がり：口の両肩までだけ（枠を小さく） */
+    const mw = Math.min(17, w*0.36);   /* 口の幅：玉（直径10）が落ち込む狭い受け口（枠の締め直し：20→17） */
+    const cheek = mw/2 + 7;           /* 頬の広がり：口の両肩までだけ（枠を小さく） */
     /* 誘導の頬：口の両肩から斜めに落ちる短い斜面（玉を中央へ寄せる面） */
     const fg = g.createLinearGradient(0, y0, 0, y0 + h + 2);
     fg.addColorStop(0, "rgba(255,240,200,.20)"); fg.addColorStop(1, "rgba(0,0,0,.55)");
@@ -13255,16 +13270,16 @@ function drawBoard(now){
     bx.drawImage(spr, b.x - sprH, b.y - sprH, sprH*2, sprH*2);
   }
   /* 入賞の吸い込み：玉が口の中心へ寄りながら深く沈み、縁が一閃する。
-     沈み込みを深く・長くし（約210ms）、消え際まで玉の形を保つことで
+     沈み込みを深く・長くし（約280ms）、消え際まで玉の形を保つことで
      「枠の上で消えた」ではなく「穴へ落ちた」と読めるようにする */
   for(let i = sinkFx.length - 1; i >= 0; i--){
     const f = sinkFx[i], age = performance.now() - f.t0;
-    if(age >= 210){ sinkFx.splice(i, 1); continue; }
-    const p = age / 210, e = p * p;
+    if(age >= 280){ sinkFx.splice(i, 1); continue; }
+    const p = age / 280, e = p * p;
     const mx = f.kind === "start" ? START.x : RIGHTP.x;
-    const my = (f.kind === "start" ? START.y : RIGHTP.y) + 12;
+    const my = (f.kind === "start" ? START.y : RIGHTP.y) + 14;
     const x = f.x + (mx - f.x) * e, y = f.y + (my - f.y) * e;
-    const sc = 1 - 0.62 * p;
+    const sc = 1 - 0.68 * p;
     bx.save(); bx.globalAlpha = 1 - 0.7 * p;
     bx.drawImage(spr, x - sprH * sc, y - sprH * sc, sprH * 2 * sc, sprH * 2 * sc);
     bx.restore();
@@ -13522,6 +13537,23 @@ async function stopReel(i, num, slow){
   await sleep(120);
 }
 function clearStopped(){ reelEls.forEach(r=>r.classList.remove("stopped","trio","dead","tremble","landed","pseudo-stop","after")); }
+/* 高速リーチ（ST・時短）の最終図柄も、スーパー以上と同じ「遮蔽→表示」の
+   作法で止める：減速の終盤を共通の光の覆いで隠し、覆いが開く瞬間に初めて
+   止まった図柄が見える。覆いの時間・停止音・開いた後の一拍は当落で完全に
+   同一にし、止まる動きそのものから結果が読めないようにする（従来は覆いが
+   無く、当たりは着地と同時に三つ揃いが確定して見えていた） */
+async function maskedFinalStop(num){
+  const r2 = reelEls[2];
+  let lockEl = r2.querySelector(".reellock");
+  if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
+  const coverT = setTimeout(()=>lockEl.classList.add("on"), 880);   /* 減速の終盤だけを覆う（前半の粘りは見せる） */
+  await stopReel(2, num, true);
+  clearTimeout(coverT);
+  if(!lockEl.classList.contains("on")) lockEl.classList.add("on");
+  await sleep(110);
+  lockEl.classList.remove("on");
+  await sleep(280);   /* 表示後の一拍（当落共通）：固有の音・表示はこの後にだけ出す */
+}
 
 /* ---------- ハズレの「溜め」と復活 ----------
    最終図柄は超スローで震えながら粘り、静止直前に画面が息を止める
@@ -13641,7 +13673,7 @@ async function lockReveal(stopNum, level){
   if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
   SE.shimmer(1);
   lockEl.classList.add("on");
-  await sleep(100);   /* 遮蔽区間：この間に停止位置を確定する */
+  await sleep(150 + Math.random()*140);   /* 遮蔽区間：この間に停止位置を確定する。長さは毎回揺らし、開くタイミングからも結果を読めないようにする */
   const sc = scrollers[2] || scBuild(2);
   const idx = SEQ.indexOf(stopNum);
   let target = Math.round(sc.pos);
@@ -13810,10 +13842,13 @@ async function pseudoRen(count, baseNum){
     if(sess!==sessionId){ el.classList.remove("show"); return; }   /* 初期化されたら続けない */
     /* 仮停止は擬似連専用のゴースト図柄（線画＋「仮」の刻印）で止める。
        正式な当たり図柄とは質感で明確に区別でき、3つ並んでも当たりに見えない */
-    const pn=[ri(1,9),ri(1,9),ri(1,9)];
-    if(pn[0]===pn[1] && pn[1]===pn[2]) pn[2]=(pn[2]%9)+1;
+    /* 仮停止の数字は3つとも別々にする：2つ以上同じ数字が並ぶと「揃いかけた」
+       姿に見え、再始動と合わさって「一度揃ってから外れた」という当落の
+       漏れ方に読めてしまうため。停止も同時ではなく僅かにずらす */
+    const pn=[ri(1,9)];
+    while(pn.length<3){ const v=ri(1,9); if(!pn.includes(v)) pn.push(v); }
     for(let i=0;i<3;i++){ const sc=scrollers[i]||scBuild(i); sc.pseudo=true; sc.lastBase=null; }
-    await Promise.all([0,1,2].map(i=>scMoveTo(i, pn[i], { dur:300, ease:easeOutCubic, minTravel:1.2, amp:4, land:"none" })));
+    await Promise.all([0,1,2].map(async i=>{ if(i) await sleep(i*110); await scMoveTo(i, pn[i], { dur:300, ease:easeOutCubic, minTravel:1.2, amp:4, land:"none" }); }));
     reelEls.forEach(r=>{ r.classList.remove("spinning"); r.classList.add("stopped","pseudo-stop"); });
     SE.stop();
     el.className="stepup show s"+Math.min(4,n);
@@ -14032,7 +14067,7 @@ async function runSpin(hold, sess){
     setMsg("共鳴まで、あと1つ！","hot"); SE.reach();
     await sleep(700); clearInterval(spinIv);
     await stopReel(0, stopNums[0]); await stopReel(1, stopNums[1]);
-    await stopReel(2, stopNums[2], true);
+    await maskedFinalStop(stopNums[2]);   /* 最終図柄は遮蔽の下で止める（当落共通の作法） */
     if(!alive()) return;
     if(isHit){ confirmHitFX(); }
     else { SE.miss(); if(S.mode==="st") seiraMiniShow("exasperated","stMiss", true); setMsg("共鳴に届かず…"); await sleep(500); }
@@ -14710,7 +14745,27 @@ function dismissSplash(){
 }
 /* 入場も pointerdown で即応する（dismissSplash は冪等なので、
    後続の click と重なっても問題ない。click 側はキーボード操作用） */
-$("splash").addEventListener("pointerdown", e=>{ try{ ac(); if(S.sound) startBGM(); }catch(err){} if(e.target.id!=="splashHelpBtn") dismissSplash(); });   /* 初回操作でタイトルBGMを開始（ヘルプ閲覧中も音楽が流れる） */
+/* 【タイトル画面の音】ブラウザの自動再生制限のため、開いた直後は無音に
+   ならざるを得ない。そこでタイトルでの最初のタップは「タイトルBGMの開始」
+   専用にし、画面は閉じない（音楽が流れるタイトル画面で待てるようにする）。
+   TAP TO START ボタンは従来通り1タップで起動音＋ロゴ音と共に入場する。
+   背景タップで入場できるのは、BGM開始後の2タップ目から */
+let titleBgmOn=false, titleArmAt=0;
+function armTitleBgm(){
+  try{ ac(); if(AC && AC.state==="suspended") AC.resume(); if(S.sound) startBGM(); }catch(err){}
+  if(!titleBgmOn){
+    titleBgmOn=true; titleArmAt=Date.now();
+    const sp=$("splash"); if(sp) sp.classList.add("sound-on");
+    const note=document.querySelector(".splash .sp-note");
+    if(note) note.innerHTML="タイトル音楽 再生中（音量10%）<br>TAP TO START で巡航を開始します";
+  }
+}
+$("splash").addEventListener("pointerdown", e=>{
+  if(e.target.id==="splashHelpBtn"){ armTitleBgm(); return; }   /* ヘルプ閲覧中も音楽が流れる */
+  if(e.target.closest && e.target.closest("#splashStartBtn")){ armTitleBgm(); dismissSplash(); return; }
+  if(!titleBgmOn){ armTitleBgm(); return; }   /* 最初のタップ：タイトルBGMを開始するだけ（閉じない） */
+  dismissSplash();
+});
 /* 【タイトル画面の音】開いた瞬間からタイトルでも音楽が流れるようにする。
    入場SE（起動音／ロゴ音）はここで先読みしておき、TAP TO START の瞬間に
    読み込み待ちで無音になる事故を防ぐ（従来は入場後に遅延先読みしていた
@@ -14726,7 +14781,12 @@ document.addEventListener("pointerdown", function titleBgmArm(){
   const sp=$("splash");
   if(sp && !sp.classList.contains("hide")){ try{ ac(); if(AC && AC.state==="suspended") AC.resume(); if(S.sound) startBGM(); }catch(e){} }
 }, true);
-$("splash").addEventListener("click", e=>{ if(e.target.id!=="splashHelpBtn") dismissSplash(); });
+$("splash").addEventListener("click", e=>{
+  if(e.target.id==="splashHelpBtn") return;
+  if(e.target.closest && e.target.closest("#splashStartBtn")){ dismissSplash(); return; }   /* キーボード操作（Enter）でも入場できる */
+  if(Date.now()-titleArmAt<700) return;   /* pointerdown でBGMを始めたばかりのタップの click では閉じない */
+  if(titleBgmOn) dismissSplash();
+});
 /* タイトル背景の自動選択：時刻 06:00–18:00 夜明け／それ以外 夜、縦横で SP/PC。
    背景位置はセイラがタイトル文字に隠れないようパターン別に調整済み */
 (function(){
@@ -15393,9 +15453,9 @@ function rotateStageEvent(){
    その舞台の映像を順に切り替える。目・顎のアンカーは素材ごとの実測値で、
    fitCruiseFace が目＝液晶高さ64%・顎91%以内を全サイズで保証する */
 const STAGE_CRUISE = {
-  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42}, {key:"cruiseSpaceW", wide:true}, {key:"cruiseSpaceV", wide:true} ],
+  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceW", wide:true}, {key:"cruiseSpaceC", eye:0.30, chin:0.42}, {key:"cruiseSpaceV", wide:true} ],
   train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56}, {key:"cruiseTrainW", wide:true}, {key:"cruiseTrainV", wide:true} ],
-  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsW", wide:true}, {key:"cruiseObsV", wide:true} ],
+  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsW", wide:true}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsV", wide:true} ],
   city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68}, {key:"cruiseCityW", wide:true}, {key:"cruiseCityV", wide:true} ]
 };
 const stageCruiseCount = {};
