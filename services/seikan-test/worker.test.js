@@ -1,18 +1,43 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHmac} from 'node:crypto';
 import worker from './worker.js';
 const origin='https://activity.example';
 const env={SEIKAN_PUBLIC_ORIGIN:origin,SEIKAN_COOKIE_SECRET:'x'.repeat(44),
   SEIKAN_DISCORD_CLIENT_ID:'123456789012345678',SEIKAN_DISCORD_CLIENT_SECRET:'private'};
-test('unauthenticated and forged cookies get 404 on hall, title, content and API',async()=>{
-  for(const [method,path] of [['GET','/pachinko'],['HEAD','/pachinko/seikan/'],
-    ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw'],['POST','/pachinko/api/recover']]){
-    for(const cookie of ['', '__Host-seikan=123.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64),
-      '__Host-seikan=606119536697278464.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64)]) {
-      const res=await worker.fetch(new Request(origin+path,{method,headers:{Cookie:cookie}}),env);
-      assert.equal(res.status,404);
-      assert.match(res.headers.get('Cache-Control'),/no-store/);
-    }
+const pages=['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html'];
+const forged='__Host-seikan=606119536697278464.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64);
+const contentAndApi=[['HEAD','/pachinko/seikan/'],['GET','/pachinko/hall.js'],
+  ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw'],['POST','/pachinko/api/recover']];
+
+test('anonymous and forged page GETs receive a renderable OAuth redirect',async()=>{
+  for(const path of pages)for(const cookie of ['',forged]){
+    const res=await worker.fetch(new Request(origin+path,{headers:{Cookie:cookie}}),env);
+    assert.equal(res.status,303);
+    assert.equal(res.headers.get('Location'),'/seikan-auth');
+    assert.equal(res.headers.get('Content-Type'),'text/html; charset=utf-8');
+    assert.match(res.headers.get('Cache-Control'),/no-store/);
+    assert.equal(res.headers.get('Set-Cookie'),null);
+    assert.match(await res.text(),/認証先へ移動しています/);
+  }
+});
+
+test('signed non-owner pages are HTML 404; content and API remain gated',async()=>{
+  const value='123.9999999999999.'+'a'.repeat(32);
+  const other='__Host-seikan='+value+'.'+createHmac('sha256',env.SEIKAN_COOKIE_SECRET).update(value).digest('hex');
+  for(const path of pages){
+    const res=await worker.fetch(new Request(origin+path,{headers:{Cookie:other}}),env);
+    assert.equal(res.status,404);
+    assert.equal(res.headers.get('Location'),null);
+    assert.equal(res.headers.get('Content-Type'),'text/html; charset=utf-8');
+    assert.match(await res.text(),/ページが見つかりません/);
+  }
+  for(const [method,path] of contentAndApi)for(const cookie of ['',forged,other]){
+    const res=await worker.fetch(new Request(origin+path,{method,headers:{Cookie:cookie}}),env);
+    assert.equal(res.status,404);
+    assert.equal(res.headers.get('Location'),null);
+    assert.match(res.headers.get('Cache-Control'),/no-store/);
+    assert.equal(await res.text(),'');
   }
 });
 test('an application on an unexpected hostname cannot use this gate',async()=>{
@@ -36,9 +61,9 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
   const callback=()=>worker.fetch(new Request(origin+'/seikan-auth/callback?code=demo&state='+state,
     {headers:{Cookie:oauth}}),env);
   const denied=await callback();
-  assert.equal(denied.status,403);
+  assert.equal(denied.status,404);
   assert.match(denied.headers.get('Content-Type'),/^text\/html/);
-  assert.match(await denied.text(),/SEIKAN-OWNER-MISMATCH/);
+  assert.match(await denied.text(),/ページが見つかりません/);
   assert.equal(denied.headers.get('Set-Cookie'),null);
   identity='606119536697278464';
   const signed=await callback();
@@ -48,11 +73,17 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
   const local={...env,HALL:{fetch:async()=>new Response('gated hall')},SEIKAN_ROOMS:{
     getByName:()=>({fetch:async()=>Response.json({balls:100})}),
   }};
-  assert.equal(await (await worker.fetch(new Request(origin+'/pachinko',{headers:{Cookie:session}}),local)).text(),'gated hall');
+  const hall=await worker.fetch(new Request(origin+'/pachinko',{headers:{Cookie:session}}),local);
+  assert.equal(hall.status,200);
+  assert.equal(await hall.text(),'gated hall');
   const open=await worker.fetch(new Request(origin+'/pachinko/api/open',{method:'POST',
     headers:{Cookie:session,Origin:origin,'Content-Type':'application/json'},
     body:JSON.stringify({idem:'test-open-live'})}),local);
+  assert.equal(open.status,200);
   const run=cookies(open,'__Host-seikan-run');
+  const title=await worker.fetch(new Request(origin+'/pachinko/seikan/?server=1',{headers:{Cookie:session+'; '+run}}),local);
+  assert.equal(title.status,200);
+  assert.match(title.headers.get('Content-Type'),/^text\/html/);
   const media=await worker.fetch(new Request(origin+'/pachinko/seikan/assets/song.mp3',
     {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
   assert.equal(media.status,206);
