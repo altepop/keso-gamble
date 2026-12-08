@@ -27,11 +27,17 @@ let remoteRows=0,remoteWrites=0,remoteQueries=0;
 const path='/d1/database';
 const apiBase='https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID;
 async function cloud(resource,body){
- const response=await fetch(apiBase+resource,{
-  method:body?'POST':'GET',
-  headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
-  body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000)
- });
+ let response;
+ for(let attempt=0;attempt<3;attempt++){
+  try{
+   response=await fetch(apiBase+resource,{
+    method:body?'POST':'GET',
+    headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},
+    body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(25000)
+   });
+   break;
+  }catch(error){if(error?.name!=='TimeoutError'||attempt===2)throw error;}
+ }
  if(!response.ok)throw Error('Cloudflare read HTTP '+response.status);
  const data=await response.json();
  if(!data.success)throw Error('Cloudflare read failed');
@@ -445,6 +451,7 @@ try{
   }
   for(let warm=0;warm<6;warm++)await call(runtime,size,'report');
  }
+ stage='page-equivalence';
  let matchingPages=0;
  for(const size of sizes){
   let cursor=null,seen=0;
@@ -457,6 +464,7 @@ try{
   }while(cursor);
   assert.equal(seen,size);
  }
+ stage='page-cpu-trials';
  const suites=['light-only','separated'];
  async function measure(target,pid,size,mode,cursor,profile=false){
   const probe=profile?String(++nextProbe):null;
@@ -539,6 +547,7 @@ try{
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
   (safe.includes(error?.message)?' failure='+error.message:'')+
+  (error?.name==='AssertionError'?' assertion='+String(error.stack).split('\n').find(line=>line.includes('rehearse-position-archive.mjs:'))?.trim().split('/scripts/').at(-1):'')+
   (typeof error?.message==='string'&&error.message.match(/\b(?:D1_(?:EXEC_)?ERROR|SQLITE_[A-Z_]+|incomplete input|too many SQL variables|no such table|constraint failed)\b/i)?.[0]||''));
  process.exitCode=1;
 }finally{checkpointServer.close();await Promise.all([runtime.dispose(),...(lightRuntime?[lightRuntime.dispose()]:[])]);}

@@ -16,7 +16,7 @@ const pageVersion=1;
 const pageLimit=POSITION_PAGE_LIMIT;
 const pageColumns='scope,version,page_version,ended_at,match_id,body';
 const pageJson=`json_object('items',json_group_array(json(item)),
- 'nextCursor',CASE WHEN COUNT(*)=${pageLimit} THEN json_extract(json_group_array(json(cursor)),'$[#-1]') END)`;
+ 'nextCursor',CASE WHEN COUNT(*)=${pageLimit} THEN ''||json_extract(json_group_array(json(cursor)),'$[#-1]') END)`;
 const pageItem=`json_object('endedAt',ended_at,'map',CASE WHEN substr(map_bucket,1,1)<>'@' THEN map_bucket END,
  'coverage',json_object('sampleMatches',matches,'verifiedPositionMatches',verified,
   'missingOrInvalidPositionMatches',matches-verified,'observedOwnVictimEvents',deaths,'knownOwnVictimLocations',located_deaths,
