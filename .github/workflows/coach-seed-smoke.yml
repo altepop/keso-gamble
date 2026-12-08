@@ -1,0 +1,131 @@
+name: Coach isolated smoke (approval only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/coach-seed-smoke-approval.json']
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: coach-isolated-rehearsal-950
+  cancel-in-progress: false
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Verify explicit smoke-only marker, UTC day, CI, and read-only audit
+        id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const marker='.github/coach-seed-smoke-approval.json';
+          const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const m=JSON.parse(readFileSync(marker,'utf8'));
+          assert.equal(process.env.GITHUB_REPOSITORY,'altepop/keso-gamble');
+          assert.equal(event.ref,'refs/heads/feat/coach-position-archive-write-20261208');
+          assert.equal(m.authorization,'950-SMOKE-ONLY');
+          assert.equal(m.utcDay,new Date().toISOString().slice(0,10));
+          assert.equal(m.approvedHead,event.before);
+          assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),event.before);
+          assert.deepEqual(execFileSync('git',['diff','--name-only',event.before,process.env.GITHUB_SHA],{encoding:'utf8'}).trim().split('\n'),[marker]);
+          assert.ok(Number.isSafeInteger(m.auditRunId)&&m.auditRunId>0);
+          assert.ok(Number.isSafeInteger(m.priorRunId)&&m.priorRunId>0);
+          const gh=async path=>{
+            const r=await fetch('https://api.github.com/repos/altepop/keso-gamble'+path,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json'},redirect:'error'});
+            assert.ok(r.ok,'GitHub evidence unavailable');return r.json();
+          };
+          const pr=await gh('/pulls/950');assert.equal(pr.draft,true);assert.equal(pr.head.sha,process.env.GITHUB_SHA);
+          const runs=await gh('/actions/runs?head_sha='+event.before+'&per_page=100');
+          const ci=runs.workflow_runs.find(x=>x.name==='VALORANT Bot check and deploy'&&x.head_sha===event.before&&x.conclusion==='success'&&x.event==='pull_request');
+          assert.ok(ci,'Mandatory CI not successful');
+          const jobs=await gh('/actions/runs/'+ci.id+'/jobs?per_page=100');
+          for(const name of ['check','Browser (core)','Browser (extended)','browser'])assert.ok(jobs.jobs.some(j=>j.name===name&&j.conclusion==='success'));
+          assert.ok(jobs.jobs.every(j=>['success','skipped'].includes(j.conclusion)));
+          const ciArtifacts=await gh('/actions/runs/'+ci.id+'/artifacts?per_page=100');
+          assert.ok(ciArtifacts.artifacts.some(a=>a.name==='coach-v6-comparison'&&!a.expired));
+          const audit=await gh('/actions/runs/'+m.auditRunId);
+          assert.equal(audit.name,'Coach isolated seed prefix audit (read-only)');assert.equal(audit.conclusion,'success');
+          assert.equal(audit.head_branch,'feat/coach-position-archive-write-20261208');
+          const paths=['services/valorant-results/scripts/coach-seed-prefix.mjs','services/valorant-results/scripts/coach-deployed-seed.mjs','services/valorant-results/scripts/rehearse-position-archive.mjs','services/valorant-results/scripts/coach-deployed-rehearsal.mjs'];
+          assert.equal(execFileSync('git',['diff','--name-only',audit.head_sha,event.before,'--',...paths],{encoding:'utf8'}).trim(),'','Audit code changed');
+          const artifacts=await gh('/actions/runs/'+m.auditRunId+'/artifacts?per_page=100');
+          assert.ok(artifacts.artifacts.some(a=>a.name==='coach-950-prefix-audit'&&!a.expired));
+          const prior=await gh('/actions/runs/'+m.priorRunId);
+          assert.equal(m.priorRunId,47967774112);assert.equal(prior.conclusion,'failure');
+          const priorArtifacts=await gh('/actions/runs/'+m.priorRunId+'/artifacts?per_page=100');
+          assert.ok(priorArtifacts.artifacts.some(a=>a.name==='coach-950-encrypted-state'&&!a.expired));
+          appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\n');
+          NODE
+      - name: Fixed comparisons and private runner directories
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
+          install -d -m 700 "$RUNNER_TEMP/coach-seed-state" "$RUNNER_TEMP/coach-seed-evidence"
+      - uses: actions/download-artifact@v8
+        with:
+          name: coach-950-encrypted-state
+          run-id: ${{ steps.gate.outputs.prior }}
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/coach-seed-state
+      - name: Restore existing dedicated state
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/coach-seed-state/state.sealed" "$RUNNER_TEMP/coach-seed-state/state.json"
+      - run: npm ci
+        working-directory: services/valorant-results
+      - run: node --test test/coach-deployed-rehearsal.test.mjs test/coach-seed-prefix.test.mjs
+        working-directory: services/valorant-results
+      - name: Revalidate prefix and run non-judgment read-only smoke
+        working-directory: services/valorant-results
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          COACH_DEPLOYED_REHEARSAL: 950-EXPLICITLY-APPROVED
+          COACH_FREE_CONFIRMATION: dashboard-free
+          COACH_SEED_PHASE: smoke
+          COACH_SMOKE_AUTH: 950-SMOKE-ONLY
+          COACH_BENCH_REPETITION: '1'
+        run: |
+          export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"
+          export COACH_POSITION_LEGACY_SOURCE="$RUNNER_TEMP/coach-legacy"
+          export COACH_DEPLOYED_STATE="$RUNNER_TEMP/coach-seed-state/state.json"
+          export COACH_DEPLOYED_OUTPUT="$RUNNER_TEMP/coach-seed-evidence/smoke.jsonl"
+          node --experimental-strip-types scripts/rehearse-position-archive.mjs
+      - name: Seal checkpoint even if a response was ambiguous
+        if: always() && steps.gate.outcome == 'success'
+        id: seal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if test -f "$RUNNER_TEMP/coach-seed-state/state.json"; then
+            node services/valorant-results/scripts/coach-deployed-state.mjs seal "$RUNNER_TEMP/coach-seed-state/state.json" "$RUNNER_TEMP/coach-seed-state/checkpoint.sealed"
+            install -d -m 700 "$RUNNER_TEMP/coach-seed-output"
+            install -m 600 "$RUNNER_TEMP/coach-seed-state/checkpoint.sealed" "$RUNNER_TEMP/coach-seed-output/state.sealed"
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.seal.outputs.exists == 'true'
+        with:
+          name: coach-950-encrypted-state
+          path: ${{ runner.temp }}/coach-seed-output/state.sealed
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.gate.outcome == 'success'
+        with:
+          name: coach-950-smoke-evidence
+          path: ${{ runner.temp }}/coach-seed-evidence/interval.jsonl
+          if-no-files-found: ignore
+          retention-days: 14
