@@ -45,7 +45,7 @@ export function compileWorkerSource(source){
  s=replaceExact(s,"'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)","'Cache-Control':'no-store','X-Coach-Read-Scope':scope,'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)");
  return s;
 }
-function readClient(){
+export function readClient(){
  // Execute the actual browser request/recovery implementation, not a second
  // implementation with different retry/fallback rules. Supply only a fixture
  // transport and minimal UI stubs. Existing full browser CI is separate.
@@ -91,7 +91,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
    const s=(await api('/workers/scripts/'+x.id+'/settings')).result;
    safeAssert(Array.isArray(s?.bindings),'Incomplete Worker bindings');
    for(const b of s.bindings.filter(b=>b.type==='d1')){safeAssert(uuid.test(b.id??''),'Invalid D1 binding');protectedIds.add(b.id);}
-   settings[x.id]={hash:digest(s),d1:s.bindings.filter(b=>b.type==='d1').map(b=>({name:b.name,id:b.id})),bindingNames:s.bindings.map(b=>b.name)};
+   settings[x.id]={hash:digest(s),d1:s.bindings.filter(b=>b.type==='d1').map(b=>({name:b.name,id:b.id})),bindingNames:s.bindings.map(b=>b.name),testRole:s.bindings.find(b=>b.name==='BENCH_ROLE'&&b.type==='plain_text')?.text??null,hasSecretGate:s.bindings.some(b=>b.name==='BENCH_GATE'&&b.type==='secret_text')};
   }
   safeAssert(/^[a-z0-9-]+$/.test(sub.result?.subdomain??''),'Existing workers.dev unavailable');
   return {names,settings,protectedIds:[...protectedIds],subdomain:sub.result.subdomain};
@@ -121,7 +121,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   for(const [name,old] of Object.entries(state.originalSettings))safeAssert(inv.settings[name]?.hash===old.hash,'Existing Worker settings changed; stop');
   for(const [role,name] of Object.entries(WORKERS)){
    const s=inv.settings[name];safeAssert(s&&s.d1.length===2&&s.d1.every(b=>state.ids[b.name]===b.id)&&s.bindingNames.every(b=>['PRIMARY','ARCHIVE','BENCH_GATE','BENCH_ROLE'].includes(b)),'Unexpected rehearsal bindings');
-   safeAssert(s.bindingNames.includes('BENCH_GATE')&&s.bindingNames.includes('BENCH_ROLE'),'Missing test isolation');
+   safeAssert(s.bindingNames.length===4&&s.hasSecretGate&&s.testRole===role,'Missing or unexpected test isolation');
   }
   for(const [name,id] of inv.names)if(!Object.values(DB_NAMES).includes(name))safeAssert(!Object.values(state.ids).includes(id),'Post-create production ID overlap');
   for(const [name,s] of Object.entries(inv.settings))if(!Object.values(WORKERS).includes(name))safeAssert(!s.d1.some(b=>Object.values(state.ids).includes(b.id)),'Post-create existing binding overlap');
@@ -133,7 +133,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  if(existsSync(op.state)){
   safeAssert((statSync(op.state).mode&0o077)===0,'State file permissions not private');
   state=JSON.parse(readFileSync(op.state,'utf8'));
-  safeAssert(state.account===op.account&&state.manifest===manifest&&state.status==='ready'&&/^[a-f0-9]{64}$/.test(state.gate??'')&&!state.completed.includes(rep),'Invalid resume state');
+  safeAssert(state.account===op.account&&state.manifest===manifest&&state.status==='ready'&&/^[a-f0-9]{64}$/.test(state.gate??'')&&state.completed.length===rep-1&&state.completed.every((v,i)=>v===i+1)&&state.lastVerdict==='candidate-pass','Invalid resume state or previous repetition did not pass');
   safeAssert(state.fixtureDigest===digest(journal),'Fixture differs from prior repetition');
   attest(before,state);
  }else{
@@ -292,6 +292,6 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  const missing=allAttempts.filter(a=>!seen.has(a.id)).map(a=>a.id);
  attest(await inventory(),state);
  safeLog(op.output,{type:'summary',rep,logical,failures,backgroundFailures,attemptCount,telemetryMissing:missing,sourceWrites:0,verdict:failures===0&&backgroundFailures===0&&missing.length===0?'candidate-pass':'not-proven'});
- state.completed.push(rep);safeWrite(op.state,state);
+ state.completed.push(rep);state.lastVerdict=failures===0&&backgroundFailures===0&&missing.length===0?'candidate-pass':'not-proven';safeWrite(op.state,state);
  safeAssert(failures===0&&backgroundFailures===0&&missing.length===0,'Repetition has failure or missing invocation evidence');
 }
