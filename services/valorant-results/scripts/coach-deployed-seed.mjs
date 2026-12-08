@@ -104,29 +104,62 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   // Compute costs of every remaining group and confirm the 250 subset on
   // this disposable local runtime before doing any additional cloud writes.
   stage='local-remainder';
-  const costs=[];let remaining=0,reserved=0,through250=null,seenSummary=summaryCount;
+  const costs=[];let remaining=0,reserved=0,through250=null,exact250=null,seenSummary=summaryCount;
+  const fullDb={PRIMARY:await finalRuntime.getD1Database('PRIMARY',workerName),ARCHIVE:await finalRuntime.getD1Database('ARCHIVE',workerName)};
+  async function parity250(){
+   const modes={};
+   for(const mode of ['auth','section-overview','section-rounds','section-round-detail','section-details','rollup']){
+    try{const [a,b]=await Promise.all([call(runtime,250,mode),call(finalRuntime,250,mode)]);modes[mode]=hash(a.payload)===hash(b.payload)&&a.revision===b.revision;}
+    catch{modes[mode]=false;}
+   }
+   let equal=true,pages=0,items=0,cursor=null,ended=false;
+   const cursors=new Set();
+   do{
+    try{const [a,b]=await Promise.all([call(runtime,250,'page',cursor),call(finalRuntime,250,'page',cursor)]);
+     equal&&=hash(a.payload)===hash(b.payload)&&a.cursor===b.cursor;
+     check(Array.isArray(a.payload.items)&&Array.isArray(b.payload.items),'PAGE_ITEMS_INVALID');
+     items+=a.payload.items.length;cursor=b.cursor;pages++;
+     if(!cursor){ended=true;break;}
+     if(cursors.has(cursor)){equal=false;break;}cursors.add(cursor);
+    }catch{equal=false;break;}
+   }while(pages<52);
+   let reportEqual=false;
+   try{
+    const {readCoachMemberReport}=await import('../src/coach-member-report.ts');
+    const {projectCoachSelfReport}=await import('../src/coach-self-report.ts');
+    const report=async d=>{
+     const indexed={prepare(sql){check(/^SELECT\b/i.test(sql.trim()),'REPORT_SQL_NOT_READ_ONLY');return d.PRIMARY.prepare(sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'));}};
+     return projectCoachSelfReport(await readCoachMemberReport(indexed,'VDK',{people:[],enabled:true},[{riotId:'Dolly#SDGs',puuid:'cpu-owner-250'}],d.ARCHIVE,true,true));
+    };
+    const [a,b]=await Promise.all([report(db),report(fullDb)]);reportEqual=hash(a)===hash(b);
+   }catch{}
+   return {modes,pages,items,ended,pagesEqual:equal&&ended&&items===250,reportEqual,allLightPayloadsEqual:Object.values(modes).every(Boolean)&&equal&&ended&&items===250};
+  }
   for(let i=found;i<ordered.length;i++){
-   const q=ordered[i],rows=await applyLocal(db[q.role],q.batch);
-   const cost=reserveCost(rows);costs.push({index:i,rows,cost});remaining+=rows;reserved+=cost;
-   seenSummary+=q.batch.filter(x=>/^\s*INSERT\s+INTO\s+archived_position_summaries\b/i.test(x.sql)).length;
+   const q=ordered[i],count=q.batch.filter(x=>/^\s*INSERT\s+INTO\s+archived_position_summaries\b/i.test(x.sql)).length;
+   let rows;
+   // Split the crossing group in LOCAL disposable D1 only for an exact 250
+   // cost scenario; the remote journal and checkpoints remain unchanged.
+   if(seenSummary<250&&seenSummary+count>250){
+    check(q.role==='ARCHIVE'&&q.batch.length===2*count&&q.batch.every((x,k)=>k%2===0?/^\s*INSERT\s+INTO\s+archived_position_summaries\b/i.test(x.sql):/^\s*INSERT\s+INTO\s+archived_position_owner_inputs\b/i.test(x.sql)),'UNEXPECTED_250_GROUP_SHAPE');
+    const cut=2*(250-seenSummary),partial=await applyLocal(db[q.role],q.batch.slice(0,cut));
+    exact250={completeGroups:i-found,partialStatements:cut,summaryCount:250,rows:remaining+partial,reserved:reserved+reserveCost(partial),...(await parity250()),remoteSplitAuthorized:false};
+    rows=partial+await applyLocal(db[q.role],q.batch.slice(cut));
+   }else rows=await applyLocal(db[q.role],q.batch);
+   const cost=reserveCost(rows);costs.push({index:i,rows,cost});remaining+=rows;reserved+=cost;seenSummary+=count;
    if(through250===null&&seenSummary>=250){
-    let equal=true,pages=0,cursor=null;
-    for(const mode of ['auth','section-overview','section-rounds','section-round-detail','section-details','rollup']){
-     try{const [a,b]=await Promise.all([call(runtime,250,mode),call(finalRuntime,250,mode)]);equal&&=hash(a.payload)===hash(b.payload)&&a.revision===b.revision;}
-     catch{equal=false;}
-    }
-    do{
-     try{const [a,b]=await Promise.all([call(runtime,250,'page',cursor),call(finalRuntime,250,'page',cursor)]);
-      equal&&=hash(a.payload)===hash(b.payload)&&a.cursor===b.cursor;cursor=b.cursor;pages++;}
-     catch{equal=false;break;}
-    }while(cursor&&pages<=50);
-    through250={groups:i+1-found,summaryCount:seenSummary,rows:remaining,reserved,allLightPayloadsEqual:equal&&pages===50&&!cursor,pages};
+    through250={groups:i+1-found,summaryCount:seenSummary,rows:remaining,reserved,...(await parity250())};
+    if(seenSummary===250)exact250={...through250,remoteSplitAuthorized:false};
    }
   }
   check(seenSummary===520,'LOCAL_FULL_SUMMARY_MISMATCH');
   const finalLocal={};
-  for(const role of Object.keys(NAMES))finalLocal[role]=await snapshot((sql,params)=>localSelect(db[role],sql,params),db[role]);
-  record({type:'cost-plan',found,remainingGroups:costs.length,remainingRows:remaining,reservedRows:reserved,through250,fullRows:prefixCost+remaining,costs,latestBudget:await budget(),reads,mutations:attempted});
+  for(const role of Object.keys(NAMES)){
+   finalLocal[role]=await snapshot((sql,params)=>localSelect(db[role],sql,params),db[role]);
+   const reference=await snapshot((sql,params)=>localSelect(fullDb[role],sql,params),fullDb[role]);
+   check(compareSnapshots(reference,finalLocal[role]).ok,'LOCAL_SPLIT_CHANGED_FULL_FIXTURE');
+  }
+  record({type:'cost-plan',found,remainingGroups:costs.length,remainingRows:remaining,reservedRows:reserved,exact250,through250,localSplitFullParity:true,fullRows:prefixCost+remaining,costs,latestBudget:await budget(),reads,mutations:attempted});
   if(audit){record({type:'audit-complete',prefixDigest,mutations:0,reads});return;}
   if(smoke){
    stage='non-judgment-smoke';check(!state.smoke,'SMOKE_STATE_ALREADY_EXISTS');
