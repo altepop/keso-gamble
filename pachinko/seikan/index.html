@@ -227,7 +227,16 @@
       url(assets/seikan-bg.webp) center/cover,
       linear-gradient(120deg, #141021, #191104);
   }
-  .lcd.zoomfx .reels{animation:lcdzoom .9s cubic-bezier(.2,1.4,.4,1);}
+  .lcd.zoomfx 
+  /* 図柄ロック遮蔽：最終停止の確定を隠す不透明の光（当落共通） */
+  .reel{position:relative;}
+  .reel .reellock{position:absolute;inset:0;z-index:6;opacity:0;pointer-events:none;border-radius:inherit;
+    background:radial-gradient(circle at 50% 46%, #fffbe9 0%, #ffeeb2 30%, #f3c95e 52%, #b9822e 74%, rgba(46,30,8,.99) 100%);
+    transition:opacity .14s ease-out;}
+  .reel .reellock::after{content:"";position:absolute;left:50%;top:46%;width:62%;aspect-ratio:1;transform:translate(-50%,-50%);
+    border:2px solid rgba(255,252,230,.85);border-radius:50%;box-shadow:0 0 18px rgba(255,230,160,.9), inset 0 0 14px rgba(255,230,160,.65);}
+  .reel .reellock.on{opacity:1;transition:opacity .05s linear;}
+  .reels{animation:lcdzoom .9s cubic-bezier(.2,1.4,.4,1);}
   @keyframes lcdzoom{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
   .lcd .stars{position:absolute;inset:0;opacity:.22;pointer-events:none;}
   .lcd-head{
@@ -239,7 +248,7 @@
   body.st-mode .lcd-head{color:#ffb3c0;}
   .lcd-head .ttl{font-size:13px;}
   .lcd-head span:last-child{font-family:"Cinzel",serif;font-size:9.5px;letter-spacing:.22em;font-weight:400;}
-  .msg{
+  .msg{padding-right:150px;
     position:relative;text-align:center;min-height:32px;padding:2px 10px 0;
     font-family:var(--mincho);
     font-size:18px;font-weight:800;letter-spacing:.1em;color:#fff;
@@ -341,7 +350,7 @@
   .bigmedal .relic.special{transform:scale(1.3);}
 
   /* 保留 */
-  .holds{position:relative;display:flex;justify-content:center;align-items:center;gap:8px;padding:8px 0 12px;}
+  .holds{position:absolute;top:26px;right:8px;z-index:8;display:flex;align-items:center;gap:6px;padding:4px 8px;background:rgba(6,10,22,.55);border:1px solid rgba(230,200,119,.28);border-radius:12px;backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px);}
   .holds .lbl{font-size:10px;color:var(--gold);letter-spacing:.24em;margin-right:2px;font-weight:800;font-family:var(--mincho);text-shadow:0 1px 3px rgba(0,0,0,.9);}
   .hold{width:22px;height:22px;border-radius:50%;background:rgba(10,16,30,.85);border:1px solid rgba(160,175,205,.55);transition:all .25s;}
   .hold.up{animation:holdup .6s cubic-bezier(.2,2,.4,1);}
@@ -718,7 +727,7 @@
   .awaken-stage .aw-note{font-family:var(--mincho);font-size:12px;line-height:1.9;color:#e8efff;}
   @media (max-width:820px){ .awaken-stage .aw-side{display:none;} }
   .lcd.movie-dim .lcd-head,.lcd.movie-dim .msg{opacity:.92;}
-  .lcd-head,.msg,.reels,.holds{position:relative;z-index:2;}
+  .lcd-head,.msg,.reels{position:relative;z-index:2;}
   .lcd::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;transition:background .7s;}
   .lcd.stage-1::before{background:linear-gradient(180deg, rgba(64,110,220,.15), rgba(6,10,30,.20));}
   .lcd.stage-2::before{background:linear-gradient(180deg, rgba(150,90,255,.13), rgba(20,6,40,.22));}
@@ -859,6 +868,8 @@
   .splash.hide{opacity:0;visibility:hidden;pointer-events:none;}
   .splash-in{position:relative;z-index:1;text-align:center;padding:0 22px 34px;max-width:560px;width:100%;}
   .splash .sp-unit{width:min(64vw,380px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 6px 24px rgba(0,0,0,.55));}
+  .splash.starting .tap-start{animation:spStartPulse .8s ease-out forwards;}
+  @keyframes spStartPulse{0%{transform:scale(1);opacity:1}35%{transform:scale(1.12);opacity:1}100%{transform:scale(1.04);opacity:.55}}
   .splash .tap-start{margin-top:26px;font-family:"Cinzel",serif;font-size:15px;letter-spacing:.42em;color:#f4d98a;text-shadow:0 2px 10px rgba(0,0,0,.8);animation:spBlink 1.6s ease-in-out infinite;}
   @keyframes spBlink{0%,100%{opacity:1}50%{opacity:.25}}
   .splash .help-btn{position:absolute;top:max(14px, env(safe-area-inset-top));right:14px;z-index:2;background:linear-gradient(180deg, rgba(24,34,60,.72), rgba(8,12,24,.78));color:#e6c877;border:1px solid rgba(230,200,119,.55);border-radius:999px;padding:8px 14px;font-size:12px;font-family:var(--mincho);letter-spacing:.12em;cursor:pointer;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);box-shadow:inset 0 1px 0 rgba(255,246,216,.22), 0 4px 14px rgba(0,0,0,.5);}
@@ -998,7 +1009,7 @@
   .guide.awaken .g-name{color:#ffe9a8;}
   .guide.awaken .g-name::after{content:" ― 覚醒";color:#ffd76e;}
   /* セイラのミニ登場（右上・顔＋ひとこと。通常時にも低頻度で出る） */
-  .seiramini{position:absolute;top:36px;right:8px;z-index:6;display:none;align-items:center;gap:7px;max-width:76%;padding:5px 11px 5px 5px;background:linear-gradient(180deg, rgba(12,20,40,.95), rgba(5,8,18,.97));border:1px solid rgba(230,200,119,.75);border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.6),0 0 12px rgba(127,212,255,.22);}
+  .seiramini{position:absolute;top:64px;right:8px;z-index:6;display:none;align-items:center;gap:7px;max-width:76%;padding:5px 11px 5px 5px;background:linear-gradient(180deg, rgba(12,20,40,.95), rgba(5,8,18,.97));border:1px solid rgba(230,200,119,.75);border-radius:999px;box-shadow:0 6px 16px rgba(0,0,0,.6),0 0 12px rgba(127,212,255,.22);}
   .seiramini.show{display:flex;animation:telopin .4s cubic-bezier(.2,1.4,.4,1);}
   .seiramini .sm-face{width:36px;height:36px;flex:0 0 auto;border-radius:50%;overflow:hidden;border:2px solid rgba(230,200,119,.85);}
   .seiramini .sm-face img{width:100%;height:100%;object-fit:cover;object-position:50% 10%;display:block;}
@@ -1511,12 +1522,12 @@
     .guide .g-face{width:44px;height:44px;}
     .handle .h-dial{width:48px;height:48px;}
     .reels{padding-top:4px;}
-    .holds{padding-top:5px;padding-bottom:8px;}
+    .holds{padding:3px 7px;}
     /* 短画面：巡航映像の配置は JS が液晶実寸から計算する
        （目＝液晶高さ 64%／顎＝91% 以内。fitCruiseFace 参照）ため、
        ここでは CSS の % 指定で上書きしない。保留は右寄せ＋
        セリフ帯より上に出し、セリフは2行までに制限して保留・口を守る */
-    .holds{justify-content:flex-end;padding-right:8px;z-index:8;}
+    .holds{z-index:8;}
     .guide .g-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
     /* 舞台名の帯は短い画面では畳む（舞台切替カード等の演出は別途出る） */
     .stagebar{display:none;}
@@ -1546,7 +1557,7 @@
     .lcd-head{padding-top:6px;}
     .msg{min-height:30px;font-size:17px;}
     .reels{padding-top:6px;padding-bottom:2px;}
-    .holds{padding-top:5px;padding-bottom:7px;}
+    .holds{padding:3px 7px;}
     .hold{width:20px;height:20px;}
     .guide .g-face{width:46px;height:46px;}
     /* 字幕帯は小型画面では 90px に詰める（畳みはしない） */
@@ -1563,9 +1574,9 @@
        保留はボタンの角に触れないよう左へ寄せる */
     .chancebtn.tapmode{width:112px;height:112px;font-size:17px;}
     .lcd.btn-on .resgauge,.lcd.btn-on .routeprog{margin-right:142px;}
-    .lcd.btn-on .holds{padding-right:104px;}
+    /* 保留は右上ピル化のためボタン場面でも位置不変 */
     /* ボタン場面では保留・メッセージの余白も詰め、盤面の下限を守る */
-    .lcd.btn-on .holds{padding-top:2px;padding-bottom:3px;}
+    /* 保留ピルの余白は不変 */
     .lcd.btn-on .msg{min-height:24px;}
     /* ボタン場面の吹き出し（小型画面）：縦積みだと顔＋吹き出しで字幕帯を
        超え、充填ゲージの下部に被る。横並びに戻し、顔を小さく、名前行を
@@ -4222,9 +4233,9 @@ body.server-mode .splash .help-btn{right:98px;}
 body.layout-kabd .modebar .left{font-size:10.5px; letter-spacing:.02em; white-space:nowrap;}
 body.layout-kabd .voidmeter{top:10px; right:8px;}
 body.layout-kabd .pocket-lbl{white-space:nowrap;}
-body.layout-kabd .seiramini{top:6px;}
+body.layout-kabd .seiramini{top:64px;}
 @media (max-height:760px){
-  body.layout-kabd .seiramini{top:2px; transform:scale(.82); transform-origin:top right;}
+  body.layout-kabd .seiramini{top:58px; transform:scale(.82); transform-origin:top right;}
   body.layout-kabd .seiramini .sm-face{width:26px; height:26px;}
   body.layout-kabd .seiramini .sm-t{font-size:10.5px; line-height:1.35; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden;}
   body.layout-kabd .lcd .reels{transform:scale(.66); transform-origin:top center; margin-top:10px;}
@@ -4360,7 +4371,7 @@ body.st-mode .modebar button{
 .pocket-lbl{
   font-family:var(--mincho) !important; font-weight:700; letter-spacing:.18em; color:#f3d67c !important;
   background-image:url(assets/stat-plate.webp) !important; background-size:100% 100% !important; background-position:center !important; background-repeat:no-repeat !important;
-  border:none !important; padding:3px 10px 4px !important; text-shadow:0 1px 2px rgba(0,0,0,.8);
+  border:none !important; padding:1px 6px 2px !important; font-size:8px !important; text-shadow:0 1px 2px rgba(0,0,0,.8); transform:translateX(-50%);
 }
 body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95,120,.45);}
 #lblRight{font-size:10px !important; letter-spacing:.1em !important; padding:3px 7px 4px !important;}
@@ -4504,7 +4515,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <div class="voidmeter" id="voidMeter" aria-hidden="true"><div class="vm-lab" id="voidLvLab">虚蝕 微弱</div><div class="vm-pips" id="voidPips"><i></i><i></i><i></i><i></i></div></div>
       <!-- 液晶ムービー層：ST中アンビエント（背面ループ）／リーチ発展クリップ（前面） -->
       <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
-      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v4.webp"></video>
+      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v5.webp"></video>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -9026,12 +9037,13 @@ const CLIPS2 = {
   jackpotA:"assets/video60s/amb-jackpot-v2.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
   stentryA:"assets/video60s/amb-st-entry.mp4",  stentryS:"assets/video60s/seira-st-entry.mp4",
   stloopA: "assets/video60s/st-loop-amb-v2.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
-  cruise:  "assets/video60s/seira-cruise-v4.mp4",
+  cruise:  "assets/video60s/seira-cruise-v5.mp4",
   cruiseSpaceA:"assets/video60s/seira-cruise-space-a.mp4", cruiseSpaceB:"assets/video60s/seira-cruise-space-b.mp4",
   cruiseTrainA:"assets/video60s/seira-cruise-train-a.mp4", cruiseTrainB:"assets/video60s/seira-cruise-train-b.mp4", cruiseTrainC:"assets/video60s/seira-cruise-train-c.mp4",
   cruiseObsA:"assets/video60s/seira-cruise-obs-a.mp4", cruiseObsB:"assets/video60s/seira-cruise-obs-b.mp4", cruiseObsC:"assets/video60s/seira-cruise-obs-c.mp4",
   cruiseCityA:"assets/video60s/seira-cruise-city-a.mp4", cruiseCityB:"assets/video60s/seira-cruise-city-b.mp4", cruiseCityC:"assets/video60s/seira-cruise-city-c.mp4",
-  cruiseSpaceC:"assets/video60s/seira-cruise-space-c2.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c2.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b2.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c2.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b2.mp4",
+  cruiseSpaceC:"assets/video60s/seira-cruise-space-c3.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c3.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b3.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c3.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b3.mp4",
+  cruiseSpaceW:"assets/video60s/seira-wide-space.mp4", cruiseTrainW:"assets/video60s/seira-wide-train.mp4", cruiseObsW:"assets/video60s/seira-wide-obs.mp4", cruiseCityW:"assets/video60s/seira-wide-city.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4"
@@ -9044,12 +9056,13 @@ const POSTERS2 = {
   stentryS:"assets/video-poster-seira-stentry.webp",
   stloopS: "assets/video-poster-stloop.webp",
   stloopA: "assets/video-poster-st-ambient.webp",
-  cruise:  "assets/video-poster-cruise-v4.webp",
+  cruise:  "assets/video-poster-cruise-v5.webp",
   cruiseSpaceA:"assets/video-poster-cruise-space-a.webp", cruiseSpaceB:"assets/video-poster-cruise-space-b.webp",
   cruiseTrainA:"assets/video-poster-cruise-train-a.webp", cruiseTrainB:"assets/video-poster-cruise-train-b.webp", cruiseTrainC:"assets/video-poster-cruise-train-c.webp",
   cruiseObsA:"assets/video-poster-cruise-obs-a.webp", cruiseObsB:"assets/video-poster-cruise-obs-b.webp", cruiseObsC:"assets/video-poster-cruise-obs-c.webp",
   cruiseCityA:"assets/video-poster-cruise-city-a.webp", cruiseCityB:"assets/video-poster-cruise-city-b.webp", cruiseCityC:"assets/video-poster-cruise-city-c.webp",
-  cruiseSpaceC:"assets/video-poster-cruise-space-c2.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c2.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b2.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c2.webp", cruiseCityB2:"assets/video-poster-cruise-city-b2.webp",
+  cruiseSpaceC:"assets/video-poster-cruise-space-c3.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c3.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b3.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c3.webp", cruiseCityB2:"assets/video-poster-cruise-city-b3.webp",
+  cruiseSpaceW:"assets/video-poster-seira-wide-space.webp", cruiseTrainW:"assets/video-poster-seira-wide-train.webp", cruiseObsW:"assets/video-poster-seira-wide-obs.webp", cruiseCityW:"assets/video-poster-seira-wide-city.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
   voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
@@ -9108,7 +9121,7 @@ const CLIP_REGISTRY = {
   stentryS:{ sd:{src:"assets/video60s/seira-st-entry.mp4",sha256:"47e029f9df1c6ca1f06765b6c634c6f14013f1ab6373e9caae9d1af35965e293",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-entry.mp4",sha256:"feb0c7d6c61a34c3b7523b831bb1f5bf12c6efcfce23ced125fbabbb8c343c9e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   stloopA:{ sd:{src:"assets/video60s/st-loop-amb-v2.mp4",sha256:"7c78126f87961e9f52cacd5bb6ad54984b1e91c22f29393d39b7a998c03aa946",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/st-loop-amb-v2.mp4",sha256:"4239c338de3cc1c1183fa72e6bc7a9cc4eaacb4d9c89bfbbd1faccd4e216aacc",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   stloopS:{ sd:{src:"assets/video60s/seira-st-loop.mp4",sha256:"aef24047516b012eaa365bf2a6abfb799155ed3cde6f66655afa35c53e40dba4",w:960,h:480,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-loop.mp4",sha256:"3fb26991a4468431473091531f839657eff126045ff0af26d743d3e44610fa8c",w:1344,h:672,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"} },
-  cruise:{ sd:{src:"assets/video60s/seira-cruise-v4.mp4",sha256:"b4d19533c60ec45da2778bba3f787c46f9ed1a3270f109b0f8cf315c9db351f0",w:528,h:1056,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-v4.mp4",sha256:"7700dab0b7794da6c07478e84fa86512dd997afe3dd4cdd95e611a07073ab58f",w:672,h:1344,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"} },
+  cruise:{ sd:{src:"assets/video60s/seira-cruise-v5.mp4",sha256:"9c1e3342b17ea18cbdc97260a6f2fd6543e13b0e5fd20ed20a1c519858b31baa",w:528,h:1056,aspect:"1:2",fps:60.0,dur:5.8,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-v5.mp4",sha256:"86d6c3555312ae0befb64806af5a71d76371bf77759e247df3d522466a27031c",w:672,h:1344,aspect:"1:2",fps:60.0,dur:5.8,codec:"h264"} },
   cruiseSpaceA:{ sd:{src:"assets/video60s/seira-cruise-space-a.mp4",sha256:"b319adbe79a0a1a930f29e2d5f3068598d3037289d0bce99d4cfde3aab34afcf",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-a.mp4",sha256:"0cbdacca2b05c6d9faf2cc051bdd03fe2c6c9600d47c13e24e4216cd7680163b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseSpaceB:{ sd:{src:"assets/video60s/seira-cruise-space-b.mp4",sha256:"067086544dbb11164ff95e72986ceb225730ff2f0fc43fbe82bc0ec1e954d7bd",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-b.mp4",sha256:"8f9cf11d4aba5cbee8a2a03fd6ce74b46d210ce7617cc1a579df75fd6000eb77",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseTrainA:{ sd:{src:"assets/video60s/seira-cruise-train-a.mp4",sha256:"901bf259b28370f9a0d3707a37e642a910b061d2c9eaaf6fb338131401b5f05d",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-a.mp4",sha256:"2f6a6df8db815fb601976785ea6858103411616c2401f59d65653656bfb76429",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
@@ -9119,11 +9132,15 @@ const CLIP_REGISTRY = {
   cruiseObsB:{ sd:{src:"assets/video60s/seira-cruise-obs-b.mp4",sha256:"53f2ce7819b247aa0ec67e6db2b726a81a573af46e128f22b979134ca84ff0d0",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-b.mp4",sha256:"f4f5ae3fcf9e41069c1e83f25b28cfb89e6abfd3ce7e7db141ba6b2cf0f434df",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseObsC:{ sd:{src:"assets/video60s/seira-cruise-obs-c.mp4",sha256:"e2beef64f9e58670b5a7c3cf88c4e729be1378ced00c89bde94a4f371f921b2c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-c.mp4",sha256:"895c397baefb87821101d64daa963802caabdb506c167328fd240fdc62fced26",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   cruiseCityB:{ sd:{src:"assets/video60s/seira-cruise-city-b.mp4",sha256:"12f6298ff73b78506d757752e618ecbc8e2c51697d6427be749d25a63fbd18b8",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-b.mp4",sha256:"6a50b96f34dd2681b465728c59066cd029015dfa947ba5e05ff21c5c26891abf",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
-  cruiseSpaceC:{ sd:{src:"assets/video60s/seira-cruise-space-c2.mp4",sha256:"bf2a9dc27290f645da61e9677b7f6d1ce8c3c6ec82f62578087ce8d5e164ba0c",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-c2.mp4",sha256:"c4041df3f06674356bf4ac43c663477b57a0efbd74894e892d54512796f9818f",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
-  cruiseTrainC2:{ sd:{src:"assets/video60s/seira-cruise-train-c2.mp4",sha256:"5d0b0dd45436c4a6f7077c13cf779499503eb1baedbc8c0acbdb56668d681f55",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-c2.mp4",sha256:"cce9e49e0a2097e0e87c6a8c28f6b40e357ea9d073c7e0524f52fc1a1f1cce0a",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
-  cruiseObsB2:{ sd:{src:"assets/video60s/seira-cruise-obs-b2.mp4",sha256:"ae452aa9c2b04ce9a587f4e481508ec6b26005b39a31c6c36e892b37e1d6b54d",w:528,h:1056,aspect:"1:2",fps:60.0,dur:4.3,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-b2.mp4",sha256:"c08d5cbd108cbf412db195fbd20c48e6997b8461f666e926d37b5e4b40a1d3ac",w:672,h:1344,aspect:"1:2",fps:60.0,dur:4.3,codec:"h264"} },
-  cruiseObsC2:{ sd:{src:"assets/video60s/seira-cruise-obs-c2.mp4",sha256:"3ef4acf052592f593dd47339d442941cdab75a9e3672fbfbeb71d4c9131b8346",w:528,h:1056,aspect:"1:2",fps:60.0,dur:8.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-c2.mp4",sha256:"4df769c14c028b10bfebce328131a0b6bfb9b7f45db885742068ff2ac5a12dc4",w:672,h:1344,aspect:"1:2",fps:60.0,dur:8.9,codec:"h264"} },
-  cruiseCityB2:{ sd:{src:"assets/video60s/seira-cruise-city-b2.mp4",sha256:"62d6f3a0c8b74cebc909f619b8d34e5f605405babb19d87c5989299ca4971379",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-b2.mp4",sha256:"6a5ac1b1f6b1de87d37fb8230799b1d477bf849bf29bf4e6c703282ebce9f497",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  cruiseSpaceC:{ sd:{src:"assets/video60s/seira-cruise-space-c3.mp4",sha256:"5acdd789326c12499f548ed88756f85715b5259f1200dcc7a0b50cdf9d0a80eb",w:528,h:1056,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-space-c3.mp4",sha256:"55b64b01a713af6cefbee237e9956ef7e5db1dca421a484ac529de49fde8599b",w:672,h:1344,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"} },
+  cruiseTrainC2:{ sd:{src:"assets/video60s/seira-cruise-train-c3.mp4",sha256:"f8c7022beb7acf5ec6121b0a3f7b64f9a23601e79cb1d25daa97880f21eafd2a",w:528,h:1056,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-train-c3.mp4",sha256:"a3196023f9bcdafd5cfc0bb0bcf677abcddfc2c06213d253a6f55bf2fd1b9bf1",w:672,h:1344,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"} },
+  cruiseObsB2:{ sd:{src:"assets/video60s/seira-cruise-obs-b3.mp4",sha256:"4a02a917d95818528047cd022f9bb8c15a38a6fa637b73ab93bc09e9f71d4816",w:528,h:1056,aspect:"1:2",fps:60.0,dur:2.2,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-b3.mp4",sha256:"dab8b053916123cb8c59562b3973299bc267ac49b37add86ca93d8d7aebad529",w:672,h:1344,aspect:"1:2",fps:60.0,dur:2.2,codec:"h264"} },
+  cruiseObsC2:{ sd:{src:"assets/video60s/seira-cruise-obs-c3.mp4",sha256:"cc885beec92b8fff75c089d2badaee1e3495522aef744a331c6a1f86a388011a",w:528,h:1056,aspect:"1:2",fps:60.0,dur:4.5,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-obs-c3.mp4",sha256:"3befe7b9856450143c093f8f12c07a83f8b23322708d987216facc344b84f0e9",w:672,h:1344,aspect:"1:2",fps:60.0,dur:4.5,codec:"h264"} },
+  cruiseCityB2:{ sd:{src:"assets/video60s/seira-cruise-city-b3.mp4",sha256:"2b29ec8320c110b31bcf80acd13f2388c94c5674595ce0d92696824f1c3a81fb",w:528,h:1056,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-b3.mp4",sha256:"e8b3ceac026896799a5d12fd0502c1cec6136e28c4f04ffba8bc2e8317028427",w:672,h:1344,aspect:"1:2",fps:60.0,dur:5.0,codec:"h264"} },
+  cruiseSpaceW:{ sd:{src:"assets/video60s/seira-wide-space.mp4",sha256:"eb10e53c756a9df7a9abcec9e3e7974c7316b46f8c96307ac37ce79fed6ec45a",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-space.mp4",sha256:"a882978e02aed54280f14b2d020c6e272dd0880a61b83018d6bd193f15e26125",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseTrainW:{ sd:{src:"assets/video60s/seira-wide-train.mp4",sha256:"3343103ced631071aa2a0702c9f00ae94dabf694b6560642a7f70cd190747dd6",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-train.mp4",sha256:"09cdda141d166712168b955f3a3fcfd086f6fa06b73cc7c10062cdde8be52879",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseObsW:{ sd:{src:"assets/video60s/seira-wide-obs.mp4",sha256:"60462b0048eab8617f3ef857daf5613abd451c69599561faa54cad03cbbb914e",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-obs.mp4",sha256:"ec5b508698db446332c3e6b8edcaaf0efc530f224ae5d6c868cbca3e8c7a7812",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
+  cruiseCityW:{ sd:{src:"assets/video60s/seira-wide-city.mp4",sha256:"899bd5f6f19f26751ae86100caf8fb0b29ee7bda18e6d83c51cd5d5a9c6a2416",w:528,h:1056,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-wide-city.mp4",sha256:"c39b00989d06275b02e5e7899a7b9a84560bea993636e0b781d05a6aa23628af",w:672,h:1344,aspect:"1:2",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseCityC:{ sd:{src:"assets/video60s/seira-cruise-city-c.mp4",sha256:"2c36bfd9ecf95b55b3148fc25d126b245aad2695560553b9922500fb4e84198b",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-c.mp4",sha256:"5471c8a67860e2d9ad1ffb47fa85d46e032b47face8e233574911b30ba8ac54e",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
@@ -9678,7 +9695,7 @@ function bootOne(kind, url){
     if(veil){ veil.classList.remove("done"); setTimeout(function(){ veil.classList.add("done"); }, 3600); }
   });
   ["assets/seikan-bg.webp","assets/tex-frame.jpg","assets/tex-blue.jpg",
-   "assets/char-main.webp","assets/video-poster-cruise-v4.webp","assets/video-poster-st-ambient.webp"
+   "assets/char-main.webp","assets/video-poster-cruise-v5.webp","assets/video-poster-st-ambient.webp"
   ].forEach(function(u){ bootOne("img", u); });
   bootOne("video", CLIPS2.cruise);
   bootOne("video", CLIPS2.stloopA);
@@ -10279,6 +10296,17 @@ try{
   function fit(){
     const w = lcdEl.clientWidth, h = lcdEl.clientHeight;
     if(!(w >= 40) || !(h >= 40)) return;
+    if(vidCruise.classList.contains("wide")){
+      /* 世界観ワイドショット：顔合わせをせず、液晶全面へ cover で敷く */
+      vidCruise.style.width = w + "px";
+      vidCruise.style.height = h + "px";
+      vidCruise.style.left = "0px";
+      vidCruise.style.top = "0px";
+      vidCruise.style.objectFit = "cover";
+      last = { lcdW:w, lcdH:h, wide:true };
+      return;
+    }
+    vidCruise.style.objectFit = "";
     let dh = Math.min(w * 2, (CHIN_Y - EYE_Y) * h / (CHIN - EYE));
     let top = EYE_Y * h - EYE * dh;
     if(top > 0){ dh = EYE_Y * h / EYE; top = 0; }
@@ -11946,6 +11974,7 @@ window.__verifyC2Switch = function(){ return window.__verifyStructSwitch("c2"); 
 window.__verifyC21Switch = function(){ return window.__verifyStructSwitch("c21"); };
 const RIGHTP = {x:330, y:388, w:44, h:16};  /* 電チュー（右） */
 const balls=[];
+const sinkFx = [];   /* 入賞した玉が口へ吸い込まれる短い演出（物理・抽選には無関係） */
 let launchTimer=null;
 
 /* ハンドルの手応え：発射のたびにダイヤルが小刻みに回り、光と微振動が返る */
@@ -12326,7 +12355,7 @@ function stepBalls(now){
         else if(hit==="out"){ PST.out++; if(bs) bs.out++; }
         else { PST.aged++; if(bs) bs.aged++; }
       }
-      if(hit==="start" || hit==="right"){ balls.splice(i,1); onPocket(hit); }
+      if(hit==="start" || hit==="right"){ sinkFx.push({x:balls[i].x, y:balls[i].y, t0:performance.now(), kind:hit}); balls.splice(i,1); onPocket(hit); }
       else if(hit==="out"){ balls.splice(i,1); }
       else if(balls[i] && balls[i].age>9){ balls.splice(i,1); }  /* 万一残った長居玉は静かに回収 */
     }
@@ -12620,31 +12649,41 @@ function renderBoardBase(){
      増えない。光源は盤面全体と同じ左上） */
   function drawPocket(cx, cy, w, h, rimA, rimB, holeCol, activeGlow){
     const x0 = cx - w/2, y0 = cy;
-    /* リム（受け口の縁）：金属の帯。上縁が光を受け、下縁は落ちる */
-    const rg = g.createLinearGradient(0, y0 - 3, 0, y0 + h + 2);
-    rg.addColorStop(0, rimB); rg.addColorStop(0.35, rimA); rg.addColorStop(1, "#14100a");
-    g.fillStyle = rg;
-    g.beginPath(); g.roundRect(x0 - 3, y0 - 3, w + 6, h + 5, 5); g.fill();
-    g.strokeStyle = "rgba(255,246,216,.5)"; g.lineWidth = 0.8;
-    g.beginPath(); g.roundRect(x0 - 3, y0 - 3, w + 6, h + 5, 5); g.stroke();
-    /* 窪み：上から下へ暗くなる斜面（玉が転がり込む面） */
-    const dg2 = g.createLinearGradient(0, y0, 0, y0 + h);
-    dg2.addColorStop(0, "rgba(255,240,200,.28)"); dg2.addColorStop(0.4, "rgba(0,0,0,.35)"); dg2.addColorStop(1, "rgba(0,0,0,.92)");
-    g.fillStyle = dg2; g.fillRect(x0, y0, w, h);
-    /* 奥の穴：実際に玉が消える中心部 */
-    g.fillStyle = holeCol;
-    g.beginPath(); g.roundRect(cx - w*0.31, y0 + 3, w*0.62, h - 4, 4); g.fill();
+    const mw = Math.min(20, w*0.4);   /* 口の幅：玉（直径10）が落ち込む狭い受け口 */
+    /* 誘導の頬：判定幅の端から口へ斜めに落ちる斜面（玉を中央へ寄せる面） */
+    const fg = g.createLinearGradient(0, y0, 0, y0 + h + 2);
+    fg.addColorStop(0, "rgba(255,240,200,.20)"); fg.addColorStop(1, "rgba(0,0,0,.55)");
+    g.fillStyle = fg;
+    g.beginPath();
+    g.moveTo(x0 - 4, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.lineTo(cx + mw/2, y0 + h); g.lineTo(x0 + w + 4, y0 + 1);
+    g.lineTo(x0 + w + 4, y0 - 2); g.lineTo(x0 - 4, y0 - 2); g.closePath(); g.fill();
+    /* 頬の縁の金線 */
+    g.strokeStyle = "rgba(230,200,119,.55)"; g.lineWidth = 0.9;
+    g.beginPath(); g.moveTo(x0 - 4, y0 + 1); g.lineTo(cx - mw/2, y0 + h); g.stroke();
+    g.beginPath(); g.moveTo(x0 + w + 4, y0 + 1); g.lineTo(cx + mw/2, y0 + h); g.stroke();
+    /* 口：深いスロット。上が僅かに光り、下は闇へ沈む */
+    const sg = g.createLinearGradient(0, y0, 0, y0 + h + 3);
+    sg.addColorStop(0, "#241806"); sg.addColorStop(0.35, "#0d0803"); sg.addColorStop(1, "#000000");
+    g.fillStyle = sg;
+    g.beginPath(); g.roundRect(cx - mw/2, y0 + 1, mw, h + 2, 6); g.fill();
+    /* 口の縁（リム）：金属の環。上縁が光を受ける */
+    const rg = g.createLinearGradient(0, y0 - 2, 0, y0 + h + 3);
+    rg.addColorStop(0, rimB); rg.addColorStop(0.4, rimA); rg.addColorStop(1, "#14100a");
+    g.strokeStyle = rg; g.lineWidth = 2.2;
+    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 3.5, 7); g.stroke();
+    g.strokeStyle = "rgba(255,246,216,.6)"; g.lineWidth = 0.8;
+    g.beginPath(); g.roundRect(cx - mw/2 - 1.5, y0 - 0.5, mw + 3, h + 3.5, 7); g.stroke();
+    /* 口の内側上部の反射：奥行きの手がかり */
+    g.fillStyle = "rgba(255,240,200,.16)";
+    g.beginPath(); g.ellipse(cx, y0 + 3.4, mw*0.34, 1.8, 0, 0, 7); g.fill();
     if(activeGlow){
       g.strokeStyle = activeGlow; g.lineWidth = 1.1;
-      g.beginPath(); g.roundRect(cx - w*0.31, y0 + 3, w*0.62, h - 4, 4); g.stroke();
+      g.beginPath(); g.roundRect(cx - mw/2 - 3.5, y0 - 2.5, mw + 7, h + 7, 8); g.stroke();
     }
-    /* 誘導の刻み：リム下縁の左右に、流れを中央へ寄せる短い溝 */
-    g.strokeStyle = "rgba(0,0,0,.55)"; g.lineWidth = 1.2;
-    g.beginPath(); g.moveTo(x0 - 8, y0 + 2); g.lineTo(x0 - 2, y0 + 6); g.stroke();
-    g.beginPath(); g.moveTo(x0 + w + 8, y0 + 2); g.lineTo(x0 + w + 2, y0 + 6); g.stroke();
-    g.strokeStyle = "rgba(255,246,216,.35)"; g.lineWidth = 0.7;
-    g.beginPath(); g.moveTo(x0 - 8, y0 + 1.2); g.lineTo(x0 - 2, y0 + 5.2); g.stroke();
-    g.beginPath(); g.moveTo(x0 + w + 8, y0 + 1.2); g.lineTo(x0 + w + 2, y0 + 5.2); g.stroke();
+    /* 柱頭：口の両肩の小さな金具 */
+    g.fillStyle = rimA;
+    g.beginPath(); g.arc(cx - mw/2 - 2, y0 + 1, 1.9, 0, 7); g.fill();
+    g.beginPath(); g.arc(cx + mw/2 + 2, y0 + 1, 1.9, 0, 7); g.fill();
   }
   drawPocket(START.x, START.y, START.w, START.h, "#e6c877", "#fff2b0", "#0a0703", null);
   /* 電チュー：実効の打ち方が右打ちの間だけ有効色で描く（挙動と表示の一致） */
@@ -13163,11 +13202,11 @@ function drawBoard(now){
   drawReachStage(performance.now());   /* §14：リーチ段階の盤面変化（系統別） */
   /* 入賞口の発光（呼吸） */
   const pu = 0.5 + 0.5 * Math.sin(Date.now()/280);
-  bx.fillStyle = "rgba(230,200,119," + (0.10 + 0.13*pu) + ")";
-  bx.fillRect(START.x-START.w/2, START.y, START.w, START.h);
+  bx.fillStyle = "rgba(230,200,119," + (0.16 + 0.20*pu) + ")";
+  bx.beginPath(); bx.ellipse(START.x, START.y + 8, 11, 6.5, 0, 0, 7); bx.fill();
   if(effSide()==="right"){
-    bx.fillStyle = "rgba(229,72,77," + (0.12 + 0.16*pu) + ")";
-    bx.fillRect(RIGHTP.x-RIGHTP.w/2, RIGHTP.y, RIGHTP.w, RIGHTP.h);
+    bx.fillStyle = "rgba(229,72,77," + (0.18 + 0.24*pu) + ")";
+    bx.beginPath(); bx.ellipse(RIGHTP.x, RIGHTP.y + 8, 10, 6, 0, 0, 7); bx.fill();
   }
   /* 玉（§18：接地点の影＋スプライト化した球面。光源は釘と同じ左上に
      統一し、金属球として読ませる。スプライトの中身は従来の
@@ -13178,13 +13217,28 @@ function drawBoard(now){
     bx.beginPath(); bx.ellipse(b.x+1.2, b.y+b.r*0.72, b.r*0.92, b.r*0.34, 0, 0, 7); bx.fill();
     bx.drawImage(spr, b.x - sprH, b.y - sprH, sprH*2, sprH*2);
   }
+  /* 入賞の吸い込み：玉が口の中心へ寄って沈み、縁が一閃する（約160ms） */
+  for(let i = sinkFx.length - 1; i >= 0; i--){
+    const f = sinkFx[i], age = performance.now() - f.t0;
+    if(age >= 170){ sinkFx.splice(i, 1); continue; }
+    const p = age / 170, e = p * p;
+    const mx = f.kind === "start" ? START.x : RIGHTP.x;
+    const my = (f.kind === "start" ? START.y : RIGHTP.y) + 8;
+    const x = f.x + (mx - f.x) * e, y = f.y + (my - f.y) * e;
+    const sc = 1 - 0.45 * p;
+    bx.save(); bx.globalAlpha = 1 - 0.85 * p;
+    bx.drawImage(spr, x - sprH * sc, y - sprH * sc, sprH * 2 * sc, sprH * 2 * sc);
+    bx.restore();
+    bx.strokeStyle = "rgba(255,232,160," + (0.75 * (1 - p)) + ")"; bx.lineWidth = 1.4;
+    bx.beginPath(); bx.ellipse(mx, my - 3, 9 + 15 * p, 3.5 + 5 * p, 0, 0, 7); bx.stroke();
+  }
 }
 (function posLabels(){
   function place(){
     const bw = cv.clientWidth || 358, sx = bw/W, sy = (cv.clientHeight || bw*H/W)/H;
     const ch = cv.clientHeight || bw*H/W;
-    const l1=$("lblStart"); l1.style.left=Math.max(0, Math.min(START.x*sx-16, bw-72))+"px"; l1.style.top=Math.min((START.y+19)*sy, ch-26)+"px";
-    const l2=$("lblRight"); l2.style.left=Math.max(0, Math.min(RIGHTP.x*sx-18, bw-72))+"px"; l2.style.top=Math.min((RIGHTP.y+19)*sy, ch-26)+"px";
+    const l1=$("lblStart"); l1.style.left=Math.max(24, Math.min(START.x*sx, bw-24))+"px"; l1.style.top=Math.min((START.y+21)*sy, ch-20)+"px";
+    const l2=$("lblRight"); l2.style.left=Math.max(24, Math.min(RIGHTP.x*sx, bw-24))+"px"; l2.style.top=Math.min((RIGHTP.y+21)*sy, ch-20)+"px";
   }
   window.__placeBoardLabels = place;
   place(); window.addEventListener("resize", place);
@@ -13460,132 +13514,146 @@ async function tameBeat(totalMs, level){
   await sleep(stillMs);
   lcdEl.classList.remove("breath");
 }
+/* 最終接近の共通振り付け（GPT設計 2026-12-08）：当落情報を一切受け取らず、
+   格ごとの同一タイムラインで当選図柄の周りを巡り、中間地点で止まる。
+   当落が判明するのは、この後の遮蔽解除で静止図柄が表示される瞬間だけ */
+function scTweenPos(i, target, dur, ease, land){
+  const sc = scrollers[i] || scBuild(i);
+  return new Promise(res => {
+    sc.mode = "tween";
+    sc.tween = { from: sc.pos, to: target, dur: dur, t0: performance.now(), ease: ease || easeInOut, amp: 0, land: land || "none" };
+    sc.onLand = res;
+    scWake(sc);
+    const wd = setTimeout(()=>{
+      if(sc.onLand !== res) return;
+      sc.onLand = null; sc.pos = target; sc.tween = null; sc.mode = "settle";
+      sc.settle = { t0: performance.now(), amp: 0 }; scRender(sc); scWake(sc);
+      res();
+    }, dur + 2500);
+    const origRes = res;
+    res = ()=>{ clearTimeout(wd); origRes(); };
+    sc.onLand = res;
+  });
+}
+async function commonApproach(level, hitNum, route){
+  const sc = scrollers[2] || scBuild(2);
+  const hIdx = SEQ.indexOf(hitNum);
+  let base = Math.floor(sc.pos) + 2;
+  while(((base % 9) + 9) % 9 !== hIdx) base++;
+  const pat = (window.__approachPat===1 || window.__approachPat===-1) ? window.__approachPat : (Math.random() < 0.5 ? 1 : -1);   /* 接近方向は当落と独立に選ぶ（検証時は固定可能） */
+  const T = level >= 2 ? { pass:500, ret:450, intf:450, stick:450, tame:750, slip:500 }
+          : level === 1 ? { pass:400, ret:320, intf:330, stick:300, tame:550, slip:400 }
+          : { pass:250, ret:200, intf:150, stick:150, tame:250, slip:400 };
+  const P = off => base + off * pat;
+  /* 通過：当選図柄を勢いよく通り過ぎる */
+  await scTweenPos(2, P(-0.35), T.pass, easeOutCubic, "tick");
+  /* 戻り：逆方向へ引き戻される */
+  await scTweenPos(2, P(0.22), T.ret, easeInOut, "tick");
+  /* 干渉：中央を越えて小さく反発（隣図柄の一瞬の干渉も共通） */
+  if(level >= 1){
+    reelEls[1].classList.add("interfere","glare"); setReel(1, (hitNum % 9) + 1); SE.warn();
+    setTimeout(()=>{ setReel(1, hitNum); reelEls[1].classList.remove("interfere","glare"); SE.tick(); }, 210);
+    setResCharge(98, "干渉…！ 星環、なおも耐える…！"); aoriShow("あと少し…あと少し…！！", level >= 2);
+  }
+  await scTweenPos(2, P(-0.12), T.intf, easeInOut, "tick");
+  /* 粘り：揃いそうな位置で低速移動 */
+  await scTweenPos(2, P(0.10), T.stick, easeInOut, "tick");
+  /* 溜め：微振動と鼓動（tremble クラスは呼び出し側で付与済み） */
+  await scTweenPos(2, P(0.10), T.tame, easeInOut, "none");
+  /* 最終滑り：中間地点へ滑り込む（当たりも外れも同じ滑り） */
+  await scTweenPos(2, P(-0.50), T.slip, easeOutCubic, "none");
+}
+/* 遮蔽→確定→表示：共通の光学的遮蔽（エネルギー干渉ロック）の下で停止位置を
+   確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
+async function lockReveal(stopNum, level){
+  const r2 = reelEls[2];
+  let lockEl = r2.querySelector(".reellock");
+  if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
+  SE.shimmer(1);
+  lockEl.classList.add("on");
+  await sleep(100);   /* 遮蔽区間：この間に停止位置を確定する */
+  const sc = scrollers[2] || scBuild(2);
+  const idx = SEQ.indexOf(stopNum);
+  let target = Math.round(sc.pos);
+  for(let d = 0; d <= 9; d++){
+    const cands = d === 0 ? [target] : [target + d, target - d];
+    const hit = cands.find(c => ((c % 9) + 9) % 9 === idx);
+    if(hit != null){ target = hit; break; }
+  }
+  sc.pos = target; sc.tween = null; sc.mode = "settle";
+  sc.settle = { t0: performance.now(), amp: 5 }; sc.speed = 0;
+  scRender(sc); scWake(sc);
+  r2.classList.remove("landed"); void r2.offsetWidth; r2.classList.add("landed");
+  setTimeout(()=>r2.classList.remove("landed"), 420);
+  stopHeartbeat();
+  SE.stop();   /* 物理的な停止音は当落共通 */
+  lockEl.classList.remove("on");
+  await sleep(50);   /* 表示フレームとの同期ガード：当落固有の音・演出はこの後 */
+}
+
 async function finalReel(stopNums, isHit, level, revive, route){
   /* §14：第5の節目「決着」――最終図柄のスローと粘りで結果が決まる場面。
-     ここに入る時点で盤面は段階4（決着直前）まで変形し切っている */
+     2026-12-08 再設計：停止図柄が表示される瞬間まで、当たり・外れ・復活の
+     動き／音／表示を完全に共通化する（共通接近→遮蔽→表示→分岐） */
   flowLog("finalReel.start", "level=" + level + " hit=" + isHit + " revive=" + !!revive + " route=" + (route || ""));
   const r2 = reelEls[2];
-  /* 系統固有の進行表示（「軌道復帰 ― ずれ○%」等）は最終図柄のスローが
-     始まる時点で役目を終える。ここで畳まないと、止まるまでの長い
-     スロー中ずっと画面に残り続けてしまう */
   routeProgHide();
-  /* 系統ごとに最終図柄の煽り方が違う：航行=ズーム＋蒼フラッシュ／結晶=紫フラッシュ */
   if(level>=1 && route==="voyage"){ lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx"); safeFlash("#7fd4ff"); }
   if(level>=1 && route==="crystal"){ safeFlash("#b07dff"); }
+  const sc = scrollers[2] || scBuild(2);
   const slowMs = level===2 ? rnd(4200,5800) : level===1 ? rnd(3600,5200) : rnd(2400,3400);
   r2.classList.add("slow");
   if(level===2) r2.classList.add("after");
   if(level>=1) startHeartbeat(level);
-  /* 減速の慣性：巡航速度から這うような速度へ、時間をかけて落ちていく */
-  if(scrollers[2] && scrollers[2].mode==="cruise") scSetSpeed(2, 1.5, 620);
+  if(sc.mode==="cruise") scSetSpeed(2, 1.5, 620);
   else scStart(2, { speed:1.5, from:6, tau:620 });
-  await sleep(slowMs*0.6);
-  /* 粘り：微かに震えながら、なかなか止まらない */
+  await sleep(slowMs * (level===0 ? 0.35 : 0.45));
   r2.classList.add("tremble");
   scSetSpeed(2, 0.65, 420);
-  await sleep(slowMs*0.4);
+  await sleep(slowMs * (level===0 ? 0.15 : 0.25));
   r2.classList.remove("after");
-  /* チラ見せ／滑り：当たり図柄を一瞬見せ、通り過ぎて、戻りかけて、また滑る。
-     見せ方だけの煽りで、止まる図柄（抽選結果）は一切変えない */
-  if(level>=2){
-    /* ハイパーの最終図柄：通り過ぎ→戻り→もう一度速く通り過ぎ→宙に浮くように
-       滞留（ホバー）→重く落ちて沈む。スーパーとは動きの型そのものを変える。
-       見せ方だけの煽りで、止まる図柄（抽選結果）は一切変えない */
-    await scMoveTo(2, (stopNums[0]%9)+1, { dur:510, ease:easeOutCubic, minTravel:1.6, land:"tick" });   /* 通り過ぎる */
-    await sleep(170);
-    await scMoveTo(2, stopNums[0], { dir:-1, dur:570, ease:easeInOut, minTravel:0.7, land:"tick" });    /* 戻りかける */
-    await sleep(190);
-    /* 干渉：隣の数字が一瞬だけ別の顔を見せ、最後の数字を揺さぶる */
-    reelEls[1].classList.add("interfere","glare"); setReel(1, (stopNums[0]%9)+1); SE.warn(); await sleep(210);
-    setReel(1, stopNums[1]); reelEls[1].classList.remove("interfere","glare"); SE.tick();
-    setResCharge(98, "干渉…！ 星環、なおも耐える…！"); aoriShow("あと少し…あと少し…！！", true);
-    await scMoveTo(2, (stopNums[0]%9)+1, { dur:230, ease:easeOutCubic, minTravel:0.9, land:"tick" });   /* 速く、もう一度 */
-    await sleep(130);
-    await scMoveTo(2, stopNums[0], { dir:-1, dur:270, ease:easeInOut, minTravel:0.7, land:"tick" });
-    /* ホバー：ほぼ止まりかけたまま震え、落ちる寸前の間を作る */
-    scStart(2, { speed:0.22, from:0.22, tau:60 });
-    await sleep(360);
-    reelEls[0].classList.add("glare"); reelEls[1].classList.add("glare");
-    await scMoveTo(2, stopNums[0], { dur:390, ease:easeOutQuint, minTravel:2.2, amp:9, force:true });  /* 重く落ちて沈む */
-    reelEls[0].classList.remove("glare"); reelEls[1].classList.remove("glare");
-    await sleep(250);
-  } else if(level===1){
-    /* スーパーの最終図柄：ゆっくり通り過ぎ、引き戻され、短い滑りを繰り返して沈む */
-    await scMoveTo(2, (stopNums[0]%9)+1, { dur:580, ease:easeOutCubic, minTravel:1.6, land:"tick" });   /* 通り過ぎる */
-    await sleep(180);
-    await scMoveTo(2, stopNums[0], { dir:-1, dur:640, ease:easeInOut, minTravel:0.7, land:"tick" });    /* 戻りかける */
-    await sleep(200);
-    /* 干渉：隣の数字が一瞬だけ別の顔を見せ、最後の数字を揺さぶる */
-    reelEls[1].classList.add("interfere","glare"); setReel(1, (stopNums[0]%9)+1); SE.warn(); await sleep(210);
-    setReel(1, stopNums[1]); reelEls[1].classList.remove("interfere","glare"); SE.tick();
-    setResCharge(98, "干渉…！ 星環、なおも耐える…！"); aoriShow("あと少し…あと少し…！！", false);
-    await scMoveTo(2, ((stopNums[0]+1)%9)+1, { dur:300, ease:easeOutCubic, minTravel:0.9, land:"tick" });  /* 止まりかけて、また滑る */
-    await sleep(150);
-    await scMoveTo(2, stopNums[0], { dir:-1, dur:360, ease:easeInOut, minTravel:0.7, land:"tick" });
-    await sleep(240);
-    reelEls[0].classList.add("glare"); reelEls[1].classList.add("glare");
-    await scMoveTo(2, (stopNums[0]%9)+1, { dur:250, ease:easeOutCubic, minTravel:0.9, land:"tick" });
-    await sleep(140);
-    await scMoveTo(2, stopNums[0], { dir:-1, dur:330, ease:easeInOut, minTravel:0.7, land:"tick" });
-    reelEls[0].classList.remove("glare"); reelEls[1].classList.remove("glare");
-    await sleep(260);
-  } else {
-    await scMoveTo(2, stopNums[0], { dur:680, ease:easeOutCubic, minTravel:1.8, amp:5 });
-    await sleep(240);
-  }
-  if(revive){
-    /* ハズレ目で止めて絶望させ、溜めの果てに反転する */
-    flowLog("revive.start", "level=" + level + " route=" + (route || ""));
-    let miss = ri(1,9); if(miss===stopNums[0]) miss = (stopNums[0]%9)+1;
-    r2.classList.remove("slow","tremble");
-    await scMoveTo(2, miss, { dur:430, ease:easeOutCubic, minTravel:1.1, amp:3, land:"none" });
-    flowLog("revive.missStop", "miss=" + miss);
-    r2.classList.add("dead"); SE.thud(); breakResGauge();
-    setMsg("……届かなかった","dead");
-    await sleep(600);
-    flowLog("revive.tameStart", "ms=1550");
-    await tameBeat(1550, level);
-    flowLog("revive.tameEnd", "");
-    /* 復活の具体化：セイラが止まった星環を自ら再起動させる操作を見せる */
-    flowLog("revive.actionStart", "");
-    await reviveAction();
-    flowLog("revive.actionEnd", "");
-    safeFlash("#ffe9a8", true); SE.revive(); SE.shimmer(2); SE.orchHit(1); lampFlash(); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70);
-    $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),550);
-    setMsg("――復活！！","max"); guidePick("surprise","revive",3600);
-    r2.classList.remove("dead");
-    scStart(2, { speed:9, from:1, tau:150 });
-    await sleep(850);
-    setResCharge(100, "復活 ― 星環、再び満ちた…！！");
-    await stopReel(2, stopNums[2]);
-    flowLog("revive.done", "最終図柄=" + stopNums[2]);
+  /* 共通接近：当落・復活の別なく同一タイムライン */
+  await commonApproach(level, stopNums[0], route);
+  /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
+  let firstStop = stopNums[2];
+  if(revive){ firstStop = ri(1,9); if(firstStop===stopNums[0]) firstStop = (stopNums[0]%9)+1; }
+  await lockReveal(firstStop, level);
+  if(isHit && !revive){
+    r2.classList.remove("tremble");
+    setResCharge(100, "共鳴 ― 星環、完全一致…！！");
+    routeProgSet(route, 100);
+    r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
+    await sleep(120);
+    flowLog("finalReel.end", "result=hit");
     return;
   }
-  if(!isHit){
-    /* 溜め（約2秒）：滑ってからも超スローで震え続け、鼓動が加速し、
-       最後に一拍の静止（息を止める間）を置いてから外れが確定する。
-       スーパー/ハイパーは約2秒を体感できる長さ。ノーマルは短め */
-    stopHeartbeat();
-    scStart(2, { speed:2.4, from:0.4, tau:160 }); await sleep(260);
-    r2.classList.remove("slow"); r2.classList.add("tremble");
-    scSetSpeed(2, 0.55, 320);
-    await tameBeat(level>=2 ? 1950 : level===1 ? 1800 : 1300, level);
-    await scMoveTo(2, stopNums[2], { dur:430, ease:easeOutCubic, minTravel:1.0, amp:3, land:"none" });
-    r2.classList.remove("tremble");
-    r2.classList.add("dead"); SE.thud(); SE.heartbeat(0); breakResGauge();
-    /* スーパー以上は系統固有の失敗シーンで締める（共通の暗転にしない） */
+  /* 外れ目表示後の共通待機（通常外れ・復活で完全共通、1.6秒） */
+  r2.classList.remove("tremble","slow");
+  r2.classList.add("dead"); SE.thud(); SE.heartbeat(0); breakResGauge();
+  setMsg("……届かなかった","dead");
+  flowLog("missHold.start", "revive=" + !!revive);
+  await tameBeat(1600, level);
+  flowLog("missHold.end", "");
+  if(!revive){
     if(level>=1) await routeFailScene(route);
-    else { setMsg("……届かなかった","dead"); guidePick("main","miss",4200); }
+    else guidePick("main","miss",4200);
     await sleep(420);
     flowLog("finalReel.end", "result=miss");
     return;
   }
-  stopHeartbeat();
-  r2.classList.remove("tremble");
-  setResCharge(100, "共鳴 ― 星環、完全一致…！！");
-  routeProgSet(route, 100);
+  /* 復活：共通待機の後にだけ分岐する */
+  flowLog("revive.actionStart", "");
+  await reviveAction();
+  flowLog("revive.actionEnd", "");
+  safeFlash("#ffe9a8", true); SE.revive(); SE.shimmer(2); SE.orchHit(1); lampFlash(); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70);
+  $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),550);
+  setMsg("――復活！！","max"); guidePick("surprise","revive",3600);
+  r2.classList.remove("dead");
+  scStart(2, { speed:9, from:1, tau:150 });
+  await sleep(850);
+  setResCharge(100, "復活 ― 星環、再び満ちた…！！");
   await stopReel(2, stopNums[2]);
-  flowLog("finalReel.end", "result=hit");
+  flowLog("finalReel.end", "result=revive");
 }
 
 /* =========================================================
@@ -14526,15 +14594,19 @@ $("fireBtn").addEventListener("click", ()=>{ if(Date.now() - firePtrAt < 600) re
    説明画面に残してある） */
 function dismissSplash(){
   const sp=$("splash");
-  if(!sp || sp.classList.contains("hide")) return;
+  if(!sp || sp.classList.contains("hide") || sp.classList.contains("starting")) return;
   setTimeout(function(){ try{ preloadCriticalSe(); }catch(e){} }, 1200);   /* 【第9次§35】入場反応を奪わないよう遅延して重要SEを事前準備 */
   /* 応答性最優先：まず画面を閉じてタップへの反応を即座に返し、
      音と動画の先読みは後追いに回す（先読みの fetch が入場タップの
      フレームを奪うと、実機ではボタンが無反応に見えるため） */
-  sp.classList.add("hide");
-  document.body.classList.add("entered");   /* 画面遷移：タイトルの退場フェードに続けて、遊技画面（筐体・情報帯）がイージング付きで立ち上がる */
-  try{ ac(); if(S.sound) startBGM(); }catch(e){}   /* 入場と同時に音楽を始める（発射まで無音にしない） */
-  sexPlay("titleLogo");   /* EX-01：タイトルロゴの音（自動再生制限のため、タイトルを閉じる初回操作に同期させる） */
+  sp.classList.add("starting");
+  try{ ac(); if(S.sound) startBGM(); }catch(e){}   /* タップの瞬間に音楽を始める（遊技の通常BGMと同一場面のため、そのまま途切れず続く） */
+  sexPlay("machineStart");   /* TAP TO START の起動音 */
+  sexPlay("titleLogo");   /* EX-01：タイトルロゴの音 */
+  setTimeout(function(){
+    sp.classList.add("hide");
+    document.body.classList.add("entered");   /* 画面遷移：タイトルの退場フェードに続けて、遊技画面（筐体・情報帯）がイージング付きで立ち上がる */
+  }, 800);   /* 起動音とロゴ音をタイトル上で聞かせてから遷移する */
   /* 次場面の映像をアイドル時に先読みしてHTTPキャッシュへ載せる。
      場面切替の瞬間にデコード開始の待ちを無くし、映像をきれいに
      つなぐ。背面（SD）優先・1本ずつ間隔を空け、遊技の邪魔をしない。
@@ -14560,7 +14632,7 @@ function dismissSplash(){
 }
 /* 入場も pointerdown で即応する（dismissSplash は冪等なので、
    後続の click と重なっても問題ない。click 側はキーボード操作用） */
-$("splash").addEventListener("pointerdown", e=>{ if(e.target.id!=="splashHelpBtn") dismissSplash(); });
+$("splash").addEventListener("pointerdown", e=>{ try{ ac(); if(S.sound) startBGM(); }catch(err){} if(e.target.id!=="splashHelpBtn") dismissSplash(); });   /* 初回操作でタイトルBGMを開始（ヘルプ閲覧中も音楽が流れる） */
 $("splash").addEventListener("click", e=>{ if(e.target.id!=="splashHelpBtn") dismissSplash(); });
 /* タイトル背景の自動選択：時刻 06:00–18:00 夜明け／それ以外 夜、縦横で SP/PC。
    背景位置はセイラがタイトル文字に隠れないようパターン別に調整済み */
@@ -15228,10 +15300,10 @@ function rotateStageEvent(){
    その舞台の映像を順に切り替える。目・顎のアンカーは素材ごとの実測値で、
    fitCruiseFace が目＝液晶高さ64%・顎91%以内を全サイズで保証する */
 const STAGE_CRUISE = {
-  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42} ],
-  train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56} ],
-  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65} ],
-  city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68} ]
+  space:[ {key:"cruise", eye:0.441, chin:0.552}, {key:"cruiseSpaceC", eye:0.30, chin:0.42}, {key:"cruiseSpaceW", wide:true} ],
+  train:[ {key:"cruiseTrainC2", eye:0.44, chin:0.56}, {key:"cruiseTrainW", wide:true} ],
+  obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsW", wide:true} ],
+  city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68}, {key:"cruiseCityW", wide:true} ]
 };
 const stageCruiseCount = {};
 window.__cruiseKey = "cruise";
@@ -15241,7 +15313,8 @@ function applyStageCruise(stageId){
   stageCruiseCount[stageId] = n + 1;
   const pickC = list[n % list.length];
   window.__cruiseKey = pickC.key;
-  if(window.__setCruiseAnchors) window.__setCruiseAnchors(pickC.eye, pickC.chin);
+  try{ document.getElementById("vidCruise").classList.toggle("wide", !!pickC.wide); }catch(e){}
+  if(window.__setCruiseAnchors) window.__setCruiseAnchors(pickC.eye || 0.441, pickC.chin || 0.552);
   try{
     const vc = document.getElementById("vidCruise");
     if(vc){
