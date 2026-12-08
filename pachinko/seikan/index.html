@@ -3533,6 +3533,7 @@
     .overlay{filter:brightness(1.18) saturate(1.05);}
     .fullvid{filter:brightness(1.16);}
     .resultcard{backdrop-filter:none;-webkit-backdrop-filter:none;}
+    .holds{backdrop-filter:none;-webkit-backdrop-filter:none;}
     .splash .help-btn{backdrop-filter:none;-webkit-backdrop-filter:none;}
     body.layout-c1 .cr-glow{filter:none;}
   }
@@ -4535,6 +4536,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <!-- 液晶ムービー層：ST中アンビエント（背面ループ）／リーチ発展クリップ（前面） -->
       <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
       <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v5.webp"></video>
+      <video id="vidCruisePre" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -8817,6 +8819,7 @@ function backdropYieldTick(){
 setInterval(backdropYieldTick, 700);
 function perfGovApply(){
   const lv = PerfGov.level;
+  perfEvent("gov", { level:lv });
   /* 【第9次§14】降格時は既存粒子も新しい上限まで整理する */
   try{
     const cap = Math.floor(420 * (lv===0 ? 1 : lv===1 ? 0.6 : 0.35));
@@ -8856,7 +8859,11 @@ function perfGovTick(dtMs){
    場面} を保持し、場面別に 中央値／p95／p99／平均fps を出す。
    ロングタスクは PerformanceObserver で別途記録する（検証機構OFFの
    構成比較では observer を切り、機構自身の負荷を分離できる） */
-const PerfStats = { frames:[], longTasks:[], maxLongTask:0, inputLat:[], stops:{ ge50:0, ge100:0, ge1000:0, maxMs:0 }, physDroppedMs:0, videoEvents:[], startedAt:new Date().toISOString() };
+const PerfStats = { frames:[], longTasks:[], maxLongTask:0, inputLat:[], stops:{ ge50:0, ge100:0, ge1000:0, maxMs:0 }, physDroppedMs:0, videoEvents:[], events:[], startedAt:new Date().toISOString() };
+/* 【2026-12-09 60fps切り分け】変動・発射・舞台・映像送り・ガバナー切替の時刻を残し、
+   フレーム停止と同時刻の出来事を突き合わせられるようにする */
+function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
+try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
 /* 【2026-12-08 動画切替の切り分け】reach/video場面の停止が動画の
    切替・デコード開始と重なるかを見るため、全動画要素の
@@ -8986,8 +8993,11 @@ window.__perfExport = function(){
     videoDrops: window.__perfVideoDrops(),
     videoEvents: PerfStats.videoEvents.slice(-300),
     governor: (typeof PerfGov !== "undefined") ? { level: PerfGov.level, dprCap: PerfGov.dprCap, particleMul: PerfGov.particleMul, switches: PerfGov.switches } : null,
-    videoQuality: (typeof vqState !== "undefined") ? { setting: vqState.mode, resolved: (typeof vqResolveActive === "function" ? vqResolveActive() : null) } : null,
-    framesRaw: PerfStats.frames.slice(-1200)
+    videoQuality: (typeof VideoQ !== "undefined") ? { setting: VideoQ.mode, active: VideoQ.active, resolved: (typeof vqResolveActive === "function" ? vqResolveActive() : null) } : null,
+    battery: window.__perfBattery || null,
+    sessionSec: Math.round(performance.now()/100)/10,
+    events: PerfStats.events.slice(-800),
+    framesRaw: PerfStats.frames.slice(-4000)
   };
 };
 window.__perfDownload = function(){
@@ -9535,7 +9545,7 @@ function vqApply(){
     const res = vqResolveEntry(hit.key, want);
     vqSwapEl(v, hit.key, res.entry.src);
   });
-  if(changed) vqLog("apply", { active:VideoQ.active, mode:VideoQ.mode, gen:VideoQ.gen, fallbacks:VideoQ.lastFallbacks.length });
+  if(changed){ vqLog("apply", { active:VideoQ.active, mode:VideoQ.mode, gen:VideoQ.gen, fallbacks:VideoQ.lastFallbacks.length }); perfEvent("vq", { active:VideoQ.active }); }
   vqRefreshUI(changed);
 }
 function vqSetMode(mode){
@@ -13910,6 +13920,7 @@ function waitChanceButton(grade){
 async function maybeSpin(){
   if(S.spinning || S.holds.length===0) return;
   S.spinning=true;
+  perfEvent("spinStart", { holds:S.holds.length });
   const sess = sessionId;
   const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry; S._curZenkai = !!hold.zenkai; S._curSeq = hold.seq;
   try{
@@ -13939,7 +13950,7 @@ async function maybeSpin(){
     refreshStats();
   }finally{
     /* 【第9次§69】古いセッションの finally が新しい変動の状態を解除しない */
-    if(sess===undefined || sess===sessionId) S.spinning=false;
+    if(sess===undefined || sess===sessionId){ S.spinning=false; perfEvent("spinEnd", { spins:S.spins, holds:S.holds.length }); }
   }
   if(sess!==sessionId) return;   /* 初期化済みなら後処理・次変動を行わない */
   if(S.holds.length>0) maybeSpin();
@@ -14651,7 +14662,7 @@ async function enterST(reason){
 function startFiring(){
   sexPlay("machineStart");   /* SE-19：機関起動の専用SE */
   warmClips();   /* 操作起点でムービーを先読み（発展時に遅延なく再生するため） */
-  S.firing=true; document.body.classList.add("playing");
+  S.firing=true; document.body.classList.add("playing"); perfEvent("fireStart", null);
   $("fireBtn").textContent="■ 巡航停止"; $("fireBtn").classList.add("firing"); $("fireBtn").classList.remove("waiting");   /* §4：入力待ち→通常（発射中）へ */
   $("handleBtn").classList.add("firing");
   ac(); if(S.sound) startBGM();
@@ -14660,7 +14671,7 @@ function startFiring(){
 }
 let lastRecordSpins = 0;   /* 巡航記録を出した時点の総巡航（第7段） */
 function stopFiring(){
-  S.firing=false; document.body.classList.remove("playing");
+  S.firing=false; document.body.classList.remove("playing"); perfEvent("fireStop", null);
   $("fireBtn").textContent="▶ 巡航開始"; $("fireBtn").classList.remove("firing"); $("fireBtn").classList.add("waiting");   /* §4：巡航開始の入力待ち状態 */
   $("handleBtn").classList.remove("firing");
   stopLaunch();
@@ -15466,6 +15477,7 @@ function applyStageCruise(stageId){
   stageCruiseCount[stageId] = n + 1;
   const pickC = list[n % list.length];
   window.__cruiseKey = pickC.key;
+  perfEvent("clip", { key:pickC.key, stage:stageId });
   try{ document.getElementById("vidCruise").classList.toggle("wide", !!pickC.wide); }catch(e){}
   if(window.__setCruiseAnchors) window.__setCruiseAnchors(pickC.eye || 0.441, pickC.chin || 0.552);
   try{
@@ -15480,6 +15492,15 @@ function applyStageCruise(stageId){
         try{ vc.load(); }catch(e){}
         if(vc.classList.contains("on")) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
       }
+      /* 次に送る映像を先読みしておく（送りのたびに1〜2秒の読込待ちで
+         デコード開始が重なり、フレーム停止の山になるのを避ける） */
+      try{
+        const nx = list[(n + 1) % list.length];
+        const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nx.key, want) : null;
+        const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nx.key];
+        const pv = document.getElementById("vidCruisePre");
+        if(pv && nsrc && pv.getAttribute("src") !== nsrc){ pv.src = nsrc; try{ pv.load(); }catch(e){} }
+      }catch(e){}
     }
   }catch(e){}
 }
@@ -15489,6 +15510,7 @@ window.__applyStageCruise = applyStageCruise;
 window.__cruiseAdvance = function(){ applyStageCruise(window.__stageId || "space"); };
 function setStage(id, announce){
   const st=stageById(id);
+  perfEvent("stage", { id:st.id });
   stageIdx=STAGES.indexOf(st);
   window.__stageId=st.id;
   const bg=$("stageBg"); if(bg) bg.className="stagebg "+st.id;
