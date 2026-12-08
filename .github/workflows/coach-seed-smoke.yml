@@ -126,6 +126,6 @@ jobs:
         if: always() && steps.gate.outcome == 'success'
         with:
           name: coach-950-smoke-evidence
-          path: ${{ runner.temp }}/coach-seed-evidence/interval.jsonl
+          path: ${{ runner.temp }}/coach-seed-evidence/smoke.jsonl
           if-no-files-found: ignore
           retention-days: 14
