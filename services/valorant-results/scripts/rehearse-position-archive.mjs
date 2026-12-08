@@ -110,7 +110,7 @@ export default {async fetch(request,env){
  }});
  const replaceMode=mode==='report-main';
  const indexed=wrap(env.PRIMARY,true);
- if(mode==='rollup'||mode==='page'||mode==='legacy-page'||mode==='auth'||mode.startsWith('section-')){
+ if(mode==='rollup'||mode==='page'||mode==='page-pair'||mode==='legacy-page'||mode==='auth'||mode.startsWith('section-')){
   const identityDb=wrap(env.PRIMARY),key=await crypto.subtle.importKey('spki',new Uint8Array(${JSON.stringify(keyBytes)}),'Ed25519',false,['verify']);
   if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
    return new Response('verification failed',{status:401});
@@ -135,7 +135,7 @@ export default {async fetch(request,env){
    return Response.json({items:r.items,nextCursor:r.nextCursor});
   }
   if(probe)await mark('authenticated');
-  const r=await readPositionPage(wrap(env.ARCHIVE),ids,position);
+  const r=await readPositionPage(wrap(env.ARCHIVE),ids,position,mode==='page-pair'?undefined:5);
   if(probe)await mark('read');
   const result=new Response(r.body,{headers:{'Content-Type':'application/json',
    'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)}});
@@ -426,7 +426,7 @@ try{
   const response=await target.dispatchFetch(url.toString(),{headers});
   if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
   const body=await response.json();
-  if(mode==='page')return {payload:body,cursor:body.nextCursor,queries:Number(response.headers.get('X-Bench-Queries')),
+  if(mode==='page'||mode==='page-pair')return {payload:body,cursor:body.nextCursor,queries:Number(response.headers.get('X-Bench-Queries')),
    rowsRead:Number(response.headers.get('X-Bench-Rows'))};
   if(mode==='legacy-page')return body;
   if(mode==='rollup')assert.equal(body.count,size);
@@ -456,8 +456,11 @@ try{
  for(const size of sizes){
   let cursor=null,seen=0;
   do{
-   const page=await call(runtime,size,'page',cursor);
+   const page=await call(runtime,size,'page-pair',cursor);
    assert.deepEqual(page.payload,await call(runtime,size,'legacy-page',cursor));
+   const first=await call(runtime,size,'page',cursor);
+   const second=first.cursor?await call(runtime,size,'page',first.cursor):null;
+   assert.deepEqual({items:[...first.payload.items,...(second?.payload.items??[])],nextCursor:second?.cursor??null},page.payload);
    seen+=page.payload.items.length;
    cursor=page.cursor;
    matchingPages++;
@@ -488,7 +491,7 @@ try{
   const suiteOrder=(round%2?suites.slice().reverse():suites).slice();
   suiteOrder.push(...suiteOrder.splice(0,suiteOffset));
   for(const size of (round%2?[...sizes].reverse():sizes))for(const suite of suiteOrder){
-   for(const mode of order){
+   for(const mode of order)for(const part of (mode==='page'?[1,2]:[null])){
     const key=suite+':'+size, cursor=cursors.get(key)??null;
     let light,report=null,overlap=0;
     const reportFirst=(round+repetitions)%2===1;
@@ -503,7 +506,7 @@ try{
       overlapMs=Math.min(load.finished,sample.finished)-Math.max(load.started,sample.started);
       assert.ok(overlapMs>0);
      }else sample=await phase();
-     diagnostics.push({suite,size,mode,round:round+1,cpuMs:sample.cpuMs,phaseCpuMs:sample.phaseCpuMs,
+     diagnostics.push({suite,size,mode,part,round:round+1,cpuMs:sample.cpuMs,phaseCpuMs:sample.phaseCpuMs,
       rowsRead:sample.result.rowsRead,queries:sample.result.queries,overlapMs});
     };
     if(mode==='page'&&reportFirst)await diagnose();
@@ -518,18 +521,21 @@ try{
      light=await measure(lightRuntime,lightPid,size,mode,cursor);
     }
     const {result,cpuMs}=light;
-    if(mode==='page')cursors.set(key,result.cursor);
-    trials.push({suite,size,mode,round:round+1,reportFirst:suite==='light-only'?null:reportFirst,
+    if(mode==='page'){
+     if(part===2&&(round+1)%(size/10)===0)cursors.delete(key);
+     else cursors.set(key,result.cursor);
+    }
+    trials.push({suite,size,mode,part,round:round+1,reportFirst:suite==='light-only'?null:reportFirst,
      cpuMs,rowsRead:result.rowsRead,queries:result.queries,reportCpuMs:report?.cpuMs??null,overlapMs:overlap});
     if(mode==='page'&&!reportFirst)await diagnose();
    }
   }
  }
  const measurements=[];
- for(const size of [250,520])for(const suite of suites)for(const mode of modes){
-  const samples=trials.filter(x=>x.size===size&&x.suite===suite&&x.mode===mode),sorted=samples.map(s=>s.cpuMs).sort((a,b)=>a-b);
+ for(const size of [250,520])for(const suite of suites)for(const mode of modes)for(const part of (mode==='page'?[1,2]:[null])){
+  const samples=trials.filter(x=>x.size===size&&x.suite===suite&&x.mode===mode&&x.part===part),sorted=samples.map(s=>s.cpuMs).sort((a,b)=>a-b);
   assert.equal(samples.length,60);assert.ok(sorted.at(-1)>0,'Workerd CPU accounting is available');
-  measurements.push({size,suite,mode,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
+  measurements.push({size,suite,mode,part,samples:samples.length,cpuP95Ms:sorted[56],cpuMaxMs:sorted.at(-1),
    rowsReadMin:Math.min(...samples.map(s=>s.rowsRead)),rowsReadMax:Math.max(...samples.map(s=>s.rowsRead)),
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
@@ -541,7 +547,7 @@ try{
  console.log('ARCHIVE_SEPARATION_WORKER '+JSON.stringify({...meta,measurements,trialCount:trials.length,
   overlapping:trials.filter(x=>x.overlapMs>0).length,diagnosticCount:diagnostics.length,
   pageExceedances:trials.filter(x=>x.mode==='page'&&x.cpuMs>=10).map(x=>({
-   trial:x,companion:diagnostics.find(d=>d.suite===x.suite&&d.size===x.size&&d.round===x.round)})),
+   trial:x,companion:diagnostics.find(d=>d.suite===x.suite&&d.size===x.size&&d.round===x.round&&d.part===x.part)})),
   diagnosticExceedances:diagnostics.filter(x=>x.cpuMs>=10)}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];

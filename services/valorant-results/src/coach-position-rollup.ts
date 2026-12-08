@@ -13,9 +13,10 @@ const mini='archived_position_owner_inputs';
 
 const pages='archived_position_owner_pages';
 const pageVersion=1;
-const pageLimit=POSITION_PAGE_LIMIT;
-const pageColumns='scope,version,page_version,ended_at,match_id,body';
-const pageJson=`json_object('items',json_group_array(json(item)),
+const compactPageLimit=5;
+type PageLimit=typeof POSITION_PAGE_LIMIT|typeof compactPageLimit;
+const pageColumns='scope,version,page_version,page_size,ended_at,match_id,body';
+const pageJson=(pageLimit:PageLimit)=>`json_object('items',json_group_array(json(item)),
  'nextCursor',CASE WHEN COUNT(*)=${pageLimit} THEN ''||json_extract(json_group_array(json(cursor)),'$[#-1]') END)`;
 const pageItem=`json_object('endedAt',ended_at,'map',CASE WHEN substr(map_bucket,1,1)<>'@' THEN map_bucket END,
  'coverage',json_object('sampleMatches',matches,'verifiedPositionMatches',verified,
@@ -27,12 +28,12 @@ const pageItem=`json_object('endedAt',ended_at,'map',CASE WHEN substr(map_bucket
 // Keep one materialized page for each valid start row so an old or
 // non-boundary cursor still lands on the same page after an archive update.
 // A single changed row can affect only its page and up to nine prior starts.
-function refreshPages(row:'NEW'|'OLD'){
+function refreshPages(row:'NEW'|'OLD',pageLimit:PageLimit){
  const key=`scope=${row}.scope AND version=${row}.version`;
  const op=row==='NEW'?'<=':'<';
  return `INSERT INTO ${pages}(${pageColumns})
-  SELECT anchor.scope,anchor.version,${pageVersion},anchor.ended_at,anchor.match_id,
-   (SELECT ${pageJson} FROM (
+  SELECT anchor.scope,anchor.version,${pageVersion},${pageLimit},anchor.ended_at,anchor.match_id,
+   (SELECT ${pageJson(pageLimit)} FROM (
      SELECT ${pageItem} AS item,json_object('at',ended_at,'id',match_id) AS cursor
       FROM ${members} WHERE scope=anchor.scope AND version=anchor.version
        AND (ended_at,match_id)<=(anchor.ended_at,anchor.match_id)
@@ -41,13 +42,13 @@ function refreshPages(row:'NEW'|'OLD'){
   FROM (SELECT scope,version,ended_at,match_id FROM ${members}
     WHERE ${key} AND (${row}.ended_at,${row}.match_id)${op}(ended_at,match_id)
     ORDER BY ended_at,match_id LIMIT ${row==='NEW'?pageLimit:pageLimit-1}) AS anchor WHERE true
-  ON CONFLICT(scope,version,page_version,ended_at,match_id) DO UPDATE SET body=excluded.body
+  ON CONFLICT(scope,version,page_version,page_size,ended_at,match_id) DO UPDATE SET body=excluded.body
    WHERE ${pages}.body<>excluded.body;`;
 }
 export const POSITION_ROLLUP_SCHEMA=[
- `CREATE TABLE IF NOT EXISTS ${pages}(scope TEXT NOT NULL,version INTEGER NOT NULL,page_version INTEGER NOT NULL,
+ `CREATE TABLE IF NOT EXISTS ${pages}(scope TEXT NOT NULL,version INTEGER NOT NULL,page_version INTEGER NOT NULL,page_size INTEGER NOT NULL,
   ended_at INTEGER NOT NULL,match_id TEXT NOT NULL,body TEXT NOT NULL CHECK(json_valid(body)),
-  PRIMARY KEY(scope,version,page_version,ended_at,match_id)) WITHOUT ROWID`,
+  PRIMARY KEY(scope,version,page_version,page_size,ended_at,match_id)) WITHOUT ROWID`,
  `CREATE TABLE IF NOT EXISTS ${mini}(match_id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), PRIMARY KEY(match_id,version))`,
  `CREATE TABLE IF NOT EXISTS ${members}(scope TEXT NOT NULL, version INTEGER NOT NULL, match_id TEXT NOT NULL, ended_at INTEGER NOT NULL, map_bucket TEXT NOT NULL, ${countSql}, PRIMARY KEY(scope,version,match_id))`,
  `CREATE INDEX IF NOT EXISTS coach_position_owner_page ON ${members}(scope,version,ended_at DESC,match_id DESC)`,
@@ -64,12 +65,14 @@ export const POSITION_ROLLUP_SCHEMA=[
   ON CONFLICT(scope,version,map_bucket) DO UPDATE SET ${columns.map(n=>n+'='+n+'+excluded.'+n).join(',')};
  END`,
  `CREATE TRIGGER IF NOT EXISTS coach_position_page_insert_v${pageVersion} AFTER INSERT ON ${members} BEGIN
-  ${refreshPages('NEW')}
+  ${refreshPages('NEW',POSITION_PAGE_LIMIT)}
+  ${refreshPages('NEW',compactPageLimit)}
  END`,
  `CREATE TRIGGER IF NOT EXISTS coach_position_page_delete_v${pageVersion} AFTER DELETE ON ${members} BEGIN
   DELETE FROM ${pages} WHERE scope=OLD.scope AND version=OLD.version AND page_version=${pageVersion}
    AND ended_at=OLD.ended_at AND match_id=OLD.match_id;
-  ${refreshPages('OLD')}
+  ${refreshPages('OLD',POSITION_PAGE_LIMIT)}
+  ${refreshPages('OLD',compactPageLimit)}
  END`,
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_position_rollup_from_summary_${op.toLowerCase()}
   AFTER ${op} ON archived_position_summaries WHEN NEW.rollup_json IS NOT NULL BEGIN
@@ -158,12 +161,12 @@ export function parsePositionCursor(value:string|null):Cursor|null{
  return data;
 }
 const emptyPage='{"items":[],"nextCursor":null}';
-export async function readPositionPage(db:D1Database,ids:readonly string[],cursor:Cursor|null){
+export async function readPositionPage(db:D1Database,ids:readonly string[],cursor:Cursor|null,limit:PageLimit=POSITION_PAGE_LIMIT){
  if(!ids.length||ids.length>2)throw Error('Invalid position scope');
  const query=db.prepare(`SELECT body FROM ${pages}
-  WHERE scope=? AND version=? AND page_version=? ${cursor?'AND (ended_at,match_id)<(?,?)':''}
+  WHERE scope=? AND version=? AND page_version=? AND page_size=? ${cursor?'AND (ended_at,match_id)<(?,?)':''}
   ORDER BY ended_at DESC,match_id DESC LIMIT 1`);
- const args=[positionOwnerKey(ids),POSITION_ROLLUP_VERSION,pageVersion,...(cursor?[cursor.at,cursor.id]:[])];
+ const args=[positionOwnerKey(ids),POSITION_ROLLUP_VERSION,pageVersion,limit,...(cursor?[cursor.at,cursor.id]:[])];
  const page=await query.bind(...args).all<{body:string}>();
  return {body:page.results[0]?.body??emptyPage,rowsRead:page.meta?.rows_read??0,queries:1};
 }

@@ -90,6 +90,9 @@ test('stored pages follow cursor boundaries after inserts, replacements and dele
   const first=await page();
   assert.deepEqual(first.items.map((item:{endedAt:number})=>item.endedAt),[21,20,19,18,17,16,15,14,13,12]);
   assert.deepEqual(JSON.parse(first.nextCursor),{at:12,id:'m12'});
+  const half=async(cursor:string|null)=>JSON.parse((await readPositionPage(f.db,ids,parsePositionCursor(cursor),5)).body);
+  const head=await half(null),tail=await half(head.nextCursor);
+  assert.deepEqual({items:[...head.items,...tail.items],nextCursor:tail.nextCursor},first);
   assert.equal(first.items[0].map,null);
   assert.equal(first.items[0].coverage.observedOwnVictimEvents,2);
   assert.equal(first.items[0].parity.mismatchedMatches,1);

@@ -788,13 +788,21 @@ async function openPrimaryMission(page){
   {
    const ctx=await browser.newContext({viewport:{width:375,height:812}});
    await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
-   const requested=[];
+   const requested=[],positionRequests=[];
    const whole=projectCoachSelfReport(makeMember('神戸'));
    const {roundContribution,roundContext,roundSequence,fullDiagnosis,matchTrend,matchFeedback,...summary}=whole;
    const {timeline,...performance}=summary.performance;
    const revision='[17,21]';
    await ctx.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
     const request=route.request();const url=new URL(request.url());
+    if(url.pathname==='/api/kp/coach/positions/matches'){
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     assert.equal(url.searchParams.get('limit'),'5');
+     const before=url.searchParams.get('before');
+     positionRequests.push(before);
+     const items=Array.from({length:5},()=>({map:before?'Split':'Ascent',locations:{observed:3,slots:5}}));
+     return route.fulfill({json:{items,nextCursor:before?'next-page':'second-half'}});
+    }
     if(url.pathname==='/api/kp/coach/report/section'){
      const section=url.searchParams.get('section');
      assert.equal(request.headers().authorization,'Bearer '+token);
@@ -823,6 +831,15 @@ async function openPrimaryMission(page){
    await staged.getByRole('button',{name:'直近の試合の内訳を読む'}).click();
    await staged.locator('#coach-tab-time[aria-selected="true"]').waitFor();
    assert.deepEqual(requested,['rounds','round-detail','details']);
+   await staged.locator('#member-result').evaluate(el=>el.insertAdjacentHTML('beforeend',
+    '<div data-position-page><button type="button" data-position-next>試合ごとの内訳を見る</button><div data-position-list></div></div>'));
+   const positionButton=staged.getByRole('button',{name:'試合ごとの内訳を見る'});
+   await positionButton.click();
+   await staged.getByRole('button',{name:'次の10試合を見る'}).waitFor();
+   const displayed=await staged.locator('[data-position-list] li').allTextContents();
+   assert.equal(displayed.length,10);
+   assert.ok(displayed.slice(0,5).every(text=>text.includes('Ascent'))&&displayed.slice(5).every(text=>text.includes('Split')));
+   assert.deepEqual(positionRequests,[null,'second-half']);
    assert.deepEqual(errors,[]);
    assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await ctx.close();
