@@ -12,10 +12,10 @@
 ## 1. 実行前のゲート
 
 - #950 の最終コードHEADで必須CI、offline rehearsal tests、日本語最終チェック、v6比較を確認。ドラフトのまま、main へのマージなし。
-- GitHub Actions の既存 secrets CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN を利用できる信頼済み実行環境を使用する。トークンを出力しない。承認されるまで live 実行を自動起動する workflow は追加しない。
+- GitHub Actions の既存 secrets CLOUDFLARE_ACCOUNT_ID / CLOUDFLARE_API_TOKEN を利用できる信頼済み実行環境を使用する。トークンを出力しない。live workflowは承認マーカーの変更だけで起動する。マーカーはユーザーの確認前に作成しない。
 - 以下のコマンドは承認後の手順。承認前の通常 CI は COACH_DEPLOYED_REHEARSAL を設定しない。環境変数の承認値はユーザーの明示確認を受けた後にだけ運用者が設定する。
 - worktree は repo root の外に作成。ランナーの state と試行 JSONL もリポジトリ外の権限制限された永続領域に置く。state には試験専用ランダムゲートが含まれるので共有、PR添付、平文artifact化は禁止。試行 JSONL は応答本文、原本、生座標、認証値を含めない。
-- 使えるローカル／永続CI環境がない場合は live 起動前に安全な状態引継ぎ手段を用意する。GitHub hosted runner の一時領域だけに state を残して終了する運用は不可。安全な保管手段を検証せずにリソースを作成しない。
+- GitHub hosted runner の場合は承認専用workflowで暗号化状態を引き継ぐ。state は既存SecretsからHKDFで導出したキーによるAES-256-GCMで暗号化し、暗号文だけをartifactに保存する。トークン値、平文state、fixtureはartifactに含めない。既存トークンが変わった場合の復号失敗は停止条件。
 
 ## 2. 既存コードを利用した実行手順
 
@@ -61,3 +61,11 @@ repo root で下記を準備する。SOURCE は固定済み比較コミット、
 - ここでの新コードは承認前にクラウドへ書き込まない。オフライン検査は承認・ID衝突・Workerビルド・認可入口・実ブラウザーrequestの503復旧/再認可/POST非再送を確認する。実配備、APIの書込権限、D1 REST seed の実行結果、ログの取得権限・完全性はユーザー確認後の実行で初めて確定する。
 - ユーザー確認後も、運用者が承認値を設定し、再開可能な安全なランナーを準備し、当日予算を取得する。権限変更・課金変更・外部サービス接続はしない。
 - 既存の本番フラグ、binding、ルート、Cron、座標取得、本番D1 migration、KPや他機能に手を加えない。全機能維持。
+
+## 4. 承認後のGitHub Actions起動（実行可能なワークフロー準備済み・未起動）
+
+`.github/workflows/coach-deployed-rehearsal-execute.yml` は、#950ブランチの `.github/coach-deployed-rehearsal-approval.json` のみを変更するpushで動く。承認前はマーカーを作成しない。通常CIや定期実行からは起動しない。マーカーcommitの親HEADにおける必須CI成功・v6比較artifact・PRドラフト状態・変更ファイルがマーカーだけであることを検証し、失敗時はCloudflareを操作しない。
+
+ユーザー確認後に運用者がマーカーの authorization を `950-EXPLICITLY-APPROVED`、freeConfirmation を `dashboard-free` または `billing-read`、repetition を 1、priorRunId を null、approvedHead を必須CIに成功した親コミットSHAに設定して単独コミットする。2回目以降は直前の成功run IDと次の反復番号を明示する。1起動1反復とし、当日共有枠の開始条件を毎回再判定。未確認のマーカーは今は存在しない。
+
+Actionsは試行JSONLと暗号化stateのみをartifact化し、平文state・fixture・生座標・トークン値は保存しない。暗号化stateの改ざん、誤キー、前回失敗、異なるDB ID、異なるfixtureは停止。成果物保持期間14日。暗号化は既存APIトークンの値をキーそのものとせず、ランダムsaltとHKDF-SHA256で別用途キーを導出する。トークン変更後に復号できない場合は新規作成や上書きを行わず判断待ち。
