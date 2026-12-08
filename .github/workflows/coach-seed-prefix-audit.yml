@@ -1,4 +1,5 @@
 name: Coach isolated seed prefix audit (read-only)
+# Revalidate after forecast budget and verified-seed bridge changes.
 on:
   push:
     branches: [feat/coach-position-archive-write-20261208]

@@ -5,13 +5,14 @@ import {randomBytes,createHash} from 'node:crypto';
 import {build} from 'esbuild';
 import {setTimeout as sleep} from 'node:timers/promises';
 import {compileWorkerSource,readClient} from './coach-deployed-rehearsal.mjs';
-import {check,hash} from './coach-seed-prefix.mjs';
+import {check,hash,accountBudget} from './coach-seed-prefix.mjs';
 const NAMES={light:'keso-coach-rehearsal-light-950',load:'keso-coach-rehearsal-load-950'};
 const DB={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
 export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,budget}){
  check(process.env.COACH_SMOKE_AUTH==='950-SMOKE-ONLY','SMOKE_NOT_AUTHORIZED');
  check(state.status==='creating'||state.status==='seeding','SMOKE_STATE_INVALID');
- const b=await budget();check(b.reads<=1800000&&b.writes<=90000,'SMOKE_SHARED_HEADROOM');
+ const b=await budget(),safety=accountBudget({day:b.day,initialDay:b.day,observed:b.writes,baseline:b.writes,confirmedActualNew:0,pendingReserved:0,seedPriorActualToday:b.seedWrites,chargedNew:0,cost:0,reads:b.reads,paceProjection:b.paceProjection});
+ record({type:'smoke-budget',scope:'non-judgment',budget:b,safety});check(b.reads<=1800000&&safety.ok,'SMOKE_SHARED_HEADROOM');
  await verifyBefore();
  const base='https://api.cloudflare.com/client/v4/accounts/'+op.account;
  const headers={Authorization:'Bearer '+op.token};
@@ -132,9 +133,16 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
     const a=attempts.find(x=>x.id===id&&x.role===role);
     const w=entries.map(x=>x.$workers).find(x=>Number.isFinite(x?.cpuTimeMs)&&typeof x?.outcome==='string');
     if(!a||!w||seen.has(id))continue;
-    const phase=entries.map(x=>x.$metadata?.message??x.source?.message).filter(x=>typeof x==='string'&&x.startsWith('COACH_PHASE ')).map(x=>{try{return JSON.parse(x.slice(12)).phase}catch{return null}}).filter(Boolean);
+    const phase=[],d1=[];
+    for(const event of entries){
+     const message=event.$metadata?.message??event.source?.message??event.source;
+     if(typeof message!=='string')continue;
+     for(const [prefix,target] of [['COACH_PHASE ',phase],['COACH_D1 ',d1]])if(message.startsWith(prefix)){
+      try{const v=JSON.parse(message.slice(prefix.length));if(v.trial===id)target.push(prefix==='COACH_PHASE '?{phase:v.phase,timestamp:event.timestamp}:{auth:v.auth,rowsRead:v.rowsRead,rowsWritten:v.rowsWritten,sqlMs:v.sqlMs,timestamp:event.timestamp});}catch{}
+     }
+    }
     seen.set(id,{cpuMs:w.cpuTimeMs,outcome:w.outcome});
-    record({type:'smoke-invocation',scope:'non-judgment',id,role,cpuMs:w.cpuTimeMs,outcome:w.outcome,phases:phase});
+    record({type:'smoke-invocation',scope:'non-judgment',id,role,cpuMs:w.cpuTimeMs,outcome:w.outcome,phases:phase,d1});
    }
   }
  }

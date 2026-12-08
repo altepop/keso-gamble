@@ -38,7 +38,8 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   check(groups.every(x=>typeof x.dimensions.databaseId==='string'&&Number.isSafeInteger(Number(x.sum?.rowsWritten))&&Number(x.sum.rowsWritten)>=0),'D1_BREAKDOWN_MISSING');
   const seedWrites=groups.filter(x=>Object.values(state.ids).includes(x.dimensions.databaseId)).reduce((n,x)=>n+Number(x.sum.rowsWritten),0);
   const writes=sumDailyWrittenRows(a[0],day),reads=sumDailyRows(a[0],day),elapsed=(Date.now()-Date.parse(day+'T00:00:00Z'))/3600000;
-  check(seedWrites<=writes&&elapsed>0&&elapsed<24,'D1_BREAKDOWN_INVALID');
+  check(seedWrites<=writes&&elapsed>0&&elapsed<24&&new Set(groups.map(x=>x.dimensions.databaseId)).size===groups.length,'D1_BREAKDOWN_INVALID');
+  if(day==='2026-12-08')check(groups.some(x=>x.dimensions.databaseId===state.ids.PRIMARY)&&groups.some(x=>x.dimensions.databaseId===state.ids.ARCHIVE)&&seedWrites>=40000,'KNOWN_SEED_BREAKDOWN_MISSING');
   return {day,reads,writes,seedWrites,nonSeedWrites:writes-seedWrites,paceProjection:Math.ceil((writes-seedWrites)*24/elapsed),estimated:true};
  }
  async function inventory(){

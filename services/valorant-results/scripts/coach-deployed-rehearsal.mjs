@@ -111,7 +111,8 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   safeAssert(groups.every(x=>typeof x.dimensions.databaseId==='string'&&Number.isSafeInteger(Number(x.sum?.rowsWritten))&&Number(x.sum.rowsWritten)>=0),'D1 breakdown unavailable');
   const seedWrites=groups.filter(x=>Object.values(state.ids).includes(x.dimensions.databaseId)).reduce((n,x)=>n+Number(x.sum.rowsWritten),0);
   const writes=sumDailyWrittenRows(accounts[0],day),rows=sumDailyRows(accounts[0],day),elapsed=(Date.now()-Date.parse(day+'T00:00:00Z'))/3600000;
-  safeAssert(seedWrites<=writes&&elapsed>0&&elapsed<24,'Invalid D1 breakdown');
+  safeAssert(seedWrites<=writes&&elapsed>0&&elapsed<24&&new Set(groups.map(x=>x.dimensions.databaseId)).size===groups.length,'Invalid D1 breakdown');
+  if(day==='2026-12-08')safeAssert(groups.some(x=>x.dimensions.databaseId===state.ids.PRIMARY)&&groups.some(x=>x.dimensions.databaseId===state.ids.ARCHIVE)&&seedWrites>=40000,'Known seed breakdown missing');
   return {day,rows,writes,seedWrites,paceProjection:Math.ceil((writes-seedWrites)*24/elapsed),estimated:true};
  }
  async function freePlan(){
