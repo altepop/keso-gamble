@@ -4876,7 +4876,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <div class="dbg-row">
         <button class="dbg-btn" type="button" id="dbgHealth">全部チェックする</button>
       </div>
-      <div class="dbg-status" id="dbgHealthOut" style="margin-top:6px">未実施 ― チェックすると全音源（80種）と動画（従来6本＋新規16本）について、存在・形式・デコードを実データで検証します。本編再生の成否は実際に再生した時点で記録されます。</div>
+      <div class="dbg-status" id="dbgHealthOut" style="margin-top:6px">未実施 ― チェックすると全音源（83種）と動画（従来6本＋新規16本）について、存在・形式・デコードを実データで検証します。本編再生の成否は実際に再生した時点で記録されます。</div>
     </div>
 
     <div class="dbg-sec">
@@ -5422,7 +5422,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
     <b>セイラの声：</b>合成音声は不採用に決めました。セイラのセリフは当面すべて文字表示のみで、声は付けません。声を入れる場合は、人が実際に演じた肉声の録音に限ります。
   </p>
   <p class="note">
-    <b>BGMについて：</b>通常時のBGMには、採用済みの曲（お渡しいただいた録音と同一の曲）を <b>bgm-normal.mp3</b> として配置済みです。巡航中は仮当てシンセではなく、この曲がそのままループ再生されます。他の場面（共鳴時／連星の刻／大当たり）は差し替えスロット方式で、「設定」画面のスロットに音源ファイルを選ぶか、<b>assets/audio/</b> に bgm-reach.mp3／bgm-st.mp3／bgm-fever.mp3 の名前で置けば、その場面では自動でそちらが流れます。ファイルが無い場面は無音です。玉を出す音（発射音）も、合成音ではなく配置済みの発射音ファイル（se-launch.mp3）に差し替え済みです。効果音と実録の玉の音は、BGMとは別の層で常に重なります。<b>効果音・環境音も同じ方式</b>で、assets/audio/ に se-*.mp3／amb-*.mp3 を置けばファイル再生に切り替わり、無い音は合成音（環境音は無音）で鳴ります。全80種の対応表（ファイル名／再生箇所／再生条件／停止条件／実装状況）は「設定」画面の「音源対応表」から確認・コピーできます。
+    <b>BGMについて：</b>通常時のBGMには、採用済みの曲（お渡しいただいた録音と同一の曲）を <b>bgm-normal.mp3</b> として配置済みです。巡航中は仮当てシンセではなく、この曲がそのままループ再生されます。リーチ曲は格ごとに3曲（通常／スーパー／ハイパー、それぞれ1回のリーチで曲の展開をほぼ聞き切れる尺で作ります）を用意し、連星の刻／大当たりと合わせて差し替えスロット方式です。「設定」画面のスロットに音源ファイルを選ぶか、<b>assets/audio/</b> に bgm-reach-normal.mp3／bgm-reach-super.mp3／bgm-reach-hyper.mp3／bgm-reach.mp3（リーチ共通）／bgm-st.mp3／bgm-fever.mp3 の名前で置けば、その場面では自動でそちらが流れます。格別曲が無い間は、下位の格→リーチ共通曲→通常時BGMの順にフォールバックし、音楽は途切れません。玉を出す音（発射音）も、合成音ではなく配置済みの発射音ファイル（se-launch.mp3）に差し替え済みです。効果音と実録の玉の音は、BGMとは別の層で常に重なります。<b>効果音・環境音も同じ方式</b>で、assets/audio/ に se-*.mp3／amb-*.mp3 を置けばファイル再生に切り替わり、無い音は合成音（環境音は無音）で鳴ります。全83種の対応表（ファイル名／再生箇所／再生条件／停止条件／実装状況）は「設定」画面の「音源対応表」から確認・コピーできます。
   </p>
   <p class="note">
     <b>当選の仕組み：</b>当たるかどうかは、玉が入った瞬間に先に決まっています。画面の演出は、その結果を少しずつ漏らしていく仕組みです。
@@ -5448,7 +5448,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
   <p class="credits">
     素材クレジット：背景は深宇宙に金の軌道環を描いた本デモ用のオリジナル生成アート。図柄は金の環と光沢球面で構成した円形メダリオン（蒼玉・碧玉・琥珀・紫水晶・翡翠・薔薇・黄金・銀玉・紅玉）のオリジナル SVG アート（実写不使用）。
     専属秘書セイラ（通常・真剣・喜び・覚醒の基本形態に、必殺技発動ポーズ・勝利ポーズ・指差し・手を伸ばす・微笑み・照れ・驚き・決意・呆れ・眠そうの表情／ポーズ差分を加えた計14種のビジュアル。髪は全形態で銀白のロングストレートに統一し、金の軌道環の髪飾りと胸元の小さな淡ピンクのリボンを共通の目印とした同一人物。衣装は紺×白×金に星環の刺繍をあしらった上品なオリジナル）と、リーチ系統ごとのキービジュアル（黄金の環／結晶／艦隊の3枚描き分け）、タイトル画面の一枚絵は、いずれも本デモ用に生成した完全オリジナルのイラストです（既存作品のキャラクター・名称・素材は不使用）。
-    通常時BGMは採用済みの曲を bgm-normal.mp3 として配置済み（巡航中はその曲がループ再生されます）。その他の場面は差し替えスロット方式：assets/audio/ に bgm-reach.mp3／bgm-st.mp3／bgm-fever.mp3 を置くか画面下のスロットで選ぶと、その場面で自動的に差し替わります（未配置の場面は無音）。
+    通常時BGMは採用済みの曲を bgm-normal.mp3 として配置済み（巡航中はその曲がループ再生されます）。リーチ曲は格別3曲（bgm-reach-normal.mp3／bgm-reach-super.mp3／bgm-reach-hyper.mp3、共通の受け皿として bgm-reach.mp3）で、その他の場面も差し替えスロット方式：assets/audio/ に bgm-st.mp3／bgm-fever.mp3 等を置くか画面下のスロットで選ぶと、その場面で自動的に差し替わります（未配置の場面は通常時BGMへフォールバック）。
     液晶の映像は本デモ用に生成したオリジナル映像です（既存作品の映像・素材は不使用）。従来の6本（assets/video/）に加え、新規映像16本を assets/video60s/ に外部素材として同梱し、場面ごとに役割を分けて使います：リーチでは環境映像（舞台）の上にセイラの反応を重ね、大当たり・ST突入は確定した場面でのみ対応する映像を出し、結果映像の笑顔は成功時にだけ使います。動画内の音声は使わず（音声トラック自体を除去済み）、音は BGM／効果音／環境音が担います。再生できない環境では従来の静止画＋CSS演出に自動で戻ります。映像には標準画質（960×540）と高画質（1280×720）の2段階があり、どちらの段階も全長60fps化した専用素材（assets/video60s／assets/video60-full）を再生します。加えてスマホ実機向けの軽量段階（720×406・60fps・assets/video60m）があり、タッチ端末では自動でこちらを使います（デコード負荷の軽減が目的で、フレームレートは落としません）。設定画面の「映像の画質」で自動／標準／高画質を選べます（自動は端末性能と負荷で解像度だけを判定し、フレームレートは落としません。高画質は必要時にだけ読み込みます）。配布形式は外部素材を同梱したZIPが正で、単一HTMLに書き出した版には全ての音源・映像は含まれません。
     筐体テクスチャは Poly Haven「Metal Plate」「Metal Plate 02」「Blue Metal Plate」(CC0)。
     効果音は Kenney「Casino Audio」(CC0) と freesound.org の CC0 実録音源（玉の転がり・金属の当たり・コイン等）。
@@ -5553,7 +5553,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
     <p>出力の最終段（マスター）は4段構成です。①<b>バスコンプレッサー</b>（threshold −18dB／ratio 2.5:1）：全体を軽くまとめるための穏やかな圧縮で、ピーク処理はしません。②<b>マスタートリム</b>（−1dB）：リミッター前で全体を一段下げます。③<b>リミッター</b>（天井 −5dB）：ピークを止める段です。④<b>最終段トリム</b>（−1dB）：第5次監査 §63 の短期対策として追加した、リミッターの後段に置く唯一の段です。既存のバスバランス・コンプ・リミッター設定は変えず、最終出力全体に約1dBのヘッドルームを足します（検証メニューのタップ録音で場面別ピークを実測できます）。ピーク制限はサンプルピーク基準のため、トゥルーピーク（サンプル間ピーク）は天井より上振れします。第3次監査の実測では旧天井 −2dB に対し最大 +2.56dB の上振れがあったため、天井の引き下げと前段トリムでその分以上の余裕を確保し、同条件でも最終出力が −1dBTP を超えない設計にしました。バスの基準バランスは素材の実測レベルに基づき BGM 0.85／SE 1.0／物理音 1.25／環境音 0.8 に調整済みで、上のスライダーはその基準に対する倍率です。場面が切り替わる時、BGMは再起動せず 1.2 秒のクロスフェードで移ります。また場面別の音圧配分として、頂点の場面である FEVER はシンセ／ファイルとも他場面より持ち上げています（シンセ +3.8dB／ファイル +1.7dB 相当）。</p>
     <p>配分の実測（代表素材の平均レベルから算出したバス出力の目安）：調整前（全バス等倍）は通常時 BGM −18.6dB／リーチ中の SE −16.1dB／FEVER の SE（ファンファーレ）−16.1dB／物理音 −39.7dB／環境音 −19.3dB でした。調整後は BGM −20.0dB／SE −16.1dB（BGMとの差 +2.5dB→+3.9dB）／物理音 −37.8dB／環境音 −21.2dB。SEが埋もれず前に出て、物理音は質感として下に残り、環境音は BGM の下に敷かれる配分です。</p>
     <p>効果音も BGM と同じ差し替え方式になりました。<b>assets/audio/</b> に音源ファイル（se-*.mp3／amb-*.mp3）を置けば、その音はファイル再生に切り替わり、無い音は今まで通りの合成音（環境音は無音）で鳴ります。ファイルが1つも無くても、デモは今まで通り動作します。</p>
-    <button class="btn sub sm-wide" id="audioTableBtn" type="button">音源対応表（全80種）を開く</button>
+    <button class="btn sub sm-wide" id="audioTableBtn" type="button">音源対応表（全83種）を開く</button>
 
     <h3>レイアウト体系（第5次監査・第1弾／概念分離）</h3>
     <p>第5次監査の設計図に基づき、A／B／C／D を排他モードとして扱う構造をやめ、概念を分離しました。<b>基盤A（固定領域管理）</b>は全レイアウト共通の土台です。その上で<b>筐体／画面構造</b>（スマートフォン筐体 C1・C2／PC画面構造 D2）を選び、<b>映像演出B</b>は独立したトグルとして、どの構造でも働きます。選んだ状態はこのページを開いている間のみ有効です。実寸の測定は検証メニューの「レイアウト実寸測定」で行えます。</p>
@@ -5621,15 +5621,21 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <div class="bg-head"><span>♪ BGM差し替えスロット</span><span class="bg-state" id="bgmState">通常時：採用済みの曲を配置済み（他は無音・素材待ち）</span></div>
       <div class="bg-grid">
         <label class="bg-slot on" data-scene="normal">通常時<span class="fn">bgm-normal.mp3（配置済み）</span><input type="file" accept="audio/*" data-bgm="normal"></label>
-        <label class="bg-slot" data-scene="reach">共鳴・リーチ時<span class="fn">bgm-reach.mp3</span><input type="file" accept="audio/*" data-bgm="reach"></label>
+        <label class="bg-slot" data-scene="reach">共鳴・リーチ時（共通）<span class="fn">bgm-reach.mp3</span><input type="file" accept="audio/*" data-bgm="reach"></label>
+        <label class="bg-slot" data-scene="reach-normal">リーチ・通常<span class="fn">bgm-reach-normal.mp3</span><input type="file" accept="audio/*" data-bgm="reach-normal"></label>
+        <label class="bg-slot" data-scene="reach-super">リーチ・スーパー<span class="fn">bgm-reach-super.mp3</span><input type="file" accept="audio/*" data-bgm="reach-super"></label>
+        <label class="bg-slot" data-scene="reach-hyper">リーチ・ハイパー<span class="fn">bgm-reach-hyper.mp3</span><input type="file" accept="audio/*" data-bgm="reach-hyper"></label>
         <label class="bg-slot" data-scene="st">連星の刻<span class="fn">bgm-st.mp3</span><input type="file" accept="audio/*" data-bgm="st"></label>
         <label class="bg-slot" data-scene="fever">大当たり・FEVER<span class="fn">bgm-fever.mp3</span><input type="file" accept="audio/*" data-bgm="fever"></label>
       </div>
       <div class="bgm-intake">
-        <p class="bgm-note"><b>専用BGM 3曲の取り込み準備（12月8日解禁分）:</b>差し替え位置と命名規則は固定です。<b>assets/audio/bgm-reach.mp3</b>（リーチ）／<b>assets/audio/bgm-st.mp3</b>（連星の刻）／<b>assets/audio/bgm-fever.mp3</b>（FEVER）を置くか、上のスロットで同名のファイルを選べば、その場面から自動で鳴ります。場面との対応は「bgm-＋場面名（reach／st／fever）＋.mp3」のファイル名だけで決まります。<b>未配置の場面は無音です（仮当てシンセは廃止）</b>（フォールバック）。音量は上の「BGM」スライダー（BGMバス）がそのまま効きます。</p>
-        <p class="bgm-note"><b>場面遷移の条件:</b>大当たり中＝FEVER／共鳴レイヤー有効時＝リーチ／ST中＝連星の刻／それ以外＝通常時（この優先順）。切り替えは、新曲が実際に鳴り始めた（'playing' 到達）ことを確認してから旧曲をフェードアウトします。読み込みが遅れても旧曲が鳴り続け、失敗時はシンセへ即時フォールバックするため、無音区間はできません。通常時へ戻る時は、保存した再生位置から再開します。</p>
+        <p class="bgm-note"><b>専用BGMの取り込み準備（リーチは格別3曲）:</b>リーチ曲は「1回のリーチで曲の展開をほぼ聞き切れる尺」で、格ごとに作ります。<b>assets/audio/bgm-reach-normal.mp3</b>（通常リーチ／目標 約10秒）／<b>bgm-reach-super.mp3</b>（スーパーリーチ／目標 約27秒）／<b>bgm-reach-hyper.mp3</b>（ハイパーリーチ／目標 約40秒）の3曲で、同キー・同モチーフ、格が上がるほど楽器と密度が増える設計です。<b>bgm-reach.mp3</b>（リーチ共通）は格別曲が無い格の受け皿で、<b>bgm-st.mp3</b>（連星の刻）／<b>bgm-fever.mp3</b>（FEVER）は従来どおりです。各ファイルを置くか、上のスロットで同名のファイルを選べば、その場面から自動で鳴ります。場面との対応はファイル名だけで決まります。格別曲が未配置の間は、下位の格→リーチ共通曲→通常時BGMの順にフォールバックし、音楽は途切れません（仮当てシンセは廃止）。音量は上の「BGM」スライダー（BGMバス）がそのまま効きます。</p>
+        <p class="bgm-note"><b>場面遷移の条件:</b>大当たり中＝FEVER／リーチ中はその格（通常・スーパー・ハイパー）の曲を最後まで／ST中＝連星の刻／それ以外＝通常時（この優先順）。格の曲が未配置の場合は下位の格→リーチ共通曲→通常時BGMの順に落ちます。切り替えは、新曲が実際に鳴り始めた（'playing' 到達）ことを確認してから旧曲をフェードアウトします。読み込みが遅れても旧曲が鳴り続け、失敗時はシンセへ即時フォールバックするため、無音区間はできません。各場面とも、保存した再生位置から再開します（リーチやFEVERが短く終わっても、次回は曲の続きから流れて展開が進みます）。格別リーチ曲のループ継ぎ目は0.5秒の短いブレンドです（小節境界で頭に戻る短尺構成のため）。</p>
         <div class="bgm-looprow"><span class="scn">通常時</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="normal" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="normal" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒（終端はクロスフェードで接続）<button type="button" class="bgm-prev" data-bgm-prev="normal">試聴</button></div>
-        <div class="bgm-looprow"><span class="scn">リーチ</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="reach" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="reach" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="reach">試聴</button></div>
+        <div class="bgm-looprow"><span class="scn">リーチ共通</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="reach" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="reach" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="reach">試聴</button></div>
+        <div class="bgm-looprow"><span class="scn">リーチ通常</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="reach-normal" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="reach-normal" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="reach-normal">試聴</button></div>
+        <div class="bgm-looprow"><span class="scn">リーチSP</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="reach-super" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="reach-super" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="reach-super">試聴</button></div>
+        <div class="bgm-looprow"><span class="scn">リーチHP</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="reach-hyper" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="reach-hyper" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="reach-hyper">試聴</button></div>
         <div class="bgm-looprow"><span class="scn">連星の刻</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="st" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="st" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="st">試聴</button></div>
         <div class="bgm-looprow"><span class="scn">FEVER</span>ループ開始 <input type="number" class="bgm-loop-in" data-loop-scene="fever" data-loop-part="start" min="0" step="0.1" value="0"> 秒／終了 <input type="number" class="bgm-loop-in" data-loop-scene="fever" data-loop-part="end" min="0" step="0.1" placeholder="曲の終わり"> 秒<button type="button" class="bgm-prev" data-bgm-prev="fever">試聴</button></div>
         <div class="bgm-looprow"><span class="scn">切替</span>クロスフェード <select id="bgmXfadeSel"><option value="0.6">0.6 秒</option><option value="1.2" selected>1.2 秒</option><option value="1.8">1.8 秒</option></select>（ループポイントとクロスフェードの設定は、このページを開いている間のみ有効です）</div>
@@ -5650,19 +5656,19 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
   </div>
 </div>
 
-<!-- 音源対応表（全80種）：ファイル名／再生箇所／再生条件／停止条件／実装状況。
+<!-- 音源対応表（全83種）：ファイル名／再生箇所／再生条件／停止条件／実装状況。
      行データは JS 側の AUDIO_TABLE が持ち、開くたびに描画する。コピー用に
      TSV（タブ区切り）でも書き出せる -->
 <div class="setmodal" id="audioModal" role="dialog" aria-label="音源対応表">
   <div class="sm-panel">
     <div class="sm-head">
-      <div class="sm-title">音源対応表（全80種）</div>
+      <div class="sm-title">音源対応表（全83種）</div>
       <button class="btn sub sm-close" id="audioClose" type="button">閉じる</button>
     </div>
     <p id="audioTableNote">読み込み中…</p>
     <button class="btn sub sm-wide" id="audioCopyBtn" type="button">対応表をコピー（タブ区切り）</button>
     <button class="btn sub sm-wide" id="audioVerifyBtn" type="button">§45検証：本編と試聴のURL一致を確認</button>
-    <pre class="audverify" id="audioVerifyLog">未実施 ― 押すと、全80種について本編の再生関数が解決するURLと試聴が解決するURLを実データで突き合わせ、結果をここに残します。</pre>
+    <pre class="audverify" id="audioVerifyLog">未実施 ― 押すと、全83種について本編の再生関数が解決するURLと試聴が解決するURLを実データで突き合わせ、結果をここに残します。</pre>
     <div class="audsummary" id="audioClassSummary">分類集計は読み込み中です。</div>
     <div class="audwrap"><table class="audtable" id="audioTable"></table></div>
   </div>
@@ -6271,7 +6277,7 @@ let synthSceneGain=null;   /* 場面別シンセ音圧トリム（FEVER底上げ
    +3.8dB 持ち上げ、他場面との段差をなくす。専用BGM（12月8日待ち）は
    変えず、フォールバック側の配分だけで直す。ファイルBGM側にも同じ
    考えで FEVER デッキトリム +1.7dB を別途掛ける（bgmDeckVol） */
-const BGM_SCENE_TRIM = { normal:1.0, reach:1.06, st:1.12, fever:1.55 };
+const BGM_SCENE_TRIM = { normal:1.0, reach:1.06, "reach-normal":1.03, "reach-super":1.06, "reach-hyper":1.10, st:1.12, fever:1.55 };
 let physBus=null, ambBus=null;   /* ファイル再生（実録／環境音）をコンプレッサー経由にするためのバス */
 let verbSend=null;   /* 生成リバーブへのセンド（SEバス専用・第7段） */
 let seVol=0.1, bgmVol=0.1, physVol=0.1, ambVol=0.1;   /* 音量バス：SE／BGM／物理音（実録）／環境音（動画）を個別管理 */
@@ -7134,7 +7140,7 @@ const SE = {
   },
 };
 /* =========================================================
-   外部音源スロット（音源80種の受け口）
+   外部音源スロット（音源83種の受け口）
    - 既存合成SE 27種：assets/audio/ にファイルがあればファイル再生、
      無ければ従来の合成音にフォールバックする（seFileTake が各SEの冒頭で判定）
    - 専用SE 32種：場面ごとの呼び出し口を sexPlay に一本化。ファイルがあれば
@@ -7937,10 +7943,10 @@ function duckHeartbeat(ms){ hbMuted=true; setTimeout(()=>{ hbMuted=false; }, ms|
    - 画面下のスロットでファイルを選んでも、その場で差し替わる（この回限り）
    - ファイルが無い場面は従来のシンセBGM（仮当て）が鳴る
    効果音・実録サンプルは別レイヤーで、スロットの有無に関わらず常に重なる */
-const BGM_FILES = { normal:"assets/audio/bgm-normal.mp3", reach:"assets/audio/bgm-reach.mp3", st:"assets/audio/bgm-st.mp3", fever:"assets/audio/bgm-fever.mp3" };
-const BGM_LABEL = { normal:"通常時", reach:"共鳴時", st:"連星の刻", fever:"大当たり" };
-const bgmSlots = { normal:null, reach:null, st:null, fever:null };  /* 使える音源URL（無ければ null＝仮当てシンセ） */
-const bgmFileState = { normal:"unknown", reach:"unknown", st:"unknown", fever:"unknown" };   /* 対応表の状態表示用 */
+const BGM_FILES = { normal:"assets/audio/bgm-normal.mp3", reach:"assets/audio/bgm-reach.mp3", "reach-normal":"assets/audio/bgm-reach-normal.mp3", "reach-super":"assets/audio/bgm-reach-super.mp3", "reach-hyper":"assets/audio/bgm-reach-hyper.mp3", st:"assets/audio/bgm-st.mp3", fever:"assets/audio/bgm-fever.mp3" };
+const BGM_LABEL = { normal:"通常時", reach:"共鳴時（共通）", "reach-normal":"リーチ・通常", "reach-super":"リーチ・スーパー", "reach-hyper":"リーチ・ハイパー", st:"連星の刻", fever:"大当たり" };
+const bgmSlots = { normal:null, reach:null, "reach-normal":null, "reach-super":null, "reach-hyper":null, st:null, fever:null };  /* 使える音源URL（無ければ null＝仮当てシンセ） */
+const bgmFileState = { normal:"unknown", reach:"unknown", "reach-normal":"unknown", "reach-super":"unknown", "reach-hyper":"unknown", st:"unknown", fever:"unknown" };   /* 対応表の状態表示用 */
 let bgmSceneNow = "", bgmFileScene = "";
 /* =========================================================
    §44＋§8：BGMエンジン（2デッキ／'playing'確認後フェード／GainNodeランプ）
@@ -7980,13 +7986,20 @@ const BGM_PLAY_TIMEOUT = 8000;   /* 'playing' 到達待ちの上限（ms）。�
 /* 場面ごとのループ設定（§8／§9）：start／end は秒、end=null は曲の終わり。
    xfade=true の場面は終端で他デッキへクロスフェードして繋ぐ */
 const BGM_LOOP = {
-  normal: { start:0, end:null, xfade:true  },
-  reach:  { start:0, end:null, xfade:true  },
-  st:     { start:0, end:null, xfade:true  },
-  fever:  { start:0, end:null, xfade:true  }
+  normal: { start:0, end:null, xfade:true, xfadeSec:4.0 },
+  reach:  { start:0, end:null, xfade:true, xfadeSec:4.0 },
+  /* 格別リーチ曲は小節境界で頭に戻る短尺構成のため、継ぎ目は短い
+     ブレンドだけにする（4秒重ねると曲の1/4以上が二重になる）。
+     最終値は取り込み時の継ぎ目実測で調整する */
+  "reach-normal": { start:0, end:null, xfade:true, xfadeSec:0.5 },
+  "reach-super":  { start:0, end:null, xfade:true, xfadeSec:0.5 },
+  "reach-hyper":  { start:0, end:null, xfade:true, xfadeSec:0.5 },
+  st:     { start:0, end:null, xfade:true, xfadeSec:4.0 },
+  fever:  { start:4, end:143, xfade:true, xfadeSec:4.0 }   /* FEVER take1暫定本命：139秒ループ（GPT判定2026-12-08、90秒版と比較予定） */
 };
+function bgmLoopXfadeSec(sc){ const c = BGM_LOOP[sc]; return (c && c.xfadeSec != null) ? c.xfadeSec : BGM_LOOP_XFADE; }
 window.__bgmLoop = BGM_LOOP;   /* 設定画面のループポイント欄と検証用に公開 */
-const bgmSavedPos = { normal:0 };   /* 通常時BGMの再生位置保存（§8） */
+const bgmSavedPos = { normal:0, reach:0, "reach-normal":0, "reach-super":0, "reach-hyper":0, st:0, fever:0 };   /* 場面別BGMの再生位置保存（§8拡張：全場面で続きから再開し、短い演出でも曲の展開が進む） */
 let bgmWantScene = "";              /* いま鳴らすべき場面（bgmEngineSync が決める） */
 const bgmDecks = [0, 1].map(()=>{
   const el = new Audio(); el.preload = "auto"; el.volume = 0;
@@ -8077,11 +8090,12 @@ function bgmDeckClearAsync(deck){
   if(deck.fadeTimer){ clearTimeout(deck.fadeTimer); deck.fadeTimer = null; }
   if(deck.metaHandler){ try{ deck.el.removeEventListener("loadedmetadata", deck.metaHandler); }catch(e){} deck.metaHandler = null; }
 }
-/* 通常時BGMの再生位置を保存する（§8） */
+/* BGMの再生位置を場面別に保存する（§8拡張：全場面） */
 function bgmSavePos(deck){
-  if(deck.scene !== "normal" || !deck.src) return;
+  if(!deck.scene || !deck.src) return;
+  if(deck.state !== "live" && deck.state !== "out") return;
   const t = deck.el.currentTime;
-  if(isFinite(t) && t > 0) bgmSavedPos.normal = t;
+  if(isFinite(t) && t > 0) bgmSavedPos[deck.scene] = t;
 }
 /* シンセ側の目標レベル：ゲインは setTargetAtTime でランプさせる */
 function bgmSynthSetTarget(v){
@@ -8162,8 +8176,8 @@ bgmDecks.forEach(deck=>{
     srcPlay("bgm:"+deck.scene, true);
     if(deck.scene !== bgmWantScene){ bgmDeckFadeOut(deck); return; }   /* 場面が既に移っていたら主役にしない */
     deck.state = "live";
-    deck._loopPromote = !!deck.loopFade; bgmDeckSetLevel(deck, 1, deck.loopFade ? BGM_LOOP_XFADE : BGM_XFADE, !!deck.loopFade); deck.loopFade = false;          /* 新曲をフェードインし… */
-    bgmDecks.forEach(d=>{ if(d !== deck && d.state === "live") bgmDeckFadeOut(d, deck._loopPromote ? BGM_LOOP_XFADE : undefined); }); deck._loopPromote = false;   /* …確認が取れてから旧曲をフェードアウト */
+    deck._loopPromote = !!deck.loopFade; const xfSec = bgmLoopXfadeSec(deck.scene); bgmDeckSetLevel(deck, 1, deck.loopFade ? xfSec : BGM_XFADE, !!deck.loopFade); deck.loopFade = false;          /* 新曲をフェードインし… */
+    bgmDecks.forEach(d=>{ if(d !== deck && d.state === "live") bgmDeckFadeOut(d, deck._loopPromote ? xfSec : undefined, deck._loopPromote || undefined); }); deck._loopPromote = false;   /* …確認が取れてから旧曲をフェードアウト */
     bgmSynthSetTarget(0);
   });
   deck.el.addEventListener("ended", ()=>{
@@ -8206,7 +8220,7 @@ function bgmStartMonitor(){
         try{ el.volume = fbDeckVolumeOf(deck, bgmDeckLevelNow(deck)); }catch(e){}
       }
       if(deck.state !== "live") return;
-      if(deck.scene === "normal") bgmSavePos(deck);            /* 位置の定期保存（§8） */
+      bgmSavePos(deck);                                        /* 位置の定期保存（§8拡張：全場面） */
       if(el.paused && !document.hidden && S.sound){            /* OS に止められたら鳴らし直す */
         const p = el.play(); if(p && p.catch) p.catch(()=>{});
         return;
@@ -8217,7 +8231,7 @@ function bgmStartMonitor(){
       if(cfg.xfade){
         /* 終端手前：もう一方のデッキで同じ曲を設定の開始位置から読み、
            'playing' 到達後にクロスフェードで繋ぐ（通常BGMの従来処理） */
-        if(!deck.loopArm && end - el.currentTime <= BGM_LOOP_XFADE + 0.08){
+        if(!deck.loopArm && end - el.currentTime <= bgmLoopXfadeSec(deck.scene) + 0.08){
           const other = bgmDecks[0] === deck ? bgmDecks[1] : bgmDecks[0];
           if(other.state === "idle" || other.state === "out"){
             deck.loopArm = true; other.loopFade = true;
@@ -8241,7 +8255,8 @@ function bgmDeckLoad(deck, sc, src, startAt){
   bgmSavePos(deck);                /* 離れる通常時デッキの位置を控える */
   deck.scene = sc; deck.src = src; deck.state = "loading"; deck.loopArm = false;
   const cfg = BGM_LOOP[sc] || { start:0 };
-  let from = (startAt != null) ? startAt : (sc === "normal" && bgmSavedPos.normal > 0 ? bgmSavedPos.normal : (cfg.start || 0));
+  let from = (startAt != null) ? startAt : (bgmSavedPos[sc] > 0 ? bgmSavedPos[sc] : (cfg.start || 0));
+  if(startAt == null && from < (cfg.start || 0)) from = cfg.start || 0;   /* ループ範囲外の保存位置は開始位置へ */
   /* §69：復帰位置の精査用に、この読み込みのシーク目標を控える。
      'playing' 到達時の実位置と突き合わせ、ずれを実測する（__bgmResumeLog） */
   deck.resumeFrom = from; deck.loadAt = performance.now(); deck.resumeCorrected = false;
@@ -8275,13 +8290,13 @@ function bgmDeckLoad(deck, sc, src, startAt){
   });
 }
 /* デッキをフェードアウトし、終わったら停止して空きに戻す */
-function bgmDeckFadeOut(deck, fadeSec){
+function bgmDeckFadeOut(deck, fadeSec, eqPow){
   if(deck.state === "idle") return;
   bgmSavePos(deck);
   if(deck.playTimeout){ clearTimeout(deck.playTimeout); deck.playTimeout = null; }
   if(deck.metaHandler){ try{ deck.el.removeEventListener("loadedmetadata", deck.metaHandler); }catch(e){} deck.metaHandler = null; }
   deck.state = "out";
-  bgmDeckSetLevel(deck, 0, fadeSec || BGM_XFADE, (fadeSec || 0) >= BGM_LOOP_XFADE);
+  bgmDeckSetLevel(deck, 0, fadeSec || BGM_XFADE, eqPow != null ? eqPow : (fadeSec || 0) >= BGM_LOOP_XFADE);
   const gen = deck.gen;
   if(deck.fadeTimer) clearTimeout(deck.fadeTimer);
   deck.fadeTimer = setTimeout(()=>{
@@ -8304,12 +8319,12 @@ window.__bgmDeckState = function(){
      突き合わせられるようにするため */
   const busGain = (bgmMaster && AC) ? bgmMaster.gain.value : null;
   return {
-    scene: bgmSceneNow || bgmScene(), want: bgmWantScene, fileScene: bgmFileScene,
+    scene: bgmSceneNow || bgmScene(), want: bgmWantScene, fileScene: bgmFileScene, reachGrade: window.__reachGrade||0, reachLayer: window.__reachLayer||0,
     synthLevel: +bgmSynthLevel.toFixed(3), synthTarget: bgmSynthTarget,
     bgmVol: bgmVol, busGain: busGain != null ? +busGain.toFixed(4) : null,
     synthBusGain: (synthBus && AC) ? +synthBus.gain.value.toFixed(4) : null,
     synthSceneTrim: (synthSceneGain && AC) ? +synthSceneGain.gain.value.toFixed(4) : null,
-    savedPos: { normal: +bgmSavedPos.normal.toFixed(2) },
+    savedPos: { normal: +bgmSavedPos.normal.toFixed(2), reach: +bgmSavedPos.reach.toFixed(2), "reach-normal": +bgmSavedPos["reach-normal"].toFixed(2), "reach-super": +bgmSavedPos["reach-super"].toFixed(2), "reach-hyper": +bgmSavedPos["reach-hyper"].toFixed(2), st: +bgmSavedPos.st.toFixed(2), fever: +bgmSavedPos.fever.toFixed(2) },
     decks: bgmDecks.map(d=>({ scene:d.scene, state:d.state, level:+bgmDeckLevelNow(d).toFixed(3),
       gainNode: d.gain ? +d.gain.gain.value.toFixed(4) : null,
       effOut: busGain != null ? +(bgmDeckLevelNow(d) * bgmDeckVol(d) * busGain).toFixed(4) : null,
@@ -8329,7 +8344,13 @@ function bgmApplySceneTrim(sc){
   }
 }
 function bgmEngineSync(){
-  const sc = bgmScene();
+  let sc = bgmScene();
+  /* リーチ格別スロットのフォールバック：専用曲が無い格は下位格→共通リーチ曲へ落とす */
+  const REACH_CHAIN = { "reach-hyper":["reach-hyper","reach-super","reach-normal","reach"], "reach-super":["reach-super","reach-normal","reach"], "reach-normal":["reach-normal","reach"] };
+  if(REACH_CHAIN[sc] && !resolveBgmUrl(sc)){
+    const alt = REACH_CHAIN[sc].find(k=>resolveBgmUrl(k));
+    if(alt) sc = alt;
+  }
   bgmApplySceneTrim(sc);
   if(bgmTransLast && sc !== bgmTransLast){
     bgmTransLog.push({ at: Math.round(performance.now()), from: bgmTransLast, to: sc });
@@ -8477,7 +8498,17 @@ function bgmMarkSlot(sc){
 }
 function bgmScene(){
   if(S.fever || S.inBonus) return "fever";
-  if((window.__reachLayer||0) > 0) return "reach";
+  /* 格が確定しているリーチ中は格別曲を最後まで使う（格別曲は1回の
+     リーチで聞き切れる尺の設計）。格が無い場面（デバッグ単発等）は
+     従来どおり演出レイヤーで選ぶ */
+  const gr = window.__reachGrade||0;
+  if(gr >= 3) return "reach-hyper";
+  if(gr >= 2) return "reach-super";
+  if(gr >= 1) return "reach-normal";
+  const rl = window.__reachLayer||0;
+  if(rl >= 3) return "reach-hyper";
+  if(rl >= 2) return "reach-super";
+  if(rl >= 1) return "reach-normal";
   if(S.mode === "st") return "st";
   return "normal";
 }
@@ -10857,7 +10888,12 @@ function safeFlash(color, twice){
   if(now-lastFlashAt<340) return;
   lastFlashAt=now; flashFX(color, twice);
 }
-function setReachLayer(n){ window.__reachLayer=n; }
+function setReachLayer(n){ window.__reachLayer=n; if(n===0) window.__reachGrade=0; }
+/* リーチの格（0=なし 1=ノーマル 2=スーパー 3=ハイパー）。ファイルBGMの
+   場面選択は格で決める：格別曲は1回のリーチで聞き切れる尺で作るため、
+   演出レイヤー（1→2→3と上がる）ではなくリーチ全体の格に曲を合わせる。
+   レイヤーはシンセ側の楽器増減にそのまま使う */
+function setReachGrade(n){ window.__reachGrade=n; }
 function showResGauge(cap){
   const g=$("resGauge"); if(!g) return;
   g.classList.remove("broken"); g.classList.add("show");
@@ -13765,7 +13801,7 @@ async function runSpin(hold, sess){
     startHeartbeat(0);
     setMsg("共鳴まで、あと1つ！！","hot");
     $("lcdState").textContent="共鳴接近";
-    showResGauge("星環、起動 ― 共鳴まで、あと1つ…"); setReachLayer(1); setResCharge(18, "星環、起動 ― 鼓動と共に満ちていく…");
+    showResGauge("星環、起動 ― 共鳴まで、あと1つ…"); setReachLayer(1); setReachGrade(isHyper?3:isSuper?2:1); setResCharge(18, "星環、起動 ― 鼓動と共に満ちていく…");
     guidePick("point","reach",3000);
     /* 物語の導入：系統固有の危機を提示し、スーパー以上では進行表示も
        充填ゲージから系統固有のものへ切り替える */
@@ -14593,7 +14629,7 @@ window.__openSettings=openSettings;
 $("settingsBtn").addEventListener("click", openSettings);
 $("setClose").addEventListener("click", closeSettings);
 $("setModal").addEventListener("click", function(e){ if(e.target===this) closeSettings(); });
-/* ---------- 音源対応表（全80種） ----------
+/* ---------- 音源対応表（全83種） ----------
    ファイル名／再生箇所／再生条件／停止条件／実装状況を1か所に集約する。
    実装状況の意味：
    - 実装済（ファイル優先／シンセ代替）… ファイルがあればファイル、無ければ合成音
@@ -14603,11 +14639,14 @@ $("setModal").addEventListener("click", function(e){ if(e.target===this) closeSe
      assets/audio/ の外部ファイルを優先し、未配置・破損・再生失敗時は
      11種共通の簡易合成フォールバックで鳴らす */
 const AUDIO_TABLE = [
-["GROUP","BGM（4種）― 全てループ"],
+["GROUP","BGM（7種）― 全てループ"],
 ["BGM-01","bgm-normal.mp3","通常時（巡航中）","音ONで巡航開始／場面が通常時に戻った時","場面遷移で切替／音OFFで停止","実装済（採用済みの自作曲が正・変更なし／再生位置を保存し、通常時へ戻るとその位置から再開）"],
-["BGM-02","bgm-reach.mp3","リーチ発展中","リーチ成立〜発展の間（共鳴レイヤー有効時）","リーチ終了／場面遷移で切替","実装済（スロット稼働／未配置時は仮当てシンセ。ループポイントは設定画面で指定可）"],
-["BGM-03","bgm-st.mp3","連星の刻","ST突入〜60巡の間","ST終了／場面遷移で切替","実装済（スロット稼働／未配置時は仮当てシンセ。ループポイントは設定画面で指定可）"],
-["BGM-04","bgm-fever.mp3","大当たり・FEVER中","大当たり開始〜終了","大当たり終了／場面遷移で切替","実装済（スロット稼働／未配置時は仮当てシンセ。ループポイントは設定画面で指定可）"],
+["BGM-02","bgm-reach.mp3","リーチ共通（格別曲の受け皿）","格別曲が未配置のリーチ中","リーチ終了／場面遷移で切替","実装済（スロット稼働／格別曲が無い格はこの曲へ、無ければ通常時BGMへフォールバック。ループポイントは設定画面で指定可）"],
+["BGM-02N","bgm-reach-normal.mp3","通常リーチ","通常リーチ成立〜終了（リーチの格で選択）","リーチ終了／場面遷移で切替","実装済（スロット稼働／目標尺 約10秒＝1回のリーチでほぼ聞き切れる設計。未配置時はリーチ共通曲→通常時BGMへフォールバック。再生位置を保存し続きから再開）"],
+["BGM-02S","bgm-reach-super.mp3","スーパーリーチ","スーパーリーチ成立〜終了（リーチの格で選択）","リーチ終了／場面遷移で切替","実装済（スロット稼働／目標尺 約27秒＝1回のリーチでほぼ聞き切れる設計。未配置時は通常格→リーチ共通曲→通常時BGMへフォールバック。再生位置を保存し続きから再開）"],
+["BGM-02H","bgm-reach-hyper.mp3","ハイパーリーチ","ハイパーリーチ成立〜終了（リーチの格で選択）","リーチ終了／場面遷移で切替","実装済（スロット稼働／目標尺 約40秒＝1回のリーチでほぼ聞き切れる設計。未配置時はスーパー格→通常格→リーチ共通曲→通常時BGMへフォールバック。再生位置を保存し続きから再開）"],
+["BGM-03","bgm-st.mp3","連星の刻","ST突入〜60巡の間","ST終了／場面遷移で切替","実装済（スロット稼働／未配置時は通常時BGMが流れ続ける。ループポイントは設定画面で指定可）"],
+["BGM-04","bgm-fever.mp3","大当たり・FEVER中","大当たり開始〜終了","大当たり終了／場面遷移で切替","実装済（スロット稼働／未配置時は通常時BGMが流れ続ける。ループポイントは設定画面で指定可）"],
 ["GROUP","音楽的SE（18種）― 既存合成SEのファイル化"],
 ["SE-01","se-confirm.mp3","確定演出","当選確定が表示される瞬間だけ","ワンショット（約0.76秒で自然終了）","実装済（ファイル優先／シンセ代替）"],
 ["SE-02","se-notification.mp3","入賞時・先バレ","強保留の先バレが発生した時","ワンショット","実装済（ファイル優先／シンセ代替）"],
@@ -14701,7 +14740,7 @@ const AUDIO_TABLE = [
    二重管理で本編と試聴の対応がずれる余地を無くす（§45） */
 const PHYS_BY_FILE = {}; Object.keys(PHYS_FILE_OF).forEach(n=>{ PHYS_BY_FILE[PHYS_FILE_OF[n]] = n; });
 const SEKEY_BY_FILE = {}; Object.keys(SE_FILES).forEach(k=>{ SEKEY_BY_FILE[SE_FILES[k]] = k; });
-const BGM_SC_BY_FILE = { "bgm-normal.mp3":"normal", "bgm-reach.mp3":"reach", "bgm-st.mp3":"st", "bgm-fever.mp3":"fever" };
+const BGM_SC_BY_FILE = { "bgm-normal.mp3":"normal", "bgm-reach.mp3":"reach", "bgm-reach-normal.mp3":"reach-normal", "bgm-reach-super.mp3":"reach-super", "bgm-reach-hyper.mp3":"reach-hyper", "bgm-st.mp3":"st", "bgm-fever.mp3":"fever" };
 /* ---------- 音源の統一解決（§45：本編と試聴で同一の解決関数を使う） ----------
    本編の再生も、対応表の試聴も、参照先の決定は必ずこの解決結果と
    台帳（SRC_HEALTH）に従う。「配置済み」はデコード確認済みの意味でのみ
@@ -14761,7 +14800,7 @@ function resolvePhysUrl(name){
   return r ? r.url : null;
 }
 /* ---------- §45検証：本編URLと試聴URLの一致を実データで比較する ----------
-   全80種について「本編の再生関数が解決するURL」「正本ストア／実要素が
+   全83種について「本編の再生関数が解決するURL」「正本ストア／実要素が
    保持するURL」「試聴（previewAudio）が解決するURL」を絶対URL化して
    突き合わせ、結果をコンソールと対応表モーダル内の検証ログへ残す。
    配置済み・未配置のどちらでも、両側が同じ参照先（または同じ
@@ -14798,8 +14837,8 @@ async function verifyAudioResolution(){
 }
 window.__verifyAudioResolution = verifyAudioResolution;
 /* ---------- §6：対応表の分類集計（第3次監査） ----------
-   「URL一致80件」は、両方null／両方未配置／両方フォールバックでも一致して
-   しまうため、それだけでは品質保証にならない。ここでは80件を実態の分類で
+   「URL一致83件」は、両方null／両方未配置／両方フォールバックでも一致して
+   しまうため、それだけでは品質保証にならない。ここでは83件を実態の分類で
    数え直す。集計は台帳（SRC_HEALTH）の実測と統一解決の結果から機械的に
    行い、手入力の数字は使わない。分類同士は重なる（例：未配置の音は合成
    フォールバック依存にも数える）ため、合計は80にはならない。
@@ -15362,6 +15401,7 @@ window.__openHelp=openHelp;
     const n=ri(1,9);
     const stopNums=[n,n,n];
     if(!isHit){ let c=ri(1,9); if(c===n) c=(n%9)+1; stopNums[2]=c; }
+    setReachGrade(level+1);   /* 検証再生でも本編と同じく格でBGM場面を選ぶ（イントロのlayer1で通常曲が一瞬鳴らないよう先に確定） */
     await reachIntro(n);
     if(level>=1){
       routeProgShow(route);
@@ -15436,6 +15476,7 @@ window.__openHelp=openHelp;
     const n=ri(1,9);
     const stopNums=[n,n,n];
     await reachIntro(n);
+    setReachGrade(2);   /* 復活プレビューはスーパー格の演出 */
     lcdEl.classList.add("super","zoomfx");
     playReachMovie("orbit");
     lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-orbit");
@@ -16499,9 +16540,9 @@ window.__perfSnapshot = function(){
       setSt("§25 初期化の回帰テスト中…");
       function cleanAfterReset(tag){
         const st=window.__ambState();
-        const okBalls=$("stBalls").textContent==="500", okSpins=$("stSpins").textContent==="0";
+        const okBalls=$("stBalls").textContent===String(INITIAL_BALLS), okSpins=$("stSpins").textContent==="0";
         const ok=ambEmpty() && vidsPaused() && okBalls && okSpins && !S.spinning && !S.inBonus && !S.fever && S.mode==="normal" && S.totalWon===0;
-        rec("§25",tag, ok?"成功":"失敗", ok?"残留なし（タイマー停止は初期化ハンドラの自己点検でも警告なし）／星玉500・巡航0へ復帰／二重抽選・二重払い出しなし":"残留または状態不一致（星玉 "+$("stBalls").textContent+"／巡航 "+$("stSpins").textContent+"／mode "+S.mode+"）");
+        rec("§25",tag, ok?"成功":"失敗", ok?"残留なし（タイマー停止は初期化ハンドラの自己点検でも警告なし）／星玉"+INITIAL_BALLS+"・巡航0へ復帰／二重抽選・二重払い出しなし":"残留または状態不一致（星玉 "+$("stBalls").textContent+"／巡航 "+$("stSpins").textContent+"／mode "+S.mode+"）");
         return ok;
       }
       /* 音源再生中 */
@@ -16544,7 +16585,7 @@ window.__perfSnapshot = function(){
       const fpsCruise=await measureFps(2500); R.perf.fpsCruise=fpsCruise;
       const spinsMid=S.spins, holdsMid=S.holds.length;
       rec("§26","通常巡航（発射・変動）", S.firing?"成功":"失敗", "巡航中 FPS "+fpsCruise+"／巡航数 "+spinsMid+"／保留 "+holdsMid);
-      rec("§26","保留（始動口入賞で蓄積）", (spinsMid>0||holdsMid>0||S.balls!==500)?"成功":"未検証", "巡航数 "+spinsMid+"・保留 "+holdsMid+"（入賞は盤面物理に依存）");
+      rec("§26","保留（始動口入賞で蓄積）", (spinsMid>0||holdsMid>0||S.balls!==INITIAL_BALLS)?"成功":"未検証", "巡航数 "+spinsMid+"・保留 "+holdsMid+"（入賞は盤面物理に依存）");
       const uchiBefore=S.uchi; $("uchiBtn").click(); await sleep(200);
       rec("§26","右打ち／左打ちの切替", S.uchi!==uchiBefore?"成功":"失敗", uchiBefore+" → "+S.uchi+"（表示と盤面挙動は refreshStats で同期）");
       $("uchiBtn").click();
@@ -16617,7 +16658,7 @@ window.__perfSnapshot = function(){
       /* 図鑑・設定・対応表・試聴 */
       if(window.__openZukan){ window.__openZukan(); await sleep(500); const zm=$("zukanModal"); const zOk=zm && zm.classList.contains("show"); if(zOk) $("zukanClose").click(); rec("§26","図鑑（開閉と一覧表示）", zOk?"成功":"失敗", zOk?"到達演出・セイラ画廊の一覧が表示された":"モーダルが開かなかった"); }
       if(window.__openSettings){ window.__openSettings(); await sleep(400); const sm=$("setModal"); const sOk=sm && sm.classList.contains("show"); rec("§26","設定画面（開閉）", sOk?"成功":"失敗", sOk?"設定モーダルが開いた":"開かなかった");
-        const atb=$("audioTableBtn"); if(atb){ atb.click(); await sleep(600); const tbl=$("audioTable"); rec("§26","音源対応表（80件の表示）", (tbl&&tbl.rows.length>40)?"成功":"失敗", tbl?("行数 "+tbl.rows.length):"表が無い");
+        const atb=$("audioTableBtn"); if(atb){ atb.click(); await sleep(600); const tbl=$("audioTable"); rec("§26","音源対応表（83件の表示）", (tbl&&tbl.rows.length>40)?"成功":"失敗", tbl?("行数 "+tbl.rows.length):"表が無い");
           const pv=document.querySelector("#audioTable .audprev"); if(pv){ pv.click(); await sleep(900); try{ stopPreview(); }catch(e){} rec("§26","音源試聴（対応表から1音再生）","成功","試聴ボタンを押し、再生開始後に停止した（音の成否は台帳の本編再生記録に残る）"); }
           else rec("§26","音源試聴","未検証","試聴ボタンが見つからなかった");
         }
