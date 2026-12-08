@@ -3535,6 +3535,8 @@
     .resultcard{backdrop-filter:none;-webkit-backdrop-filter:none;}
     .holds{backdrop-filter:none;-webkit-backdrop-filter:none;}
     .splash .help-btn{backdrop-filter:none;-webkit-backdrop-filter:none;}
+    body.layout-kabd .stats, body.layout-kabd .modebar{backdrop-filter:none;-webkit-backdrop-filter:none;}
+    .splash .tap-start{backdrop-filter:none;-webkit-backdrop-filter:none;}
     body.layout-c1 .cr-glow{filter:none;}
   }
   /* カットインの署名ポップと覚醒の登場アニメは場面の個性として残す
@@ -5932,9 +5934,10 @@ function scRender(sc){
   sc.strip.style.transform = "translate3d(0," + (-(posmod+1)*CELL_H + extra) + "px,0)";
   const sp = Math.abs(sc.speed);
   sc.strip.style.filter = (!SC_COARSE && sp > 1.2) ? "blur(" + Math.min(2.6, (sp-1.2)*0.55) + "px)" : "";
-  if(sp > 2.2){
+  const ghostMul = PerfFlags.noGhost ? 0 : (typeof PerfGov!=="undefined" ? (PerfGov.level>=2 ? 0 : PerfGov.level>=1 ? 0.6 : 1) : 1);
+  if(sp > 2.2 && ghostMul > 0){
     sc.ghost.style.display = "flex";
-    sc.ghost.style.opacity = Math.min(0.34, (sp-2.2)*0.075);
+    sc.ghost.style.opacity = Math.min(0.34, (sp-2.2)*0.075) * ghostMul;
     sc.ghost.style.transform = "translate3d(0," + (10 + frac*22) + "px,0)";
     sc.ghost.style.filter = SC_COARSE ? "" : "blur(2.5px)";
     sc.gstrip.style.transform = "translate3d(0," + (-(posmod+1)*CELL_H) + "px,0)";
@@ -8703,7 +8706,17 @@ function stopBGM(){ if(bgmTimer){ clearInterval(bgmTimer); bgmTimer=null; } bgmS
    未使用は pause＋preload="none"／フレーム時間が悪化したら解像度と
    粒子量を段階的に落とす自動ガバナー／構成比較ハーネス（§34）。
    ========================================================= */
-const PerfFlags = { noVideo:false, noCanvas:false, noVerify:false };
+const PerfFlags = { noVideo:false, noCanvas:false, noVerify:false, noCruiseSwitch:false, noPreload:false, noGhost:false, stillVideo:false, legacyRot:false, govLock:-1 };
+/* 実機切り分け用フラグ：?iso=nocruiseswitch,nopreload,noghost,stillvideo,legacyrot,govlock1 */
+try{
+  const iso = (new URLSearchParams(location.search).get("iso") || "").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean);
+  if(iso.includes("nocruiseswitch")) PerfFlags.noCruiseSwitch = true;
+  if(iso.includes("nopreload")) PerfFlags.noPreload = true;
+  if(iso.includes("noghost")) PerfFlags.noGhost = true;
+  if(iso.includes("stillvideo")) PerfFlags.stillVideo = true;
+  if(iso.includes("legacyrot")) PerfFlags.legacyRot = true;
+  const gl = iso.find(x=>x.startsWith("govlock")); if(gl) PerfFlags.govLock = parseInt(gl.slice(7), 10);
+}catch(e){}
 window.__perfFlags = PerfFlags;
 /* 自動ガバナー【60fps必須】：目標は全場面 60fps（フレーム時間
    16.7ms）の維持であり、ガバナーはその番人として働く。フレーム時間
@@ -8852,6 +8865,7 @@ function perfGovTick(dtMs){
   if(PerfGov.emaMs > 19.5){ PerfGov.hotMs += dtMs; PerfGov.coolMs = 0; }
   else if(PerfGov.emaMs < 17.2){ PerfGov.coolMs += dtMs; PerfGov.hotMs = 0; }
   else { PerfGov.hotMs = 0; PerfGov.coolMs = 0; }
+  if(PerfFlags.govLock >= 0){ if(PerfGov.level !== PerfFlags.govLock){ PerfGov.level = PerfFlags.govLock; perfGovApply(); } return; }
   if(PerfGov.hotMs > 700 && PerfGov.level < 2){ PerfGov.level++; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
   else if(PerfGov.coolMs > 10000 && PerfGov.level > (PerfCoarse ? 1 : 0)){ PerfGov.level--; PerfGov.coolMs = 0; PerfGov.switches++; perfGovApply(); }
 }
@@ -8860,6 +8874,65 @@ function perfGovTick(dtMs){
    ロングタスクは PerformanceObserver で別途記録する（検証機構OFFの
    構成比較では observer を切り、機構自身の負荷を分離できる） */
 const PerfStats = { frames:[], longTasks:[], maxLongTask:0, inputLat:[], stops:{ ge50:0, ge100:0, ge1000:0, maxMs:0 }, physDroppedMs:0, videoEvents:[], events:[], startedAt:new Date().toISOString() };
+/* 【2026-12-09 GPT設計】計測の正常化：4000フレーム上限を廃止し、事前確保リング
+   （36000件＝60fpsで10分）に dt／JS処理時間／状態コードを数値で記録する。
+   毎フレームのオブジェクト生成をやめ、計測自体のGC負荷を消す */
+const PERF_RING_N = 36000;
+const perfRing = { dt:new Float32Array(PERF_RING_N), work:new Float32Array(PERF_RING_N), t:new Float64Array(PERF_RING_N), state:new Uint8Array(PERF_RING_N), flag:new Uint8Array(PERF_RING_N), head:0, count:0 };
+window.__perfWorkMs = 0;
+const PERF_SCENES = ["idle","cruise","reach","video","fever","st"];
+function perfStateCode(){
+  const sc = perfSceneTag(); const idx = Math.max(0, PERF_SCENES.indexOf(sc));
+  let code = idx;
+  try{ if(S && S.firing) code += 8; if(S && S.spinning) code += 16; }catch(e){}
+  return code;
+}
+function perfRingFrames(){
+  const out = []; const n = Math.min(perfRing.count, PERF_RING_N);
+  const start = (perfRing.head - n + PERF_RING_N) % PERF_RING_N;
+  for(let i=0;i<n;i++){ const j=(start+i)%PERF_RING_N; out.push({ t:perfRing.t[j], dt:perfRing.dt[j], scene:PERF_SCENES[perfRing.state[j]%8], state:perfRing.state[j], work:perfRing.work[j], drawn:(perfRing.flag[j]&1)!==0, hidden:(perfRing.flag[j]&2)!==0 }); }
+  return out;
+}
+const perfCapabilities = (function(){
+  let types = []; try{ types = (window.PerformanceObserver && PerformanceObserver.supportedEntryTypes) || []; }catch(e){}
+  return { longTaskSupported: types.includes("longtask"), longAnimationFrameSupported: types.includes("long-animation-frame"),
+    batteryApiSupported: typeof navigator.getBattery === "function",
+    videoFrameCallbackSupported: "requestVideoFrameCallback" in HTMLVideoElement.prototype,
+    videoPlaybackQualitySupported: "getVideoPlaybackQuality" in HTMLVideoElement.prototype };
+})();
+/* heartbeat：rAFとは別に100msタイマーの遅延を測り、メインスレッド停止と
+   描画スケジューリング停止を切り分ける */
+const perfHeartbeat = { maxDriftMs:0, over50:0, samples:0 };
+(function(){ let prev = performance.now(); setInterval(function(){ const now = performance.now(); const drift = now - prev - 100; prev = now; perfHeartbeat.samples++; if(drift > perfHeartbeat.maxDriftMs) perfHeartbeat.maxDriftMs = Math.round(drift); if(drift > 50) perfHeartbeat.over50++; }, 100); })();
+/* 動画品質の累積記録：src切替でリセットされるカウンタを素材ごとに積算する */
+const perfVideoCum = {};
+function perfVideoSample(){
+  try{
+    document.querySelectorAll("video").forEach(function(v){
+      if(!v.getVideoPlaybackQuality || !v.currentSrc) return;
+      const src = (v.currentSrc||"").split("/").pop(); const key = (v.id||"?") + ":" + src;
+      const q = v.getVideoPlaybackQuality();
+      const rec = perfVideoCum[key] || (perfVideoCum[key] = { total:0, dropped:0, lastTotal:0, lastDropped:0 });
+      if(q.totalVideoFrames >= rec.lastTotal){ rec.total += q.totalVideoFrames - rec.lastTotal; rec.dropped += Math.max(0, q.droppedVideoFrames - rec.lastDropped); }
+      rec.lastTotal = q.totalVideoFrames; rec.lastDropped = q.droppedVideoFrames;
+    });
+  }catch(e){}
+}
+setInterval(perfVideoSample, 1000);
+/* requestVideoFrameCallback 集計（巡航・リーチ映像のデコード時間と提示遅延） */
+const perfVfc = {};
+function perfVfcAttach(v){
+  if(!v || !v.requestVideoFrameCallback || v.__vfcOn) return; v.__vfcOn = true;
+  const rec = perfVfc[v.id||"?"] = { frames:0, maxDecodeMs:0, sumDecodeMs:0, late8:0 };
+  const cb = function(now, meta){
+    rec.frames++;
+    const dec = (meta.processingDuration||0)*1000; rec.sumDecodeMs += dec; if(dec > rec.maxDecodeMs) rec.maxDecodeMs = Math.round(dec*10)/10;
+    if(meta.expectedDisplayTime && now - meta.expectedDisplayTime > 8) rec.late8++;
+    try{ v.requestVideoFrameCallback(cb); }catch(e){}
+  };
+  try{ v.requestVideoFrameCallback(cb); }catch(e){}
+}
+setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise")); perfVfcAttach(document.getElementById("vidReach")); }catch(e){} }, 3000);
 /* 【2026-12-09 60fps切り分け】変動・発射・舞台・映像送り・ガバナー切替の時刻を残し、
    フレーム停止と同時刻の出来事を突き合わせられるようにする */
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
@@ -8922,8 +8995,10 @@ function perfRecordFrame(now){
       /* 【第9次§6】停止時間を計測から除外しない。タブ非表示中の空白だけを
          hidden として分離し、プレイ中の停止は長さにかかわらず記録する */
       const hid = document.hidden || perfHiddenGap;
-      PerfStats.frames.push({ t:now, dt:dt, scene:perfSceneTag(), drawn:perfDrawnFlag, hidden:hid });
-      if(PerfStats.frames.length > 4000) PerfStats.frames.shift();
+      const j = perfRing.head;
+      perfRing.t[j] = now; perfRing.dt[j] = dt; perfRing.work[j] = window.__perfWorkMs || 0;
+      perfRing.state[j] = perfStateCode(); perfRing.flag[j] = (perfDrawnFlag?1:0) | (hid?2:0);
+      perfRing.head = (j+1) % PERF_RING_N; perfRing.count++;
       if(!hid){
         if(dt >= 50) PerfStats.stops.ge50++;
         if(dt >= 100) PerfStats.stops.ge100++;
@@ -8948,8 +9023,17 @@ function perfSummarize(frames){
   return { frames:n, fpsAvg:Math.round(1000/(sum/n)*10)/10, frameMedianMs:q(0.5), frameP95Ms:q(0.95), frameP99Ms:q(0.99), frameMaxMs:Math.round(dts[n-1]*10)/10, stopsGe50:stopsIn };
 }
 window.__perfSummary = function(scene){
-  const list = scene ? PerfStats.frames.filter(function(f){ return f.scene===scene; }) : PerfStats.frames;
+  const all = perfRingFrames();
+  const list = scene ? all.filter(function(f){ return f.scene===scene; }) : all;
   return perfSummarize(list);
+};
+window.__perfStateSummary = function(){
+  /* 発射×変動の4状態で停止を分ける（C=非発射・変動中が切り分けの要） */
+  const all = perfRingFrames().filter(function(f){ return !f.hidden && f.drawn !== false; });
+  const groups = { fireSpin:[], fireIdle:[], noFireSpin:[], noFireIdle:[] };
+  all.forEach(function(f){ const fire=(f.state&8)!==0, spin=(f.state&16)!==0; groups[fire?(spin?"fireSpin":"fireIdle"):(spin?"noFireSpin":"noFireIdle")].push(f); });
+  const out = {}; Object.keys(groups).forEach(function(k){ out[k] = perfSummarize(groups[k]); });
+  return out;
 };
 /* 操作→描画の遅延（§35）：pointerdown から2フレーム後の時刻までを測る */
 document.addEventListener("pointerdown", function(){
@@ -8976,7 +9060,8 @@ window.__perfVideoDrops = function(){
    ガバナー状態・端末情報を含む */
 window.__perfExport = function(){
   const scenes = {};
-  try{ PerfStats.frames.forEach(function(f){ scenes[f.scene] = true; }); }catch(e){}
+  const ringFrames = perfRingFrames();
+  try{ ringFrames.forEach(function(f){ scenes[f.scene] = true; }); }catch(e){}
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
@@ -8987,7 +9072,13 @@ window.__perfExport = function(){
     overall: window.__perfSummary(),
     perScene: perScene,
     stops: PerfStats.stops,
-    longTasks: { count50: PerfStats.longTasks.length, maxMs: PerfStats.maxLongTask },
+    capabilities: perfCapabilities,
+    longTasks: perfCapabilities.longTaskSupported ? { count50: PerfStats.longTasks.length, maxMs: PerfStats.maxLongTask } : null,
+    heartbeat: perfHeartbeat,
+    perState: window.__perfStateSummary(),
+    videoCumulative: perfVideoCum,
+    videoFrameCallback: perfVfc,
+    ringCount: perfRing.count,
     physDroppedMs: Math.round(PerfStats.physDroppedMs),
     inputLat: PerfStats.inputLat.slice(-40),
     videoDrops: window.__perfVideoDrops(),
@@ -8997,7 +9088,7 @@ window.__perfExport = function(){
     battery: window.__perfBattery || null,
     sessionSec: Math.round(performance.now()/100)/10,
     events: PerfStats.events.slice(-800),
-    framesRaw: PerfStats.frames.slice(-4000)
+    framesRaw: ringFrames.map(function(f){ return { t:Math.round(f.t), dt:Math.round(f.dt*10)/10, scene:f.scene, state:f.state, work:Math.round(f.work*10)/10, drawn:f.drawn, hidden:f.hidden }; })
   };
 };
 window.__perfDownload = function(){
@@ -9073,6 +9164,7 @@ const CLIPS2 = {
   cruiseSpaceC:"assets/video60s/seira-cruise-space-c3.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c3.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b3.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c3.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b3.mp4",
   cruiseSpaceW:"assets/video60s/seira-wide-space.mp4", cruiseTrainW:"assets/video60s/seira-wide-train.mp4", cruiseObsW:"assets/video60s/seira-wide-obs.mp4", cruiseCityW:"assets/video60s/seira-wide-city.mp4",
   cruiseSpaceV:"assets/video60s/seira-vista-space.mp4", cruiseTrainV:"assets/video60s/seira-vista-train.mp4", cruiseObsV:"assets/video60s/seira-vista-obs.mp4", cruiseCityV:"assets/video60s/seira-vista-city.mp4",
+  cruiseCatSpace:"assets/video60s/seira-cruise-cat-space.mp4", cruiseCatTrain:"assets/video60s/seira-cruise-cat-train.mp4", cruiseCatObs:"assets/video60s/seira-cruise-cat-obs.mp4", cruiseCatCity:"assets/video60s/seira-cruise-cat-city.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4"
@@ -9093,6 +9185,7 @@ const POSTERS2 = {
   cruiseSpaceC:"assets/video-poster-cruise-space-c3.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c3.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b3.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c3.webp", cruiseCityB2:"assets/video-poster-cruise-city-b3.webp",
   cruiseSpaceW:"assets/video-poster-seira-wide-space.webp", cruiseTrainW:"assets/video-poster-seira-wide-train.webp", cruiseObsW:"assets/video-poster-seira-wide-obs.webp", cruiseCityW:"assets/video-poster-seira-wide-city.webp",
   cruiseSpaceV:"assets/video-poster-seira-vista-space.webp", cruiseTrainV:"assets/video-poster-seira-vista-train.webp", cruiseObsV:"assets/video-poster-seira-vista-obs.webp", cruiseCityV:"assets/video-poster-seira-vista-city.webp",
+  cruiseCatSpace:"assets/video-poster-cruise-cat-space.webp", cruiseCatTrain:"assets/video-poster-cruise-cat-train.webp", cruiseCatObs:"assets/video-poster-cruise-cat-obs.webp", cruiseCatCity:"assets/video-poster-cruise-cat-city.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
   voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
@@ -9174,6 +9267,10 @@ const CLIP_REGISTRY = {
   /* 【2026-12-08夜 追加】世界観ビスタ：セイラが小さく写る景色主体の巡航映像。
      HQ は単一実体（SD と同一ファイル）のため、画質解決では SD へ
      フォールバックする既存の扱いに乗る */
+  cruiseCatSpace:{ sd:{src:"assets/video60s/seira-cruise-cat-space.mp4",sha256:"d93ab5cde6648972e5214e192f365cd245247716b1e539dc2c5e0a7eb4e717de",w:704,h:768,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-space.mp4",sha256:"28aeaaec250a995d78ea7cfbba448f36b2458cae1bc60fd2bb96377b8d4e15d7",w:880,h:960,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"} },
+  cruiseCatTrain:{ sd:{src:"assets/video60s/seira-cruise-cat-train.mp4",sha256:"2fb0eb8ce071dfc1e23142cc1f3e2feca8b41f10834bb3162315792698e20080",w:704,h:768,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-train.mp4",sha256:"14cf713bbde930e3a38b695e8d421856714e70ce6466c32aa2f7ab1f73092a26",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
+  cruiseCatObs:{ sd:{src:"assets/video60s/seira-cruise-cat-obs.mp4",sha256:"63f65fef1121b8b53f0e443e3b1a66cc1f05d5bce0cbc5da1e14e1322806453f",w:704,h:768,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-obs.mp4",sha256:"11babcb6cee4d48876bd18e05e0884eed5453df8f0e4c356d4b794a625ac6f85",w:880,h:960,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"} },
+  cruiseCatCity:{ sd:{src:"assets/video60s/seira-cruise-cat-city.mp4",sha256:"2ff77fec6c846773370e4757b37d9982b65f0b187307fd53e40960d6df1d7ee6",w:704,h:768,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-city.mp4",sha256:"c25c7c670d7255fd46ab7cd470024de64119ea5cca7649a68922dd7c5aa5e280",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
   cruiseSpaceV:{ sd:{src:"assets/video60s/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseTrainV:{ sd:{src:"assets/video60s/seira-vista-train.mp4",sha256:"d0c6e94065491b4551dafcc8165b524eaeb4663d1dc29dac22685e20cc8991a1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-train.mp4",sha256:"d0c6e94065491b4551dafcc8165b524eaeb4663d1dc29dac22685e20cc8991a1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseObsV:{ sd:{src:"assets/video60s/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
@@ -9603,7 +9700,7 @@ vqApply();
   const tick = function(){
     try{
       const now = performance.now();
-      const recent = PerfStats.frames.filter(function(f){ return f.t > now - 3000; });
+      const recent = perfRingFrames().filter(function(f){ return f.t > now - 3000; });
       if(recent.length >= 3){
         const s = perfSummarize(recent);
         const fps = s ? s.fpsAvg : 0;
@@ -9626,7 +9723,7 @@ vqApply();
       const src = cv && cv.currentSrc ? cv.currentSrc.split("/").pop() : "";
       const tier = src.indexOf("video60m") >= 0 || (cv && cv.currentSrc && cv.currentSrc.indexOf("video60m") >= 0) ? "軽量（720×406・60fps）" : (cv && cv.currentSrc && cv.currentSrc.indexOf("video60-full") >= 0 ? "高画質（1280×720・60fps）" : (cv && cv.currentSrc && cv.currentSrc.indexOf("video60s") >= 0 ? "標準（960×540・60fps）" : "未再生"));
       const gov = (typeof PerfGov !== "undefined") ? ("／ガバナー段階" + PerfGov.level + "（描画解像度上限" + PerfGov.dprCap + "倍）") : "";
-      const s2 = perfSummarize(PerfStats.frames.filter(function(f){ return f.t > performance.now() - 3000; }));
+      const s2 = perfSummarize(perfRingFrames().filter(function(f){ return f.t > performance.now() - 3000; }));
       const warn = (typeof vqState !== "undefined" && vqState.mode === "hq" && s2 && s2.fpsAvg < 59.5) ? " ― 警告：手動高画質では現在60fpsに届いていません（設定は変更していません）" : "";
       ve.textContent = "実再生画質：" + tier + gov + warn;
     }catch(e){}
@@ -10052,6 +10149,7 @@ function playReachMovie(route){
     vidReach.poster = POSTERS[key];
     if(vidReach.getAttribute("src")!==CLIPS2[key+"A"]) vidReach.src=CLIPS2[key+"A"];
     vidReach.currentTime=0;
+    vidReach.loop = true;   /* リーチ映像は演出終了まで切らさない（19.9秒素材でもハイパー全長を覆う） */
     vidReach.classList.add("on");
     lcdEl.classList.add("movie-dim");
     reachAmbKey = key;   /* 環境音と専用SEは 'playing' イベントで同期開始する */
@@ -10081,6 +10179,17 @@ function playReachMovie(route){
        動画が再生されなければ見張り（ambSpecWatch）が音だけを止める */
     if(!fxReduced()){ ambPlay("reach", key, false, 0); ambSpecWatch("reach", vidReach); }
   }catch(e){ stopReachMovie(); }
+}
+/* 前景イベント（全画面／覚醒映像）が pauseVideosExcept で裏で止めた
+   リーチ映像を、止まった位置から再開する。ループ設定だけでは一時停止は
+   解けず、再開しないと決着までの残り全長が静止画のままになってしまう
+   （特にハイパーは覚醒映像の後が一番の山場）。環境音は 'playing'
+   イベント側が動画の再生位置へ再同期する（§43） */
+function resumeReachMovie(){
+  if(!reachAmbKey) return;
+  if(!vidReach.classList.contains("on") || !vidReach.paused || vidReach.ended) return;
+  perfTransLog("movie.resume", "vidReach:" + reachAmbKey);
+  tryPlay(vidReach, ()=>{ stopReachMovie(); }, reachAmbKey);
 }
 function stopReachMovie(){
   reachSeq++;
@@ -10277,8 +10386,8 @@ function syncCruiseMovie(){
         if(!vidCruise.paused) vidCruise.pause();
         return;
       }
-      if(vidCruise.paused && !fxReduced()){
-        vidCruise.loop = false;   /* 【2026-12-08夜】往復ループ素材を同じ1本で回し続けると
+      if(vidCruise.paused && !fxReduced() && !PerfFlags.stillVideo){
+        vidCruise.loop = !PerfFlags.legacyRot;   /* 連結方式では1本をループ（切替なし） */   /* 【2026-12-08夜】往復ループ素材を同じ1本で回し続けると
            「ブーメラン」に見えるため、ループ再生はやめ、終わるたびに同じ
            舞台の次の映像へ進む（ended ハンドラ側）。流れが単調にならない */
         if(!vidCruise.getAttribute("src")) vidCruise.src=CLIPS2[window.__cruiseKey || "cruise"] || CLIPS2.cruise;
@@ -10294,6 +10403,7 @@ function syncCruiseMovie(){
   }catch(e){}
 }
 vidCruise.addEventListener("ended", ()=>{
+  if(!PerfFlags.legacyRot){ try{ vidCruise.currentTime=0; const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} return; }   /* 連結方式：ループ継続 */
   /* 【2026-12-08夜】同じ映像を頭に戻して回す（ブーメランに見える）と
      巡航が「ループ再生」に見えてしまうため、1本終わるたびに同じ舞台の
      次の映像へ進む。舞台の映像リストに次の1本が無い場合だけ従来通り
@@ -10496,6 +10606,7 @@ function fsHide(){
   fsEl.classList.remove("show");
   document.body.classList.remove("fs-on");
   fsParticlesStop();
+  resumeReachMovie();   /* 全画面の裏で止まっていたリーチ映像を先に再開する */
   resumeBackgroundMovies();   /* §34：背景動画の復帰 */
 }
 async function playFullscreen(kind, route, level){
@@ -10510,7 +10621,8 @@ async function fsFinale(route, level, targetNum){
   fsNum.style.display="block";
   let fsN=ri(1,9);
   const iv=setInterval(()=>{ fsN=fsN%9+1; fsNum.textContent=fsN; SE.tick(); }, 110);   /* 順送りの回転（ランダム切り替えにしない） */
-  await sleep(2800);
+  /* 数字の停止は図柄の表示（遮蔽解除）と同一瞬間に揃える：先に止まると当落が漏れる */
+  await Promise.all([sleep(2800), window.__lockP || sleep(2800)]);
   clearInterval(iv);
   if(sess!==sessionId){ fsHide(); return; }   /* 初期化されたら結果表示をしない */
   fsNum.textContent=targetNum;
@@ -10941,7 +11053,12 @@ let reachFxTimer=null;
    短く静かに終わり、強リーチ（スーパー／ハイパー）は発展・対決を
    踏んで大きくなる。系統（軌道／結晶／航行）ごとの盤面の変形は
    盤面側の drawReachStage が担う */
-function reachStageSet(route, stage){ if(window.__reachStage) window.__reachStage(route, stage); }
+function reachStageSet(route, stage){
+  if(window.__reachStage) window.__reachStage(route, stage);
+  /* 対決段階（第3段階）では映像も山場へ送る：同じ素材の後半（収束部）から再生し、
+     発展→対決で映像の密度が上がるようにする */
+  if(stage>=3){ try{ if(reachAmbKey && !vidReach.paused && vidReach.currentTime < 12) vidReach.currentTime = 12; }catch(e){} }
+}
 function reachStageClear(){ if(window.__reachStageClear) window.__reachStageClear(); }
 function setReachGlow(level, route){
   const m=$("machine");
@@ -11289,7 +11406,8 @@ async function figureAction(){
 (function(){
   const c=$("stars"), x=c.getContext("2d");
   function draw(){
-    c.width=c.offsetWidth*2; c.height=c.offsetHeight*2;
+    const tw=c.offsetWidth*2, th=c.offsetHeight*2;
+    if(c.width!==tw || c.height!==th){ c.width=tw; c.height=th; }   /* サイズ不変時は再確保しない（2.6秒周期の再確保を廃止） */
     x.clearRect(0,0,c.width,c.height);
     for(let i=0;i<70;i++){
       x.fillStyle="rgba(255,255,255,"+rnd(0.25,0.95)+")";
@@ -11597,7 +11715,7 @@ function playAwakenVideo(route, ms){
     if(fxReduced() || !stage || !v){ res(false); return; }
     let done=false, playing=false;
     pauseVideosExcept([v]);   /* §34：覚醒映像の裏では他の動画を止める */
-    const finish=(ok)=>{ if(done) return; done=true; stage.classList.remove("show"); try{ v.pause(); }catch(e){} resumeBackgroundMovies(); res(ok); };
+    const finish=(ok)=>{ if(done) return; done=true; stage.classList.remove("show"); try{ v.pause(); }catch(e){} resumeReachMovie(); resumeBackgroundMovies(); res(ok); };
     try{
       const meta=ROUTE_META[route]||ROUTE_META.orbit;
       const rEl=$("awRoute"); if(rEl) rEl.textContent=meta.name;
@@ -11618,6 +11736,7 @@ function playAwakenVideo(route, ms){
 /* 覚醒シーケンス：危機（系統固有）→ 決意 → 覚醒（専用ビジュアル）。
    覚醒は「状態変化」であって技ではない。ここでは力を"行使"しない */
 async function awakenSequence(route){
+  try{ if(reachAmbKey && !vidReach.paused && vidReach.currentTime < 15) vidReach.currentTime = 15; }catch(e){}   /* 覚醒では映像を最深部へ */
   if(window.__achMark) window.__achMark("awaken");   /* 図鑑：覚醒の記録 */
   const st=ROUTE_STORY[route]||ROUTE_STORY.orbit;
   sexPlay("awaken1");   /* SE-25：覚醒 第1段階（危機）専用SE */
@@ -13234,6 +13353,7 @@ function drawBoard(now){
      物理は蓄積時間＋固定刻み（PHYS_DT）のサブステップ方式なので、
      駆動元が1本になっても刻み・回数・判定は一切変わらない（抽選・
      物理仕様は不変）。フレーム実測（§35）もここで記録する */
+  const __workT0 = performance.now();
   stepBalls(now);
   perfRecordFrame(now);
   perfDrawnFlag = true;   /* 【第9次§6】以降の描画がこのフレームの実描画。次回記録で drawn として数える */
@@ -13282,6 +13402,7 @@ function drawBoard(now){
   /* 入賞の吸い込み：玉が口の中心へ寄りながら深く沈み、縁が一閃する。
      沈み込みを深く・長くし（約280ms）、消え際まで玉の形を保つことで
      「枠の上で消えた」ではなく「穴へ落ちた」と読めるようにする */
+  window.__perfWorkMs = performance.now() - __workT0;
   for(let i = sinkFx.length - 1; i >= 0; i--){
     const f = sinkFx[i], age = performance.now() - f.t0;
     if(age >= 280){ sinkFx.splice(i, 1); continue; }
@@ -13683,7 +13804,7 @@ async function lockReveal(stopNum, level){
   if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
   SE.shimmer(1);
   lockEl.classList.add("on");
-  await sleep(150 + Math.random()*140);   /* 遮蔽区間：この間に停止位置を確定する。長さは毎回揺らし、開くタイミングからも結果を読めないようにする */
+  await sleep(200);   /* 遮蔽区間：固定200ms（2026-12-09：当落で演出秒数を揃えるため揺らぎを廃止。遮蔽そのものが当落を隠す） */
   const sc = scrollers[2] || scBuild(2);
   const idx = SEQ.indexOf(stopNum);
   let target = Math.round(sc.pos);
@@ -13700,9 +13821,28 @@ async function lockReveal(stopNum, level){
   stopHeartbeat();
   SE.stop();   /* 物理的な停止音は当落共通 */
   lockEl.classList.remove("on");
+  window.__revealAt = performance.now();
+  if(window.__lockResolve){ const r=window.__lockResolve; window.__lockResolve=null; r(); }
   await sleep(50);   /* 表示フレームとの同期ガード：当落固有の音・演出はこの後 */
 }
 
+/* リーチ秒数統一（2026-12-09）：リーチ成立から図柄表示までの「演出時間」を
+   格ごとに固定秒数へ揃える。PUSH待ち（充填・当落ボタン）は操作者次第の
+   時間なので時計から除く。不足分は最終図柄の直前に「溜め」として足す */
+function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0 }; }
+async function reachPushWait(fn){ const t0 = performance.now(); const r = await fn(); if(window.__reachClock) window.__reachClock.pushWait += performance.now() - t0; return r; }
+async function reachPad(level){
+  const c = window.__reachClock; if(!c) return;
+  const TARGET = level===2 ? 34000 : level===1 ? 19200 : 5600;
+  const NOMINAL = level===2 ? 6850 : level===1 ? 5630 : 3100;   /* finalReel の表示前所要（固定値） */
+  const elapsed = performance.now() - c.t0 - c.pushWait;
+  const pad = TARGET - elapsed - NOMINAL;
+  if(pad > 30){
+    setResCharge(97, "星環、限界まで満ちていく…！");
+    aoriShow("決まれ…決まれ…！！", level>=2);
+    await sleep(pad);
+  }
+}
 async function finalReel(stopNums, isHit, level, revive, route){
   /* §14：第5の節目「決着」――最終図柄のスローと粘りで結果が決まる場面。
      2026-12-08 再設計：停止図柄が表示される瞬間まで、当たり・外れ・復活の
@@ -13713,7 +13853,10 @@ async function finalReel(stopNums, isHit, level, revive, route){
   if(level>=1 && route==="voyage"){ lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx"); safeFlash("#7fd4ff"); }
   if(level>=1 && route==="crystal"){ safeFlash("#b07dff"); }
   const sc = scrollers[2] || scBuild(2);
-  const slowMs = level===2 ? rnd(4200,5800) : level===1 ? rnd(3600,5200) : rnd(2400,3400);
+  const slowMs = level===2 ? 5000 : level===1 ? 4400 : 2900;   /* 固定値（当落で秒数を揃える） */
+  window.__lockP = new Promise(r=>{ window.__lockResolve=r; });
+  const POST_MS = level>=1 ? 6300 : 2000;   /* 表示後の共通秒数（当落・復活で同一。必殺技6.15秒を内包） */
+  const padPost = async (kind)=>{ const el = performance.now() - (window.__revealAt||performance.now()); const rest = POST_MS - el; if(rest > 30){ if(kind==="miss"){ aoriShow("……まだ、終わらない？", false); setResCharge(34, "星環、静かに沈んでいく…"); } await sleep(rest); } };
   r2.classList.add("slow");
   if(level===2) r2.classList.add("after");
   if(level>=1) startHeartbeat(level);
@@ -13731,6 +13874,14 @@ async function finalReel(stopNums, isHit, level, revive, route){
   if(revive){ const off = Math.random()<0.5 ? 1 : 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1; }
   /* 共通接近：当落・復活の別なく、型も時間も独立抽選の同一作法。中間地点で止まる */
   await commonApproach(level, stopNums[0], route);
+  /* 表示時刻の最終調整：接近の実所要の揺れをここで吸収し、遮蔽解除が
+     格ごとの固定秒数に着地するようにする（中間地点の溜めとして見せる） */
+  if(window.__reachClock){
+    const TARGET = level===2 ? 34000 : level===1 ? 19200 : 5600;
+    const elapsed = performance.now() - window.__reachClock.t0 - window.__reachClock.pushWait;
+    const rest = TARGET - 250 - elapsed;
+    if(rest > 30) await sleep(rest);
+  }
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
   await lockReveal(firstStop, level);
   if(isHit && !revive){
@@ -13739,6 +13890,10 @@ async function finalReel(stopNums, isHit, level, revive, route){
     routeProgSet(route, 100);
     r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
     await sleep(120);
+    /* 当たり側の確定演出：外れ側の閉幕と同一秒数に揃える（スーパー以上は必殺技） */
+    if(level>=1) await skillSequence(route);
+    else { burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
+    await padPost("hit");
     flowLog("finalReel.end", "result=hit");
     return;
   }
@@ -13752,7 +13907,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
   if(!revive){
     if(level>=1) await routeFailScene(route);
     else guidePick("main","miss",4200);
-    await sleep(420);
+    await padPost("miss");   /* 閉幕の残り時間を当たり側と同一秒数まで溜める */
     flowLog("finalReel.end", "result=miss");
     return;
   }
@@ -13768,6 +13923,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
   await sleep(850);
   setResCharge(100, "復活 ― 星環、再び満ちた…！！");
   await stopReel(2, stopNums[2]);
+  await padPost("hit");
   flowLog("finalReel.end", "result=revive");
 }
 
@@ -14097,7 +14253,7 @@ async function runSpin(hold, sess){
     gimmickSet("omen");
     reachStageSet(null, 1);
     /* ステップアップ予告：到達段階そのものが信頼度テーブルで決まっている */
-    await sleep(rnd(600,900));
+    await sleep(750);
     if(perf.steps>0) await stepUp(perf.steps);
     if(perf.telop!=="none") await showTelop(perf.telop);
     if(perf.fig) await figureAction();
@@ -14111,7 +14267,7 @@ async function runSpin(hold, sess){
     startHeartbeat(0);
     setMsg("共鳴まで、あと1つ！！","hot");
     $("lcdState").textContent="共鳴接近";
-    showResGauge("星環、起動 ― 共鳴まで、あと1つ…"); setReachLayer(1); setReachGrade(isHyper?3:isSuper?2:1); setResCharge(18, "星環、起動 ― 鼓動と共に満ちていく…");
+    showResGauge("星環、起動 ― 共鳴まで、あと1つ…"); setReachLayer(1); setReachGrade(isHyper?3:isSuper?2:1); setResCharge(18, "星環、起動 ― 鼓動と共に満ちていく…"); reachClockStart();
     guidePick("point","reach",3000);
     /* 物語の導入：系統固有の危機を提示し、スーパー以上では進行表示も
        充填ゲージから系統固有のものへ切り替える */
@@ -14135,6 +14291,7 @@ async function runSpin(hold, sess){
       await sleep(420);
       await figureCrisis(0, stopNums[0]);
       setResCharge(64, "星環、震えながら耐える…");
+      await reachPad(0);
       await finalReel(stopNums, isHit, 0, revive, "orbit");
       await sleep(350);
     } else {
@@ -14163,7 +14320,7 @@ async function runSpin(hold, sess){
         await autoChargeScene(52, 78, perf.route);
       } else {
         setResCharge(52, "星環、半ばまで満ちた ― ここからは、自らの手で…！");
-        await tapChargePhase(1, 52, 78, "星環を回せ", perf.route);
+        await reachPushWait(()=>tapChargePhase(1, 52, 78, "星環を回せ", perf.route));
       }
       if(!alive()) return;
       /* 特別な合図：映像が画面全体に広がる（出たら約8割当たる）。
@@ -14208,7 +14365,7 @@ async function runSpin(hold, sess){
         if(!alive()) return;
         $("resGauge").classList.remove("show","hot");
         setResCharge(90, "星環、臨界 ― 最後の充填…！");
-        await tapChargePhase(2, 90, 96, "押し切れ ― 星環", perf.route);
+        await reachPushWait(()=>tapChargePhase(2, 90, 96, "押し切れ ― 星環", perf.route));
         if(!alive()) return;
         /* 特別な合図（一番強い展開では最大密度で全画面化） */
         if(perf.full && perf.fullKind!=="finale") await playFullscreen(perf.fullKind, perf.route, 2);
@@ -14226,12 +14383,13 @@ async function runSpin(hold, sess){
         /* 最終図柄：残像つき超スローで粘り、溜めの果てに止まる */
         setMsg("決まれ…決まれ…！！","max");
         await cutinBarrage(perf.route, 2, stopNums[0]);
-        await waitChanceButton(perf.cu);   /* 当落ボタン：押しても抽選は変わらない */
+        await reachPushWait(()=>waitChanceButton(perf.cu));   /* 当落ボタン：押しても抽選は変わらない */
         if(!alive()) return;
         await climaxBuild(2, perf.route);  /* 第4段階「決着直前」：盤面を最大まで変形させてから決着へ */
         if(!alive()) return;
         /* 必殺技：覚醒した力を"行使"する場面。決着の直前に
            起動→発動（決め台詞）→結果（系統固有の障害の解決）を見せる */
+        await reachPad(2);
         if(perf.full && perf.fullKind==="finale"){
           /* 全画面のまま最後の数字が決まる：全画面演出と最終図柄を並行させる */
           const fpH = finalReel(stopNums, isHit, 2, revive, perf.route);
@@ -14240,16 +14398,17 @@ async function runSpin(hold, sess){
         } else {
           await finalReel(stopNums, isHit, 2, revive, perf.route);
         }
-        if(isHit && !revive){ await skillSequence(perf.route); if(!alive()) return; }
+        /* 必殺技は finalReel の当たり確定演出として実行済み（秒数統一のため移管） */
       } else {
         /* 最終図柄：超スローで粘り、溜めの果てに止まる */
         const finMsg={orbit:"……来たれッ！！", crystal:"結晶よ、砕けるな…！", voyage:"全艦、突入――！！"};
         setMsg(finMsg[perf.route]||finMsg.orbit,"max");
         await cutinBarrage(perf.route, 1, stopNums[0]);
-        await waitChanceButton(perf.cu);   /* 当落ボタン：押しても抽選は変わらない */
+        await reachPushWait(()=>waitChanceButton(perf.cu));   /* 当落ボタン：押しても抽選は変わらない */
         if(!alive()) return;
         await climaxBuild(1, perf.route);  /* 第4段階「決着直前」（スーパー級：ハイパーより一段下げる） */
         if(!alive()) return;
+        await reachPad(1);
         if(perf.full && perf.fullKind==="finale"){
           /* 全画面のまま最後の数字が決まる：全画面演出と最終図柄を並行させる */
           const fpS = finalReel(stopNums, isHit, 1, revive, perf.route);
@@ -15469,9 +15628,46 @@ const STAGE_CRUISE = {
   obs:[ {key:"cruiseObsB2", eye:0.30, chin:0.42}, {key:"cruiseObsW", wide:true}, {key:"cruiseObsC2", eye:0.52, chin:0.65}, {key:"cruiseObsV", wide:true} ],
   city:[ {key:"cruiseCityB2", eye:0.55, chin:0.68}, {key:"cruiseCityW", wide:true}, {key:"cruiseCityV", wide:true} ]
 };
+/* 【2026-12-09 GPT設計 P06】巡航映像の連結方式：舞台ごとの映像列（寄り→ワイド→
+   寄り→ヴィスタ、430ms暗転込み）を1本のMP4へ焼き込み、通常時は src 切替なしで
+   ループ再生する。顔位置は液晶比率（11:12）へ焼き込み済みのため cover 表示のみ。
+   旧方式（クリップ送り）は ?iso=legacyrot で比較できる */
+const STAGE_CRUISE_CAT = { space:"cruiseCatSpace", train:"cruiseCatTrain", obs:"cruiseCatObs", city:"cruiseCatCity" };
+const STAGE_ORDER = ["space","train","obs","city"];
 const stageCruiseCount = {};
 window.__cruiseKey = "cruise";
 function applyStageCruise(stageId){
+  if(PerfFlags.noCruiseSwitch && window.__cruiseKey && window.__cruiseKey.indexOf("cruiseCat")===0) return;   /* 切り分け試験：映像切替なし */
+  if(!PerfFlags.legacyRot){
+    const catKey = STAGE_CRUISE_CAT[stageId] || STAGE_CRUISE_CAT.space;
+    window.__cruiseKey = catKey;
+    perfEvent("clip", { key:catKey, stage:stageId });
+    try{
+      const vc = document.getElementById("vidCruise");
+      if(vc){
+        vc.classList.add("wide");   /* 顔位置は焼き込み済み：全面 cover */
+        const want = (typeof vqResolveActive === "function") ? vqResolveActive() : "sd";
+        const res = (typeof vqResolveEntry === "function") ? vqResolveEntry(catKey, want) : null;
+        const src = (res && res.src) ? res.src : CLIPS2[catKey];
+        if(src && vc.getAttribute("src") !== src){
+          vc.src = src; vc.loop = true;
+          if(POSTERS2[catKey]) vc.poster = POSTERS2[catKey];
+          try{ vc.load(); }catch(e){}
+          if(vc.classList.contains("on") && !PerfFlags.stillVideo) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+        }
+        if(!PerfFlags.noPreload){
+          try{
+            const nxKey = STAGE_CRUISE_CAT[STAGE_ORDER[(STAGE_ORDER.indexOf(stageId)+1)%STAGE_ORDER.length]];
+            const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nxKey, want) : null;
+            const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nxKey];
+            const pre = document.getElementById("vidCruisePre");
+            if(pre && nsrc && pre.getAttribute("src") !== nsrc){ pre.src = nsrc; try{ pre.load(); }catch(e){} }
+          }catch(e){}
+        }
+      }
+    }catch(e){}
+    return;
+  }
   const list = STAGE_CRUISE[stageId] || STAGE_CRUISE.space;
   const n = stageCruiseCount[stageId] || 0;
   stageCruiseCount[stageId] = n + 1;
@@ -15808,6 +16004,7 @@ window.__openHelp=openHelp;
     if(!isHit){ let c=ri(1,9); if(c===n) c=(n%9)+1; stopNums[2]=c; }
     setReachGrade(level+1);   /* 検証再生でも本編と同じく格でBGM場面を選ぶ（イントロのlayer1で通常曲が一瞬鳴らないよう先に確定） */
     await reachIntro(n);
+    reachClockStart();
     if(level>=1){
       routeProgShow(route);
       const rstoryD=ROUTE_STORY[route]||ROUTE_STORY.orbit;
@@ -15819,6 +16016,7 @@ window.__openHelp=openHelp;
       setResCharge(42,"星環、静かに満ちていく…");
       await figureCrisis(0,n);
       setResCharge(64,"星環、震えながら耐える…");
+      await reachPad(0);
       await finalReel(stopNums,isHit,0,revive,route);
     } else if(level===1){
       reachStageSet(route,2);   /* §14：第2段階「発展」――盤面が系統の姿へ変形する */
@@ -15831,14 +16029,15 @@ window.__openHelp=openHelp;
       await showReachTitle(route,1);
       $("resGauge").classList.remove("show","hot");
       setResCharge(52,"星環、半ばまで満ちた ― ここからは、自らの手で…！");
-      await tapChargePhase(1,52,78,"星環を回せ",route);
+      await reachPushWait(()=>tapChargePhase(1,52,78,"星環を回せ",route));
       await figureCrisis(1,n);
       reachStageSet(route,3);   /* §14：第3段階「対決」――盤面が対決の形へ進む */
       setResCharge(87,"星環、悲鳴と共に満ちていく…！");
       routeProgSet(route,84);
       await cutinBarrage(route,1,n);
-      await waitChanceButton(isHit?"gold":"white");
+      await reachPushWait(()=>waitChanceButton(isHit?"gold":"white"));
       await climaxBuild(1,route);
+      await reachPad(1);
       await finalReel(stopNums,isHit,1,revive,route);
     } else {
       /* ハイパー：本編と同じ構成。スーパー区間は操作なしの進行シーンで
@@ -15867,13 +16066,13 @@ window.__openHelp=openHelp;
       await showReachTitle(route,2);
       $("resGauge").classList.remove("show","hot");
       setResCharge(90,"星環、臨界 ― 最後の充填…！");
-      await tapChargePhase(2,90,96,"押し切れ ― 星環",route);
+      await reachPushWait(()=>tapChargePhase(2,90,96,"押し切れ ― 星環",route));
       setMsg("星環・完全共鳴！！！","max");
       await cutinBarrage(route,2,n);
-      await waitChanceButton("rainbow");
+      await reachPushWait(()=>waitChanceButton("rainbow"));
       await climaxBuild(2,route);
+      await reachPad(2);
       await finalReel(stopNums,isHit,2,revive,route);
-      if(isHit && !revive) await skillSequence(route);
     }
     if(isHit) await hitCoda(false); else await sleep(400);
   }
@@ -16591,7 +16790,7 @@ window.__openHelp=openHelp;
 window.__perfCompare = async function(sampleMs){
   const dur = sampleMs || 3000;
   const wait = ms => new Promise(r=>setTimeout(r, ms));
-  const framesSince = t0 => PerfStats.frames.filter(f=>f.t >= t0);
+  const framesSince = t0 => perfRingFrames().filter(f=>f.t >= t0);
   async function sample(label){
     await wait(600);
     const t0 = performance.now();
@@ -20415,7 +20614,7 @@ function voidSync(){
     const lt0 = (window.__longTasks || []).length;
     await wait(ms);
     const t1 = performance.now();
-    const frames = PerfStats.frames.filter(f=>f.t >= t0 && f.t <= t1).map(f=>f.dt);
+    const frames = perfRingFrames().filter(f=>f.t >= t0 && f.t <= t1).map(f=>f.dt);
     const lts = (window.__longTasks || []).slice(lt0).filter(e=>e.start >= t0 - 5);
     const stats = summarize(frames);
     const rec = { label:label, windowMs:Math.round(t1-t0), stats:stats,
@@ -22087,7 +22286,7 @@ function voidSync(){
   /* ---------- §37 実機計測レポート ---------- */
   async function deviceReport(){
     const rep = { at:new Date().toISOString() };
-    const sum = (typeof perfSummarize === "function") ? perfSummarize(PerfStats.frames) : null;
+    const sum = (typeof perfSummarize === "function") ? perfSummarize(perfRingFrames()) : null;
     rep.performance = { avgFps: sum ? sum.fpsAvg : null, frameP50Ms: sum ? sum.frameMedianMs : null,
       frameP95Ms: sum ? sum.frameP95Ms : null, frameP99Ms: sum ? sum.frameP99Ms : null,
       maxStallMs: sum ? sum.frameMaxMs : null, frameSamples: sum ? sum.frames : 0,
