@@ -30,7 +30,7 @@ const pageItem=`json_object('endedAt',ended_at,'map',CASE WHEN substr(map_bucket
 function refreshPages(row:'NEW'|'OLD'){
  const key=`scope=${row}.scope AND version=${row}.version`;
  const op=row==='NEW'?'<=':'<';
- return `INSERT OR REPLACE INTO ${pages}(${pageColumns})
+ return `INSERT INTO ${pages}(${pageColumns})
   SELECT anchor.scope,anchor.version,${pageVersion},anchor.ended_at,anchor.match_id,
    (SELECT ${pageJson} FROM (
      SELECT ${pageItem} AS item,json_object('at',ended_at,'id',match_id) AS cursor
@@ -40,7 +40,9 @@ function refreshPages(row:'NEW'|'OLD'){
    ))
   FROM (SELECT scope,version,ended_at,match_id FROM ${members}
     WHERE ${key} AND (${row}.ended_at,${row}.match_id)${op}(ended_at,match_id)
-    ORDER BY ended_at,match_id LIMIT ${row==='NEW'?pageLimit:pageLimit-1}) AS anchor;`;
+    ORDER BY ended_at,match_id LIMIT ${row==='NEW'?pageLimit:pageLimit-1}) AS anchor WHERE true
+  ON CONFLICT(scope,version,page_version,ended_at,match_id) DO UPDATE SET body=excluded.body
+   WHERE ${pages}.body<>excluded.body;`;
 }
 export const POSITION_ROLLUP_SCHEMA=[
  `CREATE TABLE IF NOT EXISTS ${pages}(scope TEXT NOT NULL,version INTEGER NOT NULL,page_version INTEGER NOT NULL,
