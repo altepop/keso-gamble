@@ -64,3 +64,29 @@ test('resume state is encrypted and tampering or wrong credential fails closed',
  assert.throws(()=>unseal(sealed,'different-fixture-credential'));
  const parsed=JSON.parse(sealed),tag=Buffer.from(parsed.tag,'base64');tag[0]^=1;parsed.tag=tag.toString('base64');assert.throws(()=>unseal(JSON.stringify(parsed),fake));
 });
+
+
+test('smoke SQL guard admits the real exact indexed SELECT CTE, never arbitrary WITH or DML',async()=>{
+ const {smokeReadTemplates,smokeSqlAllowed,compileSmokeSource}=await import('../scripts/coach-seed-smoke.mjs');
+ const templates=await smokeReadTemplates();
+ assert.equal(templates.length,2);
+ for(const sql of templates){
+  assert.equal(/^SELECT\b/i.test(sql.trim()),false,'original smoke rejected the actual indexed CTE');
+  assert.equal(smokeSqlAllowed(sql,templates),true);
+  assert.equal(smokeSqlAllowed(sql+'; DELETE FROM fixture',templates),false);
+ }
+ for(const sql of ['WITH x AS (SELECT 1) DELETE FROM fixture','WITH x AS (SELECT 1) SELECT * FROM x','INSERT INTO fixture VALUES(1)','SELECT 1; DELETE FROM fixture','PRAGMA table_info(fixture)'])assert.equal(smokeSqlAllowed(sql,templates),false);
+ assert.equal(smokeSqlAllowed('SELECT body FROM fixture WHERE scope=?',templates),true);
+ const raw=readFileSync('scripts/rehearse-position-archive.mjs','utf8');
+ const start='const sourceEntry='+String.fromCharCode(96),end=String.fromCharCode(96)+';\nconst bundle=';
+ const i=raw.indexOf(start),j=raw.indexOf(end,i);assert.ok(i>=0&&j>i);
+ const entry=new Function('legacy','main','checkpoints','return '+String.fromCharCode(96)+raw.slice(i+start.length,j)+String.fromCharCode(96))(JSON.stringify('./src/coach-position-rollup.ts'),JSON.stringify('./src/coach-member-report.ts'),'http://127.0.0.1:1');
+ const built=await build({stdin:{contents:await compileSmokeSource(entry),resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
+ const mod=await import('data:text/javascript;base64,'+Buffer.from(built.outputFiles[0].text).toString('base64'));
+ const observed=[];
+ const db={prepare(sql){observed.push(sql);return {bind(){return {async all(){return {results:[],meta:{rows_read:0,rows_written:0,duration:0}}}}}}}};
+ const env={BENCH_GATE:'offline-smoke-gate',BENCH_ROLE:'load',PRIMARY:db,ARCHIVE:db};
+ const response=await mod.default.fetch(new Request('https://fixture.invalid/?count=250&mode=report',{headers:{Authorization:'Bearer '+env.BENCH_GATE,'X-Bench-Session':'Bearer '+'a'.repeat(48)}}),env);
+ assert.equal(response.status,200);
+ assert.ok(observed.some(x=>/^WITH c0 AS \(SELECT/i.test(x)));
+});

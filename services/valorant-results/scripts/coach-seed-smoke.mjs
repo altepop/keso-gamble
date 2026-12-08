@@ -8,6 +8,31 @@ import {compileWorkerSource,readClient} from './coach-deployed-rehearsal.mjs';
 import {check,hash,accountBudget} from './coach-seed-prefix.mjs';
 const NAMES={light:'keso-coach-rehearsal-light-950',load:'keso-coach-rehearsal-load-950'};
 const DB={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
+// Collect the exact indexed read-only CTE variants from the real report
+// function. The generic guard still denies WITH/DML; only these exact,
+// parameterized SELECT templates are admitted.
+export async function smokeReadTemplates(){
+ const {readCoachIndexedRows}=await import('../src/coach-report-storage.ts');
+ const templates=[];
+ for(const ids of [['fixture'],['fixture-a','fixture-b']]){
+  await readCoachIndexedRows({prepare(sql){
+   check(/^WITH c0 AS \(SELECT match_id,ended_at FROM /i.test(sql)&&/\)\s*SELECT r\.match_id,r\.ended_at,/i.test(sql)&&/ORDER BY c\.ended_at DESC,c\.match_id DESC$/i.test(sql)&&!/[;]/.test(sql)&&!/\b(INSERT|UPDATE|DELETE|REPLACE|DROP|ALTER|CREATE|ATTACH|DETACH|PRAGMA|VACUUM)\b/i.test(sql),'SMOKE_CTE_TEMPLATE_NOT_READ_ONLY');
+   templates.push(sql);
+   return {bind(){return {async all(){return {results:[]};}}}};
+  }},ids);
+ }
+ check(templates.length===2&&new Set(templates).size===2,'SMOKE_CTE_TEMPLATE_COUNT');
+ return templates;
+}
+export function smokeSqlAllowed(sql,templates){
+ return typeof sql==='string'&&(!sql.includes(';')&&/^SELECT\b/i.test(sql.trim())||templates.includes(sql));
+}
+export async function compileSmokeSource(sourceEntry){
+ const compiled=compileWorkerSource(sourceEntry),anchor='const wrap=(db,replace=false,auth=false)=>({prepare(sql){';
+ check(compiled.split(anchor).length===2,'SMOKE_SOURCE_ANCHOR');
+ const templates=await smokeReadTemplates();
+ return compiled.replace(anchor,anchor+'\n  if(!('+smokeSqlAllowed.toString()+')(sql,'+JSON.stringify(templates)+'))throw Error("read-only benchmark SQL required");');
+}
 export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,budget}){
  check(process.env.COACH_SMOKE_AUTH==='950-SMOKE-ONLY','SMOKE_NOT_AUTHORIZED');
  check(state.status==='creating'||state.status==='seeding','SMOKE_STATE_INVALID');
@@ -22,11 +47,7 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
   check(r.ok,'SMOKE_HTTP_'+r.status);
   const j=await r.json();check(j.success===true,'SMOKE_API_REJECTED');return j;
  }
- const compiled=compileWorkerSource(sourceEntry);
- // Do not allow DML through the benchmark wrapper even in a future edit.
- const anchor='const wrap=(db,replace=false,auth=false)=>({prepare(sql){';
- check(compiled.split(anchor).length===2,'SMOKE_SOURCE_ANCHOR');
- const guarded=compiled.replace(anchor,anchor+"\n  if(!/^SELECT\\b/i.test(sql.trim()))throw Error('read-only benchmark SQL required');");
+ const guarded=await compileSmokeSource(sourceEntry);
  const module=(await build({stdin:{contents:guarded,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'})).outputFiles[0].text;
  const moduleHash=createHash('sha256').update(module).digest('hex');
  const sub=(await api('/workers/subdomain')).result?.subdomain;
@@ -148,7 +169,8 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
  }
  const missing=attempts.filter(x=>!seen.has(x.id)).map(x=>x.id);
  state.smoke.settings=await attest(['light','load']);
- state.smoke.status=missing.length?'telemetry-incomplete':'smoke-complete';save(op.state,state);
+ state.smoke.status=missing.length?'telemetry-incomplete':load.ok?'smoke-complete':'background-failed';save(op.state,state);
  record({type:'smoke-summary',scope:'non-judgment',attempts:attempts.length,telemetryMatched:seen.size,missing,seedWrites:0,finalBudget:await budget(),verdict:'not-acceptance'});
  check(missing.length===0,'SMOKE_INVOCATION_EVIDENCE_MISSING');
+ check(load.ok,'SMOKE_BACKGROUND_REPORT_FAILED');
 }
