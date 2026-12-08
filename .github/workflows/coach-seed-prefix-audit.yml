@@ -23,7 +23,7 @@ jobs:
       - name: Original comparison revisions and private runner directories
         run: |
           git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
-          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d1ef7279
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
           install -d -m 700 "$RUNNER_TEMP/coach-seed-state" "$RUNNER_TEMP/coach-seed-evidence"
       - uses: actions/download-artifact@v8
         with:
