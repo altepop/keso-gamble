@@ -19,6 +19,9 @@ const READ_PAGE='SELECT id,body,digest,at,coordinates,bytes FROM archived_positi
 const EXPECTED_RECOVERY='e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0';
 const BASELINE_MANIFEST='SELECT digest,rows,bytes FROM archive_manifest WHERE digest=?';
 const env=process.env;
+const deployed=Boolean(env.COACH_DEPLOYED_REHEARSAL);
+const fixtureJournal=deployed?{PRIMARY:[],ARCHIVE:[]}:null;
+if(deployed){const {validateOperator}=await import('./coach-deployed-rehearsal.mjs');validateOperator(env);}
 assert.match(env.CLOUDFLARE_ACCOUNT_ID??'',/^[a-f0-9]{32}$/i);
 assert.ok(env.CLOUDFLARE_API_TOKEN);
 let stage='cloud-read';
@@ -198,24 +201,24 @@ function cpu(pid){
 }
 // Replay only local fixture writes into both databases. Remote SQL stays
 // restricted to the existing allowlisted reads; both Workerd copies are ephemeral.
-function mirrorFixture(original,copy){
+function mirrorFixture(original,copy,journal=null){
  function compare(left,right){
   assert.equal(left.success,right.success);
   assert.equal(left.meta?.changes,right.meta?.changes);
   return left;
  }
- function prepared(left,right){
-  return {left,right,bind:(...params)=>prepared(left.bind(...params),right.bind(...params)),
+ function prepared(left,right,sql,params=[]){
+  return {left,right,sql,params,bind:(...next)=>prepared(left.bind(...next),right.bind(...next),sql,next),
    all:()=>left.all(),first:(...args)=>left.first(...args),
-   async run(){return compare(...await Promise.all([left.run(),right.run()]));}};
+   async run(){const result=compare(...await Promise.all([left.run(),right.run()]));if(journal)journal.push([{sql,params}]);return result;}};
  }
  return {
-  prepare:sql=>prepared(original.prepare(sql),copy.prepare(sql)),
-  async exec(sql){return compare(...await Promise.all([original.exec(sql),copy.exec(sql)]));},
+  prepare:sql=>prepared(original.prepare(sql),copy.prepare(sql),sql),
+  async exec(sql){const result=compare(...await Promise.all([original.exec(sql),copy.exec(sql)]));if(journal)journal.push([{sql,params:[]}]);return result;},
   async batch(statements){
    const [left,right]=await Promise.all([original.batch(statements.map(q=>q.left)),copy.batch(statements.map(q=>q.right))]);
    assert.equal(left.length,right.length);
-   return left.map((r,i)=>compare(r,right[i]));
+   const results=left.map((r,i)=>compare(r,right[i]));if(journal)journal.push(statements.map(q=>({sql:q.sql,params:q.params})));return results;
   }
  };
 }
@@ -264,7 +267,7 @@ try{
  const additional=workerdPids().filter(pid=>pid!==coLocatedPid);
  assert.equal(additional.length,1,'Expected exactly one separate lightweight Workerd process');
  const [lightPid]=additional;
- const a=mirrorFixture(firstArchive,lightArchive),p=mirrorFixture(firstPrimary,lightPrimary);
+ const a=mirrorFixture(firstArchive,lightArchive,fixtureJournal?.ARCHIVE),p=mirrorFixture(firstPrimary,lightPrimary,fixtureJournal?.PRIMARY);
  await a.exec('CREATE TABLE archived_positions (id TEXT PRIMARY KEY, body TEXT NOT NULL, digest TEXT NOT NULL, at INTEGER NOT NULL, coordinates INTEGER NOT NULL, bytes INTEGER NOT NULL)');
  const rows=[];let cursor='',rawBytes=0,packedBytes=0;
  for(let page=0;page<66;page++){
@@ -482,6 +485,11 @@ try{
   }while(cursor);
   assert.equal(seen,size);
  }
+ if(deployed){
+  stage='explicit-isolated-deployment';
+  const {runDeployed}=await import('./coach-deployed-rehearsal.mjs');
+  await runDeployed({sourceEntry,journal:fixtureJournal,localCall:(size,mode,cursor)=>call(lightRuntime,size,mode,cursor),manifest:EXPECTED_RECOVERY,rep:repetitions,remoteWrites});
+ }else{
  stage='page-cpu-trials';
  const suites=['light-only','separated'];
  async function measure(target,pid,size,mode,cursor,profile=false){
@@ -563,6 +571,7 @@ try{
   overlapping:trials.filter(x=>x.overlapMs>0).length,
   exceedanceCount:trials.filter(x=>x.cpuMs>=10).length,
   exceedanceExamples:trials.filter(x=>x.cpuMs>=10).sort((a,b)=>b.cpuMs-a.cpuMs).slice(0,12)}));
+ }
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
