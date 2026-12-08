@@ -789,13 +789,17 @@ async function openPrimaryMission(page){
    const ctx=await browser.newContext({viewport:{width:375,height:812}});
    await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
    const requested=[],positionRequests=[];
-   let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200,verifiedScope='scope-a';
+   let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200,verifiedScope='scope-a',noteWrites=0;
    const whole=projectCoachSelfReport(makeMember('神戸'));
    const {roundContribution,roundContext,roundSequence,fullDiagnosis,matchTrend,matchFeedback,...summary}=whole;
    const {timeline,...performance}=summary.performance;
    const revision='[17,21]';
    await ctx.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
     const request=route.request();const url=new URL(request.url());
+    if(url.pathname==='/api/kp/coach/notes'&&request.method()==='POST'){
+     noteWrites++;
+     return route.fulfill({status:503,json:{error:'一時エラー'}});
+    }
     if(url.pathname==='/api/kp/coach/read-access'){
      readAccessCalls++;
      assert.equal(request.method(),'GET');
@@ -882,6 +886,11 @@ async function openPrimaryMission(page){
    readStatus=503;readAttempts=0;
    assert.deepEqual(await doRead(),{failed:true,status:503});
    assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
+   const writeStatus=await staged.evaluate(async t=>{
+    try{await window.request('/api/kp/coach/notes',{method:'POST',headers:{Authorization:'Bearer '+t}});}
+    catch(e){return e.status;}
+   },token);
+   assert.equal(writeStatus,503);assert.equal(noteWrites,1);
    assert.deepEqual(errors,[]);
    assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
    await ctx.close();

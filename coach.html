@@ -2687,7 +2687,10 @@ async function request(path,opts={}){
   if(privateReadBodies.get(path)===saved)privateReadBodies.delete(path);
   throw failure;
  }
- setStatus('直近に読み込んだ保存済みの内容を表示しています。');
+ const note='直近に読み込んだ保存済みの内容を表示しています。';
+ setStatus(note);
+ $('coach-ui-message').textContent=note;
+ $('coach-ui-message').hidden=false;
  return saved.data;
 }
 const authenticatedCoachRequest=async(path,opts={})=>{
