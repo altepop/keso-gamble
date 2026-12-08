@@ -1,0 +1,80 @@
+name: Coach rehearsal failure forensic read-only
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-deployed-rehearsal-forensics.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Read failed run state and evidence only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/forensic"
+          gh run download 47967774112 --name coach-950-encrypted-state --dir "$RUNNER_TEMP/forensic"
+          gh run download 47967774112 --name coach-950-trial-evidence --dir "$RUNNER_TEMP/forensic"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/forensic/state.sealed" "$RUNNER_TEMP/forensic/state.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from './scripts/d1-daily-guard.mjs';
+          const state=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/forensic/state.json','utf8'));
+          const evidence=readFileSync(process.env.RUNNER_TEMP+'/forensic/trials.jsonl','utf8').trim().split('\n').filter(Boolean).map(JSON.parse);
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          assert.equal(state.account,account);
+          const base='https://api.cloudflare.com/client/v4/accounts/'+account;
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const names={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
+          const workerNames=['keso-coach-rehearsal-light-950','keso-coach-rehearsal-load-950'];
+          async function get(path,sql){
+            const res=await fetch(base+path,{headers,method:sql?'POST':'GET',body:sql?JSON.stringify({sql,params:[]}):undefined,redirect:'error',signal:AbortSignal.timeout(25000)});
+            if(!res.ok)throw Error('Read-only forensic HTTP '+res.status);
+            const j=await res.json();assert.equal(j.success,true);return j;
+          }
+          const [dbs,workers]=await Promise.all([get('/d1/database?per_page=100'),get('/workers/scripts')]);
+          assert.ok(dbs.result.length<100&&workers.result.length<100&&(dbs.result_info?.total_pages??1)===1&&(workers.result_info?.total_pages??1)===1);
+          const existing=Object.keys(state.originalSettings),settings={};
+          for(const w of workers.result){
+            assert.match(w.id,/^[a-zA-Z0-9_-]+$/);
+            const s=(await get('/workers/scripts/'+w.id+'/settings')).result;
+            settings[w.id]={hash:digest(s),ids:s.bindings.filter(b=>b.type==='d1').map(b=>b.id)};
+          }
+          const productionIds=new Set([...state.protectedIds,...dbs.result.filter(d=>!Object.values(names).includes(d.name)).map(d=>d.uuid),...Object.entries(settings).filter(([n])=>!workerNames.includes(n)).flatMap(([,s])=>s.ids)]);
+          const unchanged=existing.every(n=>settings[n]?.hash===state.originalSettings[n].hash);
+          const dedicated=[];
+          for(const [role,name] of Object.entries(names)){
+            const db=dbs.result.find(d=>d.name===name);
+            const item={role,exists:Boolean(db),recorded:Boolean(state.ids[role]),idMatch:Boolean(db&&db.uuid===state.ids[role]),distinct:Boolean(db&&!productionIds.has(db.uuid)),tables:[]};
+            if(item.idMatch&&item.distinct&&unchanged){
+              const q=(await get('/d1/database/'+db.uuid+'/query',"SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' AND name NOT LIKE '_cf_%' ORDER BY name")).result[0];
+              assert.equal(q.meta.rows_written,0);
+              for(const row of q.results){
+                assert.match(row.name,/^[a-zA-Z0-9_]+$/);
+                const n=(await get('/d1/database/'+db.uuid+'/query','SELECT COUNT(*) AS n FROM "'+row.name+'"')).result[0];
+                assert.equal(n.meta.rows_written,0);
+                item.tables.push({name:row.name,count:Number(n.results[0].n)});
+              }
+            }
+            dedicated.push(item);
+          }
+          const pre=evidence.find(x=>x.type==='preflight');
+          const day=new Date().toISOString().slice(0,10);
+          const usage=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers,body:JSON.stringify({query:gqlQuery,variables:{accountTag:account,day}}),redirect:'error',signal:AbortSignal.timeout(25000)});
+          const data=(await usage.json()).data?.viewer?.accounts?.[0];
+          const current=usage.ok&&dailyAnalyticsCoverage(data,day).complete?{day,rows:sumDailyRows(data,day),writes:sumDailyWrittenRows(data,day)}:null;
+          console.log('COACH_FORENSIC '+JSON.stringify({stateStatus:state.status,recordedIdCount:Object.keys(state.ids).length,completed:state.completed,preflight:pre?{plan:pre.plan,initial:pre.initial,manifest:pre.manifest,rep:pre.rep}:null,records:evidence.reduce((a,x)=>(a[x.type]=(a[x.type]??0)+1,a),{}),originalWorkerCount:existing.length,originalSettingsUnchanged:unchanged,protectedIdsPresent:state.protectedIds.every(id=>dbs.result.some(d=>d.uuid===id)),dedicated,workers:workerNames.map(name=>({role:name.endsWith('light-950')?'light':'load',exists:Boolean(settings[name]),bindingOverlap:settings[name]?.ids.some(id=>productionIds.has(id))??false})),current,mutations:0}));
+          NODE
+          rm -rf "$RUNNER_TEMP/forensic"
