@@ -2630,11 +2630,60 @@ $('pause-member-archive').addEventListener('click',async()=>{
  finally{btn.disabled=false;}
 });
 
-async function request(path,opts={}){
+const privateReadBodies=new Map();
+const repeatableCoachReads=new Set(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status',
+ '/api/kp/coach/report/section','/api/kp/coach/positions','/api/kp/coach/positions/matches']);
+const cachedCoachReads=new Set(['/api/kp/coach/report/section','/api/kp/coach/positions','/api/kp/coach/positions/matches']);
+const coachReadLifetime=120000;
+function transientCoachRead(error){
+ return [500,502,503,504].includes(error.status)||error.name==='TimeoutError'||error instanceof TypeError;
+}
+async function fetchCoachResponse(path,opts){
  const r=await fetch(ROOT+path,{...opts,cache:'no-store',signal:AbortSignal.timeout(15000)});
- let data={};try{data=await r.json()}catch{}
- if(!r.ok){const err=new Error(data.error||'通信エラー ('+r.status+')');err.status=r.status;throw err}
- return data;
+ let data;try{data=await r.json()}catch(error){if(r.ok&&opts.strictCoachRead)throw new TypeError('応答を確認できませんでした。');}
+ if(!r.ok){const err=new Error(data?.error||'通信エラー ('+r.status+')');err.status=r.status;throw err}
+ if(opts.strictCoachRead&&(!data||typeof data!=='object'||Array.isArray(data)))throw new TypeError('応答を確認できませんでした。');
+ return data??{};
+}
+async function request(path,opts={}){
+ const route=path.split('?')[0],method=(opts.method??'GET').toUpperCase(),t=token();
+ const bearer=new Headers(opts.headers).get('Authorization');
+ if(method!=='GET'||!t||bearer!=='Bearer '+t||!repeatableCoachReads.has(route))return fetchCoachResponse(path,opts);
+ const generation=authGeneration,active=activeMember,remember=cachedCoachReads.has(route);
+ const current=()=>generation===authGeneration&&active===activeMember&&t===token();
+ const assertCurrent=()=>{if(!current())throw Error('接続または表示が変更されました。');};
+ let failure;
+ for(let attempt=0;attempt<2;attempt++){
+  assertCurrent();
+  try{
+   const data=await fetchCoachResponse(path,{...opts,strictCoachRead:true});
+   assertCurrent();
+   if(remember){
+    privateReadBodies.delete(path);
+    privateReadBodies.set(path,{data,generation,token:t,until:Date.now()+coachReadLifetime});
+    if(privateReadBodies.size>24)privateReadBodies.delete(privateReadBodies.keys().next().value);
+   }
+   return data;
+  }catch(error){
+   if(!current()||!transientCoachRead(error)){
+    if([401,403,404,409,429].includes(error.status))privateReadBodies.delete(path);
+    throw error;
+   }
+   failure=error;
+  }
+  if(attempt===0)await new Promise(resolve=>setTimeout(resolve,120));
+ }
+ const saved=remember?privateReadBodies.get(path):null;
+ if(!saved||saved.generation!==generation||saved.token!==t||saved.until<=Date.now())throw failure;
+ const params=new URLSearchParams({route});const person=new URLSearchParams(path.split('?')[1]).get('person');
+ if(person!==null)params.set('person',person);
+ let authorization;
+ try{authorization=await fetchCoachResponse('/api/kp/coach/read-access?'+params,{headers:{Authorization:bearer},strictCoachRead:true});}
+ catch(error){privateReadBodies.delete(path);throw error;}
+ assertCurrent();
+ if(authorization?.authorized!==true||saved.until<=Date.now()||privateReadBodies.get(path)!==saved)throw failure;
+ setStatus('直近に読み込んだ保存済みの内容を表示しています。');
+ return saved.data;
 }
 const authenticatedCoachRequest=async(path,opts={})=>{
  if(credentials()!==credentialState){clearCoachView();throw Error('接続が変更されました。もう一度ログインしてください。');}
@@ -2650,7 +2699,7 @@ coachLoop=globalThis.KesoCoachLoop.create({records:coachRecords});
 $('coach-loop-host').append(coachLoop.element);
 $('coach-records-host').append(coachRecords.element);
 const coachSharing=globalThis.KesoCoachSharing.create({request:authenticatedCoachRequest,onSelf:()=>void load(),onView:()=>{
- authGeneration++;activeMember=null;latestReport=null;latestMemberReport=null;memberPending=false;
+ privateReadBodies.clear();authGeneration++;activeMember=null;latestReport=null;latestMemberReport=null;memberPending=false;
  memberCache.clear();practiceProfiles.clear();practiceExcluded.clear();coachGoals.clear();coachRecords.clear();coachTeam.clear();coachNotifications.clear();
  globalThis.KesoCoachPrototype.stop();globalThis.KesoCoachMuseView?.stop();$('member-result').replaceChildren();$('member-coaching-panel').hidden=true;$('coach-operations').hidden=true;
  $('share-fallback').value='';$('share-fallback').hidden=true;$('share').disabled=true;
@@ -2662,6 +2711,7 @@ const coachNotifications=globalThis.KesoCoachNotifications.create({request:authe
 $('coach-notify-host').append(coachNotifications.element);
 function placeCoachGoals(){const quick=$('member-result').querySelector('[data-quick-start]');if(quick)quick.after(coachGoals.element);}
 function clearCoachView(){
+ privateReadBodies.clear();
  $('coach-position-only-result').replaceChildren();
  coachRecords.clear();coachSharing.clear();coachTeam.clear();coachNotifications.clear();$('coach-operations').hidden=false;coachGoals.clear();authGeneration++;latestReport=null;latestMemberReport=null;selfIdentity=null;activeMember=null;memberNames=[];
  memberCache.clear();practiceProfiles.clear();practiceExcluded.clear();

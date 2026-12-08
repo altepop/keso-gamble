@@ -464,7 +464,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   }
   const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
   const usesCoachSession=request.method==='GET'&&[
-   '/api/kp/coach/positions','/api/kp/coach/positions/matches','/api/kp/coach/report/section',
+   '/api/kp/coach/positions','/api/kp/coach/positions/matches','/api/kp/coach/report/section','/api/kp/coach/read-access',
    '/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status'
   ].includes(path);
   const reportSection=path==='/api/kp/coach/report/section'&&request.method==='GET'&&env.COACH_REPORT_INDEX_READY==='true'
@@ -553,6 +553,18 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
       const ids=path.endsWith('/summary')?[params.get('subject')??'']:(params.get('subjects')??'').split(',');
       try{const shared=await coachSharedSummaries(env.DB,mapping,ids,async()=>!await d1OptionalMode(env));return response(path.endsWith('/summary')?shared.summaries[0]:shared);}
       catch(e){if(e instanceof SharingError)return response({error:e.message},e.status);throw e;}
+    }
+    if(request.method==='GET'&&path==='/api/kp/coach/read-access'){
+      const params=new URL(request.url).searchParams,route=params.get('route');
+      const archive=route==='/api/kp/coach/positions'||route==='/api/kp/coach/positions/matches';
+      if((archive&&(!env.COACH_POSITION_ARCHIVE||env.COACH_POSITION_ARCHIVE_READY!=='true'))||
+       (!archive&&(route!=='/api/kp/coach/report/section'||env.COACH_REPORT_INDEX_READY!=='true')))return response({error:'この表示は利用できません。'},404);
+      const identity=verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user);
+      if(identity.status!=='linked')return response({error:'この表示は利用できません。'},404);
+      if(verifiedCoach?.optionalMode??await d1OptionalMode(env))return response({error:'D1節約モード中です。時間を置いてから確認してください。'},429);
+      const person=params.get('person')??identity.person;
+      if(person!==identity.person&&!identity.accounts.some(a=>a.profile===person))return response({error:'この表示は利用できません。'},404);
+      return response({authorized:true});
     }
     if(path==='/api/kp/coach/positions'||path==='/api/kp/coach/positions/matches'){
       const identity=verifiedCoach?.identity??await resolveCoachIdentity(env.DB,mapping,owner.user);
