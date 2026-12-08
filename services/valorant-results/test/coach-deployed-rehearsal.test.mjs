@@ -56,3 +56,11 @@ test('actual browser client recovery works with fixture transport and never retr
  await assert.rejects(req('/api/kp/coach/positions',{headers:auth}),e=>e.status===403);assert.equal(count,1);
  count=0;await assert.rejects(req('/api/kp/coach/notes',{method:'POST',headers:auth}),e=>e.status===503);assert.equal(count,1);
 });
+
+import {seal,unseal} from '../scripts/coach-deployed-state.mjs';
+test('resume state is encrypted and tampering or wrong credential fails closed',()=>{
+ const fake='offline-only-fixture-credential',value=Buffer.from(JSON.stringify({gate:'synthetic-gate',status:'ready'}));
+ const sealed=seal(value,fake);assert.ok(!sealed.includes('synthetic-gate'));assert.deepEqual(unseal(sealed,fake),value);
+ assert.throws(()=>unseal(sealed,'different-fixture-credential'));
+ const parsed=JSON.parse(sealed),tag=Buffer.from(parsed.tag,'base64');tag[0]^=1;parsed.tag=tag.toString('base64');assert.throws(()=>unseal(JSON.stringify(parsed),fake));
+});
