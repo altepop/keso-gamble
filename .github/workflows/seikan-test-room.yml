@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          echo '0bec4306b02d6b1bea52d4a41c9ba28bcf0df15fbbb6429d2f88d1772c0748c6  pachinko/seikan/index.html' | sha256sum -c
+          echo 'd244255c52e2fa6b1d423802e1559fb74199d19de62c38ae5e6ac363cf088f47  pachinko/seikan/index.html' | sha256sum -c
           node --test services/seikan-test/*.test.js
 
       - name: Build the isolated Worker without deploying
@@ -103,7 +103,7 @@ jobs:
             if test "$(curl --silent --show-error --max-time 10 -o /dev/null -w '%{http_code}' "$origin/pachinko")" = 404; then break; fi
             sleep 3
           done
-          for path in /pachinko /pachinko/seikan/ /pachinko/seikan/assets/probe.mp4 /pachinko/api/draw; do
+          for path in /pachinko /pachinko/seikan /pachinko/seikan/ /pachinko/seikan/index.html /pachinko/seikan/assets/probe.mp4 /pachinko/api/draw; do
             method=GET
             if test "$path" = /pachinko/api/draw; then method=POST; fi
             code=$(curl --silent --show-error --max-time 15 -X "$method" -H 'Content-Type: application/json' -o /dev/null -w '%{http_code}' "$origin$path")
