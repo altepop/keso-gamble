@@ -1,0 +1,81 @@
+name: Coach deployed rehearsal safety preflight
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths:
+      - '.github/workflows/coach-deployed-rehearsal-preflight.yml'
+permissions:
+  contents: read
+concurrency:
+  group: coach-deployed-rehearsal-preflight
+  cancel-in-progress: false
+jobs:
+  preflight:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Read only - check existing account, all bindings, subscription and shared quota
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from './scripts/d1-daily-guard.mjs';
+          const {CLOUDFLARE_ACCOUNT_ID:account,CLOUDFLARE_API_TOKEN:token}=process.env;
+          assert.match(account??'',/^[a-f0-9]{32}$/i);assert.ok(token);
+          const api='https://api.cloudflare.com/client/v4',base=api+'/accounts/'+account;
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+          const names=['keso-coach-rehearsal-primary-950','keso-coach-rehearsal-archive-950','keso-coach-rehearsal-light-950','keso-coach-rehearsal-load-950'];
+          async function get(url,label,body){
+            const r=await fetch(url,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(25000)});
+            console.log('PREFLIGHT_HTTP '+label+' '+r.status);
+            const json=await r.json();
+            return {ok:r.ok&&json.success!==false&&!json.errors?.length,json};
+          }
+          const day=new Date().toISOString().slice(0,10);
+          const [databases,workers,subscription,usage,subdomain]=await Promise.all([
+            get(base+'/d1/database?per_page=100','d1-list'),
+            get(base+'/workers/scripts','worker-list'),
+            get(base+'/subscriptions','billing-subscriptions'),
+            get(api+'/graphql','account-d1-analytics',{query:gqlQuery,variables:{accountTag:account,day}}),
+            get(base+'/workers/subdomain','workers-subdomain')
+          ]);
+          assert.ok(databases.ok&&workers.ok,'Inventory permission unavailable');
+          const dbs=databases.json.result,ws=workers.json.result;
+          assert.ok(Array.isArray(dbs)&&Array.isArray(ws)&&dbs.length<100&&ws.length<100);
+          assert.ok((databases.json.result_info?.total_pages??1)===1&&(workers.json.result_info?.total_pages??1)===1,'Incomplete inventory');
+          assert.equal(new Set(dbs.map(d=>d.uuid)).size,dbs.length);
+          const matches=[...dbs.map(d=>d.name),...ws.map(w=>w.id)].filter(n=>names.includes(n));
+          const allBindings=new Set();
+          for(const w of ws){
+            assert.match(w.id,/^[a-zA-Z0-9_-]+$/);
+            const s=await get(base+'/workers/scripts/'+w.id+'/settings','worker-settings');
+            assert.ok(s.ok&&Array.isArray(s.json.result?.bindings),'Incomplete settings');
+            for(const b of s.json.result.bindings.filter(b=>b.type==='d1')){
+              assert.match(b.id??'',/^[a-f0-9-]{36}$/i);allBindings.add(b.id);
+            }
+          }
+          const source=dbs.filter(d=>d.name==='keso-coach-position-archive');
+          assert.equal(source.length,1,'Source archive must be unique');
+          const protectedIds=new Set([...dbs.map(d=>d.uuid),...allBindings]);
+          const data=usage.json.data?.viewer?.accounts;
+          let rows=null,writes=null,coverage=false;
+          if(usage.ok&&data?.length===1&&dailyAnalyticsCoverage(data[0],day).complete){
+            rows=sumDailyRows(data[0],day);writes=sumDailyWrittenRows(data[0],day);coverage=true;
+          }
+          const subscriptions=subscription.ok&&Array.isArray(subscription.json.result)?subscription.json.result.map(s=>({plan:s.rate_plan?.id??null,price:s.price??null,state:s.state??null})):null;
+          const estimate={day,rows,writes,coverage,remainingReads:coverage?Math.max(0,5000000-rows):null,remainingWrites:coverage?Math.max(0,100000-writes):null,estimated:true};
+          console.log('COACH_PREFLIGHT '+JSON.stringify({databaseCount:dbs.length,workerCount:ws.length,protectedIds:protectedIds.size,collisionCount:matches.length,subscriptions,estimate,subdomainAvailable:subdomain.ok&&Boolean(subdomain.json.result?.subdomain),mutations:0}));
+          assert.equal(matches.length,0,'Existing dedicated name collision');
+          assert.ok(dbs.length<=8,'Insufficient free D1 database slots');
+          assert.ok(coverage,'Account-wide quota telemetry unavailable');
+          assert.ok(rows<=2300000&&writes<=40000,'Insufficient conservative headroom for setup and one repetition');
+          assert.ok(subscription.ok&&subscriptions!==null,'Billing plan cannot be verified');
+          assert.ok(subdomain.ok&&subdomain.json.result?.subdomain,'Existing workers.dev subdomain unavailable');
+          console.log('COACH_PREFLIGHT_READ_ONLY_COMPLETE; no resources created; billing free status must be confirmed before writes');
+          NODE
