@@ -57,8 +57,12 @@ jobs:
           assert.ok(artifacts.artifacts.some(a=>a.name==='coach-v6-comparison'&&!a.expired),'Japanese/v6 evidence missing');
           const pr=await gh('/pulls/950');
           assert.equal(pr.draft,true);assert.equal(pr.head.sha,process.env.GITHUB_SHA);
-          if(approval.repetition===1)assert.equal(approval.priorRunId,null);
-          else{
+          if(approval.repetition===1){
+            assert.ok(Number.isSafeInteger(approval.priorRunId)&&approval.priorRunId>0);
+            const prior=await gh('/actions/runs/'+approval.priorRunId);
+            assert.equal(prior.name,'Coach isolated seed interval (approval only)');
+            assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');
+          }else{
             assert.ok(Number.isSafeInteger(approval.priorRunId)&&approval.priorRunId>0);
             const prior=await gh('/actions/runs/'+approval.priorRunId);
             assert.ok(prior.name==='Coach isolated rehearsal authorized execution'&&prior.conclusion==='success'&&prior.head_branch==='feat/coach-position-archive-write-20261208','Prior rehearsal run not successful');
@@ -74,8 +78,7 @@ jobs:
         working-directory: services/valorant-results
       - run: node --test test/coach-deployed-rehearsal.test.mjs
         working-directory: services/valorant-results
-      - name: Restore only encrypted state for an approved subsequent repetition
-        if: steps.approval.outputs.repetition != '1'
+      - name: Restore only encrypted verified seed or prior repetition state
         env:
           GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

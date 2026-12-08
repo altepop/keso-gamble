@@ -493,7 +493,7 @@ try{
  }else if(deployed){
   stage='explicit-isolated-deployment';
   const {runDeployed}=await import('./coach-deployed-rehearsal.mjs');
-  await runDeployed({sourceEntry,journal:fixtureJournal,localCall:(size,mode,cursor)=>call(lightRuntime,size,mode,cursor),manifest:EXPECTED_RECOVERY,rep:repetitions,remoteWrites});
+  await runDeployed({sourceEntry,journal:fixtureJournal,localCall:(size,mode,cursor)=>call(lightRuntime,size,mode,cursor),manifest:EXPECTED_RECOVERY,rep:repetitions,remoteWrites,finalRuntime:lightRuntime,workerName});
  }else{
  stage='page-cpu-trials';
  const suites=['light-only','separated'];
