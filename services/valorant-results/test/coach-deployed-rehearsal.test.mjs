@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {build} from 'esbuild';
+import {assertNewIds,validateOperator,compileWorkerSource,readClient} from '../scripts/coach-deployed-rehearsal.mjs';
+
+test('explicit approval and confirmation required before any deployment',()=>{
+ assert.throws(()=>validateOperator({}),/authorization/);
+ assert.throws(()=>validateOperator({COACH_DEPLOYED_REHEARSAL:'950-EXPLICITLY-APPROVED'}),/confirmation/);
+ assert.throws(()=>validateOperator({COACH_DEPLOYED_REHEARSAL:'950-EXPLICITLY-APPROVED',COACH_FREE_CONFIRMATION:'dashboard-free'}),/credentials/);
+});
+test('existing production ID or same dedicated ID fails closed',()=>{
+ const a='00000000-0000-0000-0000-000000000001',b='00000000-0000-0000-0000-000000000002';
+ assert.doesNotThrow(()=>assertNewIds({PRIMARY:a,ARCHIVE:b},[]));
+ assert.throws(()=>assertNewIds({PRIMARY:a,ARCHIVE:b},[a]),/collision/);
+ assert.throws(()=>assertNewIds({PRIMARY:a,ARCHIVE:a},[]),/collision/);
+});
+test('actual benchmark template compiles and rejects unauthenticated and non-GET requests without accessing D1',async()=>{
+ const source=readFileSync('scripts/rehearse-position-archive.mjs','utf8');
+ const begin='const sourceEntry='+String.fromCharCode(96),end=String.fromCharCode(96)+';\nconst bundle=';
+ const i=source.indexOf(begin),j=source.indexOf(end,i);
+ assert.ok(i>=0&&j>i);
+ const template=source.slice(i+begin.length,j);
+ const entry=new Function('legacy','main','checkpoints','return '+String.fromCharCode(96)+template+String.fromCharCode(96))(
+  JSON.stringify('./src/coach-position-rollup.ts'),JSON.stringify('./src/coach-member-report.ts'),'http://127.0.0.1:1');
+ const compiled=compileWorkerSource(entry);
+ assert.ok(!compiled.includes('http://127.0.0.1:1'));
+ const result=await build({stdin:{contents:compiled,resolveDir:process.cwd(),loader:'ts'},bundle:true,write:false,format:'esm',platform:'browser'});
+ const mod=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].text).toString('base64'));
+ const env={BENCH_GATE:'offline-fixture-gate',BENCH_ROLE:'light'};
+ const url='https://fixture.invalid/?count=250&mode=auth';
+ const auth={Authorization:'Bearer '+env.BENCH_GATE};
+ assert.equal((await mod.default.fetch(new Request(url),env)).status,404);
+ assert.equal((await mod.default.fetch(new Request(url,{method:'POST',headers:auth}),env)).status,405);
+ assert.equal((await mod.default.fetch(new Request('https://fixture.invalid/?count=250&mode=report',{headers:auth}),env)).status,404);
+ assert.equal((await mod.default.fetch(new Request(url,{headers:auth}),env)).status,401);
+});
+test('actual browser client recovery works with fixture transport and never retries POST',async()=>{
+ const token='a'.repeat(48),auth={Authorization:'Bearer '+token};let count=0,kind='recover',note=false;
+ const response=(data,status=200)=>Response.json(data,{status,headers:{'X-Coach-Read-Scope':'scope-a'}});
+ const fake=async(path,opts)=>{
+  count++;
+  if(path.startsWith('/api/kp/coach/read-access'))return response({authorized:true,scope:'scope-a'});
+  if(opts.method==='POST')return response({error:'busy'},503);
+  if(kind==='recover'&&count===1||kind==='fallback')return response({error:'busy'},503);
+  if(kind==='denied')return response({error:'denied'},403);
+  return response({positionCoverage:{sampleMatches:5}});
+ };
+ const req=readClient()('',fake,()=>token,()=>{note=true;},()=>({}));
+ assert.deepEqual(await req('/api/kp/coach/positions',{headers:auth}),{positionCoverage:{sampleMatches:5}});
+ assert.equal(count,2);
+ kind='fallback';count=0;
+ assert.deepEqual(await req('/api/kp/coach/positions',{headers:auth}),{positionCoverage:{sampleMatches:5}});
+ assert.equal(count,3);assert.equal(note,true);
+ kind='denied';count=0;
+ await assert.rejects(req('/api/kp/coach/positions',{headers:auth}),e=>e.status===403);assert.equal(count,1);
+ count=0;await assert.rejects(req('/api/kp/coach/notes',{method:'POST',headers:auth}),e=>e.status===503);assert.equal(count,1);
+});
