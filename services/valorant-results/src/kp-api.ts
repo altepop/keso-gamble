@@ -572,7 +572,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
         return response({positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,locationCoverage});
        }
        const page=await readPositionPage(env.COACH_POSITION_ARCHIVE,ids,cursor);
-       return response({items:page.items,nextCursor:page.nextCursor});
+       return new Response(page.body,{headers:{...headers,'Content-Type':'application/json'}});
       }catch{return response({error:'位置情報の内訳を読み込めませんでした。'},503);}
     }
     if(path==='/api/kp/coach/report/section'){

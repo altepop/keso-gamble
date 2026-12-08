@@ -10,7 +10,42 @@ type Counts=Record<(typeof columns)[number],number>;
 const countSql=columns.map(n=>n+' INTEGER NOT NULL CHECK('+n+'>=0)').join(',');
 const members='archived_position_owner_matches',totals='archived_position_owner_maps';
 const mini='archived_position_owner_inputs';
+
+const pages='archived_position_owner_pages';
+const pageVersion=1;
+const pageLimit=POSITION_PAGE_LIMIT;
+const pageColumns='scope,version,page_version,ended_at,match_id,body';
+const pageJson=`json_object('items',json_group_array(json(item)),
+ 'nextCursor',CASE WHEN COUNT(*)=${pageLimit} THEN json_extract(json_group_array(json(cursor)),'$[#-1]') END)`;
+const pageItem=`json_object('endedAt',ended_at,'map',CASE WHEN substr(map_bucket,1,1)<>'@' THEN map_bucket END,
+ 'coverage',json_object('sampleMatches',matches,'verifiedPositionMatches',verified,
+  'missingOrInvalidPositionMatches',matches-verified,'observedOwnVictimEvents',deaths,'knownOwnVictimLocations',located_deaths,
+  'observedOwnKillerEvents',kills,'knownOwnKillerLocations',located_kills),
+ 'parity',json_object('sampleMatches',matches,'comparableMatches',comparable,'consistentMatches',consistent,
+  'mismatchedMatches',mismatched,'unavailableMatches',matches-comparable),
+ 'locations',json_object('observed',coordinates,'slots',slots,'directions',directions))`;
+// Keep one materialized page for each valid start row so an old or
+// non-boundary cursor still lands on the same page after an archive update.
+// A single changed row can affect only its page and up to nine prior starts.
+function refreshPages(row:'NEW'|'OLD'){
+ const key=`scope=${row}.scope AND version=${row}.version`;
+ const op=row==='NEW'?'<=':'<';
+ return `INSERT OR REPLACE INTO ${pages}(${pageColumns})
+  SELECT anchor.scope,anchor.version,${pageVersion},anchor.ended_at,anchor.match_id,
+   (SELECT ${pageJson} FROM (
+     SELECT ${pageItem} AS item,json_object('at',ended_at,'id',match_id) AS cursor
+      FROM ${members} WHERE scope=anchor.scope AND version=anchor.version
+       AND (ended_at,match_id)<=(anchor.ended_at,anchor.match_id)
+      ORDER BY ended_at DESC,match_id DESC LIMIT ${pageLimit}
+   ))
+  FROM (SELECT scope,version,ended_at,match_id FROM ${members}
+    WHERE ${key} AND (${row}.ended_at,${row}.match_id)${op}(ended_at,match_id)
+    ORDER BY ended_at,match_id LIMIT ${row==='NEW'?pageLimit:pageLimit-1}) AS anchor;`;
+}
 export const POSITION_ROLLUP_SCHEMA=[
+ `CREATE TABLE IF NOT EXISTS ${pages}(scope TEXT NOT NULL,version INTEGER NOT NULL,page_version INTEGER NOT NULL,
+  ended_at INTEGER NOT NULL,match_id TEXT NOT NULL,body TEXT NOT NULL CHECK(json_valid(body)),
+  PRIMARY KEY(scope,version,page_version,ended_at,match_id)) WITHOUT ROWID`,
  `CREATE TABLE IF NOT EXISTS ${mini}(match_id TEXT NOT NULL, version INTEGER NOT NULL, digest TEXT NOT NULL, payload TEXT NOT NULL CHECK(json_valid(payload)), PRIMARY KEY(match_id,version))`,
  `CREATE TABLE IF NOT EXISTS ${members}(scope TEXT NOT NULL, version INTEGER NOT NULL, match_id TEXT NOT NULL, ended_at INTEGER NOT NULL, map_bucket TEXT NOT NULL, ${countSql}, PRIMARY KEY(scope,version,match_id))`,
  `CREATE INDEX IF NOT EXISTS coach_position_owner_page ON ${members}(scope,version,ended_at DESC,match_id DESC)`,
@@ -25,6 +60,14 @@ export const POSITION_ROLLUP_SCHEMA=[
   INSERT INTO ${totals}(scope,version,map_bucket,${columns.join(',')})
   VALUES(NEW.scope,NEW.version,NEW.map_bucket,${columns.map(n=>'NEW.'+n).join(',')})
   ON CONFLICT(scope,version,map_bucket) DO UPDATE SET ${columns.map(n=>n+'='+n+'+excluded.'+n).join(',')};
+ END`,
+ `CREATE TRIGGER IF NOT EXISTS coach_position_page_insert_v${pageVersion} AFTER INSERT ON ${members} BEGIN
+  ${refreshPages('NEW')}
+ END`,
+ `CREATE TRIGGER IF NOT EXISTS coach_position_page_delete_v${pageVersion} AFTER DELETE ON ${members} BEGIN
+  DELETE FROM ${pages} WHERE scope=OLD.scope AND version=OLD.version AND page_version=${pageVersion}
+   AND ended_at=OLD.ended_at AND match_id=OLD.match_id;
+  ${refreshPages('OLD')}
  END`,
  ...['INSERT','UPDATE'].map(op=>`CREATE TRIGGER IF NOT EXISTS coach_position_rollup_from_summary_${op.toLowerCase()}
   AFTER ${op} ON archived_position_summaries WHEN NEW.rollup_json IS NOT NULL BEGIN
@@ -112,16 +155,13 @@ export function parsePositionCursor(value:string|null):Cursor|null{
  if(!data||!Number.isSafeInteger(data.at)||data.at<0||typeof data.id!=='string'||!data.id||data.id.length>128)throw Error('Invalid position cursor');
  return data;
 }
+const emptyPage='{"items":[],"nextCursor":null}';
 export async function readPositionPage(db:D1Database,ids:readonly string[],cursor:Cursor|null){
  if(!ids.length||ids.length>2)throw Error('Invalid position scope');
- const stmt=db.prepare(`SELECT match_id,ended_at,map_bucket,${columns.join(',')} FROM ${members}
-  WHERE scope=? AND version=? ${cursor?'AND (ended_at,match_id)<(?,?)':''}
-  ORDER BY ended_at DESC,match_id DESC LIMIT ?`);
- const args=[positionOwnerKey(ids),POSITION_ROLLUP_VERSION,...(cursor?[cursor.at,cursor.id]:[]),POSITION_PAGE_LIMIT];
- const r=await stmt.bind(...args).all<Counts&{match_id:string;ended_at:number;map_bucket:string}>();
- const tail=r.results.at(-1);
- return {items:r.results.map(v=>({endedAt:v.ended_at,map:pool.includes(v.map_bucket)?v.map_bucket:null,
-   coverage:coverage(v),parity:parity(v),locations:{observed:v.coordinates,slots:v.slots,directions:v.directions}})),
-  nextCursor:r.results.length===POSITION_PAGE_LIMIT&&tail?JSON.stringify({at:tail.ended_at,id:tail.match_id}):null,
-  rowsRead:r.meta?.rows_read??0,queries:1};
+ const query=db.prepare(`SELECT body FROM ${pages}
+  WHERE scope=? AND version=? AND page_version=? ${cursor?'AND (ended_at,match_id)<(?,?)':''}
+  ORDER BY ended_at DESC,match_id DESC LIMIT 1`);
+ const args=[positionOwnerKey(ids),POSITION_ROLLUP_VERSION,pageVersion,...(cursor?[cursor.at,cursor.id]:[])];
+ const page=await query.bind(...args).all<{body:string}>();
+ return {body:page.results[0]?.body??emptyPage,rowsRead:page.meta?.rows_read??0,queries:1};
 }

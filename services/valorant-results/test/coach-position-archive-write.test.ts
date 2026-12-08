@@ -7,7 +7,7 @@ import {compactCompetitivePositions} from '../src/coach-position-storage.ts';
 import {projectPositionEvidence,POSITION_INDEX_SCHEMA,ARCHIVE_VARIANT_SCHEMA} from '../src/coach-position-projection.ts';
 import {coachOwnPositionCoverage} from '../src/coach-own-position-coverage.ts';
 import {coachPositionEventParity} from '../src/coach-position-event-parity.ts';
-import {POSITION_ROLLUP_SCHEMA,readPositionPage,readPositionRollup} from '../src/coach-position-rollup.ts';
+import {POSITION_ROLLUP_SCHEMA,POSITION_ROLLUP_VERSION,parsePositionCursor,positionOwnerKey,readPositionPage,readPositionRollup} from '../src/coach-position-rollup.ts';
 import {attachPositionSummaries,POSITION_SUMMARY_SCHEMA} from '../src/coach-position-summary.ts';
 function match():any{
  const players=Array.from({length:10},(_,i)=>({puuid:'p'+i,team_id:i<5?'Blue':'Red'}));
@@ -71,7 +71,37 @@ test('raw and projection persist only in archive; primary contains compact metad
   const combined=await readPositionRollup(a.db,['p9','p0']);
   assert.equal(combined.positionCoverage.sampleMatches,1);
   assert.equal(combined.positionCoverage.verifiedPositionMatches,0);
-  assert.equal((await readPositionPage(a.db,['p0'],null)).items.length,1);
-  assert.equal((await readPositionPage(a.db,['not-linked'],null)).items.length,0);
+  assert.equal(JSON.parse((await readPositionPage(a.db,['p0'],null)).body).items.length,1);
+  assert.equal(JSON.parse((await readPositionPage(a.db,['not-linked'],null)).body).items.length,0);
  }finally{a.sql.close();b.sql.close();}
+});
+
+test('stored pages follow cursor boundaries after inserts, replacements and deletes',async()=>{
+ const f=fixture(rawSchema+POSITION_SUMMARY_SCHEMA);
+ try{
+  for(const ddl of POSITION_ROLLUP_SCHEMA)f.sql.exec(ddl);
+  const insert=f.sql.prepare('INSERT INTO archived_position_owner_inputs VALUES (?,?,?,?) ON CONFLICT(match_id,version) DO UPDATE SET payload=excluded.payload');
+  const remove=f.sql.prepare('DELETE FROM archived_position_owner_matches WHERE scope=? AND version=? AND match_id=?');
+  const ids=['player'],scope=positionOwnerKey(ids);
+  const save=(n:number,at=n)=>insert.run('m'+n,POSITION_ROLLUP_VERSION,'digest',
+   JSON.stringify([[scope,at,'@historical',1,1,2,1,3,1,1,0,1,10,100,65,58]]));
+  const page=async(cursor:string|null=null)=>JSON.parse((await readPositionPage(f.db,ids,parsePositionCursor(cursor))).body);
+  for(let n=1;n<=21;n++)save(n);
+  const first=await page();
+  assert.deepEqual(first.items.map((item:{endedAt:number})=>item.endedAt),[21,20,19,18,17,16,15,14,13,12]);
+  assert.deepEqual(JSON.parse(first.nextCursor),{at:12,id:'m12'});
+  assert.equal(first.items[0].map,null);
+  assert.equal(first.items[0].coverage.observedOwnVictimEvents,2);
+  assert.equal(first.items[0].parity.mismatchedMatches,1);
+  assert.equal(first.items[0].locations.directions,58);
+  const second=await page(first.nextCursor);
+  assert.deepEqual((await page(second.nextCursor)).items.map((item:{endedAt:number})=>item.endedAt),[1]);
+  assert.equal((await page(JSON.stringify({at:1,id:'m1'}))).nextCursor,null);
+  save(20,8);
+  remove.run(scope,POSITION_ROLLUP_VERSION,'m12');
+  const revised=await page();
+  assert.deepEqual(revised.items.map((item:{endedAt:number})=>item.endedAt),[21,19,18,17,16,15,14,13,11,10]);
+  assert.deepEqual((await page(first.nextCursor)).items.map((item:{endedAt:number})=>item.endedAt),[11,10,9,8,8,7,6,5,4,3]);
+  assert.deepEqual(JSON.parse((await readPositionPage(f.db,['other'],null)).body),{items:[],nextCursor:null});
+ }finally{f.sql.close();}
 });

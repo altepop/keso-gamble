@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {createHash,generateKeyPairSync,sign} from 'node:crypto';
+import {createServer} from 'node:http';
 import {Miniflare} from 'miniflare';
 import {build} from 'esbuild';
 import {readFileSync,readdirSync,writeFileSync} from 'node:fs';
@@ -58,8 +59,25 @@ const {publicKey,privateKey}=generateKeyPairSync('ed25519');
 const message='synthetic Discord verification cost fixture';
 const keyBytes=Array.from(publicKey.export({format:'der',type:'spki'}));
 const signature=Array.from(sign(null,Buffer.from(message),privateKey));
+const phaseSamples=new Map();
+let nextProbe=0;
+const checkpointServer=createServer((request,response)=>{
+ const [,id,phase]=new URL(request.url,'http://localhost').pathname.split('/');
+ const sample=phaseSamples.get(id);
+ if(!sample||!['authenticated','read','formatted'].includes(phase)||Object.hasOwn(sample.marks,phase)){
+  response.writeHead(400).end();return;
+ }
+ sample.marks[phase]=cpu(sample.pid);
+ response.writeHead(204).end();
+});
+await new Promise((resolve,reject)=>checkpointServer.once('error',reject).listen(0,'127.0.0.1',resolve));
+checkpointServer.unref();
+const checkpoints='http://127.0.0.1:'+checkpointServer.address().port;
+assert.ok(env.COACH_POSITION_LEGACY_SOURCE);
+const legacy=JSON.stringify(env.COACH_POSITION_LEGACY_SOURCE+'/services/valorant-results/src/coach-position-rollup.ts');
 const sourceEntry=`
 import {readPositionRollup,readPositionPage} from './src/coach-position-rollup.ts';
+import {readPositionPage as legacyPage} from ${legacy};
 import {readCoachMemberReport} from './src/coach-member-report.ts';
 import {readCoachMemberReport as mainReport} from ${main};
 import {coachReportSectionResponse,readCoachIndexedRows,readCoachReportSnapshotSection} from './src/coach-report-storage.ts';
@@ -71,6 +89,11 @@ export default {async fetch(request,env){
  if(![250,520].includes(count))return new Response('invalid',{status:400});
  const id='cpu-owner-'+count;
  const stats={queries:0,rowsRead:0};
+ const probe=request.headers.get('X-Bench-Probe');
+ const mark=async phase=>{
+  const res=await fetch(${JSON.stringify(checkpoints)}+'/'+probe+'/'+phase,{method:'POST'});
+  if(!res.ok)throw Error('Invalid CPU checkpoint');
+ };
  const wrap=(db,replace=false)=>({prepare(sql){
   const adjusted=replace?sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'):
    sql;
@@ -81,7 +104,7 @@ export default {async fetch(request,env){
  }});
  const replaceMode=mode==='report-main';
  const indexed=wrap(env.PRIMARY,true);
- if(mode==='rollup'||mode==='page'||mode==='auth'||mode.startsWith('section-')){
+ if(mode==='rollup'||mode==='page'||mode==='legacy-page'||mode==='auth'||mode.startsWith('section-')){
   const identityDb=wrap(env.PRIMARY),key=await crypto.subtle.importKey('spki',new Uint8Array(${JSON.stringify(keyBytes)}),'Ed25519',false,['verify']);
   if(!await crypto.subtle.verify('Ed25519',key,new Uint8Array(${JSON.stringify(signature)}),new TextEncoder().encode(${JSON.stringify(message)})))
    return new Response('verification failed',{status:401});
@@ -100,8 +123,18 @@ export default {async fetch(request,env){
    return Response.json({count:r.positionCoverage.sampleMatches,...stats,coverage:r.positionCoverage,maps:r.mapPositionCoverage});
   }
   const cursor=url.searchParams.get('cursor');
-  const r=await readPositionPage(wrap(env.ARCHIVE),ids,cursor?JSON.parse(cursor):null);
-  return Response.json({count:r.items.length,...stats,cursor:r.nextCursor,items:r.items});
+  const position=cursor?JSON.parse(cursor):null;
+  if(mode==='legacy-page'){
+   const r=await legacyPage(wrap(env.ARCHIVE),ids,position);
+   return Response.json({items:r.items,nextCursor:r.nextCursor});
+  }
+  if(probe)await mark('authenticated');
+  const r=await readPositionPage(wrap(env.ARCHIVE),ids,position);
+  if(probe)await mark('read');
+  const result=new Response(r.body,{headers:{'Content-Type':'application/json',
+   'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)}});
+  if(probe)await mark('formatted');
+  return result;
  }
  if(mode==='candidate'){
   const r=await readCoachIndexedRows(indexed,[id]);return Response.json({count:r.results.length,...stats});
@@ -376,15 +409,20 @@ try{
  assert.ok([1,2,3].includes(repetitions));
  const modes=['section-overview','section-rounds','section-round-detail','section-details','rollup','page'];
  const trials=[];
- const cursors=new Map();
- async function call(target,size,mode,cursor=null){
+ const cursors=new Map(),diagnostics=[];
+ async function call(target,size,mode,cursor=null,probe=null){
   assert.ok(target!==lightRuntime||modes.includes(mode),'Recalculation is prohibited in the dedicated read process');
   const url=new URL('http://cpu.local/');
   url.searchParams.set('count',String(size));url.searchParams.set('mode',mode);
   if(cursor)url.searchParams.set('cursor',cursor);
-  const response=await target.dispatchFetch(url.toString(),{headers:{Authorization:'Bearer '+(size===250?'a':'b').repeat(48)}});
+  const headers={Authorization:'Bearer '+(size===250?'a':'b').repeat(48)};
+  if(probe)headers['X-Bench-Probe']=probe;
+  const response=await target.dispatchFetch(url.toString(),{headers});
   if(!response.ok){console.log('ARCHIVE_BENCH_RESPONSE '+JSON.stringify({mode,size,status:response.status}));throw Error('Local Worker replay failed');}
   const body=await response.json();
+  if(mode==='page')return {payload:body,cursor:body.nextCursor,queries:Number(response.headers.get('X-Bench-Queries')),
+   rowsRead:Number(response.headers.get('X-Bench-Rows'))};
+  if(mode==='legacy-page')return body;
   if(mode==='rollup')assert.equal(body.count,size);
   if(mode.startsWith('report'))assert.equal(body.count,250);
   if(!mode.startsWith('section-'))return body;
@@ -407,13 +445,34 @@ try{
   }
   for(let warm=0;warm<6;warm++)await call(runtime,size,'report');
  }
- const suites=['light-only','co-located','separated'];
- async function measure(target,pid,size,mode,cursor){
+ let matchingPages=0;
+ for(const size of sizes){
+  let cursor=null,seen=0;
+  do{
+   const page=await call(runtime,size,'page',cursor);
+   assert.deepEqual(page.payload,await call(runtime,size,'legacy-page',cursor));
+   seen+=page.payload.items.length;
+   cursor=page.cursor;
+   matchingPages++;
+  }while(cursor);
+  assert.equal(seen,size);
+ }
+ const suites=['light-only','separated'];
+ async function measure(target,pid,size,mode,cursor,profile=false){
+  const probe=profile?String(++nextProbe):null;
+  const marks={};
+  if(probe)phaseSamples.set(probe,{pid,marks});
   const before=cpu(pid),started=performance.now();
-  const result=await call(target,size,mode,cursor);
-  const finished=performance.now(),cpuMs=cpu(pid)-before;
-  assert.ok(cpuMs>=0);
-  return {result,started,finished,cpuMs};
+  try{
+   const result=await call(target,size,mode,cursor,probe);
+   const finished=performance.now(),end=cpu(pid),cpuMs=end-before;
+   assert.ok(cpuMs>=0);
+   if(!probe)return {result,started,finished,cpuMs};
+   assert.ok(before<=marks.authenticated&&marks.authenticated<=marks.read&&marks.read<=marks.formatted&&marks.formatted<=end);
+   return {result,started,finished,cpuMs,phaseCpuMs:{
+    authentication:marks.authenticated-before,d1Query:marks.read-marks.authenticated,
+    calculation:0,jsonFormatting:0,response:marks.formatted-marks.read,transport:end-marks.formatted}};
+  }finally{if(probe)phaseSamples.delete(probe);}
  }
  for(let round=0;round<60;round++){
   const order=(round+repetitions)%2?modes:[...modes].reverse();
@@ -425,6 +484,21 @@ try{
     const key=suite+':'+size, cursor=cursors.get(key)??null;
     let light,report=null,overlap=0;
     const reportFirst=(round+repetitions)%2===1;
+    const diagnose=async()=>{
+     const phase=()=>measure(lightRuntime,lightPid,size,mode,cursor,true);
+     const heavy=()=>measure(runtime,coLocatedPid,size,'report',null);
+     let sample,overlapMs=0;
+     if(suite==='separated'){
+      let load;
+      if(reportFirst)[load,sample]=await Promise.all([heavy(),phase()]);
+      else [sample,load]=await Promise.all([phase(),heavy()]);
+      overlapMs=Math.min(load.finished,sample.finished)-Math.max(load.started,sample.started);
+      assert.ok(overlapMs>0);
+     }else sample=await phase();
+     diagnostics.push({suite,size,mode,round:round+1,cpuMs:sample.cpuMs,phaseCpuMs:sample.phaseCpuMs,
+      rowsRead:sample.result.rowsRead,queries:sample.result.queries,overlapMs});
+    };
+    if(mode==='page'&&reportFirst)await diagnose();
     if(suite==='separated'){
      const requestLight=()=>measure(lightRuntime,lightPid,size,mode,cursor);
      const requestReport=()=>measure(runtime,coLocatedPid,size,'report',null);
@@ -432,12 +506,6 @@ try{
      else [light,report]=await Promise.all([requestLight(),requestReport()]);
      overlap=Math.max(0,Math.min(light.finished,report.finished)-Math.max(light.started,report.started));
      assert.ok(overlap>0,'Separated load requests did not overlap');
-    }else if(suite==='co-located'){
-     // Match the prior alternating sequential workload: charging both
-     // simultaneous requests to one PID would not be a per-request control.
-     if(reportFirst)report=await measure(runtime,coLocatedPid,size,'report',null);
-     light=await measure(runtime,coLocatedPid,size,mode,cursor);
-     if(!reportFirst)report=await measure(runtime,coLocatedPid,size,'report',null);
     }else{
      light=await measure(lightRuntime,lightPid,size,mode,cursor);
     }
@@ -445,6 +513,7 @@ try{
     if(mode==='page')cursors.set(key,result.cursor);
     trials.push({suite,size,mode,round:round+1,reportFirst:suite==='light-only'?null:reportFirst,
      cpuMs,rowsRead:result.rowsRead,queries:result.queries,reportCpuMs:report?.cpuMs??null,overlapMs:overlap});
+    if(mode==='page'&&!reportFirst)await diagnose();
    }
   }
  }
@@ -457,15 +526,19 @@ try{
    queriesMax:Math.max(...samples.map(s=>s.queries))});
  }
  const meta={repetition:repetitions,fixtureManifest:EXPECTED_RECOVERY,fixtureCopies:2,processesDistinct:coLocatedPid!==lightPid,
-  remoteWrites,
+  remoteWrites,matchingPages,
+  stageScope:'Diagnostic companion requests sample Workerd schedstat at HTTP checkpoints. Stage attribution includes checkpoint overhead; threshold trials are uninstrumented and paired by suite, size and round. The stored page needs no calculation or serialization.',
   scope:'Workerd process CPU including its local D1; Ed25519 and indexed KP session/ownership checks included. Separated report and private requests overlap. No production deployment or outlier removal.'};
- writeFileSync(env.COACH_BENCH_OUTPUT??'coach-separation-trials.json',JSON.stringify({...meta,trials,measurements},null,2)+'\n');
+ writeFileSync(env.COACH_BENCH_OUTPUT??'coach-separation-trials.json',JSON.stringify({...meta,trials,diagnostics,measurements},null,2)+'\n');
  console.log('ARCHIVE_SEPARATION_WORKER '+JSON.stringify({...meta,measurements,trialCount:trials.length,
-  overlapping:trials.filter(x=>x.overlapMs>0).length}));
+  overlapping:trials.filter(x=>x.overlapMs>0).length,diagnosticCount:diagnostics.length,
+  pageExceedances:trials.filter(x=>x.mode==='page'&&x.cpuMs>=10).map(x=>({
+   trial:x,companion:diagnostics.find(d=>d.suite===x.suite&&d.size===x.size&&d.round===x.round)})),
+  diagnosticExceedances:diagnostics.filter(x=>x.cpuMs>=10)}));
 }catch(error){
  const safe=['Invalid position summary input','Invalid position summary frames','Invalid position summary coverage','Invalid position summary roster','Local Worker replay failed','Expected one isolated Workerd process'];
  console.error('ARCHIVE_REHEARSAL_FAILED stage='+stage+' type='+(error?.name??'Error')+
   (safe.includes(error?.message)?' failure='+error.message:'')+
   (typeof error?.message==='string'&&error.message.match(/\b(?:D1_(?:EXEC_)?ERROR|SQLITE_[A-Z_]+|incomplete input|too many SQL variables|no such table|constraint failed)\b/i)?.[0]||''));
  process.exitCode=1;
-}finally{await Promise.all([runtime.dispose(),...(lightRuntime?[lightRuntime.dispose()]:[])]);}
+}finally{checkpointServer.close();await Promise.all([runtime.dispose(),...(lightRuntime?[lightRuntime.dispose()]:[])]);}
