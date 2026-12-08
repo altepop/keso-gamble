@@ -489,7 +489,7 @@ try{
   stage='isolated-seed-'+env.COACH_SEED_PHASE;
   assert.ok(deployed&&repetitions===1);
   const {runSeedStage}=await import('./coach-deployed-seed.mjs');
-  await runSeedStage({journal:fixtureJournal,createRuntime,workerName,manifest:EXPECTED_RECOVERY,remoteWrites,phase:env.COACH_SEED_PHASE,call,finalRuntime:lightRuntime});
+  await runSeedStage({journal:fixtureJournal,createRuntime,workerName,manifest:EXPECTED_RECOVERY,remoteWrites,phase:env.COACH_SEED_PHASE,call,finalRuntime:lightRuntime,sourceEntry});
  }else if(deployed){
   stage='explicit-isolated-deployment';
   const {runDeployed}=await import('./coach-deployed-rehearsal.mjs');
