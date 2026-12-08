@@ -8813,8 +8813,31 @@ function perfGovTick(dtMs){
    場面} を保持し、場面別に 中央値／p95／p99／平均fps を出す。
    ロングタスクは PerformanceObserver で別途記録する（検証機構OFFの
    構成比較では observer を切り、機構自身の負荷を分離できる） */
-const PerfStats = { frames:[], longTasks:[], maxLongTask:0, inputLat:[], stops:{ ge50:0, ge100:0, ge1000:0, maxMs:0 }, physDroppedMs:0, startedAt:new Date().toISOString() };
+const PerfStats = { frames:[], longTasks:[], maxLongTask:0, inputLat:[], stops:{ ge50:0, ge100:0, ge1000:0, maxMs:0 }, physDroppedMs:0, videoEvents:[], startedAt:new Date().toISOString() };
 window.__perfStats = PerfStats;
+/* 【2026-12-08 動画切替の切り分け】reach/video場面の停止が動画の
+   切替・デコード開始と重なるかを見るため、全動画要素の
+   play/playing/waiting/canplay/pause を時刻付きで記録し、
+   測定JSONへ含める（フレーム生データの t と突き合わせ可能） */
+(function(){
+  var attached = {};
+  function attach(){
+    try{
+      document.querySelectorAll("video").forEach(function(v){
+        var id = v.id || "?";
+        if(attached[id]) return; attached[id] = true;
+        ["play","playing","waiting","canplay","pause","loadstart"].forEach(function(ev){
+          v.addEventListener(ev, function(){
+            PerfStats.videoEvents.push({ t:Math.round(performance.now()), el:id, ev:ev, src:(v.currentSrc||"").split("/").pop(), rs:v.readyState, ct:Math.round((v.currentTime||0)*100)/100 });
+            if(PerfStats.videoEvents.length > 600) PerfStats.videoEvents.shift();
+          });
+        });
+      });
+    }catch(e){}
+  }
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", attach); else attach();
+  setInterval(attach, 5000);
+})();
 let perfLtObs = null;
 try{
   perfLtObs = new PerformanceObserver(function(list){
@@ -8918,6 +8941,7 @@ window.__perfExport = function(){
     physDroppedMs: Math.round(PerfStats.physDroppedMs),
     inputLat: PerfStats.inputLat.slice(-40),
     videoDrops: window.__perfVideoDrops(),
+    videoEvents: PerfStats.videoEvents.slice(-300),
     governor: (typeof PerfGov !== "undefined") ? { level: PerfGov.level, dprCap: PerfGov.dprCap, particleMul: PerfGov.particleMul, switches: PerfGov.switches } : null,
     videoQuality: (typeof vqState !== "undefined") ? { setting: vqState.mode, resolved: (typeof vqResolveActive === "function" ? vqResolveActive() : null) } : null,
     framesRaw: PerfStats.frames.slice(-1200)
