@@ -1509,9 +1509,10 @@
     .handle .h-dial{width:48px;height:48px;}
     .reels{padding-top:4px;}
     .holds{padding-top:5px;padding-bottom:8px;}
-    /* 短画面：巡航映像の顔（目）が図柄下端に隠れない位置へ。保留は右寄せ＋
+    /* 短画面：巡航映像の配置は JS が液晶実寸から計算する
+       （目＝液晶高さ 64%／顎＝91% 以内。fitCruiseFace 参照）ため、
+       ここでは CSS の % 指定で上書きしない。保留は右寄せ＋
        セリフ帯より上に出し、セリフは2行までに制限して保留・口を守る */
-    .lcdvid.cruise{top:-16%;}
     .holds{justify-content:flex-end;padding-right:8px;z-index:8;}
     .guide .g-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;}
     /* 舞台名の帯は短い画面では畳む（舞台切替カード等の演出は別途出る） */
@@ -4499,7 +4500,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <div class="voidmeter" id="voidMeter" aria-hidden="true"><div class="vm-lab" id="voidLvLab">虚蝕 微弱</div><div class="vm-pips" id="voidPips"><i></i><i></i><i></i><i></i></div></div>
       <!-- 液晶ムービー層：ST中アンビエント（背面ループ）／リーチ発展クリップ（前面） -->
       <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
-      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v2.webp"></video>
+      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v4.webp"></video>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -9021,7 +9022,7 @@ const CLIPS2 = {
   jackpotA:"assets/video60s/amb-jackpot.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
   stentryA:"assets/video60s/amb-st-entry.mp4",  stentryS:"assets/video60s/seira-st-entry.mp4",
   stloopA: "assets/video60s/st-loop-amb.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
-  cruise:  "assets/video60s/seira-cruise-v2.mp4",
+  cruise:  "assets/video60s/seira-cruise-v4.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai.mp4",
   result:  "assets/video60s/seira-result.mp4"
@@ -9034,7 +9035,7 @@ const POSTERS2 = {
   stentryS:"assets/video-poster-seira-stentry.webp",
   stloopS: "assets/video-poster-stloop.webp",
   stloopA: "assets/video-poster-st-ambient.webp",
-  cruise:  "assets/video-poster-cruise-v2.webp",
+  cruise:  "assets/video-poster-cruise-v4.webp",
   awaken:  "assets/video-poster-awaken.webp",
   zenkai:  "assets/video-poster-zenkai.webp",
   result:  "assets/video-poster-result.webp"
@@ -9090,7 +9091,7 @@ const CLIP_REGISTRY = {
   stentryS:{ sd:{src:"assets/video60s/seira-st-entry.mp4",sha256:"47e029f9df1c6ca1f06765b6c634c6f14013f1ab6373e9caae9d1af35965e293",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-entry.mp4",sha256:"feb0c7d6c61a34c3b7523b831bb1f5bf12c6efcfce23ced125fbabbb8c343c9e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   stloopA:{ sd:{src:"assets/video60s/st-loop-amb.mp4",sha256:"a29bcecfb7c864c53485c2ed2983eebf7062dcf9a25b080a6be893a7d7e8014a",w:960,h:540,aspect:"16:9",fps:60.0,dur:6.4,codec:"h264"}, hq:{src:"assets/video60-full/st-loop-amb.mp4",sha256:"0bea4ecbf1e4c340e8269242faeeae4448caa2b7b58bce54c4a5de95f6c00309",w:1280,h:720,aspect:"16:9",fps:60.0,dur:6.4,codec:"h264"} },
   stloopS:{ sd:{src:"assets/video60s/seira-st-loop.mp4",sha256:"aef24047516b012eaa365bf2a6abfb799155ed3cde6f66655afa35c53e40dba4",w:960,h:480,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-loop.mp4",sha256:"3fb26991a4468431473091531f839657eff126045ff0af26d743d3e44610fa8c",w:1344,h:672,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"} },
-  cruise:{ sd:{src:"assets/video60s/seira-cruise-v2.mp4",sha256:"d506ac3bafabd846e17f4614c2b31794e061dd2d559b99a6888393d0c0ce9fce",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.87,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-v2.mp4",sha256:"857bc38ac2bd4703e290a99e2dff4a424ce8a70349bf964801cbc3a88eaeaf07",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.87,codec:"h264"} },
+  cruise:{ sd:{src:"assets/video60s/seira-cruise-v4.mp4",sha256:"b4d19533c60ec45da2778bba3f787c46f9ed1a3270f109b0f8cf315c9db351f0",w:528,h:1056,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-v4.mp4",sha256:"7700dab0b7794da6c07478e84fa86512dd997afe3dd4cdd95e611a07073ab58f",w:672,h:1344,aspect:"1:2",fps:60.0,dur:11.6,codec:"h264"} },
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai.mp4",sha256:"e7fa3cdef34362b2a52b1d9b6d292abcfdf44d6b1a5ae228c262126aaa6a210a",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai.mp4",sha256:"8c88a5276d240460da6e0ae6480019655629d90a1a6b557368926368529d023a",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   result:{ sd:{src:"assets/video60s/seira-result.mp4",sha256:"420c4a308aa54c4bae98cf3fcf51e5f92626504e5aa30e6294d0d07890103224",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-result.mp4",sha256:"d98f53ec5a7538d37c59b115745c3939d8ed5350404af66ad2996a91eda63760",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} }
@@ -9644,7 +9645,7 @@ function bootOne(kind, url){
     if(veil){ veil.classList.remove("done"); setTimeout(function(){ veil.classList.add("done"); }, 3600); }
   });
   ["assets/seikan-bg.webp","assets/tex-frame.jpg","assets/tex-blue.jpg",
-   "assets/char-main.webp","assets/video-poster-cruise-v2.webp","assets/video-poster-st-ambient.webp"
+   "assets/char-main.webp","assets/video-poster-cruise-v4.webp","assets/video-poster-st-ambient.webp"
   ].forEach(function(u){ bootOne("img", u); });
   bootOne("video", CLIPS2.cruise);
   bootOne("video", CLIPS2.stloopA);
@@ -10156,11 +10157,11 @@ vidAmbient.addEventListener("ended", ()=>{
   }, 420);
 });
 /* 通常巡航の背面映像（第6次監査・第1弾 §17 修正版 seira-cruise）：
-   通常モードの間だけ液晶背面で流す。冒頭の人物重複は素材側で
-   0.5 秒除去済み。ファイル名は seira-cruise-v2（旧名 seira-cruise-fixed と
-   同一URLのまま差し替えた初回公開で端末側キャッシュに旧映像が残り、
-   「デモに反映されていない」状態になったため、URL 自体を変更して
-   キャッシュを確実に回避する）。終端では一旦フェードアウト
+   通常モードの間だけ液晶背面で流す。ファイル名は seira-cruise-v4
+   （正装の静止画から新規生成した版：銀白の長髪・青い目・金の輪の髪留め・
+   紺コートに金の軌道刺繍・胸元の小さいピンクのリボンを全フレームで固定し、
+   0〜5.8 秒を往復ループ化。v3 以前は実機で旧映像が残って見えたため、
+   URL 自体を変えることで端末側キャッシュも確実に回避する）。終端では一旦フェードアウト
    してから頭へ戻し、継ぎ目を光の流れの中に隠す。環境音は持たず、
    音は通常 BGM が担う（§30） */
 /* 【第7次監査・第3弾 §15】巡航ループの待機ガード：'ended' 後の
@@ -10222,6 +10223,44 @@ try{
   new MutationObserver(syncCruiseStage).observe(vidCruise, { attributes:true, attributeFilter:["class"] });
   syncCruiseStage();
 }catch(e){}
+/* 巡航映像の顔位置合わせ：配置は液晶の実寸（clientWidth／clientHeight）
+   から毎回計算する。素材（seira-cruise-v4・1:2）の基準ポーズ
+   （ループ開始＝ポスターの開眼ポーズ）では、目は素材高の 44.1%、
+   顎は 55.2% にある（実測）。この基準ポーズで
+     目 ＝ 液晶高さの 64%
+     顎 ＝ 液晶高さの 91% 以内
+   を全画面サイズで満たすよう、表示高・幅・位置を実寸で決める。
+   表示高は「幅いっぱい（液晶幅×2）」を上限とし、横長な液晶
+   （短画面のグリッド構造など）では顎が 91% を超えない高さまで
+   縮めて要素を水平中央に置く（左右は液晶の静止画背景が見える）。
+   縦長な液晶で上端に隙間が出る場合は、顎の上限の範囲内で表示高を
+   広げ、上端を液晶上端へ合わせる。旧実装は目の単点合わせのみで
+   顎の上限が無く、横長な短画面では顎が液晶下端を越えていた */
+(function fitCruiseFace(){
+  const lcdEl = document.getElementById("lcd");
+  if(!lcdEl) return;
+  const EYE = 0.441, CHIN = 0.552;      /* 素材内の目・顎（基準ポーズ実測） */
+  const EYE_Y = 0.64, CHIN_Y = 0.91;    /* 液晶高さに対する目標位置 */
+  let last = null;
+  function fit(){
+    const w = lcdEl.clientWidth, h = lcdEl.clientHeight;
+    if(!(w >= 40) || !(h >= 40)) return;
+    let dh = Math.min(w * 2, (CHIN_Y - EYE_Y) * h / (CHIN - EYE));
+    let top = EYE_Y * h - EYE * dh;
+    if(top > 0){ dh = EYE_Y * h / EYE; top = 0; }
+    const dw = dh / 2;
+    vidCruise.style.width = dw + "px";
+    vidCruise.style.height = dh + "px";
+    vidCruise.style.left = ((w - dw) / 2) + "px";
+    vidCruise.style.top = top + "px";
+    last = { lcdW:w, lcdH:h, dispW:dw, dispH:dh, left:(w - dw) / 2, top:top,
+             eyeY:(top + EYE * dh) / h, chinY:(top + CHIN * dh) / h };
+  }
+  window.__cruiseFaceFit = function(){ return last; };
+  fit();
+  window.addEventListener("resize", fit);
+  if(window.ResizeObserver){ try{ new ResizeObserver(fit).observe(lcdEl); }catch(e){} }
+})();
 vidAmbient.addEventListener("error", ()=>{ srcDecode("vid:ambient", false, "動画要素エラー"); vidAmbient.classList.remove("on"); ambStop("ambient"); }, true);
 /* 一時停止系イベントへの環境音の追随：waiting（データ待ち）／stalled
    （取得停滞）／seeking（シーク中）は、動画が実質止まっている時間なので
