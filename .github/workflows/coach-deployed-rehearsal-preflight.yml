@@ -71,6 +71,21 @@ jobs:
           const subscriptions=subscription.ok&&Array.isArray(subscription.json.result)?subscription.json.result.map(s=>({plan:s.rate_plan?.id??null,price:s.price??null,state:s.state??null})):null;
           const estimate={day,rows,writes,coverage,remainingReads:coverage?Math.max(0,5000000-rows):null,remainingWrites:coverage?Math.max(0,100000-writes):null,estimated:true};
           console.log('COACH_PREFLIGHT '+JSON.stringify({databaseCount:dbs.length,workerCount:ws.length,protectedIds:protectedIds.size,collisionCount:matches.length,subscriptions,estimate,subdomainAvailable:subdomain.ok&&Boolean(subdomain.json.result?.subdomain),mutations:0}));
+          // Public documented read-only alternatives. Do not print account details or raw responses.
+          const probes=await Promise.all([
+            get(base,'account-details'),
+            get(base+'/workers/account-settings','workers-account-settings'),
+            get(base+'/workers/scripts/valorant-results/settings','existing-worker-usage-model')
+          ]);
+          const [details,settings,script]=probes;
+          const knownModels=['standard','bundled','unbound','free','paid'];
+          const safeModel=x=>knownModels.includes(x)?x:null;
+          console.log('COACH_PLAN_ALTERNATIVES '+JSON.stringify({
+            accountDetails:{ok:details.ok,type:['standard','enterprise'].includes(details.json.result?.type)?details.json.result.type:null,hasExplicitWorkersPlan:Object.hasOwn(details.json.result??{},'workers_plan')},
+            accountWorkerSettings:{ok:settings.ok,defaultUsageModel:safeModel(settings.json.result?.default_usage_model),hasExplicitWorkersPlan:Object.hasOwn(settings.json.result??{},'workers_plan')},
+            scriptSettings:{ok:script.ok,usageModel:safeModel(script.json.result?.usage_model)},
+            authoritativeFreeProof:false,reason:'Account type, usage model and consumption are not Workers subscription entitlements',mutations:0
+          }));
           assert.equal(matches.length,0,'Existing dedicated name collision');
           assert.ok(dbs.length<=8,'Insufficient free D1 database slots');
           assert.ok(coverage,'Account-wide quota telemetry unavailable');
