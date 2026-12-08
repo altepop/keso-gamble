@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {LIMIT,MARGIN,canReserve,reserveCost,orderedJournal,prefixCandidates,reconcileCheckpoint,snapshot,localSelect,compareSnapshots,hash} from '../scripts/coach-seed-prefix.mjs';
+import {LIMIT,MARGIN,accountBudget,canReserve,reserveCost,orderedJournal,prefixCandidates,reconcileCheckpoint,snapshot,localSelect,compareSnapshots,hash} from '../scripts/coach-seed-prefix.mjs';
 import {seal,unseal} from '../scripts/coach-deployed-state.mjs';
 function local(){
  const raw=new DatabaseSync(':memory:');
@@ -9,18 +9,30 @@ function local(){
  const select=(sql,params)=>localSelect(db,sql,params);
  return {raw,db,select};
 }
-test('daily reservation is checked before the write; protects both limits, lag, and UTC rollover',()=>{
+test('new reservations are separate from existing seed; account forecast, lag and UTC rollover fail closed',()=>{
  assert.equal(LIMIT,40000);assert.equal(MARGIN,5000);
- const base={day:'2026-12-08',initialDay:'2026-12-08',observed:34000,baseline:33000,charged:1000,cost:1000,reads:1000};
+ const base={day:'2026-12-08',initialDay:'2026-12-08',observed:43649,baseline:43649,confirmedActualNew:0,pendingReserved:0,seedPriorActualToday:40454,chargedNew:0,cost:1069,reads:574579,paceProjection:30320,intervalLimit:5000};
+ assert.equal(accountBudget(base).available,2001);
  assert.equal(canReserve(base),true);
- assert.equal(canReserve({...base,cost:1001}),false);
- assert.equal(canReserve({...base,observed:43649}),false);
- assert.equal(canReserve({...base,observed:1,charged:2001}),false);
+ const after={...base,confirmedActualNew:864,chargedNew:1069,intervalCharged:1069,cost:1060};
+ assert.equal(accountBudget(after).available,1137);
+ assert.equal(canReserve(after),true);
+ const twice={...after,confirmedActualNew:1720,chargedNew:2129,intervalCharged:2129,cost:1064};
+ assert.equal(accountBudget(twice).available,281);
+ assert.equal(canReserve(twice),false);
  assert.equal(canReserve({...base,day:'2026-12-09'}),false);
  assert.equal(canReserve({...base,reads:2300001}),false);
- assert.equal(canReserve({...base,nonSeedForecast:65000}),false);
+ assert.equal(canReserve({...base,paceProjection:60000}),false);
+ assert.equal(canReserve({...base,pendingReserved:1069,chargedNew:1069,cost:1060}),false);
  assert.equal(reserveCost(856),1060);
  assert.throws(()=>reserveCost(-1),/INVALID_COST/);
+});
+test('two intervals cannot reset the 40k UTC daily reservation; actual audited plan requires additional day unless user approves a different reservation policy',()=>{
+ const base={day:'2026-12-09',initialDay:'2026-12-09',observed:0,baseline:0,confirmedActualNew:0,pendingReserved:0,seedPriorActualToday:0,chargedNew:0,cost:0,reads:1000,paceProjection:0};
+ assert.equal(accountBudget(base).available,40000);
+ assert.equal(canReserve({...base,confirmedActualNew:31000,chargedNew:39000,cost:1000}),true);
+ assert.equal(canReserve({...base,confirmedActualNew:31000,chargedNew:39000,cost:1001}),false);
+ assert.ok(52653-2129>40000);
 });
 test('checkpoint reconciliation permits only exact confirmed prefix or one ambiguous group; never blindly resend',()=>{
  assert.deepEqual(reconcileCheckpoint(null,395),{next:395,pending:null});
