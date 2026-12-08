@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
-import {LIMIT,MARGIN,accountBudget,canReserve,reserveCost,orderedJournal,prefixCandidates,reconcileCheckpoint,snapshot,localSelect,compareSnapshots,hash} from '../scripts/coach-seed-prefix.mjs';
+import {LIMIT,MARGIN,accountBudget,canReserve,PACE_POLICY,validatePaceApproval,paceSecondIntervalBudget,reserveCost,orderedJournal,prefixCandidates,reconcileCheckpoint,snapshot,localSelect,compareSnapshots,hash} from '../scripts/coach-seed-prefix.mjs';
 import {seal,unseal} from '../scripts/coach-deployed-state.mjs';
 function local(){
  const raw=new DatabaseSync(':memory:');
@@ -103,4 +103,27 @@ test('checkpoint encrypted state rejects wrong key and modification',()=>{
  assert.throws(()=>unseal(encrypted,key+'wrong'));
  const changed=JSON.parse(encrypted);const buf=Buffer.from(changed.body,'base64');buf[0]^=1;changed.body=buf.toString('base64');
  assert.throws(()=>unseal(JSON.stringify(changed),key));
+});
+
+const paceProof={approval:PACE_POLICY,interval:2,target:407,capacity:{utc:'2026-12-08T06:00:10Z',day:'2026-12-08',completeHistory:true,estimated:true,mutations:0,historicalMean:44255.29,todayRate:28951/24,today:{totalWrites:44061,seedWrites:40454,nonSeedWrites:3607}},remainingRows:9462,remainingReservation:11712};
+const paceInput={day:'2026-12-08',initialDay:'2026-12-08',observed:44925,baseline:44061,confirmedActualNew:864,pendingReserved:0,seedPriorActualToday:40454,chargedNew:1069,cost:1060,reads:642856,paceProjection:28951,intervalLimit:11712};
+test('explicit 15:00 pace variant requires both scenarios and leaves the default maximum gate closed',()=>{
+ const r=paceSecondIntervalBudget(paceInput,paceProof);
+ assert.equal(r.projectedTotal,79731);assert.equal(r.averageTotal,95036);
+ assert.equal(r.scenarioA,true);assert.equal(r.scenarioB,true);assert.equal(r.ok,true);
+ assert.equal(accountBudget(paceInput).available,1137);
+ assert.equal(accountBudget({...paceInput,cost:11712}).ok,false);
+ assert.equal(paceSecondIntervalBudget({...paceInput,paceProjection:45000},paceProof).scenarioA,false);
+ assert.equal(paceSecondIntervalBudget(paceInput,{...paceProof,capacity:{...paceProof.capacity,historicalMean:50000}}).scenarioB,false);
+});
+test('pace variant rejects missing relay, wrong interval/day, pre-15 evidence and missing historical data',()=>{
+ for(const changes of [{approval:''},{interval:1},{target:408},{capacity:{...paceProof.capacity,utc:'2026-12-08T05:59:59Z'}},{capacity:{...paceProof.capacity,completeHistory:false}}])assert.throws(()=>paceSecondIntervalBudget(paceInput,{...paceProof,...changes}));
+ assert.throws(()=>validatePaceApproval({...paceProof,day:'2026-12-09'}));
+});
+test('pace variant preserves reservation limits, stale telemetry, and requires whole remaining target funding',()=>{
+ assert.equal(paceSecondIntervalBudget({...paceInput,observed:44061},paceProof).projectedTotal,79731);
+ assert.equal(paceSecondIntervalBudget({...paceInput,chargedNew:30000},paceProof).ok,false);
+ assert.equal(paceSecondIntervalBudget({...paceInput,intervalLimit:11711},paceProof).ok,false);
+ assert.equal(paceSecondIntervalBudget({...paceInput,reads:2300001},paceProof).ok,false);
+ assert.equal(paceSecondIntervalBudget({...paceInput,paceProjection:42500},paceProof).ok,false); // actual scenario may fit but inflated full reservation does not
 });

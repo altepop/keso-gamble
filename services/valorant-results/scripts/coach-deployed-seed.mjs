@@ -2,7 +2,7 @@
 import {readFileSync,writeFileSync,renameSync,appendFileSync,existsSync,statSync} from 'node:fs';
 import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from '../../../scripts/d1-daily-guard.mjs';
 import {assertNewIds,validateOperator} from './coach-deployed-rehearsal.mjs';
-import {LIMIT,MARGIN,hash,SeedStop,check,localSelect,snapshot,compareSnapshots,orderedJournal,prefixCandidates,reconcileCheckpoint,reserveCost,accountBudget,applyLocal} from './coach-seed-prefix.mjs';
+import {LIMIT,MARGIN,hash,SeedStop,check,localSelect,snapshot,compareSnapshots,orderedJournal,prefixCandidates,reconcileCheckpoint,reserveCost,accountBudget,validatePaceApproval,paceSecondIntervalBudget,applyLocal} from './coach-seed-prefix.mjs';
 const MANIFEST='e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0';
 const NAMES={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
 const WORKERS=['keso-coach-rehearsal-light-950','keso-coach-rehearsal-load-950'];
@@ -180,6 +180,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   for(const role of Object.keys(NAMES))db[role]=await runtime.getD1Database(role,workerName);
   for(let i=0;i<found;i++)await applyLocal(db[ordered[i].role],ordered[i].batch);
   stage='seed-budget';
+  check(state.smoke?.status==='smoke-complete','SMOKE_SUCCESS_REQUIRED');
   const start=await budget();check(start.day===initial.day,'UTC_DAY_CHANGED');
   // Charge at least all reservations already recorded for the current UTC day
   // (including a pending write); telemetry can lag.
@@ -196,22 +197,45 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   charged=prior;
   const requestedLimit=Number(process.env.COACH_SEED_INTERVAL_LIMIT??5000);
   check(Number.isSafeInteger(requestedLimit)&&requestedLimit>0&&requestedLimit<=LIMIT,'INVALID_INTERVAL_LIMIT');
-  const atStart=accountBudget({day:start.day,initialDay:start.day,observed:start.writes,baseline,confirmedActualNew,pendingReserved:0,seedPriorActualToday,chargedNew:charged,cost:0,reads:start.reads,paceProjection:start.paceProjection,intervalLimit:requestedLimit});
-  const intervalLimit=atStart.ok?Math.min(requestedLimit,atStart.available):0;
-  let intervalCharged=0;
-  const budgetFor=(b,cost)=>accountBudget({day:b.day,initialDay:start.day,observed:b.writes,baseline,confirmedActualNew,pendingReserved:state.seedBudget?.pendingReserved??0,seedPriorActualToday,chargedNew:charged,cost,reads:b.reads,paceProjection:b.paceProjection,intervalCharged,intervalLimit});
+  const policy=process.env.COACH_SEED_FORECAST_POLICY??'maximum';
+  check(['maximum','pace-second'].includes(policy),'UNKNOWN_SEED_POLICY');
+  const pace=policy==='pace-second';
+  let variant=null,plan=costs;
+  if(pace){
+   const approval=process.env.COACH_SEED_PACE_APPROVAL;
+   const interval=Number(process.env.COACH_SEED_INTERVAL_NUMBER);
+   const target=Number(process.env.COACH_SEED_TARGET_BOUNDARY);
+   const capacity=JSON.parse(readFileSync(process.env.COACH_SEED_CAPACITY_EVIDENCE,'utf8'));
+   validatePaceApproval({approval,interval,day:start.day,target,capacity});
+   check(sameDay&&state.seedCheckpoint?.pending===null&&state.seedCheckpoint.next===found&&found>=395&&found<407,'PACE_PRIOR_INTERVAL_REQUIRED');
+   plan=costs.filter(x=>x.index<target);
+   check(plan.length===target-found&&plan.every((x,i)=>x.index===found+i),'PACE_TARGET_PLAN_MISMATCH');
+   variant={approval,interval,target,capacity};
+  }
+  let intervalCharged=0,intervalLimit=requestedLimit;
+  const budgetFor=(b,cost,next=found)=>{
+   const input={day:b.day,initialDay:start.day,observed:b.writes,baseline,confirmedActualNew,pendingReserved:state.seedBudget?.pendingReserved??0,seedPriorActualToday,chargedNew:charged,cost,reads:b.reads,paceProjection:b.paceProjection,intervalCharged,intervalLimit};
+   if(!pace)return accountBudget(input);
+   const remaining=plan.filter(x=>x.index>=next);
+   return paceSecondIntervalBudget(input,{...variant,remainingRows:remaining.reduce((n,x)=>n+x.rows,0),remainingReservation:remaining.reduce((n,x)=>n+x.cost,0)});
+  };
+  const atStart=budgetFor(start,0);
+  intervalLimit=atStart.ok?Math.min(requestedLimit,atStart.available):0;
+  if(pace){record({type:'pace-second-preflight',target:407,found,safety:atStart,intervalLimit});check(atStart.ok,'PACE_SECOND_TARGET_NOT_FUNDED');}
   state.status='seeding';state.seedCheckpoint=cp;state.seedBudget={day:start.day,baseline,seedPriorActualToday,chargedNew:charged,confirmedActualNew,pendingReserved:0};save(op.state,state);
-  record({type:'interval-start',budget:start,safety:budgetFor(start,0),intervalLimit});
-  for(const c of costs){
+  record({type:'interval-start',policy,budget:start,safety:budgetFor(start,0),intervalLimit});
+  for(const c of plan){
    const q=ordered[c.index],b=await budget();
-   const safety=budgetFor(b,c.cost);
+   const safety=budgetFor(b,c.cost,c.index);
    if(!safety.ok){
     record({type:'budget-stop',next:c.index,budget:b,safety,charged,intervalCharged,nextCost:c.cost,limit:LIMIT,margin:MARGIN});break;
    }
    check(q.role==='ARCHIVE'&&q.batch.every(x=>/^\s*INSERT\s+INTO\s+archived_position_(summaries|owner_inputs)\b/i.test(x.sql)),'UNEXPECTED_REMAINDER_SQL');
    await inventory(); // recheck target immediately before each batch
+   const fresh=await budget(),freshSafety=budgetFor(fresh,c.cost,c.index);
+   if(!freshSafety.ok){record({type:'budget-stop',next:c.index,budget:fresh,safety:freshSafety,charged,intervalCharged,nextCost:c.cost,limit:LIMIT,margin:MARGIN});break;}
    state.seedCheckpoint={next:c.index,pending:c.index};charged+=c.cost;intervalCharged+=c.cost;state.seedBudget.chargedNew=charged;state.seedBudget.pendingReserved=c.cost;save(op.state,state);
-   record({type:'write-reserved',index:c.index,estimatedRows:c.rows,reservation:c.cost,charged,budget:b});
+   record({type:'write-reserved',index:c.index,estimatedRows:c.rows,reservation:c.cost,charged,budget:fresh,safety:freshSafety});
    stage='seed-write';
    const result=await api('/d1/database/'+state.ids.ARCHIVE+'/query',{batch:q.batch},true);
    check(Array.isArray(result.result)&&result.result.length===q.batch.length&&result.result.every(x=>x.success===true&&Number.isSafeInteger(x.meta?.rows_written)),'AMBIGUOUS_WRITE_RESULT');
@@ -231,7 +255,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
    check(raw.length===520&&hash(raw.map(x=>[x.id,x.digest,x.at,x.coordinates]))===MANIFEST,'REMOTE_MANIFEST_MISMATCH');
    state.status='seed-verified';state.seedFinalDigest=hash(after);save(op.state,state);
   }
-  record({type:'interval-complete',next,total:ordered.length,status:state.status,confirmed,attempted,charged,confirmedActualNew,intervalCharged,reads,ids:afterIds,budget:await budget()});
+  record({type:'interval-complete',policy,target:pace?407:ordered.length,next,total:ordered.length,status:state.status,confirmed,attempted,charged,confirmedActualNew,intervalCharged,reads,ids:afterIds,budget:await budget()});
  }catch(e){
   // Never expose exception bodies (may contain SQL or source data).
   record({type:'stop',stage,code:e instanceof SeedStop?e.code:e?.name??'Error',attempted,confirmed,charged,reads});

@@ -46,6 +46,13 @@ jobs:
           assert.ok(Number.isSafeInteger(m.intervalLimit)&&m.intervalLimit>0&&m.intervalLimit<=40000);
           if(m.interval===1)assert.ok(m.intervalLimit<=5000);
           else assert.equal(m.riskApproval,'USER-EXPLICIT-SECOND-INTERVAL');
+          const policy=m.forecastPolicy??'maximum';
+          assert.ok(['maximum','pace-second'].includes(policy));
+          if(policy==='pace-second'){
+            assert.equal(m.interval,2);assert.equal(m.utcDay,'2026-12-08');assert.equal(m.targetBoundary,407);
+            assert.equal(m.paceApproval,'USER-EXPLICIT-2026-12-08-SECOND-INTERVAL-PACE');
+            assert.ok(Number.isSafeInteger(m.capacityRunId)&&m.capacityRunId>0);
+          }
           const gh=async path=>{
             const r=await fetch('https://api.github.com/repos/altepop/keso-gamble'+path,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json'},redirect:'error'});
             assert.ok(r.ok,'GitHub evidence unavailable');return r.json();
@@ -69,9 +76,30 @@ jobs:
           const prior=await gh('/actions/runs/'+m.priorRunId);
           if(m.interval===1){assert.equal(prior.name,'Coach isolated smoke (approval only)');assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');}
           else{assert.equal(prior.name,'Coach isolated seed interval (approval only)');assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');}
+          if(policy==='pace-second'){
+            const cap=await gh('/actions/runs/'+m.capacityRunId);
+            assert.equal(cap.name,'Coach seed capacity read-only');assert.equal(cap.conclusion,'success');assert.equal(cap.head_branch,'feat/coach-position-archive-write-20261208');
+            const capJobs=await gh('/actions/runs/'+m.capacityRunId+'/jobs?per_page=100');
+            const job=capJobs.jobs.find(j=>j.name==='capacity'&&j.conclusion==='success');
+            assert.ok(job,'Capacity job missing');
+            const logResponse=await fetch('https://api.github.com/repos/altepop/keso-gamble/actions/jobs/'+job.id+'/logs',{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json'},redirect:'manual'});
+            let log;
+            if(logResponse.status===302){
+              const url=new URL(logResponse.headers.get('location'));
+              assert.equal(url.protocol,'https:');
+              const signed=await fetch(url,{redirect:'error'});assert.ok(signed.ok);log=await signed.text();
+            }else{assert.ok(logResponse.ok);log=await logResponse.text();}
+            const lines=log.split('\n').filter(x=>x.includes('COACH_CAPACITY {'));
+            assert.equal(lines.length,1,'Capacity evidence ambiguous');
+            const capacity=JSON.parse(lines[0].slice(lines[0].indexOf('COACH_CAPACITY {')+'COACH_CAPACITY '.length));
+            const {validatePaceApproval}=await import('./services/valorant-results/scripts/coach-seed-prefix.mjs');
+            validatePaceApproval({approval:m.paceApproval,interval:m.interval,day:m.utcDay,target:m.targetBoundary,capacity});
+            const {writeFileSync}=await import('node:fs');
+            writeFileSync(process.env.RUNNER_TEMP+'/coach-capacity-proof.json',JSON.stringify(capacity),{mode:0o600,flag:'wx'});
+          }
           const priorArtifacts=await gh('/actions/runs/'+m.priorRunId+'/artifacts?per_page=100');
           assert.ok(priorArtifacts.artifacts.some(a=>a.name==='coach-950-encrypted-state'&&!a.expired));
-          appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\nlimit='+m.intervalLimit+'\n');
+          appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\nlimit='+m.intervalLimit+'\npolicy='+policy+'\ninterval='+m.interval+'\npaceApproval='+(policy==='pace-second'?m.paceApproval:'')+'\ntarget='+(policy==='pace-second'?m.targetBoundary:'')+'\n');
           NODE
       - name: Fixed comparisons and private runner directories
         run: |
@@ -102,6 +130,11 @@ jobs:
           COACH_SEED_PHASE: seed
           COACH_SEED_WRITE_AUTH: 950-SEED-ONLY
           COACH_SEED_INTERVAL_LIMIT: ${{ steps.gate.outputs.limit }}
+          COACH_SEED_FORECAST_POLICY: ${{ steps.gate.outputs.policy }}
+          COACH_SEED_INTERVAL_NUMBER: ${{ steps.gate.outputs.interval }}
+          COACH_SEED_PACE_APPROVAL: ${{ steps.gate.outputs.paceApproval }}
+          COACH_SEED_TARGET_BOUNDARY: ${{ steps.gate.outputs.target }}
+          COACH_SEED_CAPACITY_EVIDENCE: ${{ runner.temp }}/coach-capacity-proof.json
           COACH_BENCH_REPETITION: '1'
         run: |
           export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"

@@ -93,3 +93,31 @@ export async function applyLocal(db,batch){
  check(Array.isArray(r)&&r.length===batch.length&&r.every(x=>x.success===true&&Number.isSafeInteger(x.meta?.rows_written)&&x.meta.rows_written>=0),'LOCAL_REPLAY_FAILED');
  return r.reduce((n,x)=>n+x.meta.rows_written,0);
 }
+
+export const PACE_POLICY='USER-EXPLICIT-2026-12-08-SECOND-INTERVAL-PACE';
+export function validatePaceApproval({approval,interval,day,target,capacity}){
+ check(approval===PACE_POLICY&&interval===2&&day==='2026-12-08'&&target===407,'PACE_APPROVAL_REQUIRED');
+ const stamp=Date.parse(capacity?.utc??'');
+ check(capacity?.day===day&&Number.isFinite(stamp)&&stamp>=Date.parse(day+'T06:00:00Z')&&stamp<Date.parse(day+'T15:00:00Z')&&capacity.completeHistory===true&&capacity.estimated===true&&capacity.mutations===0,'PACE_15H_EVIDENCE_REQUIRED');
+ check(Number.isFinite(capacity.historicalMean)&&capacity.historicalMean>=0&&Number.isFinite(capacity.todayRate)&&capacity.todayRate>=0,'PACE_HISTORY_UNAVAILABLE');
+ const t=capacity.today;
+ check(t&&[t.totalWrites,t.seedWrites,t.nonSeedWrites].every(x=>Number.isSafeInteger(x)&&x>=0)&&t.seedWrites+t.nonSeedWrites===t.totalWrites,'PACE_BREAKDOWN_INVALID');
+ return {referencePace:Math.ceil(capacity.todayRate*24),historicalMean:Math.max(44256,Math.ceil(capacity.historicalMean))};
+}
+export function paceSecondIntervalBudget(input,{approval,interval,target,capacity,remainingRows,remainingReservation}){
+ const proof=validatePaceApproval({approval,interval,day:input.day,target,capacity});
+ check([remainingRows,remainingReservation].every(x=>Number.isSafeInteger(x)&&x>=0)&&remainingRows<=remainingReservation&&input.cost<=remainingReservation,'PACE_TARGET_COST_INVALID');
+ const base=accountBudget(input);
+ const forecastTotal=Math.max(input.paceProjection,proof.referencePace);
+ const productionRemainder=Math.max(0,forecastTotal-base.productionAccrued);
+ const averageRemainder=Math.max(0,proof.historicalMean-base.productionAccrued);
+ const projectedTotal=base.conservative+productionRemainder+remainingRows;
+ const averageTotal=base.conservative+averageRemainder+remainingRows;
+ // The exact user scenario is evaluated on the local actual-row estimate.
+ // Independently reserve the full remaining target using the inflated per-group
+ // costs, so passing a scenario does not spend unreserved D1 capacity.
+ const accountRoom=Math.min(100000-base.conservative-MARGIN-productionRemainder,100000-base.conservative-averageRemainder);
+ const available=Math.max(0,Math.min(LIMIT-input.chargedNew,(input.intervalLimit??LIMIT)-(input.intervalCharged??0),accountRoom));
+ const scenarioA=projectedTotal+MARGIN<=100000,scenarioB=averageTotal<=100000;
+ return {...base,policy:PACE_POLICY,forecastTotal,productionRemainder,averageRemainder,projectedTotal,averageTotal,scenarioA,scenarioB,accountRoom,available,remainingRows,remainingReservation,ok:input.day===input.initialDay&&input.reads<=(input.readLimit??2300000)&&scenarioA&&scenarioB&&remainingReservation<=available&&accountRoom>=0};
+}

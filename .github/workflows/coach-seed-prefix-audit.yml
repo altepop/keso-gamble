@@ -61,3 +61,5 @@ jobs:
           path: ${{ runner.temp }}/coach-seed-evidence/audit.jsonl
           if-no-files-found: ignore
           retention-days: 14
+
+# Revalidate exact prefix after adding the separately gated second-interval forecast policy.
