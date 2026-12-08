@@ -84,11 +84,11 @@ function rollupJson(row:'OLD'|'NEW'){
    'positionCoverage',json_object(${rollupCoverageSql('o')},'guidance',${literal(rollupGuidance)}),
    'positionEventParity',json_object(${rollupParitySql('o')},'guidance',${literal(rollupGuidance)}),
    'mapPositionCoverage',json_object(${meta},'pool',
-     (SELECT json_group_array(json_object('map',m.map,${rollupCoverageSql('m')},'status',
-       CASE WHEN m.matches=0 THEN '未収集' WHEN m.verified=0 THEN '位置データ未取得' WHEN m.verified<5 THEN 'まだ分かりません' ELSE '取得状況を確認可能' END)) FROM maps m)),
+     json((SELECT json_group_array(json_object('map',m.map,${rollupCoverageSql('m')},'status',
+       CASE WHEN m.matches=0 THEN '未収集' WHEN m.verified=0 THEN '位置データ未取得' WHEN m.verified<5 THEN 'まだ分かりません' ELSE '取得状況を確認可能' END)) FROM maps m))),
    'mapPositionEventParity',json_object(${meta},'historicalComparableMatches',h.comparable,'unknownMapComparableMatches',u.comparable,'pool',
-     (SELECT json_group_array(json_object('map',m.map,${rollupParitySql('m')},'status',
-       CASE WHEN m.matches=0 THEN '未収集' WHEN m.comparable=0 THEN '比較不能' ELSE '整合性を確認可能' END)) FROM maps m)),
+     json((SELECT json_group_array(json_object('map',m.map,${rollupParitySql('m')},'status',
+       CASE WHEN m.matches=0 THEN '未収集' WHEN m.comparable=0 THEN '比較不能' ELSE '整合性を確認可能' END)) FROM maps m))),
    'locationCoverage',json_object('observed',o.coordinates,'slots',o.slots,'directions',o.directions,'frames',o.frames)
   ) FROM overall o CROSS JOIN (SELECT historical AS matches,historical_comparable AS comparable FROM categories) h
    CROSS JOIN (SELECT unknown AS matches,unknown_comparable AS comparable FROM categories) u`;
