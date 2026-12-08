@@ -75,14 +75,19 @@ export function reserveCost(rows){
  check(Number.isSafeInteger(rows)&&rows>=0,'INVALID_COST');
  return Math.ceil(rows*1.2)+32;
 }
-export function canReserve({day,initialDay,observed,baseline,charged,cost,reads,nonSeedForecast=52545}){
- check([observed,baseline,charged,cost,reads,nonSeedForecast].every(x=>Number.isSafeInteger(x)&&x>=0),'INVALID_BUDGET');
- const conservative=Math.max(observed,baseline+charged);
- // 40,000 is the stricter account-wide safety ceiling, not a new quota.
- // Retain 5,000 for telemetry lag/concurrent writes and historical max
- // non-seed daily workload as a separate free-tier check.
- return day===initialDay&&reads<=2300000&&conservative+MARGIN+cost<=LIMIT&&conservative+MARGIN+cost+nonSeedForecast<=100000;
+export function accountBudget({day,initialDay,observed,baseline,confirmedActualNew,pendingReserved,seedPriorActualToday,chargedNew,cost,reads,paceProjection,intervalCharged=0,intervalLimit=LIMIT}){
+ check([observed,baseline,confirmedActualNew,pendingReserved,seedPriorActualToday,chargedNew,cost,reads,paceProjection,intervalCharged,intervalLimit].every(x=>Number.isSafeInteger(x)&&x>=0),'INVALID_BUDGET');
+ check(intervalLimit<=LIMIT&&confirmedActualNew+pendingReserved<=chargedNew&&seedPriorActualToday<=baseline,'INVALID_BUDGET_STATE');
+ const conservative=Math.max(observed,baseline+confirmedActualNew+pendingReserved);
+ const seedActualToday=seedPriorActualToday+confirmedActualNew+pendingReserved;
+ const productionAccrued=Math.max(0,conservative-seedActualToday);
+ const forecastTotal=Math.max(52545,paceProjection);
+ const productionRemainder=Math.max(0,forecastTotal-productionAccrued);
+ const accountRoom=100000-conservative-MARGIN-productionRemainder;
+ const available=Math.max(0,Math.min(LIMIT-chargedNew,intervalLimit-intervalCharged,accountRoom));
+ return {ok:day===initialDay&&reads<=2300000&&cost<=available&&accountRoom>=0,conservative,seedActualToday,productionAccrued,forecastTotal,productionRemainder,accountRoom,available,chargedNew,pendingReserved,confirmedActualNew};
 }
+export function canReserve(input){return accountBudget(input).ok;}
 export async function applyLocal(db,batch){
  const r=await db.batch(batch.map(q=>db.prepare(q.sql).bind(...q.params)));
  check(Array.isArray(r)&&r.length===batch.length&&r.every(x=>x.success===true&&Number.isSafeInteger(x.meta?.rows_written)&&x.meta.rows_written>=0),'LOCAL_REPLAY_FAILED');
