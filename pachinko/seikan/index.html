@@ -15611,6 +15611,20 @@ window.__openHelp=openHelp;
     let feverDone=false;
     const fp=feverBurst(S.totalWon+360, sessionId).then(function(){ feverDone=true; });
     await Promise.race([fp, sleep(12000)]);
+    /* 【2026-12-08】本編は払い出しラウンド中も映像が流れ続け、約9.5秒で
+       映像（9.9秒）とほぼ同時に終わる。検証再生には払い出しが無く、
+       約4.4秒で映像を切っていたため、映像が終わるまで表示を保つ */
+    if(feverDone){
+      const vEndWait0 = Date.now();
+      while(Date.now() - vEndWait0 < 8000){
+        try{
+          const v = vidOverlay;
+          if(!v || v.paused || v.ended) break;
+          if(v.duration && v.currentTime >= v.duration - 0.25) break;
+        }catch(e){ break; }
+        await sleep(200);
+      }
+    }
     if(!feverDone){
       /* 内部タイムアウトで表示を閉じた場合は、その事実を検証ログに残す
          （完走したことにしない・§50） */
