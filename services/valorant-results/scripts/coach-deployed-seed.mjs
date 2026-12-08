@@ -49,7 +49,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   check(byName.size===d.result.length&&allIds.size===d.result.length,'DUPLICATE_INVENTORY');
   check(Object.entries(NAMES).every(([role,name])=>byName.get(name)===state.ids[role]),'DEDICATED_ID_MISMATCH');
   check(state.protectedIds.every(id=>allIds.has(id)),'PROTECTED_ID_MISSING');
-  const smokeSettings=state.smoke?.status==='smoke-complete'?state.smoke.settings:{};
+  const smokeSettings=(state.smoke?.status==='smoke-complete'||smoke&&['created','telemetry-incomplete','background-failed'].includes(state.smoke?.status))?state.smoke.settings:{};
   const allowed=[...Object.keys(state.originalSettings),...Object.keys(smokeSettings)];
   check(Object.keys(smokeSettings).every(n=>WORKERS.includes(n))&&w.result.length===allowed.length&&w.result.every(x=>allowed.includes(x.id)),'WORKER_INVENTORY_CHANGED');
   for(const x of w.result){
@@ -168,7 +168,7 @@ export async function runSeedStage({journal,createRuntime,workerName,manifest,re
   record({type:'cost-plan',found,remainingGroups:costs.length,remainingRows:remaining,reservedRows:reserved,exact250,through250,localSplitFullParity:true,fullRows:prefixCost+remaining,costs,latestBudget:await budget(),reads,mutations:attempted});
   if(audit){record({type:'audit-complete',prefixDigest,mutations:0,reads});return;}
   if(smoke){
-   stage='non-judgment-smoke';check(!state.smoke,'SMOKE_STATE_ALREADY_EXISTS');
+   stage='non-judgment-smoke';check(!state.smoke||['created','telemetry-incomplete','background-failed'].includes(state.smoke.status),'SMOKE_STATE_ALREADY_EXISTS');
    const {runSmoke}=await import('./coach-seed-smoke.mjs');
    await runSmoke({state,op,sourceEntry,record,save,verifyBefore:inventory,budget});
    return;

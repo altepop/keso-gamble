@@ -41,8 +41,10 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
  await verifyBefore();
  const base='https://api.cloudflare.com/client/v4/accounts/'+op.account;
  const headers={Authorization:'Bearer '+op.token};
+ const telemetryHeaders={Authorization:'Bearer '+(process.env.CLOUDFLARE_OBSERVABILITY_TOKEN||op.token)};
  async function api(path,method='GET',body,form){
-  const r=await fetch(base+path,{method,headers:form?headers:{...headers,'Content-Type':'application/json'},body:form??(body===undefined?undefined:JSON.stringify(body)),redirect:'error',signal:AbortSignal.timeout(30000)});
+  const auth=path==='/workers/observability/telemetry/query'?telemetryHeaders:headers;
+  const r=await fetch(base+path,{method,headers:form?auth:{...auth,'Content-Type':'application/json'},body:form??(body===undefined?undefined:JSON.stringify(body)),redirect:'error',signal:AbortSignal.timeout(30000)});
   record({type:'smoke-api',scope:'non-judgment',method,path:path.replace(/[a-f0-9-]{36}/gi,'[id]'),status:r.status});
   check(r.ok,'SMOKE_HTTP_'+r.status);
   const j=await r.json();check(j.success===true,'SMOKE_API_REJECTED');return j;
@@ -75,11 +77,26 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
   }
   return hashes;
  }
- await attest([]);
- state.smoke={status:'creating',moduleHash,roles:[],settings:{}};
+ // A retry must resume the exact existing isolated Workers, not overwrite
+ // an arbitrary name or discard the failed-run state. Verify CPU query
+ // permission before any Worker PUT or invocation.
+ const retry=Boolean(state.smoke);
+ const roles=retry?['light','load']:[];
+ const priorHashes=await attest(roles);
+ if(retry){
+  check(['created','telemetry-incomplete','background-failed'].includes(state.smoke.status)&&state.smoke.roles?.length===2&&Object.keys(state.smoke.settings??{}).length===2&&Object.values(NAMES).every(n=>priorHashes[n]===state.smoke.settings[n]),'SMOKE_RETRY_STATE_MISMATCH');
+ }
+ const now=Date.now();
+ for(const name of Object.values(NAMES)){
+  const probe=await api('/workers/observability/telemetry/query','POST',{queryId:'coach-950-permission-'+randomBytes(8).toString('hex'),dry:true,view:'invocations',limit:1,timeframe:{from:now-120000,to:now},parameters:{datasets:['cloudflare-workers'],filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}});
+  check(probe.result?.run?.dry===true,'SMOKE_TELEMETRY_DRY_NOT_CONFIRMED');
+ }
+ record({type:'smoke-telemetry-preflight',scope:'non-judgment',authorized:true,workers:2});
+ state.smoke={status:retry?'updating':'creating',moduleHash,roles,settings:priorHashes,updated:[]};
  save(op.state,state);
  for(const [role,name] of Object.entries(NAMES)){
-  await attest(state.smoke.roles);
+  const beforeHashes=await attest(state.smoke.roles);
+  check(Object.keys(state.smoke.settings).every(n=>beforeHashes[n]===state.smoke.settings[n]),'SMOKE_WORKER_CHANGED_BEFORE_PUT');
   const form=new FormData();
   const bindings=Object.entries(state.ids).map(([name,id])=>({type:'d1',name,id}));
   bindings.push({type:'secret_text',name:'BENCH_GATE',text:state.gate},{type:'plain_text',name:'BENCH_ROLE',text:role});
@@ -87,12 +104,11 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
   form.set('metadata',new Blob([JSON.stringify(metadata)],{type:'application/json'}),'metadata.json');
   form.set('worker.mjs',new Blob([module],{type:'application/javascript+module'}),'worker.mjs');
   await api('/workers/scripts/'+name,'PUT',undefined,form);
-  state.smoke.roles.push(role);save(op.state,state);
-  await api('/workers/scripts/'+name+'/subdomain','POST',{enabled:true,previews_enabled:false});
-  state.smoke.settings=await attest(state.smoke.roles);save(op.state,state);
+  if(!retry){state.smoke.roles.push(role);save(op.state,state);await api('/workers/scripts/'+name+'/subdomain','POST',{enabled:true,previews_enabled:false});}
+  state.smoke.settings=await attest(state.smoke.roles);state.smoke.updated.push(role);save(op.state,state);
  }
  state.smoke.status='created';save(op.state,state);
- record({type:'smoke-provision',scope:'non-judgment',workers:2,dedicatedIdsDistinct:true,originalWorkersUnchanged:true,seedWrites:0,moduleHash});
+ record({type:'smoke-provision',scope:'non-judgment',workers:2,created:retry?0:2,updated:retry?2:0,dedicatedIdsDistinct:true,originalWorkersUnchanged:true,seedWrites:0,moduleHash});
  const runId='smoke-'+randomBytes(8).toString('hex'),attempts=[];
  const start=Date.now();
  async function invoke(role,size,mode,session,kind,{gate=true,method='GET',route=null}={}){
@@ -147,7 +163,7 @@ export async function runSmoke({state,op,sourceEntry,record,save,verifyBefore,bu
  for(let k=0;k<6&&seen.size<attempts.length;k++){
   if(k)await sleep(10000);
   for(const [role,name] of Object.entries(NAMES)){
-   const j=await api('/workers/observability/telemetry/query','POST',{queryId:runId+'-'+role+'-'+k,dry:true,view:'invocations',limit:100,timeframe:{from:start-1000,to:Date.now()+1000},parameters:{filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}});
+   const j=await api('/workers/observability/telemetry/query','POST',{queryId:runId+'-'+role+'-'+k,dry:true,view:'invocations',limit:100,timeframe:{from:start-1000,to:Date.now()+1000},parameters:{datasets:['cloudflare-workers'],filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}});
    for(const entries of Object.values(j.result?.invocations??{})){
     if(!Array.isArray(entries))continue;
     const id=JSON.stringify(entries).match(new RegExp(runId+'-\\d+'))?.[0];

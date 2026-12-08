@@ -63,7 +63,7 @@ jobs:
           const artifacts=await gh('/actions/runs/'+m.auditRunId+'/artifacts?per_page=100');
           assert.ok(artifacts.artifacts.some(a=>a.name==='coach-950-prefix-audit'&&!a.expired));
           const prior=await gh('/actions/runs/'+m.priorRunId);
-          assert.equal(m.priorRunId,47967774112);assert.equal(prior.conclusion,'failure');
+          assert.equal(m.priorRunId,47975322471);assert.equal(prior.name,'Coach isolated smoke (approval only)');assert.equal(prior.conclusion,'failure');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');
           const priorArtifacts=await gh('/actions/runs/'+m.priorRunId+'/artifacts?per_page=100');
           assert.ok(priorArtifacts.artifacts.some(a=>a.name==='coach-950-encrypted-state'&&!a.expired));
           appendFileSync(process.env.GITHUB_OUTPUT,'prior='+m.priorRunId+'\n');
@@ -94,6 +94,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           COACH_DEPLOYED_REHEARSAL: 950-EXPLICITLY-APPROVED
           COACH_FREE_CONFIRMATION: dashboard-free
+          CLOUDFLARE_OBSERVABILITY_TOKEN: ${{ secrets.CLOUDFLARE_OBSERVABILITY_TOKEN }}
           COACH_SEED_PHASE: smoke
           COACH_SMOKE_AUTH: 950-SMOKE-ONLY
           COACH_BENCH_REPETITION: '1'

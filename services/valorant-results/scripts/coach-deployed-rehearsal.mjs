@@ -72,6 +72,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  safeAssert([1,2,3].includes(rep),'One repetition per invocation');
  safeAssert(!existsSync(op.output),'Evidence path already exists');
  const headers={Authorization:'Bearer '+op.token};
+ const telemetryHeaders={Authorization:'Bearer '+(process.env.CLOUDFLARE_OBSERVABILITY_TOKEN||op.token)};
  const base='https://api.cloudflare.com/client/v4/accounts/'+op.account;
  safeAssert(existsSync(op.state)&&(statSync(op.state).mode&0o077)===0,'Existing private seed checkpoint required');
  const state=JSON.parse(readFileSync(op.state,'utf8'));
@@ -79,7 +80,8 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  safeAssert(rep===1?['seed-verified','ready'].includes(state.status):state.status==='ready'&&state.lastVerdict==='candidate-pass','Invalid repetition state');
  assertNewIds(state.ids,state.protectedIds);
  async function api(path,{method='GET',body,form,allow403=false}={}){
-  const r=await fetch(base+path,{method,headers:form?headers:{...headers,'Content-Type':'application/json'},body:form??(body===undefined?undefined:JSON.stringify(body)),redirect:'error',signal:AbortSignal.timeout(30000)});
+  const auth=path==='/workers/observability/telemetry/query'?telemetryHeaders:headers;
+  const r=await fetch(base+path,{method,headers:form?auth:{...auth,'Content-Type':'application/json'},body:form??(body===undefined?undefined:JSON.stringify(body)),redirect:'error',signal:AbortSignal.timeout(30000)});
   if(allow403&&r.status===403)return null;
   safeAssert(r.ok,'Cloudflare '+method+' '+r.status+' at '+path.split('?')[0].replace(/[a-f0-9-]{36}/gi,'[id]'));
   const j=await r.json();safeAssert(j.success===true,'Cloudflare API rejected request');
@@ -169,6 +171,11 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  const raw=await select('ARCHIVE','SELECT id,digest,at,coordinates FROM archived_positions ORDER BY id');
  safeAssert(raw.length===520&&digest(raw.map(x=>[x.id,x.digest,x.at,x.coordinates]))===FIXTURE&&digest(verified)===state.seedFinalDigest,'Verified seed digest mismatch');
  safeLog(op.output,{type:'bridge-fixture-verified',manifest:FIXTURE,seedFinalDigest:state.seedFinalDigest,verificationReads,sourceWrites:0});
+ // Verify query authorization without mutation before bridge or trial.
+ for(const name of Object.values(WORKERS)){
+  const now=Date.now(),q=await api('/workers/observability/telemetry/query',{method:'POST',body:{queryId:'coach-950-acceptance-preflight-'+randomBytes(8).toString('hex'),dry:true,view:'invocations',limit:1,timeframe:{from:now-120000,to:now},parameters:{datasets:['cloudflare-workers'],filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}}});
+  safeAssert(q.result?.run?.dry===true,'Telemetry dry query not confirmed');
+ }
  if(state.status==='seed-verified'){
   safeAssert(rep===1&&state.smoke?.status==='smoke-complete'&&Object.keys(state.smoke.settings??{}).length===2,'Complete smoke state required');
   for(const name of Object.values(WORKERS))safeAssert(before.settings[name]?.hash===state.smoke.settings[name],'Smoke settings changed');
