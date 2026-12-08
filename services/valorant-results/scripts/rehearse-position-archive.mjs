@@ -485,7 +485,12 @@ try{
   }while(cursor);
   assert.equal(seen,size);
  }
- if(deployed){
+ if(env.COACH_SEED_PHASE){
+  stage='isolated-seed-'+env.COACH_SEED_PHASE;
+  assert.ok(deployed&&repetitions===1);
+  const {runSeedStage}=await import('./coach-deployed-seed.mjs');
+  await runSeedStage({journal:fixtureJournal,createRuntime,workerName,manifest:EXPECTED_RECOVERY,remoteWrites,phase:env.COACH_SEED_PHASE,call,finalRuntime:lightRuntime});
+ }else if(deployed){
   stage='explicit-isolated-deployment';
   const {runDeployed}=await import('./coach-deployed-rehearsal.mjs');
   await runDeployed({sourceEntry,journal:fixtureJournal,localCall:(size,mode,cursor)=>call(lightRuntime,size,mode,cursor),manifest:EXPECTED_RECOVERY,rep:repetitions,remoteWrites});
