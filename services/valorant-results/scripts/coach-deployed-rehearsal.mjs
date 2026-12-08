@@ -1,11 +1,9 @@
 // #950 isolated-only deployment/measurement. No automatic entry point.
 // Invoked by the explicit approved operator path in rehearse-position-archive.mjs.
 // Never use runGuard(): it can write the production optional-mode setting.
-import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
 import {readFileSync,writeFileSync,appendFileSync,existsSync,statSync} from 'node:fs';
 import {resolve,relative} from 'node:path';
-import {setTimeout as sleep} from 'node:timers/promises';
 import {build} from 'esbuild';
 import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from '../../../scripts/d1-daily-guard.mjs';
 const DB_NAMES={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
@@ -41,7 +39,8 @@ export function compileWorkerSource(source){
  s=replaceExact(s,"const r=await stmt.all();","const r=await stmt.all();\n    if(probe)console.log('COACH_D1 '+JSON.stringify({trial:probe,auth,rowsRead:r.meta.rows_read,rowsWritten:r.meta.rows_written,sqlMs:r.meta.timings?.sql_duration_ms??r.meta.duration??null}));\n    if(r.meta.rows_written!==0)throw Error('read-only benchmark violation');");
  s=replaceExact(s,"mode==='auth'||mode==='legacy-round-detail'","mode==='auth'||mode==='read-access'||mode==='legacy-round-detail'");
  s=replaceExact(s,"request.headers.get('Authorization')??''","request.headers.get('X-Bench-Session')??''");
- s=replaceExact(s,"const ids=session.identity.accounts.map(x=>x.puuid);","const ids=session.identity.accounts.map(x=>x.puuid);\n  if(!ids.length)return new Response(null,{status:403});\n  const scope=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([session.owner.guild,session.owner.user,session.identity.subjectId,[...ids].sort()])))),x=>x.toString(16).padStart(2,'0')).join('');\n  if(mode==='read-access'){if(probe)await mark('authenticated');return Response.json({authorized:true,scope},{headers:{'Cache-Control':'no-store'}});}");
+ s=replaceExact(s,"const replay=new Map(),outputs=new Map();","const replay=new Map(),outputs=new Map(),receipts=new Map();");
+ s=replaceExact(s,"const ids=session.identity.accounts.map(x=>x.puuid);","const ids=session.identity.accounts.map(x=>x.puuid);\n  if(!ids.length)return new Response(null,{status:403});\n  if(mode==='read-access'&&!['/api/kp/coach/report/section','/api/kp/coach/positions','/api/kp/coach/positions/matches'].includes(request.headers.get('X-Bench-Access-Route')??''))return new Response(null,{status:404});\n  let scope='';\n  if(!['auth','section-overview'].includes(mode)){const key=JSON.stringify([session.owner.guild,session.owner.user,session.identity.subjectId,[...ids].sort()]);let receipt=receipts.get(key);if(!receipt){receipt=crypto.subtle.digest('SHA-256',new TextEncoder().encode(key)).then(raw=>Array.from(new Uint8Array(raw),x=>x.toString(16).padStart(2,'0')).join(''));receipts.set(key,receipt);if(receipts.size>64)receipts.delete(receipts.keys().next().value);}scope=await receipt;}\n  if(mode==='read-access'){if(probe)await mark('authenticated');return Response.json({authorized:true,scope},{headers:{'Cache-Control':'no-store'}});}");
  s=replaceExact(s,"parsePositionCursor(url.searchParams.get('cursor')),mode==='page-pair'?undefined:5","parsePositionCursor(request.headers.get('X-Bench-Cursor')),mode==='page-pair'?undefined:5");
  s=replaceExact(s,"'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)","'Cache-Control':'no-store','X-Coach-Read-Scope':scope,'X-Bench-Rows':String(stats.rowsRead),'X-Bench-Queries':String(stats.queries)");
  return s;
@@ -157,7 +156,8 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   let rowsWritten=0;
   for(const key of ['PRIMARY','ARCHIVE']){
    for(const group of journal[key]){
-    const batch=group.map(q=>({sql:q.sql,params:q.params.map(v=>v===null?null:String(v))}));
+    const batch=group.map(q=>({sql:q.sql,params:q.params}));
+    safeAssert(batch.every(q=>q.params.every(v=>v===null||typeof v==='string'||typeof v==='number')),'Unsupported fixture parameter type');
     safeAssert(batch.every(q=>!/^\s*(ATTACH|DETACH|PRAGMA)\b/i.test(q.sql)),'Unexpected fixture SQL');
     safeAssert(!state.protectedIds.includes(state.ids[key]),'Seed target is protected');
     // Preserve local transaction groups. No automatic retry of mutations.
@@ -169,6 +169,13 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   }
   const seedCheck=await api('/d1/database/'+state.ids.ARCHIVE+'/query',{method:'POST',body:{sql:'SELECT COUNT(*) AS n FROM archived_positions',params:[]}});
   safeAssert(Number(seedCheck.result?.[0]?.results?.[0]?.n)===520,'Remote fixture count mismatch');
+  const verified=[];let last='';
+  for(let page=0;page<66;page++){
+   const result=await api('/d1/database/'+state.ids.ARCHIVE+'/query',{method:'POST',body:{sql:'SELECT id,digest,at,coordinates FROM archived_positions WHERE id>? ORDER BY id LIMIT 8',params:[last]}});
+   const rows=result.result?.[0]?.results;safeAssert(Array.isArray(rows)&&result.result[0].meta?.rows_written===0,'Remote fixture verification failed');
+   if(!rows.length)break;verified.push(...rows.map(x=>[x.id,x.digest,x.at,x.coordinates]));last=rows.at(-1).id;
+  }
+  safeAssert(verified.length===520&&digest(verified)===FIXTURE,'Remote fixture digest mismatch');
   for(const [role,name] of Object.entries(WORKERS)){
    const fresh=await inventory();safeAssert(!fresh.settings[name],'Worker name collision');
    const form=new FormData();
@@ -189,15 +196,16 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  const runId=randomBytes(8).toString('hex');
  let attemptCount=0,logical=0,failures=0,backgroundFailures=0;
  const allAttempts=[];
- async function invoke(role,size,mode,cursor,session,kind,method='GET',omitGate=false){
+ async function invoke(role,size,mode,cursor,session,kind,method='GET',omitGate=false,accessRoute=null){
   const id=runId+'-'+(++attemptCount),u=new URL(host(role));
   u.searchParams.set('count',String(size));u.searchParams.set('mode',mode);u.searchParams.set('trial',id);
   const started=Date.now(),entry={type:'attempt',rep,id,role,size,mode,kind,method,started};
   try{
-   const h={'X-Bench-Session':'Bearer '+session};if(!omitGate)h.Authorization='Bearer '+state.gate;if(cursor)h['X-Bench-Cursor']=cursor;
+   const h={'X-Bench-Session':'Bearer '+session};if(!omitGate)h.Authorization='Bearer '+state.gate;if(cursor)h['X-Bench-Cursor']=cursor;if(accessRoute)h['X-Bench-Access-Route']=accessRoute;
    const response=await fetch(u,{method,headers:h,cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
    entry.status=response.status;entry.rowsRead=Number(response.headers.get('X-Bench-Rows')??0);entry.queries=Number(response.headers.get('X-Bench-Queries')??0);
-   return response;
+   const body=await response.arrayBuffer();
+   return new Response(body.byteLength?body:null,{status:response.status,headers:response.headers});
   }catch(e){entry.error=e?.name??'Error';throw e;}
   finally{entry.ended=Date.now();entry.wallMs=entry.ended-started;allAttempts.push(entry);safeLog(op.output,entry);}
  }
@@ -221,7 +229,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
   const transport=async(path,opts)=>{
    const u=new URL(path,'https://fixture.invalid'),auth=u.pathname.endsWith('/read-access');
    const kind=auth?'reauthorize':++context.attempt===1?'initial':'retry';
-   return invoke('light',size,auth?'read-access':context.mode,auth?null:context.cursor,token(),kind,opts.method??'GET');
+   return invoke('light',size,auth?'read-access':context.mode,auth?null:context.cursor,token(),kind,opts.method??'GET',false,auth?u.searchParams.get('route'):null);
   };
   context.request=readClient()('',transport,token,()=>{context.stale=true;},()=>({}));
   clients.set(key,context);return context;
