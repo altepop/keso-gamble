@@ -273,19 +273,24 @@
   .machine.grade-3 .reel:nth-child(2){transform:scale(1.38) translateY(-8px);z-index:4;}
   .machine.grade-3 .reel:nth-child(3){transform:scale(.8) rotate(9deg) translateY(10px);opacity:.75;}
   .machine.grade-3.stage-seira .seiramini{transform:scale(1.55) translate(2px,10px);transform-origin:top left;}
-  .machine.grade-3.stage-seira .reel:nth-child(2){transform:scale(1.05) translateY(14px);}
+  .machine.grade-3.stage-seira .reel:nth-child(2){transform:scale(.88) translateY(-30px);}
+  .machine.grade-3.stage-seira .reel:nth-child(1){transform:scale(.8) rotate(-6deg) translateY(-18px);}
+  .machine.grade-3.stage-seira .reel:nth-child(3){transform:scale(.8) rotate(6deg) translateY(-18px);}
+  .machine.grade-2.stage-seira .reel{transform:scale(.92) translateY(-20px);}
+  .machine.stage-settle .reel{transform:scale(1) translateY(0) rotate(0);opacity:1;}
+  .machine.stage-settle .xring{opacity:.25;transform:scale(.82);}
+  .machine.stage-settle .seiramini{transform:scale(1.05);transform-origin:top left;}
   .machine.grade-3.stage-reel .seiramini{transform:scale(.92) translate(-4px,26px);transform-origin:top left;opacity:.92;}
   .machine.grade-2.stage-seira .seiramini{transform:scale(1.3) translate(2px,6px);transform-origin:top left;}
   .machine.grade-2.stage-reel .seiramini{transform:scale(1.02) translate(-2px,18px);transform-origin:top left;}
   .machine.grade-2 .seiramini{transform:scale(1.18);transform-origin:top left;}
   .machine.grade-3 .lcd{box-shadow:0 0 0 3px rgba(255,215,110,.9), 0 0 52px rgba(255,120,150,.85), inset 0 0 0 999px rgba(10,6,20,.18);}
-  .machine.grade-3 .boardwrap{transform:scale(1.03);}
+
   .boardwrap{transition:transform .5s cubic-bezier(.2,.8,.3,1);}
-  .machine.grade-2 .boardwrap{transform:scale(1.02);}
-  .machine.grade-3 .boardwrap{transform:scale(1.06);}
-  .xring{position:absolute;left:50%;top:52%;width:180px;height:180px;margin:-90px 0 0 -90px;border:5px solid rgba(255,215,110,.0);border-radius:50%;pointer-events:none;z-index:6;opacity:0;transition:opacity .5s;}
-  .machine.grade-3 .xring{opacity:1;border-color:rgba(255,215,110,.85);box-shadow:0 0 26px rgba(255,190,60,.55), inset 0 0 18px rgba(255,190,60,.3);animation:xspin 9s linear infinite;}
-  .machine.grade-2 .xring{opacity:.55;width:120px;height:120px;margin:-60px 0 0 -60px;border-color:rgba(255,215,110,.6);}
+  /* 盤面は物理座標保護のため拡大しない。格差は役物状態とリングで表現 */
+  .xring{position:absolute;left:50%;top:52%;width:180px;height:180px;margin:-90px 0 0 -90px;border-radius:50%;pointer-events:none;z-index:6;opacity:0;transition:opacity .5s, transform .6s;background:repeating-conic-gradient(from 0deg, #f7d98a 0 14deg, #8a6a2f 14deg 18deg, #ffe9b0 18deg 32deg, #6e5426 32deg 36deg);-webkit-mask:radial-gradient(circle, transparent 62%, #000 63%, #000 78%, transparent 79%);mask:radial-gradient(circle, transparent 62%, #000 63%, #000 78%, transparent 79%);filter:drop-shadow(0 3px 6px rgba(0,0,0,.6));}
+  .machine.grade-3 .xring{opacity:1;animation:xspin 9s linear infinite;}
+  .machine.grade-2 .xring{opacity:.6;width:120px;height:120px;margin:-60px 0 0 -60px;}
   @keyframes xspin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
   .lcd.rg2 .reels,.lcd.rg3 .reels{transform:scale(var(--rgScale,1));}
   .lcd.rg2 .routeprog{transform:scale(1.12);} .lcd.rg3 .routeprog{transform:scale(1.24);}
@@ -11281,7 +11286,7 @@ function setReachGlow(level, route){
   const m=$("machine");
   if(window.__reachGlowGen !== window.__reachGen) return false;
   window.__reachGlowLevel = level;
-  if(m){ m.classList.toggle("stage-seira", level<2); m.classList.toggle("stage-reel", level>=2); }
+  if(m){ m.classList.remove("stage-settle"); m.classList.toggle("stage-seira", level<2); m.classList.toggle("stage-reel", level>=2); }
   m.classList.remove("crystal","voyage");
   lcdEl.classList.remove("reach-live","climax-live");
   gimmickSet(level>=2 ? "hyper" : "reach");   /* 盤面の星環ギミックも連動して開く */
@@ -14033,7 +14038,7 @@ async function commonApproach(level, hitNum, route){
 }
 /* 遮蔽→確定→表示：共通の光学的遮蔽（エネルギー干渉ロック）の下で停止位置を
    確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
-async function lockReveal(stopNum, level){
+async function lockReveal(stopNum, level){ const _m=$("machine"); if(_m){ _m.classList.remove("stage-seira","stage-reel"); _m.classList.add("stage-settle"); }
   const r2 = reelEls[2];
   let lockEl = r2.querySelector(".reellock");
   if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
