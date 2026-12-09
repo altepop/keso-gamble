@@ -251,6 +251,8 @@
   .lcd.rg2{box-shadow:inset 0 0 0 2px rgba(255,215,110,.55), inset 0 0 18px rgba(255,190,60,.22);}
   .lcd.rg3{box-shadow:inset 0 0 0 3px rgba(255,215,110,.9), inset 0 0 0 6px rgba(255,90,120,.45), inset 0 0 26px rgba(255,120,90,.3);}
   .lcd.rg3 .reel{border-color:rgba(255,215,110,.95);}
+  .lcd.rg3 .reels{width:88%;margin-left:auto;margin-right:auto;}
+  .lcd.rg2 .reels{width:94%;margin-left:auto;margin-right:auto;}
   .lcd.rg2 .reels,.lcd.rg3 .reels{transform:scale(var(--rgScale,1));}
   .lcd.rg2 .routeprog{transform:scale(1.12);} .lcd.rg3 .routeprog{transform:scale(1.24);}
   .machine.rglow-1 .railbar i{opacity:.55;} .machine.rglow-2 .railbar i{opacity:.85;}
@@ -924,7 +926,7 @@
   .splash.sound-on .sp-note{color:#e6c877;}
 
   /* --- 専属秘書：ST中・常時の常駐表示（液晶左下） --- */
-  .guide{position:absolute;left:6px;bottom:6px;z-index:7;display:flex;align-items:flex-end;gap:6px;max-width:64%;pointer-events:none;}
+  .guide{position:absolute;left:6px;bottom:6px;z-index:7;display:flex;align-items:flex-end;gap:6px;max-width:56%;pointer-events:none;}
   .guide .g-face{position:relative;width:52px;height:52px;flex:0 0 auto;border-radius:50%;overflow:hidden;border:2px solid rgba(230,200,119,.9);box-shadow:0 0 14px rgba(255,190,60,.55),0 4px 10px rgba(0,0,0,.6);background:#0a1122;}
   .guide .g-face img{width:100%;height:100%;object-fit:cover;object-position:50% 12%;display:block;transition:opacity .13s ease;}
   /* §19：まばたきの代用表現。閉眼差分が無いため、目の帯にだけ薄い
@@ -9248,6 +9250,7 @@ window.__perfExport = function(){
     envSync: (typeof envSyncSummary === "function") ? envSyncSummary() : null,
     envSyncLogTail: (typeof ENV_SYNC_LOG !== "undefined") ? ENV_SYNC_LOG.slice(-30) : null,
     feverPhase: (typeof feverPhaseLog !== "undefined") ? feverPhaseLog.slice() : null,
+    feverTrialCounts: (typeof feverPhaseLog !== "undefined") ? feverPhaseLog.reduce(function(a,t){ a.started++; a[t.status]=(a[t.status]||0)+1; return a; }, {started:0}) : null,
     videoMetrics: {
       presentedDropped: ("getVideoPlaybackQuality" in HTMLVideoElement.prototype) ? perfVideoCum : null,
       frameCallback: (typeof HTMLVideoElement.prototype.requestVideoFrameCallback === "function") ? perfVfc : null,
@@ -10603,7 +10606,7 @@ vidCruise.addEventListener("ended", ()=>{
 });
 vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); const cur=vidCruise.getAttribute("src")||""; if(!vidCruise.dataset.retried){ const alt = cur.includes("video60m/") ? cur.replace("video60m/","video60s/") : cur.includes("video60-full/") ? cur.replace("video60-full/","video60s/") : cur.includes("video60s/") ? cur.replace("video60s/","video60m/") : null; if(alt){ vidCruise.dataset.retried="1"; vidCruise.src=alt; try{ vidCruise.load(); const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} perfEvent("vidretry", { from: cur }); return; } } vidCruise.classList.remove("on"); }, true);
 /* 【9.9】巡航映像の無進行ウォッチドッグ：3秒進まなければ1回だけ再読込 */
-function vidWatchTick(vc){ if(!vc || !vc.classList.contains("on") || document.hidden) return; const now=performance.now(); const t=vc.currentTime; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && Math.abs(t-vc._lastT)>=0.05; if(progressing){ vc._stallSince=null; vc._lastProgressT=t; vc._lastT=t; if(vc._progMark===undefined) vc._progMark=t; if(t-vc._progMark>=1){ vc.dataset.stallRetried=""; vc._progMark=t; } return; } vc._lastT=t; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=3000 && !vc.dataset.stallRetried){ vc.dataset.stallRetried="1"; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(elapsed>=3000 && vc.dataset.stallRetried){ vc.classList.remove("on"); if(vc===vidCruise){ const lcd=document.getElementById("lcd"); if(lcd) lcd.classList.remove("cruise-on"); } perfEvent("vidfallback", {}); } }
+function vidWatchTick(vc){ if(!vc || document.hidden) return; const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && Math.abs(t-vc._lastT)>=0.05; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._fallback){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(vc._progMark===undefined) vc._progMark=t; if(t-vc._progMark>=2){ vc.dataset.stallRetried=""; vc._progMark=t; } return; } vc._lastT=t; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ vc.dataset.stallRetried="1"; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); }catch(e){} }, 500);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -11237,9 +11240,11 @@ function reachStageSet(route, stage){
   if(stage>=3){ try{ if(reachAmbKey && !vidReach.paused && vidReach.currentTime < 12) vidReach.currentTime = 12; }catch(e){} }
 }
 function reachStageClear(){ if(window.__reachStageClear) window.__reachStageClear(); }
-function applyReachGlow(){ const m=$("machine"); if(!m) return; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); }
+window.__reachGen = 0; window.__reachGlowGen = 0;
+function applyReachGlow(){ if(window.__reachGlowGen !== window.__reachGen) return; const m=$("machine"); if(!m) return; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); }
 function setReachGlow(level, route){
   const m=$("machine");
+  window.__reachGlowGen = window.__reachGen;
   window.__reachGlowLevel = level;
   m.classList.remove("crystal","voyage");
   lcdEl.classList.remove("reach-live","climax-live");
@@ -11251,6 +11256,7 @@ function setReachGlow(level, route){
   }
 }
 function resetReachVisualState(){
+  window.__reachGen++; window.__reachGlowGen = window.__reachGen;
   window.__reachGrade = 0; window.__reachGlowLevel = 0;
   const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow");
   lcdEl.classList.remove("rg1","rg2","rg3","reach-live","climax-live");
