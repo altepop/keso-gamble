@@ -247,6 +247,12 @@
   .lcd.rg2{box-shadow:inset 0 0 0 2px rgba(255,190,80,.55),inset 0 0 44px rgba(255,170,60,.24);}
   .lcd.rg3{box-shadow:inset 0 0 0 3px rgba(255,90,120,.75),inset 0 0 58px rgba(255,80,110,.34);}
   .lcd.rg2 .msg{font-size:16.5px;} .lcd.rg3 .msg{font-size:18px;letter-spacing:.06em;}
+  .lcd.rg2 .reels{transform:scale(1.06);} .lcd.rg3 .reels{transform:scale(1.13);}
+  .lcd.rg2 .routeprog{transform:scale(1.12);} .lcd.rg3 .routeprog{transform:scale(1.24);}
+  .machine.rglow-1 .railbar i{opacity:.55;} .machine.rglow-2 .railbar i{opacity:.85;}
+  .machine.rglow-3 .railbar i{opacity:1;animation:feverhue .8s linear infinite;}
+  .machine.rglow-2{box-shadow:0 0 0 3px #05070c,0 0 0 5px rgba(255,215,110,.7),0 0 60px rgba(255,190,60,.55),0 18px 50px rgba(0,0,0,.75);}
+  .machine.rglow-3{box-shadow:0 0 0 3px #05070c,0 0 0 6px rgba(255,90,120,.9),0 0 90px rgba(255,80,110,.8),0 18px 50px rgba(0,0,0,.75);}
   .lcd.zenkai .reels{transform:scale(1.12);transition:transform .5s cubic-bezier(.2,1.4,.4,1);}
   .lcd.zenkai .seiramini,.lcd.zenkai .voidmeter,.lcd.zenkai .routeprog{opacity:.25;}
   .btn:active{transform:scale(.965);filter:brightness(1.18);}
@@ -8814,7 +8820,7 @@ function stopBGM(){ if(bgmTimer){ clearInterval(bgmTimer); bgmTimer=null; } bgmS
 const PerfFlags = { noVideo:false, noCanvas:false, noVerify:false, noCruiseSwitch:false, noPreload:false, noGhost:false, stillVideo:false, legacyRot:false, govLock:-1 };
 /* 実機切り分け用フラグ：?iso=nocruiseswitch,nopreload,noghost,stillvideo,legacyrot,govlock1 */
 try{
-  const isoHostOk = /workers\.dev|127\.0\.0\.1|localhost/.test(location.hostname) || /patinkoyan|ts-spaces|muse/.test(location.hostname + location.pathname);
+  const isoHostOk = ["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname);
   const iso = isoHostOk ? (new URLSearchParams(location.search).get("iso") || "").split(",").map(x=>x.trim().toLowerCase()).filter(Boolean) : [];
   if(iso.includes("nocruiseswitch")) PerfFlags.noCruiseSwitch = true;
   if(iso.includes("nopreload")) PerfFlags.noPreload = true;
@@ -10591,7 +10597,9 @@ vidCruise.addEventListener("ended", ()=>{
     tryPlay(vidCruise, ()=>vidCruise.classList.remove("on"), "cruise");
   }, 430);
 });
-vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); const cur=vidCruise.getAttribute("src")||""; if(cur.includes("video60m/") && !vidCruise.dataset.retried){ vidCruise.dataset.retried="1"; vidCruise.src=cur.replace("video60m/","video60s/"); try{ vidCruise.load(); const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} perfEvent("vidretry", { from:"m", to:"sd" }); return; } vidCruise.classList.remove("on"); }, true);
+vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); const cur=vidCruise.getAttribute("src")||""; if(!vidCruise.dataset.retried){ const alt = cur.includes("video60m/") ? cur.replace("video60m/","video60s/") : cur.includes("video60-full/") ? cur.replace("video60-full/","video60s/") : cur.includes("video60s/") ? cur.replace("video60s/","video60m/") : null; if(alt){ vidCruise.dataset.retried="1"; vidCruise.src=alt; try{ vidCruise.load(); const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} perfEvent("vidretry", { from: cur }); return; } } vidCruise.classList.remove("on"); }, true);
+/* 【9.9】巡航映像の無進行ウォッチドッグ：3秒進まなければ1回だけ再読込 */
+setInterval(()=>{ try{ const vc=vidCruise; if(!vc || !vc.classList.contains("on") || vc.paused || document.hidden) return; const t=vc.currentTime; if(vc._lastT===undefined){ vc._lastT=t; return; } if(Math.abs(t-vc._lastT)<0.05){ vc._stall=(vc._stall||0)+1; if(vc._stall>=2 && !vc.dataset.stallRetried){ vc.dataset.stallRetried="1"; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } } else vc._stall=0; vc._lastT=t; }catch(e){} }, 3000);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
    再生中はシルエットがセイラを覆わないようにする */
@@ -11374,7 +11382,7 @@ function setReachLayer(n){ window.__reachLayer=n; if(n===0) window.__reachGrade=
    場面選択は格で決める：格別曲は1回のリーチで聞き切れる尺で作るため、
    演出レイヤー（1→2→3と上がる）ではなくリーチ全体の格に曲を合わせる。
    レイヤーはシンセ側の楽器増減にそのまま使う */
-function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } }
+function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } const mc=document.getElementById("machine"); if(mc){ mc.classList.remove("rglow-1","rglow-2","rglow-3"); if(n>=1&&n<=3) mc.classList.add("rglow-"+n); } }
 function showResGauge(cap){
   const g=$("resGauge"); if(!g) return;
   g.classList.remove("broken"); g.classList.add("show");
@@ -12970,11 +12978,13 @@ function renderBoardBase(){
   /* 釘（§18：落影→本体グラデーション→下縁の rim 影→左上の点ハイ
      ライト、の4層で金属の丸みを出す。光源は盤面全体で左上に統一） */
   g.fillStyle = "rgba(0,0,0,.55)";
-  for(const n of nails){ g.beginPath(); g.arc(n.x+1.6, n.y+2.8, n.r*1.55, 0, 7); g.fill(); }
+  for(const n of nails){ g.beginPath(); g.arc(n.x+1.4, n.y+2.4, n.r*1.25+1.5, 0, 7); g.fill(); }
   for(const n of nails){
-    const vr = n.r*1.55;   /* 【9.8】見た目の釘径を拡大（物理半径は不変） */
+    const vr = n.r*1.25;   /* 【9.9】玉と見分けられる固定釘表現（台座リング＋金頭） */
+    g.fillStyle = "rgba(8,10,20,.85)"; g.beginPath(); g.arc(n.x, n.y, vr+1.5, 0, 7); g.fill();
+    g.strokeStyle = "rgba(230,200,119,.5)"; g.lineWidth = 0.8; g.beginPath(); g.arc(n.x, n.y, vr+1.5, 0, 7); g.stroke();
     const ng = g.createRadialGradient(n.x-vr*0.35, n.y-vr*0.4, 0.3, n.x, n.y, vr+0.8);
-    ng.addColorStop(0, "#ffffff"); ng.addColorStop(0.45, "#dbe7ff"); ng.addColorStop(0.78, "#8fa3cc"); ng.addColorStop(1, "#4a5a80");
+    ng.addColorStop(0, "#fff6d8"); ng.addColorStop(0.45, "#e8cf8e"); ng.addColorStop(0.78, "#b08d3e"); ng.addColorStop(1, "#6e5518");
     g.fillStyle = ng; g.beginPath(); g.arc(n.x, n.y, vr, 0, 7); g.fill();
     /* 【第7次監査・第6弾 §11】釘の輪郭：全周に細い暗縁を入れ、
        大型盤面（D2）でも釘の円形が背景から分離して読めるようにする */
@@ -13555,7 +13565,9 @@ function drawBoard(now){
   /* 入賞口の発光（呼吸） */
   const pu = 0.5 + 0.5 * Math.sin(Date.now()/280);
   bx.fillStyle = "rgba(230,200,119," + (0.16 + 0.20*pu) + ")";
-  bx.beginPath(); bx.ellipse(START.x, START.y + 8, 11, 6.5, 0, 0, 7); bx.fill();
+  bx.beginPath(); bx.ellipse(START.x, START.y + 8, 13, 7.5, 0, 0, 7); bx.fill();
+  bx.fillStyle = "rgba(4,6,12,.92)"; bx.beginPath(); bx.ellipse(START.x, START.y + 8, 8.5, 4.6, 0, 0, 7); bx.fill();
+  bx.strokeStyle = "rgba(255,240,200,.85)"; bx.lineWidth = 1.2; bx.beginPath(); bx.ellipse(START.x, START.y + 8, 8.5, 4.6, 0, 0, 7); bx.stroke();
   if(effSide()==="right"){
     bx.fillStyle = "rgba(229,72,77," + (0.18 + 0.24*pu) + ")";
     bx.beginPath(); bx.ellipse(RIGHTP.x, RIGHTP.y + 8, 10, 6, 0, 0, 7); bx.fill();
@@ -14765,7 +14777,7 @@ async function feverBurst(projectedTotal, sess){
     const _fp = { dropErrMs: Math.round(performance.now() - _fp0 - 776), gridOrigin: "feverBurst-start(performance.now)", acAtStart: (typeof AC !== "undefined" && AC) ? +AC.currentTime.toFixed(3) : null };
     seLater(()=>{ if(!aliveF()) return; SE.thud && SE.thud(); feverVibrate([60,30,90]); _fp.thudErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
     seLater(()=>{ if(!aliveF()) return; rd.classList.add("seam"); riserArm(1553); _fp.seamErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
-    seLater(()=>{ if(!aliveF()) return; rd.classList.add("split"); safeFlash("#ffffff", true); lampFlash(); SE.orchHit(2); SE.bell && SE.bell(); feverVibrate([120,40,220]); burstConfetti(300); _fp.splitErrMs = Math.round(performance.now() - _fp0 - 3107); _fp.exceedMs = (Math.abs(_fp.dropErrMs)>50 || Math.abs(_fp.thudErrMs||0)>30 || Math.abs(_fp.seamErrMs||0)>50) ? Math.max(0, 3107 + _fp.splitErrMs - 776) : 0; feverPhaseLog.push(_fp); if(feverPhaseLog.length > 20) feverPhaseLog.shift(); }, 2331);
+    seLater(()=>{ if(!aliveF()) return; rd.classList.add("split"); safeFlash("#ffffff", true); lampFlash(); SE.orchHit(2); SE.bell && SE.bell(); feverVibrate([120,40,220]); burstConfetti(300); _fp.splitErrMs = Math.round(performance.now() - _fp0 - 3107); _fp.exceedMs = (function(){ const cues=[["drop",_fp.dropErrMs,50],["thud",_fp.thudErrMs,30],["seam",_fp.seamErrMs,50],["split",_fp.splitErrMs,60]]; let firstExceedT=null, missing=false; const gridT={drop:776,thud:1553,seam:1553,split:3107}; for(const c of cues){ if(c[1]===undefined||c[1]===null){ missing=true; continue; } if(Math.abs(c[1])>c[2] && firstExceedT===null) firstExceedT = gridT[c[0]] + c[1]; } if(missing) return null; if(firstExceedT===null) return 0; return Math.max(0, Math.round((3107 + _fp.splitErrMs) - firstExceedT)); })(); feverPhaseLog.push(_fp); if(feverPhaseLog.length > 20) feverPhaseLog.shift(); }, 2331);
     seLater(()=>{ rd.className = "ringdrop"; }, 3883);
     await sleep(2331);
     if(!aliveF()){ rd.className = "ringdrop"; S.fever=false; ov.classList.remove("fever"); $("machine").classList.remove("fever-glow"); camEnd(); perfTransLog("fever.end", "interrupted"); return; }
@@ -17128,8 +17140,8 @@ window.__perfSelfTest = async function(){
 /* 【完全案v4.1 Phase1】自動受入シナリオ：テスト配置専用（正式環境では実行経路を持たない）。
    描画・音響は本番と同一経路。PUSHはイベント駆動（ボタン出現をrAFで検知して即時押下）。
    scale<1 はPC検証用の短縮（実機受入は scale=1） */
-const TEST_ONLY_HOST = /workers\.dev|127\.0\.0\.1|localhost/.test(location.hostname) || /patinkoyan|ts-spaces|muse/.test(location.hostname + location.pathname);
-window.__runScenario = async function(scale){
+const TEST_ONLY_HOST = ["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname);
+window.__runScenario = async function(scale){ if(!["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname)) return;
   scale = (typeof scale === "number" && scale > 0) ? scale : 1;
   const sleep = ms => new Promise(r=>setTimeout(r, ms * scale));
   const cov = { startedAt:new Date().toISOString(), scale:scale, steps:[], coverage:{}, complete:false };
