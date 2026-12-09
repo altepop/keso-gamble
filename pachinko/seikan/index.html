@@ -7709,7 +7709,7 @@ function envSyncStat(ch, diff){
   const ms = Math.abs(diff) * 1000;
   st.samples++; st.sumAbsMs += ms; st.sumMs += diff * 1000; st.lastMs = Math.round(diff * 1000);
   if(ms > st.maxAbsMs) st.maxAbsMs = Math.round(ms);
-  if(ms > 100) st.over100++;
+  if(ms > 100){ st.over100++; st.curOver = (st.curOver||0) + 1; st.maxConsecOver = Math.max(st.maxConsecOver||0, st.curOver); } else st.curOver = 0;
   const b = Math.max(0, Math.min(200, Math.floor((diff * 1000 + 1000) / 10)));
   st.hist[b]++;
   const now = performance.now();
@@ -7726,7 +7726,7 @@ function envSyncSummary(){
     out[ch] = { samples:st.samples, meanMs: st.samples ? Math.round(st.sumMs / st.samples) : null,
       meanAbsMs: st.samples ? Math.round(st.sumAbsMs / st.samples) : null,
       p50Ms: pct(0.5), p95Ms: pct(0.95), maxAbsMs: st.maxAbsMs, over100: st.over100,
-      overRate: st.samples ? +(st.over100 / st.samples).toFixed(4) : null, driftMsPerSec: st.driftMsPerSec, cumDriftMs: st.cumDriftMs };
+      overRate: st.samples ? +(st.over100 / st.samples).toFixed(4) : null, maxConsecOver: st.maxConsecOver||0, driftMsPerSec: st.driftMsPerSec, cumDriftMs: st.cumDriftMs };
   });
   return out;
 }
