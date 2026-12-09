@@ -1,10 +1,11 @@
 {
   "authorization": "950-SEED-ONLY",
-  "utcDay": "2026-12-08",
-  "approvedHead": "40318d5ce30115730fa260a121d39784498acab7",
+  "utcDay": "2026-12-09",
+  "approvedHead": "8bca18ea0c157e07125b6b1f441579569d60bcae",
   "auditRunId": 47978992728,
-  "priorRunId": 47981474163,
-  "interval": 1,
-  "intervalLimit": 2001,
+  "priorRunId": 47986734661,
+  "interval": 2,
+  "intervalLimit": 39769,
+  "riskApproval": "USER-EXPLICIT-SECOND-INTERVAL",
   "forecastPolicy": "maximum"
 }
