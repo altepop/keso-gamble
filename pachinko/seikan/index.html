@@ -7660,7 +7660,18 @@ let envDriftTimer = null;
    レート差が ppm 級の環境では乖離 30ms 以下に収まり、レートは
    1.000 のまま実質無効になる */
 const envSteerState = {};   /* チャンネルごとの現在のステアリングレート */
+/* 【2026-12-09 実機報告対応】レート・ステアリングは実機（coarse pointer）では無効化する。
+   実機では動画デコードのストールで動画時計だけが遅れ、音声側の乖離として誤認され、
+   ±25%のレート補正が音程の歪み（ワウ・ピッチずれ）として聞こえた。
+   ステアリングはヘッドレス実走環境のレート型ドリフト対策であり、実機の
+   環境音同期は 1.2 秒超の不連続ジャンプに対するシーク補正のみで足りる */
+const ENV_STEER_OFF = (function(){ try{ return !!(window.matchMedia && matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } })();
 function envSteer(ch, a, diff){
+  if(ENV_STEER_OFF){
+    if((a.playbackRate || 1) !== 1){ try{ a.playbackRate = 1; }catch(e){} }
+    return;
+  }
+  try{ a.preservesPitch = true; }catch(e){}
   let rate = 1;
   /* ゲイン2.0・上限±16%：本実走環境のレート差（最大級で約 −15%/s
      相当の育ち）でも |diff| 0.08 までに上限へ届き、相殺し切る側に
@@ -8336,6 +8347,7 @@ function bgmDeckLoad(deck, sc, src, startAt){
      'playing' 到達時の実位置と突き合わせ、ずれを実測する（__bgmResumeLog） */
   deck.resumeFrom = from; deck.loadAt = performance.now(); deck.resumeCorrected = false;
   try{
+    try{ deck.el.playbackRate = 1; deck.el.preservesPitch = true; }catch(e){}   /* 【2026-12-09 実機報告対応】BGMデッキは常に等速・ピッチ保存を明示（音程歪みの保険） */
     if(deck.el.getAttribute("src") !== src) deck.el.src = src;
     const dur = deck.el.duration;
     if(from > 0.25 && dur && isFinite(dur) && from > dur - (BGM_XFADE + 1)) from = cfg.start || 0;   /* 終端間際の保存位置は頭へ戻す */
