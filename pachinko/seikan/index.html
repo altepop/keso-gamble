@@ -265,6 +265,18 @@
   .machine.grade-3 .lcd{box-shadow:0 0 40px rgba(255,120,150,.7), inset 0 0 30px rgba(255,190,60,.35);}
   .machine.grade-3 .railbar i,.machine.grade-3 .siderails .sl{opacity:1;}
   .machine.grade-3 .cab-seam .cs-band{background:linear-gradient(90deg,#ff8fa5,#ffd76e,#7dffce,#7fd4ff,#d3a6ff);background-size:300% 100%;animation:feverhue .85s linear infinite;box-shadow:0 0 18px rgba(255,200,80,1);}
+  /* 格別シルエット再構成（9.15）: 色なしでも輪郭で判別できる構造差 */
+  .reel{transition:transform .45s cubic-bezier(.2,.8,.3,1), opacity .45s;}
+  .machine.grade-2 .reel:nth-child(1),.machine.grade-2 .reel:nth-child(2){transform:scale(.86) translateY(6px);opacity:.82;}
+  .machine.grade-2 .reel:nth-child(3){transform:scale(1.22) translateY(-4px);z-index:3;}
+  .machine.grade-3 .reel:nth-child(1){transform:scale(.8) rotate(-9deg) translateY(10px);opacity:.75;}
+  .machine.grade-3 .reel:nth-child(2){transform:scale(1.38) translateY(-8px);z-index:4;}
+  .machine.grade-3 .reel:nth-child(3){transform:scale(.8) rotate(9deg) translateY(10px);opacity:.75;}
+  .machine.grade-3 .seiramini{transform:scale(1.55) translate(6px,-2px);transform-origin:top left;}
+  .machine.grade-2 .seiramini{transform:scale(1.18);transform-origin:top left;}
+  .machine.grade-3 .lcd{box-shadow:0 0 0 3px rgba(255,215,110,.9), 0 0 52px rgba(255,120,150,.85), inset 0 0 0 999px rgba(10,6,20,.18);}
+  .machine.grade-3 .boardwrap{transform:scale(1.03);}
+  .boardwrap{transition:transform .5s cubic-bezier(.2,.8,.3,1);}
   .lcd.rg2 .reels,.lcd.rg3 .reels{transform:scale(var(--rgScale,1));}
   .lcd.rg2 .routeprog{transform:scale(1.12);} .lcd.rg3 .routeprog{transform:scale(1.24);}
   .machine.rglow-1 .railbar i{opacity:.55;} .machine.rglow-2 .railbar i{opacity:.85;}
@@ -11273,14 +11285,14 @@ function resetReachVisualState(){
   const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow");
   lcdEl.classList.remove("rg1","rg2","rg3","reach-live","climax-live");
 }
-function clearReachGlow(gen){ if(gen!==undefined && gen !== window.__reachGen) return false;
+function clearReachGlow(gen, owner){ if(gen!==undefined && gen !== window.__reachGen) return false; if(owner!==undefined && owner !== window.__glowOwner) return false;
   stopReachFx();
   reachStageClear();   /* §14：盤面の段階オーバーレイも必ず畳む */
   gimmickSet(S.mode==="st" ? "st" : "normal");
   resetReachVisualState();
 }
 function startReachFx(level, route){
-  window.__reachGlowGen = window.__reachGen;
+  window.__reachGlowGen = window.__reachGen; window.__glowOwner = (window.__glowOwner||0)+1; window.__reachOwner = window.__glowOwner;
   stopReachFx();
   const meta=ROUTE_META[route]||ROUTE_META.orbit;
   const cols = level>=2 ? ["#ff8fa5","#ffd76e","#7dffce","#7fd4ff","#d3a6ff","#ffffff"]
