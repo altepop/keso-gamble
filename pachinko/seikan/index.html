@@ -256,6 +256,15 @@
   .lcd.rg2 .reel{box-shadow:0 0 0 2px rgba(255,215,110,.65), 0 6px 14px rgba(0,0,0,.55);}
   .lcd.rg3 .reel{box-shadow:0 0 0 3px rgba(255,215,110,.95), 0 0 0 6px rgba(255,90,120,.5), 0 8px 18px rgba(0,0,0,.6);}
   .lcd.rg3 .reel::after{content:"◆";position:absolute;top:-14px;left:50%;transform:translateX(-50%);color:#ffd76e;font-size:15px;text-shadow:0 0 8px rgba(255,190,60,.9);}
+  /* 格別・画面全体の再構成（バッチ9.14）: 通常=静かな巡航 / スーパー=収束 / ハイパー=筐体全域変形 */
+  .machine.grade-2 .boardwrap{box-shadow:0 0 34px rgba(255,200,80,.8), inset 0 0 26px rgba(255,200,80,.3);}
+  .machine.grade-2 .seiramini{transform:scale(1.12);transform-origin:top left;}
+  .machine.grade-2 .reel:nth-child(3){box-shadow:0 0 0 3px rgba(255,215,110,1), 0 0 26px rgba(255,190,60,.9);}
+  .machine.grade-3 .boardwrap{box-shadow:0 0 48px rgba(255,120,150,.95), inset 0 0 34px rgba(255,190,60,.45);}
+  .machine.grade-3 .seiramini{transform:scale(1.3);transform-origin:top left;}
+  .machine.grade-3 .lcd{box-shadow:0 0 40px rgba(255,120,150,.7), inset 0 0 30px rgba(255,190,60,.35);}
+  .machine.grade-3 .railbar i,.machine.grade-3 .siderails .sl{opacity:1;}
+  .machine.grade-3 .cab-seam .cs-band{background:linear-gradient(90deg,#ff8fa5,#ffd76e,#7dffce,#7fd4ff,#d3a6ff);background-size:300% 100%;animation:feverhue .85s linear infinite;box-shadow:0 0 18px rgba(255,200,80,1);}
   .lcd.rg2 .reels,.lcd.rg3 .reels{transform:scale(var(--rgScale,1));}
   .lcd.rg2 .routeprog{transform:scale(1.12);} .lcd.rg3 .routeprog{transform:scale(1.24);}
   .machine.rglow-1 .railbar i{opacity:.55;} .machine.rglow-2 .railbar i{opacity:.85;}
@@ -9253,7 +9262,7 @@ window.__perfExport = function(){
     envSync: (typeof envSyncSummary === "function") ? envSyncSummary() : null,
     envSyncLogTail: (typeof ENV_SYNC_LOG !== "undefined") ? ENV_SYNC_LOG.slice(-30) : null,
     feverPhase: (typeof feverPhaseLog !== "undefined") ? feverPhaseLog.slice() : null,
-    feverTrialCounts: (typeof feverPhaseLog !== "undefined") ? { counters: window.__feverCounters, logDerived: feverPhaseLog.reduce(function(a,t){ a.started++; a[t.status]=(a[t.status]||0)+1; return a; }, {started:0}), firstTrialId: feverPhaseLog.length?feverPhaseLog[0].trialId:null, lastTrialId: feverPhaseLog.length?feverPhaseLog[feverPhaseLog.length-1].trialId:null } : null,
+    feverTrialCounts: (typeof feverPhaseLog !== "undefined") ? (function(){ const c=window.__feverCounters; const running=feverPhaseLog.filter(function(t){return t.status==="running";}).length; const terminal=c.completed+c.interrupted+c.timeout+c.error; return { counters: c, running: running, conservation: (c.started===terminal+running), conservationDelta: c.started-(terminal+running), logDerived: feverPhaseLog.reduce(function(a,t){ a.started++; a[t.status]=(a[t.status]||0)+1; return a; }, {started:0}), firstTrialId: feverPhaseLog.length?feverPhaseLog[0].trialId:null, lastTrialId: feverPhaseLog.length?feverPhaseLog[feverPhaseLog.length-1].trialId:null }; })() : null,
     videoMetrics: {
       presentedDropped: ("getVideoPlaybackQuality" in HTMLVideoElement.prototype) ? perfVideoCum : null,
       frameCallback: (typeof HTMLVideoElement.prototype.requestVideoFrameCallback === "function") ? perfVfc : null,
@@ -10609,7 +10618,7 @@ vidCruise.addEventListener("ended", ()=>{
 });
 vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); const cur=vidCruise.getAttribute("src")||""; if(!vidCruise.dataset.retried){ const alt = cur.includes("video60m/") ? cur.replace("video60m/","video60s/") : cur.includes("video60-full/") ? cur.replace("video60-full/","video60s/") : cur.includes("video60s/") ? cur.replace("video60s/","video60m/") : null; if(alt){ vidCruise.dataset.retried="1"; vidCruise.src=alt; try{ vidCruise.load(); const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} perfEvent("vidretry", { from: cur }); return; } } vidCruise.classList.remove("on"); }, true);
 /* 【9.9】巡航映像の無進行ウォッチドッグ：3秒進まなければ1回だけ再読込 */
-function vidWatchTick(vc){ if(!vc || document.hidden) return; const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && (t-vc._lastT>=0.05 || vc._lastT-t>1); if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; vc._reloads=0; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried && (vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } }
+function vidWatchTick(vc){ if(!vc || document.hidden) return; const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0); const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); }catch(e){} }, 500);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -11244,7 +11253,7 @@ function reachStageSet(route, stage){
 }
 function reachStageClear(){ if(window.__reachStageClear) window.__reachStageClear(); }
 window.__reachGen = 0; window.__reachGlowGen = 0;
-function applyReachGlow(){ if(window.__reachGlowGen !== window.__reachGen) return; const m=$("machine"); if(!m) return; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); }
+function applyReachGlow(){ if(window.__reachGlowGen < 0 || window.__reachGlowGen !== window.__reachGen) return; const m=$("machine"); if(!m) return; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); }
 function setReachGlow(level, route){
   const m=$("machine");
   if(window.__reachGlowGen !== window.__reachGen) return false;
@@ -11264,7 +11273,7 @@ function resetReachVisualState(){
   const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow");
   lcdEl.classList.remove("rg1","rg2","rg3","reach-live","climax-live");
 }
-function clearReachGlow(){
+function clearReachGlow(gen){ if(gen!==undefined && gen !== window.__reachGen) return false;
   stopReachFx();
   reachStageClear();   /* §14：盤面の段階オーバーレイも必ず畳む */
   gimmickSet(S.mode==="st" ? "st" : "normal");
@@ -11402,7 +11411,7 @@ function setReachLayer(n){ window.__reachLayer=n; if(n===0) window.__reachGrade=
    場面選択は格で決める：格別曲は1回のリーチで聞き切れる尺で作るため、
    演出レイヤー（1→2→3と上がる）ではなくリーチ全体の格に曲を合わせる。
    レイヤーはシンセ側の楽器増減にそのまま使う */
-function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } if(typeof applyReachGlow==="function") applyReachGlow(); }
+function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } const m=document.getElementById("machine"); if(m){ m.classList.remove("grade-1","grade-2","grade-3"); if(n>=1&&n<=3) m.classList.add("grade-"+n); } if(n>=3) gimmickSet("hyper"); else if(n===2) gimmickSet("reach"); if(typeof applyReachGlow==="function") applyReachGlow(); }
 function showResGauge(cap){
   const g=$("resGauge"); if(!g) return;
   g.classList.remove("broken"); g.classList.add("show");
@@ -14772,7 +14781,7 @@ async function feverBurst(projectedTotal, sess){
   perfTransLog("fever.start", "");
   const _trial = { trialId: ++window.__feverTrialSeq, status: "running", gridOrigin: "feverBurst-start(performance.now)" };
   window.__feverTrialCur = _trial; feverPhaseLog.push(_trial); window.__feverCounters.started++;
-  setTimeout(()=>{ if(_trial.status==="running"){ _trial.status = aliveF() ? "timeout" : "interrupted"; _trial.exceedMs = null; _trial.pass = false; window.__feverCounters[_trial.status]++; } }, 6000);
+  setTimeout(()=>{ if(_trial.status==="running" && !_trial._terminalCounted){ _trial._terminalCounted=true; _trial.status = aliveF() ? "timeout" : "interrupted"; _trial.exceedMs = null; _trial.pass = false; window.__feverCounters[_trial.status]++; } }, 6000);
   S.fever = true; gimmickSet("fever");
   camStart("fever");   /* 大場面：レターボックス＋画面へ寄るカメラ */
   charCutShow("victory", charLine("fever"), "SEIKAN FEVER", 1600);
@@ -14804,7 +14813,7 @@ async function feverBurst(projectedTotal, sess){
     _fp.acAtStart = (typeof AC !== "undefined" && AC) ? +AC.currentTime.toFixed(3) : null;
     seLater(()=>{ if(!aliveF()) return; SE.thud && SE.thud(); feverVibrate([60,30,90]); _fp.thudErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
     seLater(()=>{ if(!aliveF()) return; rd.classList.add("seam"); riserArm(1553); _fp.seamErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
-    seLater(()=>{ if(!aliveF()) return; rd.classList.add("split"); safeFlash("#ffffff", true); lampFlash(); SE.orchHit(2); SE.bell && SE.bell(); feverVibrate([120,40,220]); burstConfetti(300); _fp.splitErrMs = Math.round(performance.now() - _fp0 - 3107); (function(){ const cues=[["drop",_fp.dropErrMs,50,776],["thud",_fp.thudErrMs,30,1553],["seam",_fp.seamErrMs,50,1553],["split",_fp.splitErrMs,60,3107]]; let missing=0, viol=0, maxAbs=0; const exceedTimes=[]; let orderValid=true, prevT=-Infinity, firstViolIdx=-1, recovery=null; cues.forEach(function(c,i){ const v=c[1]; if(typeof v!=="number" || !isFinite(v)){ missing++; return; } const t=c[3]+v; if(t<prevT) orderValid=false; prevT=Math.max(prevT,t); maxAbs=Math.max(maxAbs,Math.abs(v)); if(Math.abs(v)>c[2]){ viol++; exceedTimes.push(t); if(firstViolIdx<0) firstViolIdx=i; } else if(firstViolIdx>=0 && recovery===null){ recovery = t - exceedTimes[0]; } }); _fp.maxAbsErrMs=maxAbs; _fp.violationCount=viol; _fp.missingCueCount=missing; _fp.cueOrderValid=orderValid; _fp.firstViolationAtMs = exceedTimes.length? Math.min.apply(null,exceedTimes) : null; _fp.firstViolationToEndMs = exceedTimes.length? Math.max(0, Math.round((3107+_fp.splitErrMs) - Math.min.apply(null,exceedTimes))) : 0; _fp.recoveryLatencyMs = (orderValid && recovery!==null && recovery>=0) ? recovery : null; _fp.exceedMs = missing>0 ? null : _fp.firstViolationToEndMs; _fp.pass = (missing===0 && orderValid && viol===0); if(_fp.status==="running"){ _fp.status="completed"; window.__feverCounters.completed++; } })(); }, 2331);
+    seLater(()=>{ if(!aliveF()) return; rd.classList.add("split"); safeFlash("#ffffff", true); lampFlash(); SE.orchHit(2); SE.bell && SE.bell(); feverVibrate([120,40,220]); burstConfetti(300); _fp.splitErrMs = Math.round(performance.now() - _fp0 - 3107); (function(){ const cues=[["drop",_fp.dropErrMs,50,776],["thud",_fp.thudErrMs,30,1553],["seam",_fp.seamErrMs,50,1553],["split",_fp.splitErrMs,60,3107]]; let missing=0, viol=0, maxAbs=0; const exceedTimes=[]; let orderValid=true, prevT=-Infinity, firstViolIdx=-1, recovery=null; cues.forEach(function(c,i){ const v=c[1]; if(typeof v!=="number" || !isFinite(v)){ missing++; return; } const t=c[3]+v; if(t<prevT) orderValid=false; prevT=Math.max(prevT,t); maxAbs=Math.max(maxAbs,Math.abs(v)); if(Math.abs(v)>c[2]){ viol++; exceedTimes.push(t); if(firstViolIdx<0) firstViolIdx=i; } else if(firstViolIdx>=0 && recovery===null){ recovery = t - exceedTimes[0]; } }); _fp.maxAbsErrMs=maxAbs; _fp.violationCount=viol; _fp.missingCueCount=missing; _fp.cueOrderValid=orderValid; _fp.firstViolationAtMs = exceedTimes.length? Math.min.apply(null,exceedTimes) : null; _fp.firstViolationToEndMs = exceedTimes.length? Math.max(0, Math.round((3107+_fp.splitErrMs) - Math.min.apply(null,exceedTimes))) : 0; _fp.recoveryLatencyMs = (orderValid && recovery!==null && recovery>=0) ? recovery : null; _fp.exceedMs = missing>0 ? null : _fp.firstViolationToEndMs; _fp.pass = (missing===0 && orderValid && viol===0); if(_fp.status==="running" && !_fp._terminalCounted){ _fp._terminalCounted=true; _fp.status="completed"; window.__feverCounters.completed++; } })(); }, 2331);
     seLater(()=>{ rd.className = "ringdrop"; }, 3883);
     await sleep(2331);
     if(!aliveF()){ rd.className = "ringdrop"; S.fever=false; ov.classList.remove("fever"); $("machine").classList.remove("fever-glow"); camEnd(); perfTransLog("fever.end", "interrupted"); return; }
