@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          echo 'b016195aadfd03471eb1afb144d4f179485d1e832f39eb9adeb5c5c94c8b9e26  pachinko/seikan/index.html' | sha256sum -c
+          echo '44ed081a5ff9f4fe6e5d3968fc1b3bc8133de6a348547b877824d6aff516da0d  pachinko/seikan/index.html' | sha256sum -c
           node --test services/seikan-test/*.test.js
 
       - name: Build the isolated Worker without deploying
