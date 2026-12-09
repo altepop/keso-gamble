@@ -4558,7 +4558,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
       <!-- 液晶ムービー層：ST中アンビエント（背面ループ）／リーチ発展クリップ（前面） -->
       <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
       <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v5.webp"></video>
-      <video id="vidCruisePre" muted playsinline preload="auto" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+      <video id="vidCruisePre" muted playsinline preload="metadata" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -7669,6 +7669,7 @@ const ENV_STEER_OFF = (function(){ try{ return !!(window.matchMedia && matchMedi
 function envSteer(ch, a, diff){
   if(ENV_STEER_OFF){
     if((a.playbackRate || 1) !== 1){ try{ a.playbackRate = 1; }catch(e){} }
+    try{ if(a.preservesPitch !== false) a.preservesPitch = false; }catch(e){}
     return;
   }
   try{ a.preservesPitch = true; }catch(e){}
@@ -8150,6 +8151,15 @@ function bgmDeckSetLevel(deck, v, dur, eq){
 }
 /* デッキを Web Audio の BGM バスへ載せる（デッキ専用 GainNode 経由）。
    要素ごとに1回だけ。AC 生成が遅れた場合はモニターが後追いする */
+/* 【2026-12-09 実機報告対応】デッキの待機・停滞イベントを計測ログへ（音程歪みの切り分け用） */
+function bgmDeckWatchEvents(deck){
+  if(deck._evWatched) return; deck._evWatched = true;
+  ["waiting","stalled","playing","pause"].forEach(function(ev){
+    deck.el.addEventListener(ev, function(){
+      try{ if(typeof perfEvent === "function") perfEvent("bgmDeck", { ev: ev, scene: deck.scene || "", state: deck.state || "", t: Math.round((deck.el.currentTime || 0) * 100) / 100 }); }catch(e){}
+    });
+  });
+}
 function bgmRouteDeck(deck){
   if(!AC || deck.gain) return !!deck.gain;
   try{
@@ -8347,7 +8357,7 @@ function bgmDeckLoad(deck, sc, src, startAt){
      'playing' 到達時の実位置と突き合わせ、ずれを実測する（__bgmResumeLog） */
   deck.resumeFrom = from; deck.loadAt = performance.now(); deck.resumeCorrected = false;
   try{
-    try{ deck.el.playbackRate = 1; deck.el.preservesPitch = true; }catch(e){}   /* 【2026-12-09 実機報告対応】BGMデッキは常に等速・ピッチ保存を明示（音程歪みの保険） */
+    try{ deck.el.playbackRate = 1; deck.el.preservesPitch = false; }catch(e){}   /* 【2026-12-09 実機報告対応・改】デッキは常に等速。ピッチ保存（時間伸縮）は等速でもワウの温床になるため無効化 */
     if(deck.el.getAttribute("src") !== src) deck.el.src = src;
     const dur = deck.el.duration;
     if(from > 0.25 && dur && isFinite(dur) && from > dur - (BGM_XFADE + 1)) from = cfg.start || 0;   /* 終端間際の保存位置は頭へ戻す */
@@ -8357,7 +8367,7 @@ function bgmDeckLoad(deck, sc, src, startAt){
       else { deck.metaHandler = seek; deck.el.addEventListener("loadedmetadata", seek, { once:true }); }
     } else if(deck.el.readyState >= 1){ try{ deck.el.currentTime = from; }catch(e){} }
   }catch(e){}
-  bgmRouteDeck(deck);
+  bgmRouteDeck(deck); bgmDeckWatchEvents(deck);
   bgmDeckSetLevel(deck, 0, 0);     /* 読み込み中は無音（旧曲が鳴り続ける） */
   deck.playTimeout = setTimeout(()=>{
     if(deck.gen === gen && deck.state === "loading")
@@ -8953,6 +8963,7 @@ function perfVideoSample(){
       const q = v.getVideoPlaybackQuality();
       const rec = perfVideoCum[key] || (perfVideoCum[key] = { total:0, dropped:0, lastTotal:0, lastDropped:0 });
       if(q.totalVideoFrames >= rec.lastTotal){ rec.total += q.totalVideoFrames - rec.lastTotal; rec.dropped += Math.max(0, q.droppedVideoFrames - rec.lastDropped); }
+      rec.presented = rec.total;   /* totalVideoFrames は提示フレーム数（意味を明示） */
       rec.lastTotal = q.totalVideoFrames; rec.lastDropped = q.droppedVideoFrames;
     });
   }catch(e){}
@@ -9164,6 +9175,13 @@ window.__perfExport = function(){
     scenario: window.__scenarioResult || null,
     powerDeclared: window.__powerDeclared || null,
     bgmPlayLog: (typeof bgmPlayLog !== "undefined") ? bgmPlayLog.slice(-200) : null,
+    /* 【完全案v4.1 Phase1】REACH-01区間ログと動画指標の意味分離（未対応APIはnull、0と混同しない） */
+    reachTiming: (typeof reachTimingLog !== "undefined") ? reachTimingLog.slice(-20) : null,
+    videoMetrics: {
+      presentedDropped: ("getVideoPlaybackQuality" in HTMLVideoElement.prototype) ? perfVideoCum : null,
+      frameCallback: (typeof HTMLVideoElement.prototype.requestVideoFrameCallback === "function") ? perfVfc : null,
+      note: "presentedDropped.total/presented = presented frames (totalVideoFrames delta), dropped = droppedVideoFrames delta; frameCallback.frames = rVFC presented callbacks, late8 = presented >8ms after expectedDisplayTime. Unsupported API = null."
+    },
     physDroppedMs: Math.round(PerfStats.physDroppedMs),
     inputLat: PerfStats.inputLat.slice(-40),
     videoDrops: window.__perfVideoDrops(),
@@ -13888,6 +13906,7 @@ async function lockReveal(stopNum, level){
   let lockEl = r2.querySelector(".reellock");
   if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
   SE.shimmer(1);
+  reachMark("T4.lockStart");
   lockEl.classList.add("on");
   await sleep(200);   /* 遮蔽区間：固定200ms（2026-12-09：当落で演出秒数を揃えるため揺らぎを廃止。遮蔽そのものが当落を隠す） */
   const sc = scrollers[2] || scBuild(2);
@@ -13907,6 +13926,7 @@ async function lockReveal(stopNum, level){
   SE.stop();   /* 物理的な停止音は当落共通 */
   lockEl.classList.remove("on");
   window.__revealAt = performance.now();
+  reachMark("T5.reveal");
   if(window.__lockResolve){ const r=window.__lockResolve; window.__lockResolve=null; r(); }
   await sleep(50);   /* 表示フレームとの同期ガード：当落固有の音・演出はこの後 */
 }
@@ -13914,25 +13934,49 @@ async function lockReveal(stopNum, level){
 /* リーチ秒数統一（2026-12-09）：リーチ成立から図柄表示までの「演出時間」を
    格ごとに固定秒数へ揃える。PUSH待ち（充填・当落ボタン）は操作者次第の
    時間なので時計から除く。不足分は最終図柄の直前に「溜め」として足す */
-function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0 }; }
-async function reachPushWait(fn){ const t0 = performance.now(); const r = await fn(); if(window.__reachClock) window.__reachClock.pushWait += performance.now() - t0; return r; }
+/* 【完全案v4.1 Phase1 REACH-01】リーチ時刻の区間ログ：T1〜T6の各区間を
+   実時刻(at)とシステム制御時刻(sys=PUSH待ち除外)の両方で残し、
+   当落で秒数がずれた場合にどの区間で生じたかを特定できるようにする */
+const reachTimingLog = [];
+function reachMark(name, extra){
+  try{
+    const c = window.__reachClock; if(!c) return;
+    const now = performance.now();
+    c.marks.push(Object.assign({ name:name, at: Math.round(now - c.t0), sys: Math.round(now - c.t0 - c.pushWait) }, extra || {}));
+  }catch(e){}
+}
+function reachTimingFinish(result){
+  try{
+    const c = window.__reachClock; if(!c) return;
+    const now = performance.now();
+    reachTimingLog.push({ level:(c.level != null ? c.level : null), hit:(c.hit != null ? c.hit : null), revive:!!c.revive, route:c.route || null, result:result, pushWaitTotal: Math.round(c.pushWait), pushSegs:c.pushSegs.slice(), totalMs: Math.round(now - c.t0), systemMs: Math.round(now - c.t0 - c.pushWait), marks:c.marks.slice() });
+    if(reachTimingLog.length > 40) reachTimingLog.shift();
+  }catch(e){}
+}
+window.__reachTiming = reachTimingLog;
+function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0, marks: [], pushSegs: [] }; reachMark("T1.reachStart"); }
+async function reachPushWait(fn){ const t0 = performance.now(); reachMark("pushWait.start"); const r = await fn(); const d = performance.now() - t0; if(window.__reachClock){ window.__reachClock.pushWait += d; window.__reachClock.pushSegs.push(Math.round(d)); } reachMark("pushWait.end", { dur: Math.round(d) }); return r; }
 async function reachPad(level){
   const c = window.__reachClock; if(!c) return;
   const TARGET = level===2 ? 34000 : level===1 ? 19200 : 5600;
   const NOMINAL = level===2 ? 6850 : level===1 ? 5630 : 3100;   /* finalReel の表示前所要（固定値） */
   const elapsed = performance.now() - c.t0 - c.pushWait;
   const pad = TARGET - elapsed - NOMINAL;
+  reachMark("reachPad", { level:level, target:TARGET, elapsedSys: Math.round(elapsed), pad: Math.round(pad) });
   if(pad > 30){
     setResCharge(97, "星環、限界まで満ちていく…！");
     aoriShow("決まれ…決まれ…！！", level>=2);
     await sleep(pad);
   }
+  reachMark("reachPad.end");
 }
 async function finalReel(stopNums, isHit, level, revive, route){
   /* §14：第5の節目「決着」――最終図柄のスローと粘りで結果が決まる場面。
      2026-12-08 再設計：停止図柄が表示される瞬間まで、当たり・外れ・復活の
      動き／音／表示を完全に共通化する（共通接近→遮蔽→表示→分岐） */
   flowLog("finalReel.start", "level=" + level + " hit=" + isHit + " revive=" + !!revive + " route=" + (route || ""));
+  try{ if(window.__reachClock){ window.__reachClock.level = level; window.__reachClock.hit = isHit; window.__reachClock.revive = !!revive; window.__reachClock.route = route || null; } }catch(e){}
+  reachMark("finalReel.start", { level:level, hit:isHit, revive:!!revive, route:route || null });
   const r2 = reelEls[2];
   routeProgHide();
   if(level>=1 && route==="voyage"){ lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx"); safeFlash("#7fd4ff"); }
@@ -13959,12 +14003,14 @@ async function finalReel(stopNums, isHit, level, revive, route){
   if(revive){ const off = Math.random()<0.5 ? 1 : 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1; }
   /* 共通接近：当落・復活の別なく、型も時間も独立抽選の同一作法。中間地点で止まる */
   await commonApproach(level, stopNums[0], route);
+  reachMark("approach.end");
   /* 表示時刻の最終調整：接近の実所要の揺れをここで吸収し、遮蔽解除が
      格ごとの固定秒数に着地するようにする（中間地点の溜めとして見せる） */
   if(window.__reachClock){
     const TARGET = level===2 ? 34000 : level===1 ? 19200 : 5600;
     const elapsed = performance.now() - window.__reachClock.t0 - window.__reachClock.pushWait;
     const rest = TARGET - 250 - elapsed;
+    reachMark("finalAdj", { target:TARGET, elapsedSys: Math.round(elapsed), rest: Math.round(rest), overrun: rest <= 30 });
     if(rest > 30) await sleep(rest);
   }
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
@@ -13980,6 +14026,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
     else { burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
     await padPost("hit");
     flowLog("finalReel.end", "result=hit");
+    reachMark("T6.end", { result:"hit" }); reachTimingFinish("hit");
     return;
   }
   /* 外れ目表示後の共通待機（通常外れ・復活で完全共通、1.6秒） */
@@ -13994,6 +14041,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
     else guidePick("main","miss",4200);
     await padPost("miss");   /* 閉幕の残り時間を当たり側と同一秒数まで溜める */
     flowLog("finalReel.end", "result=miss");
+    reachMark("T6.end", { result:"miss" }); reachTimingFinish("miss");
     return;
   }
   /* 復活：共通待機の後にだけ分岐する */
@@ -14010,6 +14058,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
   await stopReel(2, stopNums[2]);
   await padPost("hit");
   flowLog("finalReel.end", "result=revive");
+  reachMark("T6.end", { result:"revive" }); reachTimingFinish("revive");
 }
 
 /* =========================================================
@@ -16997,7 +17046,7 @@ window.__perfSelfTest = async function(){
 /* 【完全案v4.1 Phase1】自動受入シナリオ：テスト配置専用（正式環境では実行経路を持たない）。
    描画・音響は本番と同一経路。PUSHはイベント駆動（ボタン出現をrAFで検知して即時押下）。
    scale<1 はPC検証用の短縮（実機受入は scale=1） */
-const TEST_ONLY_HOST = /workers\.dev|127\.0\.0\.1|localhost/.test(location.hostname) || /patinkoyan|ts-spaces|muse/.test(location.href);
+const TEST_ONLY_HOST = /workers\.dev|127\.0\.0\.1|localhost/.test(location.hostname) || /patinkoyan|ts-spaces|muse/.test(location.hostname + location.pathname);
 window.__runScenario = async function(scale){
   scale = (typeof scale === "number" && scale > 0) ? scale : 1;
   const sleep = ms => new Promise(r=>setTimeout(r, ms * scale));
@@ -17038,11 +17087,35 @@ window.__runScenario = async function(scale){
     if(sel) sel.click();
     const rsel = document.querySelector('.dbg-sel[data-group="result"][data-val="' + (hit ? "hit" : "miss") + '"]');
     if(rsel) rsel.click();
+    const seq0 = window.__previewSeq || 0;
     const btn = document.querySelector('.dbg-play[data-act="reach"]');
-    if(btn) btn.click();
-    const p = pressWhenVisible(60000 * scale + 30000);
-    await sleep(hit ? 45000 : 45000);
-    await p;
+    /* 前の再生終了時に保留から本変動が再開すると再生が拒否されるため、保留を空にしてから始める */
+    try{ S.holds.length = 0; }catch(e){}
+    /* 充填は連打で進むため、ボタンが見えている間は押し続ける（1回押しでは充填が完了しない）。
+       固定sleepではなく再生の完了（__previewActiveの終了）を待つ：ハイパーは45秒を超えうる */
+    const pressIv = setInterval(() => {
+      const b = document.getElementById("chanceBtn");
+      if(b && b.classList.contains("show") && b.offsetParent !== null){
+        b.dispatchEvent(new PointerEvent("pointerdown", { bubbles:true }));
+        b.dispatchEvent(new PointerEvent("pointerup", { bubbles:true }));
+        b.click();
+      }
+    }, 120);
+    const t0 = performance.now();
+    const capMs = 240000 * Math.max(scale, 0.5) + 30000;
+    let completed = false, lastClick = 0;
+    while(performance.now() - t0 < capMs){
+      const started = (window.__previewSeq || 0) > seq0;
+      if(started && !window.__previewActive){ completed = true; break; }
+      if(!started && performance.now() - lastClick > 2000){
+        /* 本変動・ボーナス・FEVER中は再生開始が拒否される（__previewRefuse）ため、開始可能な状態で押し直す */
+        const busy = (typeof window.__previewBusy === "function" && window.__previewBusy());
+        if(!busy && !S.spinning && !S.inBonus && !S.fever && btn){ btn.click(); lastClick = performance.now(); }
+      }
+      await new Promise(r => setTimeout(r, 250));
+    }
+    clearInterval(pressIv);
+    cov.coverage["reach-" + tier + "-" + (hit ? "hit" : "miss") + "-completed"] = completed ? 1 : 0;
     mark("reach-" + tier + "-" + (hit ? "hit" : "miss"));
   };
   await step("reach-normal", async () => { await reachRun("normal", true); await reachRun("normal", false); });
