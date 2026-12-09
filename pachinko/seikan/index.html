@@ -7702,11 +7702,29 @@ const envStreak = {};        /* チャンネルごとの連続乖離カウント
 const envSeekBroken = {};    /* シークが効かない環境を検出したら、そのチャンネルは補正を止める */
 const envSyncStats = {};     /* 【バッチ9.3】ENV同期の実測統計（チャンネル別：標本数・最大|乖離|・100ms超件数） */
 function envSyncStat(ch, diff){
-  const st = envSyncStats[ch] || (envSyncStats[ch] = { samples:0, maxAbsMs:0, over100:0, lastMs:0, sumAbsMs:0 });
+  const st = envSyncStats[ch] || (envSyncStats[ch] = { samples:0, maxAbsMs:0, over100:0, lastMs:0, sumAbsMs:0, sumMs:0, hist:new Array(201).fill(0), firstMs:null, firstT:0, lastT:0, driftMsPerSec:null });
   const ms = Math.abs(diff) * 1000;
-  st.samples++; st.sumAbsMs += ms; st.lastMs = Math.round(diff * 1000);
+  st.samples++; st.sumAbsMs += ms; st.sumMs += diff * 1000; st.lastMs = Math.round(diff * 1000);
   if(ms > st.maxAbsMs) st.maxAbsMs = Math.round(ms);
   if(ms > 100) st.over100++;
+  const b = Math.max(0, Math.min(200, Math.floor((diff * 1000 + 1000) / 10)));
+  st.hist[b]++;
+  const now = performance.now();
+  if(st.firstMs === null){ st.firstMs = diff * 1000; st.firstT = now; }
+  st.lastT = now;
+  if(st.lastT - st.firstT > 5000) st.driftMsPerSec = +(((diff * 1000) - st.firstMs) / ((st.lastT - st.firstT) / 1000)).toFixed(2);
+}
+function envSyncSummary(){
+  const out = {};
+  Object.keys(envSyncStats).forEach(ch=>{
+    const st = envSyncStats[ch];
+    const pct = q => { if(!st.samples) return null; let need = st.samples * q, acc = 0; for(let i=0;i<201;i++){ acc += st.hist[i]; if(acc >= need) return -1000 + i * 10 + 5; } return 1000; };
+    out[ch] = { samples:st.samples, meanMs: st.samples ? Math.round(st.sumMs / st.samples) : null,
+      meanAbsMs: st.samples ? Math.round(st.sumAbsMs / st.samples) : null,
+      p50Ms: pct(0.5), p95Ms: pct(0.95), maxAbsMs: st.maxAbsMs, over100: st.over100,
+      overRate: st.samples ? +(st.over100 / st.samples).toFixed(4) : null, driftMsPerSec: st.driftMsPerSec };
+  });
+  return out;
 }
 function envDriftStart(){
   if(envDriftTimer) return;
@@ -9190,7 +9208,7 @@ window.__perfExport = function(){
     bgmPlayLog: (typeof bgmPlayLog !== "undefined") ? bgmPlayLog.slice(-200) : null,
     /* 【完全案v4.1 Phase1】REACH-01区間ログと動画指標の意味分離（未対応APIはnull、0と混同しない） */
     reachTiming: (typeof reachTimingLog !== "undefined") ? reachTimingLog.slice(-20) : null,
-    envSync: (typeof envSyncStats !== "undefined") ? envSyncStats : null,
+    envSync: (typeof envSyncSummary === "function") ? envSyncSummary() : null,
     envSyncLogTail: (typeof ENV_SYNC_LOG !== "undefined") ? ENV_SYNC_LOG.slice(-30) : null,
     feverPhase: (typeof feverPhaseLog !== "undefined") ? feverPhaseLog.slice(-10) : null,
     videoMetrics: {
@@ -14710,7 +14728,7 @@ async function feverBurst(projectedTotal, sess){
     await sleep(776);
     if(!aliveF()){ S.fever=false; ov.classList.remove("fever"); $("machine").classList.remove("fever-glow"); camEnd(); perfTransLog("fever.end", "interrupted"); return; }
     rd.className = "ringdrop show drop";
-    const _fp = { dropErrMs: Math.round(performance.now() - _fp0 - 776) };
+    const _fp = { dropErrMs: Math.round(performance.now() - _fp0 - 776), gridOrigin: "feverBurst-start(performance.now)", acAtStart: (typeof AC !== "undefined" && AC) ? +AC.currentTime.toFixed(3) : null };
     seLater(()=>{ if(!aliveF()) return; SE.thud && SE.thud(); feverVibrate([60,30,90]); _fp.thudErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
     seLater(()=>{ if(!aliveF()) return; rd.classList.add("seam"); riserArm(1553); _fp.seamErrMs = Math.round(performance.now() - _fp0 - 1553); }, 777);
     seLater(()=>{ if(!aliveF()) return; rd.classList.add("split"); safeFlash("#ffffff", true); lampFlash(); SE.orchHit(2); SE.bell && SE.bell(); feverVibrate([120,40,220]); burstConfetti(300); _fp.splitErrMs = Math.round(performance.now() - _fp0 - 3107); feverPhaseLog.push(_fp); if(feverPhaseLog.length > 20) feverPhaseLog.shift(); }, 2331);
