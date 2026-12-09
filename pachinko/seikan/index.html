@@ -885,6 +885,7 @@
   .splash-in{position:relative;z-index:1;text-align:center;padding:0 22px 34px;max-width:560px;width:100%;}
   .splash .sp-unit{width:min(64vw,380px);height:auto;display:block;margin:0 auto;filter:drop-shadow(0 6px 24px rgba(0,0,0,.55));}
   .splash.starting .tap-start{animation:spStartPulse .8s ease-out forwards;}
+  .splash.starting .splash-in{opacity:.55;transition:opacity .3s ease;}
   @keyframes spStartPulse{0%{transform:scale(1);opacity:1}35%{transform:scale(1.12);opacity:1}100%{transform:scale(1.04);opacity:.55}}
   .splash .tap-start{margin-top:26px;font-family:"Cinzel",serif;font-size:15px;letter-spacing:.42em;color:#f4d98a;text-shadow:0 2px 10px rgba(0,0,0,.8);animation:spBlink 1.6s ease-in-out infinite;}
   @keyframes spBlink{0%,100%{opacity:1}50%{opacity:.25}}
@@ -2826,7 +2827,7 @@
      （遅延読み込み）。不足があれば、ベール内に警告を残し、閉じた
      後も右下のチップで件数を知らせる（遊技の妨げにはならない）
      ================================================================ */
-  #bootVeil{position:fixed;inset:0;z-index:290;background:#000;display:flex;align-items:center;justify-content:center;
+  #bootVeil{position:fixed;inset:0;z-index:290;background:#000;display:flex;align-items:center;justify-content:center;pointer-events:none; /* 表示専用：タイトル操作を塞がない（実機で開始タップが吸われた） */
     transition:opacity .45s ease, visibility .45s;}
   #bootVeil.done{opacity:0;visibility:hidden;pointer-events:none;}
   #bootVeil .bv-box{width:min(420px,86vw);text-align:center;padding:22px 20px;border:1px solid rgba(230,200,119,.45);border-radius:10px;
@@ -4496,6 +4497,9 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
     <div class="sp-note">タップでタイトル音楽が流れます（音量10%）<br>調整は遊技画面の「設定」から</div>
   </div>
 </div>
+<script>/* 本体スクリプト読込前のタップを記録し、初期化時に再生する（開いてすぐの開始タップを取りこぼさない） */
+document.addEventListener("pointerdown",function __et(e){var sp=document.getElementById("splash");if(!sp||sp.classList.contains("hide"))return;window.__earlyTap={btn:!!(e.target.closest&&e.target.closest("#splashStartBtn")),help:e.target.id==="splashHelpBtn",t:Date.now()};},true);
+</script>
 <!-- PC専用レイアウト（§7）の左カラム：セイラの立ち絵パネル。
      1200px未満では表示しない。ゲーム内のセイラと同一素材・同一の肩書き -->
 <aside class="pc-left" aria-hidden="true">
@@ -15019,13 +15023,14 @@ function dismissSplash(){
      音と動画の先読みは後追いに回す（先読みの fetch が入場タップの
      フレームを奪うと、実機ではボタンが無反応に見えるため） */
   sp.classList.add("starting");
+  try{ const sub=sp.querySelector("#splashStartBtn .ts-sub"); if(sub) sub.textContent="巡航開始…"; }catch(e){}
   try{ ac(); if(S.sound) startBGM(); }catch(e){}   /* タップの瞬間に音楽を始める（遊技の通常BGMと同一場面のため、そのまま途切れず続く） */
   sexPlay("machineStart");   /* TAP TO START の起動音 */
   sexPlay("titleLogo");   /* EX-01：タイトルロゴの音 */
   setTimeout(function(){
     sp.classList.add("hide");
     document.body.classList.add("entered");   /* 画面遷移：タイトルの退場フェードに続けて、遊技画面（筐体・情報帯）がイージング付きで立ち上がる */
-  }, 800);   /* 起動音とロゴ音をタイトル上で聞かせてから遷移する */
+  }, 500);   /* 起動音とロゴ音を聞かせつつ、反応の遅さで二度押しを招かない間隔 */
   /* 次場面の映像をアイドル時に先読みしてHTTPキャッシュへ載せる。
      場面切替の瞬間にデコード開始の待ちを無くし、映像をきれいに
      つなぐ。背面（SD）優先・1本ずつ間隔を空け、遊技の邪魔をしない。
@@ -15093,6 +15098,15 @@ $("splash").addEventListener("click", e=>{
   if(Date.now()-titleArmAt<700) return;   /* pointerdown でBGMを始めたばかりのタップの click では閉じない */
   if(titleBgmOn) dismissSplash();
 });
+/* 読込前に記録されたタップの再生 */
+try{
+  if(window.__earlyTap && Date.now()-window.__earlyTap.t<15000){
+    const et=window.__earlyTap; window.__earlyTap=null;
+    if(et.btn){ armTitleBgm(); dismissSplash(); }
+    else if(et.help){ armTitleBgm(); }
+    else if(!titleBgmOn){ armTitleBgm(); }
+  }
+}catch(e){}
 /* タイトル背景の自動選択：時刻 06:00–18:00 夜明け／それ以外 夜、縦横で SP/PC。
    背景位置はセイラがタイトル文字に隠れないようパターン別に調整済み */
 (function(){
