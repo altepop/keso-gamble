@@ -88,7 +88,7 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
     {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
   assert.equal(media.status,206);
   assert.equal(await media.text(),'unmodified-fixture');
-  assert.match(calls.at(-1)[0],/a7363ffdacd4f733f7937bfd16110ffb0e2873a0/);
+  assert.match(calls.at(-1)[0],/8f30d5208e15e36b206121875a0b6265b483d68c/);
 });
 
 test('OAuth callback exceptions are contained and report only the failed stage',async t=>{
