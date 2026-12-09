@@ -7702,7 +7702,10 @@ const envStreak = {};        /* チャンネルごとの連続乖離カウント
 const envSeekBroken = {};    /* シークが効かない環境を検出したら、そのチャンネルは補正を止める */
 const envSyncStats = {};     /* 【バッチ9.3】ENV同期の実測統計（チャンネル別：標本数・最大|乖離|・100ms超件数） */
 function envSyncStat(ch, diff){
-  const st = envSyncStats[ch] || (envSyncStats[ch] = { samples:0, maxAbsMs:0, over100:0, lastMs:0, sumAbsMs:0, sumMs:0, hist:new Array(201).fill(0), firstMs:null, firstT:0, lastT:0, driftMsPerSec:null });
+  const tag = (typeof perfSceneTag === "function") ? perfSceneTag() : "idle";
+  const grp = (tag === "fever") ? "fever" : (tag === "reach" || tag === "video") ? "transition" : "normal";
+  const key = ch + "@" + grp;
+  const st = envSyncStats[key] || (envSyncStats[key] = { samples:0, maxAbsMs:0, over100:0, lastMs:0, sumAbsMs:0, sumMs:0, hist:new Array(201).fill(0), firstMs:null, firstT:0, lastT:0, driftMsPerSec:null, cumDriftMs:0 });
   const ms = Math.abs(diff) * 1000;
   st.samples++; st.sumAbsMs += ms; st.sumMs += diff * 1000; st.lastMs = Math.round(diff * 1000);
   if(ms > st.maxAbsMs) st.maxAbsMs = Math.round(ms);
@@ -7713,6 +7716,7 @@ function envSyncStat(ch, diff){
   if(st.firstMs === null){ st.firstMs = diff * 1000; st.firstT = now; }
   st.lastT = now;
   if(st.lastT - st.firstT > 5000) st.driftMsPerSec = +(((diff * 1000) - st.firstMs) / ((st.lastT - st.firstT) / 1000)).toFixed(2);
+  st.cumDriftMs = Math.round((diff * 1000) - st.firstMs);
 }
 function envSyncSummary(){
   const out = {};
@@ -7722,7 +7726,7 @@ function envSyncSummary(){
     out[ch] = { samples:st.samples, meanMs: st.samples ? Math.round(st.sumMs / st.samples) : null,
       meanAbsMs: st.samples ? Math.round(st.sumAbsMs / st.samples) : null,
       p50Ms: pct(0.5), p95Ms: pct(0.95), maxAbsMs: st.maxAbsMs, over100: st.over100,
-      overRate: st.samples ? +(st.over100 / st.samples).toFixed(4) : null, driftMsPerSec: st.driftMsPerSec };
+      overRate: st.samples ? +(st.over100 / st.samples).toFixed(4) : null, driftMsPerSec: st.driftMsPerSec, cumDriftMs: st.cumDriftMs };
   });
   return out;
 }
