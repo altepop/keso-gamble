@@ -239,6 +239,26 @@
   .reels{animation:lcdzoom .9s cubic-bezier(.2,1.4,.4,1);}
   @keyframes lcdzoom{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
   .lcd .stars{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none;}
+  /* 【9.8 製品品質】図柄不可侵・格の階段・全回転・ボタン確定感 */
+  .reel.tenpai .relic{box-shadow:0 0 0 2px rgba(255,215,110,.95),0 0 22px rgba(255,190,60,.85),0 0 44px rgba(255,160,40,.45);animation:tenpaipulse .7s ease-in-out infinite alternate;}
+  @keyframes tenpaipulse{from{filter:brightness(1)}to{filter:brightness(1.22)}}
+  body.reduce-flash .reel.tenpai .relic{animation:none;}
+  .lcd.rg1{box-shadow:inset 0 0 0 2px rgba(127,212,255,.35),inset 0 0 34px rgba(80,160,255,.16);}
+  .lcd.rg2{box-shadow:inset 0 0 0 2px rgba(255,190,80,.55),inset 0 0 44px rgba(255,170,60,.24);}
+  .lcd.rg3{box-shadow:inset 0 0 0 3px rgba(255,90,120,.75),inset 0 0 58px rgba(255,80,110,.34);}
+  .lcd.rg2 .msg{font-size:16.5px;} .lcd.rg3 .msg{font-size:18px;letter-spacing:.06em;}
+  .lcd.zenkai .reels{transform:scale(1.12);transition:transform .5s cubic-bezier(.2,1.4,.4,1);}
+  .lcd.zenkai .seiramini,.lcd.zenkai .voidmeter,.lcd.zenkai .routeprog{opacity:.25;}
+  .btn:active{transform:scale(.965);filter:brightness(1.18);}
+  .btn:disabled{opacity:.45;filter:grayscale(.6);}
+  .totalbar .tv.pop{animation:tvpop .32s cubic-bezier(.2,1.8,.4,1);}
+  @keyframes tvpop{0%{transform:scale(1)}40%{transform:scale(1.28)}100%{transform:scale(1)}}
+  .cruisefb{position:absolute;inset:0;z-index:0;pointer-events:none;opacity:1;transition:opacity .6s;}
+  .cruisefb img{width:100%;height:100%;object-fit:cover;object-position:50% 30%;display:block;}
+  .cruisefb .cf-cap{position:absolute;left:0;right:0;bottom:12px;text-align:center;font-family:var(--mincho);font-size:11px;letter-spacing:.3em;color:rgba(220,232,255,.85);text-shadow:0 1px 4px #000;}
+  .lcd.cruise-on .cruisefb{opacity:0;}
+  body.reduce-flash .reel.tenpai .relic{animation:none;}
+
   .lcd-head{
     position:relative;display:flex;justify-content:space-between;align-items:center;
     padding:8px 12px 2px;font-size:12px;letter-spacing:.3em;color:var(--gold);font-weight:800;
@@ -4563,6 +4583,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
       <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v5.webp"></video>
       <video id="vidCruisePre" muted playsinline preload="metadata" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
+      <div class="cruisefb" id="cruiseFb" aria-hidden="true"><img id="cruiseFbImg" src="assets/video-poster-cruise-cat-space.webp" alt=""><div class="cf-cap">航路計算中</div></div>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -10827,7 +10848,7 @@ function refreshStats(){
   const tb=$("totalbar");
   tb.classList.toggle("show", S.inChain && S.chain>=1 && (S.mode!=="normal"));
   $("totalChain").textContent = S.chain+"連星"+(S.chain>=10?"！":S.chain>=5?"！":"");
-  $("totalWon").textContent = S.totalWon;
+  { const _tw=$("totalWon"); if(_tw && _tw.textContent !== String(S.totalWon)){ _tw.textContent = S.totalWon; _tw.classList.remove("pop"); void _tw.offsetWidth; _tw.classList.add("pop"); } }
   syncAmbientMovie();
 }
 const HOLD_LV_NAME={ "-1":"白・ひし形", 0:"青・丸", 1:"緑・三角", 2:"赤・四角", 3:"金・六角", 4:"虹・星" };
@@ -11353,7 +11374,7 @@ function setReachLayer(n){ window.__reachLayer=n; if(n===0) window.__reachGrade=
    場面選択は格で決める：格別曲は1回のリーチで聞き切れる尺で作るため、
    演出レイヤー（1→2→3と上がる）ではなくリーチ全体の格に曲を合わせる。
    レイヤーはシンセ側の楽器増減にそのまま使う */
-function setReachGrade(n){ window.__reachGrade=n; }
+function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } }
 function showResGauge(cap){
   const g=$("resGauge"); if(!g) return;
   g.classList.remove("broken"); g.classList.add("show");
@@ -12710,7 +12731,7 @@ function renderBoardBase(){
   if(nebImg.complete && nebImg.naturalWidth){
     const sc = Math.max(W/nebImg.naturalWidth, H/nebImg.naturalHeight);
     const dw = nebImg.naturalWidth*sc, dh = nebImg.naturalHeight*sc;
-    g.globalAlpha = st ? 0.6 : 0.8;
+    g.globalAlpha = st ? 0.5 : 0.6;
     g.drawImage(nebImg, (W-dw)/2, (H-dh)/2 - 10, dw, dh);
     g.globalAlpha = 1;
     g.fillStyle = st ? "rgba(150,25,60,.22)" : "rgba(10,18,48,.16)";
@@ -12735,6 +12756,10 @@ function renderBoardBase(){
     cg2.addColorStop(0, "rgba(" + coreCol + ",.16)"); cg2.addColorStop(0.55, "rgba(" + coreCol + ",.06)"); cg2.addColorStop(1, "rgba(" + coreCol + ",0)");
     g.fillStyle = cg2; g.fillRect(86, 95, 220, 220);
   }
+  /* 【9.8】釘フィールドの分離：背景を一段落として釘・軌道を立てる */
+  { const dg = g.createRadialGradient(196, 245, 40, 196, 245, 205);
+    dg.addColorStop(0, "rgba(2,4,10,.30)"); dg.addColorStop(0.7, "rgba(2,4,10,.18)"); dg.addColorStop(1, "rgba(2,4,10,0)");
+    g.fillStyle = dg; g.fillRect(0, 30, W, 400); }
   /* 金属テクスチャを薄く重ねて盤面に質感を出す */
   if(metalImg.complete && metalImg.naturalWidth){
     g.globalCompositeOperation = "overlay"; g.globalAlpha = 0.34;
@@ -12944,20 +12969,21 @@ function renderBoardBase(){
   }
   /* 釘（§18：落影→本体グラデーション→下縁の rim 影→左上の点ハイ
      ライト、の4層で金属の丸みを出す。光源は盤面全体で左上に統一） */
-  g.fillStyle = "rgba(0,0,0,.5)";
-  for(const n of nails){ g.beginPath(); g.arc(n.x+1.4, n.y+2.4, n.r, 0, 7); g.fill(); }
+  g.fillStyle = "rgba(0,0,0,.55)";
+  for(const n of nails){ g.beginPath(); g.arc(n.x+1.6, n.y+2.8, n.r*1.55, 0, 7); g.fill(); }
   for(const n of nails){
-    const ng = g.createRadialGradient(n.x-0.8, n.y-0.9, 0.3, n.x, n.y, n.r+0.6);
-    ng.addColorStop(0, "#ffffff"); ng.addColorStop(0.55, "#ccd9f6"); ng.addColorStop(1, "#7787ab");
-    g.fillStyle = ng; g.beginPath(); g.arc(n.x, n.y, n.r, 0, 7); g.fill();
+    const vr = n.r*1.55;   /* 【9.8】見た目の釘径を拡大（物理半径は不変） */
+    const ng = g.createRadialGradient(n.x-vr*0.35, n.y-vr*0.4, 0.3, n.x, n.y, vr+0.8);
+    ng.addColorStop(0, "#ffffff"); ng.addColorStop(0.45, "#dbe7ff"); ng.addColorStop(0.78, "#8fa3cc"); ng.addColorStop(1, "#4a5a80");
+    g.fillStyle = ng; g.beginPath(); g.arc(n.x, n.y, vr, 0, 7); g.fill();
     /* 【第7次監査・第6弾 §11】釘の輪郭：全周に細い暗縁を入れ、
        大型盤面（D2）でも釘の円形が背景から分離して読めるようにする */
-    g.strokeStyle = "rgba(18,24,42,.55)"; g.lineWidth = 0.6;
-    g.beginPath(); g.arc(n.x, n.y, n.r-0.3, 0, 7); g.stroke();
-    g.strokeStyle = "rgba(28,36,58,.65)"; g.lineWidth = 0.7;
-    g.beginPath(); g.arc(n.x, n.y, n.r-0.35, Math.PI*0.15, Math.PI*0.85); g.stroke();
-    g.fillStyle = "rgba(255,255,255,.95)";
-    g.beginPath(); g.arc(n.x-n.r*0.34, n.y-n.r*0.38, Math.max(0.5, n.r*0.22), 0, 7); g.fill();
+    g.strokeStyle = "rgba(10,14,28,.8)"; g.lineWidth = 1.0;
+    g.beginPath(); g.arc(n.x, n.y, vr-0.4, 0, 7); g.stroke();
+    g.strokeStyle = "rgba(20,28,48,.75)"; g.lineWidth = 1.1;
+    g.beginPath(); g.arc(n.x, n.y, vr-0.5, Math.PI*0.15, Math.PI*0.85); g.stroke();
+    g.fillStyle = "rgba(255,255,255,.98)";
+    g.beginPath(); g.arc(n.x-vr*0.36, n.y-vr*0.4, Math.max(0.7, vr*0.26), 0, 7); g.fill();
   }
   /* 始動口・電チュー（【第7次監査・第6弾 §11】造形の改修：平坦な
      矩形から、縁（リム）→窪みの斜面→奥の穴、の3層で「玉が落ち込む
@@ -13811,7 +13837,7 @@ async function stopReel(i, num, slow){
   r.classList.remove("spinning","slow"); r.classList.add("stopped");
   await sleep(120);
 }
-function clearStopped(){ reelEls.forEach(r=>r.classList.remove("stopped","trio","dead","tremble","landed","pseudo-stop","after")); }
+function clearStopped(){ reelEls.forEach(r=>r.classList.remove("stopped","trio","dead","tremble","landed","pseudo-stop","after","tenpai")); }
 /* 高速リーチ（ST・時短）の最終図柄も、スーパー以上と同じ「遮蔽→表示」の
    作法で止める：減速の終盤を共通の光の覆いで隠し、覆いが開く瞬間に初めて
    止まった図柄が見える。覆いの時間・停止音・開いた後の一拍は当落で完全に
@@ -14352,7 +14378,7 @@ async function runSpin(hold, sess){
      表示側の当落は補正後プランの種別から独立に導出し、抽選結果と突き合わせる */
   if(window.__recordSpinLog) window.__recordSpinLog({ spin:S.spins, mode:S.mode, hit:isHit, lv:preLv, bare:(hold?hold.bare:0), decided:perf.plan, corrected:plan, route:perf.route, pseudo:perf.pseudo, steps:perf.steps, full:perf.full, fullKind:perf.fullKind, telop:perf.telop, revive:revive });
 
-  lcdEl.classList.remove("super","hyper","zoomfx","zenkai","route-orbit","route-crystal","route-voyage");
+  lcdEl.classList.remove("super","hyper","zoomfx","zenkai","route-orbit","route-crystal","route-voyage","rg1","rg2","rg3");
   /* 通常時の舞台（第5段）：巡航の進行でステージが切り替わる（色調の変化ではなく
      舞台そのものが移る）。実際の切替は __stageTick 側で管理する */
   if(window.__stageTick) window.__stageTick();
@@ -14438,6 +14464,7 @@ async function runSpin(hold, sess){
     await stopReel(0, stopNums[0]);
     await stopReel(1, stopNums[1]);
     /* 2つ揃った＝リーチ成立：ここから鼓動が始まり、発展ごとに速く・大きくなる */
+    reelEls[0].classList.add("tenpai"); reelEls[1].classList.add("tenpai");   /* 【9.8】テンパイ図柄の強調 */
     lampFlash(); SE.reach(); SE.riser(0,900); safeFlash("#ffffff");
     startHeartbeat(0);
     setMsg("共鳴まで、あと1つ！！","hot");
@@ -14905,7 +14932,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
   if(!aliveJ()) return;
   stopBGM(); if(S.sound) startBGM();
   refreshStats();
-  lcdEl.classList.remove("super","hyper","zoomfx","zenkai","route-orbit","route-crystal","route-voyage");
+  lcdEl.classList.remove("super","hyper","zoomfx","zenkai","route-orbit","route-crystal","route-voyage","rg1","rg2","rg3");
 }
 /* 星環チャレンジ：連打／長押しでゲージを溜める参加型分岐。
    ゲージは操作した分だけ増える（放置しても一切増えず、時間切れもない）。
@@ -15842,7 +15869,7 @@ function applyStageCruise(stageId){
         const src = (res && res.src) ? res.src : CLIPS2[catKey];
         if(src && vc.getAttribute("src") !== src){
           vc.src = src; vc.loop = true;
-          if(POSTERS2[catKey]) vc.poster = POSTERS2[catKey];
+          if(POSTERS2[catKey]){ vc.poster = POSTERS2[catKey]; const fb=document.getElementById("cruiseFbImg"); if(fb) fb.src = POSTERS2[catKey]; }
           try{ vc.load(); }catch(e){}
           if(vc.classList.contains("on") && !PerfFlags.stillVideo) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
         }
