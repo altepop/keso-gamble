@@ -255,7 +255,7 @@
   .lcd.rg2 .reels{width:96%;margin-left:auto;margin-right:auto;}
   .lcd.rg2 .reel{box-shadow:0 0 0 2px rgba(255,215,110,.65), 0 6px 14px rgba(0,0,0,.55);}
   .lcd.rg3 .reel{box-shadow:0 0 0 3px rgba(255,215,110,.95), 0 0 0 6px rgba(255,90,120,.5), 0 8px 18px rgba(0,0,0,.6);}
-  .lcd.rg3 .reel::after{content:"◆";position:absolute;top:-14px;left:50%;transform:translateX(-50%);color:#ffd76e;font-size:15px;text-shadow:0 0 8px rgba(255,190,60,.9);}
+  .lcd.rg3 .reel::after{content:"◆";position:absolute;top:-2px;left:50%;transform:translateX(-50%);color:#ffd76e;font-size:11px;text-shadow:0 0 8px rgba(255,190,60,.9);}
   /* 格別・画面全体の再構成（バッチ9.14）: 通常=静かな巡航 / スーパー=収束 / ハイパー=筐体全域変形 */
   .machine.grade-2 .boardwrap{box-shadow:0 0 34px rgba(255,200,80,.8), inset 0 0 26px rgba(255,200,80,.3);}
   .machine.grade-2 .seiramini{transform:scale(1.12);transform-origin:top left;}
@@ -334,18 +334,24 @@
      顔核領域（巡航クローズアップとセイラ映像プロフィールの和集合）への
      侵入を描画段階で遮断する。矩形検査の合格ではなく最終合成で保証する */
   .machine.stage-seira .lcdvid.fx,.machine.stage-seira #burstfx{
-    -webkit-mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);
-    mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);}
+    -webkit-mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);
+    mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);}
   .machine.stage-seira .lcd.route-crystal::before,.machine.stage-seira .lcd.route-orbit::before,.machine.stage-seira .lcd.route-voyage::before{
-    -webkit-mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);
-    mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);}
+    -webkit-mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);
+    mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);}
   /* セイラ映像はプロフィール顔が左端にあるため、cover の窓を左へ寄せて顔を画面内へ入れる */
-  .lcdvid.seira{object-position:0% 50%;transform:translateZ(0) scale(1.22) translate(4%,18.6%);}
+  .lcdvid.seira{object-position:41% 50%;transform:translateZ(0);}
+  .lcd.route-crystal .lcdvid.seira{object-position:33% 50%;}
+  .lcd.route-voyage .lcdvid.seira{object-position:76% 50%;}
   /* 発光の輝度上限：顔を見せる段階では液晶全体の明るさで顔を潰さない */
   .machine.stage-seira .lcd.reach-live{filter:saturate(1.08) brightness(1.02);}
   .machine.stage-seira .lcd.climax-live{filter:brightness(1.06) saturate(1.12) contrast(1.02);}
   /* リーチタイトルは上帯バナー化：全画面の巨大文字で顔を覆わない */
   .machine.stage-seira .reachcard{justify-content:flex-start;padding:30px 12px 0;background:linear-gradient(180deg, rgba(8,5,18,.90) 0 30%, rgba(8,5,18,.45) 46%, rgba(8,5,18,0) 64%);}
+  /* 危機接近カードも上帯化：develop の主役（セイラの顔）を全画面で覆わない */
+  .machine.stage-seira .storycard{justify-content:flex-start;padding:24px 12px 0;background:linear-gradient(180deg, rgba(8,5,18,.92) 0 32%, rgba(8,5,18,.45) 48%, rgba(8,5,18,0) 66%);}
+  .machine.stage-seira .storycard .sc-big{font-size:25px;margin-top:8px;}
+  .machine.stage-seira .storycard .sc-sub{font-size:12.5px;margin-top:7px;}
   .machine.stage-seira .reachcard .rc-big{font-size:32px;margin-top:6px;}
   .machine.stage-seira .reachcard.lvl2 .rc-big{font-size:38px;}
   .machine.stage-seira .reachcard .rc-sub{font-size:13px;margin-top:7px;}
@@ -366,15 +372,18 @@
   .machine.grade-2.stage-seira .reels .reel:nth-child(2){translate:0 -122px;}
   .machine.stage-reel .reels .reel:nth-child(1),.machine.stage-reel .reels .reel:nth-child(3){scale:.72;translate:0 -104px;}
   .lcd.route-crystal::before,.lcd.route-orbit::before,.lcd.route-voyage::before{
-    -webkit-mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);
-    mask-image:radial-gradient(ellipse 36% 34% at 32% 44%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%);}
-  body[data-uifocus="cutin"] #routeProg,body[data-uifocus="cutin"] #resGauge,body[data-uifocus="cutin"] #aoriBanner{opacity:0 !important;visibility:hidden;pointer-events:none;}
+    -webkit-mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);
+    mask-image:radial-gradient(ellipse 55% 55% at 35% 50%, transparent 78%, rgba(0,0,0,.25) 90%, #000 100%);}
+  body[data-uifocus="cutin"] #routeProg,body[data-uifocus="cutin"] #resGauge,body[data-uifocus="cutin"] #aoriBanner,body[data-uifocus="cutin"] #reachCard{opacity:0 !important;visibility:hidden;pointer-events:none;}
   /* final：図柄主役のため台詞帯は畳み、文字は最小限にする */
   .machine.stage-reel .guide{opacity:0;visibility:hidden;pointer-events:none;}
   .machine.stage-reel .waitnote{display:none;}
   /* settle：図柄を隠す発光を止め、発光は図柄の外側（枠の外周）だけに置く */
   .machine.stage-settle .lcdvid.fx{opacity:.32;}
   .machine.stage-settle .lcdvid.seira{opacity:.5;}
+  /* 決着・最終段階では図柄列と顔が重ならないようセイラ映像を下へ退避する（顔は目帯・顎とも図柄の下に残る） */
+  .machine.stage-reel .lcdvid.seira{transform:translateY(30px) scale(.95);transform-origin:50% 100%;}
+  .machine.stage-settle .lcdvid.seira{transform:translateY(58px) scale(.92);transform-origin:50% 100%;}
   .machine.stage-settle .lcdvid.cruise{opacity:.82;}
   .machine.stage-settle .reel .sym{filter:none !important;animation:none !important;}
   .machine.stage-settle .reel.tenpai .relic{animation:none;box-shadow:0 0 0 2px rgba(255,215,110,.9),0 4px 10px rgba(0,0,0,.5);}
@@ -393,12 +402,42 @@
   .machine.stage-settle.settle-miss .lcdvid.fx{opacity:.2;filter:saturate(.65);}
   .machine.stage-settle .guide{opacity:0;visibility:hidden;pointer-events:none;}
   /* 決着バナー：確定結果を図柄列の下で即時に読ませる（当たり＝祝祭／外れ＝静かな収束） */
-  #settleBanner{position:absolute;right:6px;top:96px;z-index:9;display:none;white-space:nowrap;
+  #settleBanner{position:absolute;right:8px;bottom:6px;top:auto;z-index:9;display:none;white-space:nowrap;
     font-family:var(--mincho);font-weight:800;font-size:17px;letter-spacing:.14em;color:#fff3cf;
     padding:5px 18px 6px;border:1px solid rgba(255,215,110,.9);border-radius:3px;background:linear-gradient(180deg,rgba(24,14,2,.92),rgba(8,5,1,.95));
     text-shadow:0 0 14px rgba(255,190,60,.9),0 2px 0 #000;box-shadow:0 0 26px rgba(255,190,60,.5),0 6px 16px rgba(0,0,0,.6);}
   .machine.stage-settle #settleBanner.show{display:block;animation:aoripop .45s cubic-bezier(.2,2,.4,1);}
   #settleBanner.miss{color:#c8d2e8;border-color:rgba(170,180,204,.7);text-shadow:0 2px 0 #000;box-shadow:0 6px 16px rgba(0,0,0,.55);font-size:15px;}
+  /* ===== 【9.23】図柄安全領域・格構造・PUSH単一化（P0-06/P1） =====
+     最大拡大・回転でも図柄全体が液晶内に収まるよう、持ち上げ量と拡大率を
+     安全側へ再設計する。格差は色・発光でなく構造（配置・傾斜・環の弧）で作る */
+  .machine.grade-3.stage-reel .reels .reel:nth-child(2){transform:scale(1.18);translate:0 -46px;}
+  .machine.grade-2.stage-reel .reels .reel:nth-child(2){transform:scale(1.08);translate:0 -58px;}
+  .machine.stage-reel .reels .reel:nth-child(1),.machine.stage-reel .reels .reel:nth-child(3){scale:.72;translate:0 -66px;}
+  .machine.stage-settle .reels .reel:nth-child(1),.machine.stage-settle .reels .reel:nth-child(2),.machine.stage-settle .reels .reel:nth-child(3){translate:0 -64px;}
+  /* 格1：平坦な図柄列・環なし（構造の基準） */
+  .machine.grade-1 .xring{opacity:0 !important;visibility:hidden;}
+  .machine.grade-1.stage-reel .reels .reel:nth-child(1),.machine.grade-1.stage-reel .reels .reel:nth-child(3){translate:0 -62px;scale:.86;rotate:0deg;}
+  .machine.grade-1.stage-reel .reels .reel:nth-child(2){translate:0 -62px;transform:scale(1);rotate:0deg;}
+  /* 格2：中央図柄を持ち上げ、環は部分弧（上半分のみ） */
+  .machine.grade-2 .xring{clip-path:inset(0 0 45% 0);}
+  /* 格3：中央図柄大＋左右図柄を外向きに傾斜、環は全周 */
+  .machine.grade-3.stage-reel .reels .reel:nth-child(1){rotate:-9deg;}
+  .machine.grade-3.stage-reel .reels .reel:nth-child(3){rotate:9deg;}
+  .machine.grade-3 .xring{clip-path:none;}
+  /* 決着後800msは図柄周囲以外に主要発光を重ねない：放射レイは遅延フェードイン */
+  .machine.stage-settle.settle-hit .reels::before{animation:settlerays 26s linear infinite, rayfadein .7s ease .9s both;}
+  @keyframes rayfadein{from{opacity:0}to{opacity:1}}
+  /* PUSH単一コンポーネント：ボタンと入力待ち帯を同一プレート・同一右端で一体化 */
+  .machine.stage-seira .chancebtn{right:2px;bottom:58px;}
+  .machine.stage-seira .waitnote{right:2px;bottom:10px;width:88px;max-width:88px;}
+  .machine.stage-seira .waitnote::before{content:"";position:absolute;left:-4px;right:-4px;top:-66px;bottom:-4px;z-index:-1;
+    background:linear-gradient(180deg, rgba(20,16,34,.88), rgba(8,6,16,.94));
+    border:1px solid rgba(255,215,110,.55);border-radius:10px;box-shadow:0 6px 18px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,246,216,.18);}
+  /* 半透明二重映像の抑制：巡航映像とセイラ映像が重なる段階では巡航を落とす */
+  .machine.stage-seira .lcdvid.cruise{opacity:.55;}
+  .machine.stage-reel .lcdvid.seira{opacity:.35;}
+
   /* 監査オーバーレイ（検証時のみ表示。通常プレイでは非表示・無処理） */
   #auditOverlay{display:none;position:fixed;left:0;right:0;bottom:0;height:54px;z-index:99999;background:#000;color:#7dff8a;
     font-family:ui-monospace,Menlo,monospace;font-size:11px;line-height:1.3;padding:2px 6px;box-sizing:border-box;}
@@ -1048,7 +1087,7 @@
   /* §30：全画面フィルターの上限。弱リーチはほぼ素通しに近く落とし（彩度1.16／
      明度1.05）、クライマックスでも彩度1.26／明度1.16までに抑える。強さは
      フィルター倍率ではなく粒子・光の量と密度で見せる */
-  .lcd.reach-live{filter:saturate(1.16) brightness(1.05);}
+  .lcd.reach-live{filter:none;}
   .lcd.climax-live{filter:brightness(1.16) saturate(1.26) contrast(1.04);}
   .lcd.reach-live .reels{animation:lcdreachpulse .95s ease-in-out infinite alternate;}
   @keyframes lcdreachpulse2{from{transform:scale(1)}to{transform:scale(1.06)}}
@@ -4426,7 +4465,7 @@ body .machine.stage-seira .lcd .guide,body .machine.stage-reel .lcd .guide,body 
 body .machine.stage-seira .lcd .guide .g-name{display:none;}
 body .machine.stage-seira .lcd .guide .g-text{-webkit-line-clamp:2;}
 body .machine.stage-seira .lcd .resgauge{position:absolute;left:10px;right:10px;bottom:2px;margin:0;}
-body .machine.stage-seira .lcd .storycard{inset:auto;top:96px;right:6px;left:50%;bottom:auto;height:auto;justify-content:flex-start;padding:10px 8px;}
+body .machine.stage-seira .lcd .storycard{inset:auto;top:30px;right:6px;left:50%;bottom:auto;height:auto;justify-content:flex-start;padding:10px 8px;}
 body .machine.stage-seira .lcd .storycard .sc-big{font-size:15px;margin-top:5px;line-height:1.5;}
 body .machine.stage-seira .lcd .storycard .sc-sub{font-size:10.5px;margin-top:5px;line-height:1.5;}
 body .machine.stage-seira .lcd .storycard .sc-kick{font-size:9px;letter-spacing:.24em;}
@@ -10558,13 +10597,15 @@ function playSeiraLayer(key){
     vidSeira.loop = true;   /* 【9.22 P0-02】顔を見せる段階の間、セイラ映像を切らさない */
     vidSeira.classList.add("on");
     vidSeira._hk = key+"S";
+vidSeira._reachTok = { gen:window.__reachGen, owner:window.__glowOwner};
+{ const seg=FACE_SEGMENTS[src.split("/").pop()]; if(seg) vidSeira.currentTime=seg[0]+0.05;} /* 顔が見える区間から再生する */
     switchWatchUpper(vidSeira, key + "S", reqPerf);
     tryPlay(vidSeira, ()=>{ switchLog("upper-fail", { label:key + "S", el:"vidSeira", delayMs:Math.round(performance.now() - reqPerf), reason:"tryPlay の失敗処理（軽減設定／再生拒否／フレーム不進行）" }); vidSeira.classList.remove("on"); }, key+"S");
   }catch(e){}
 }
-vidSeira.addEventListener("ended", ()=>vidSeira.classList.remove("on"));
-vidSeira.addEventListener("error", ()=>{ if(vidSeira._hk) srcDecode("vid:"+vidSeira._hk, false, "動画要素エラー"); vidSeira.classList.remove("on"); }, true);
-function playReachMovie(route){
+vidSeira.addEventListener("ended", ()=>{ const tk=vidSeira._reachTok; if(tk &&!isValidReachOwner(tk.gen, tk.owner)) return; vidSeira.classList.remove("on");}); /* 旧世代の映像終了イベントは現行状態へ作用しない */
+vidSeira.addEventListener("error", ()=>{ if(vidSeira._hk) srcDecode("vid:"+vidSeira._hk, false, "動画要素エラー"); vidSeira.classList.remove("on");}, true);
+vidSeira.addEventListener("timeupdate", ()=>{ const seg=FACE_SEGMENTS[(vidSeira.getAttribute("src")||"").split("/").pop()]; if(seg && vidSeira.classList.contains("on") && vidSeira.currentTime>=seg[1]){ try{ vidSeira.currentTime=seg[0]+0.05;}catch(e){}}}); /* 主役段階では顔が見える区間内をループする */function playReachMovie(route){
   const key = (route==="crystal"||route==="voyage") ? route : "orbit";
   const seq = ++reachSeq;
   perfTransLog("movie.start", "vidReach:" + key);
@@ -11398,8 +11439,11 @@ function seiraGazeOnce(){
   setTimeout(gazeTick, 5200 + Math.random()*3000);
 })();
 let charCutTimer=null;
+window.__cutinLog = [];
 function charCutShow(kind, line, sub, ms){
   const el=$("charCut"); if(!el) return;
+  const _cutinEntry = { kind:kind, startAt:Math.round(performance.now()), endAt:null, shownMs:null };
+  window.__cutinLog.push(_cutinEntry); if(window.__cutinLog.length>40) window.__cutinLog.shift();
   /* カットイン側にも台詞は1つだけ：左下の吹き出しと同時に文を出さない。
      カットイン表示中は吹き出しを畳み、その消去タイマーも止める */
   const gl=$("guideLine"); if(gl) gl.classList.remove("show");
@@ -11425,7 +11469,7 @@ function charCutShow(kind, line, sub, ms){
     burstConfetti(46, ["#ffd76e","#fff6d8","#7fd4ff","#ffffff"]);
   }
   clearTimeout(charCutTimer);
-  charCutTimer=setTimeout(()=>{ el.classList.remove("show"); }, ms||2400);
+  charCutTimer=setTimeout(()=>{ el.classList.remove("show"); _cutinEntry.endAt=Math.round(performance.now()); _cutinEntry.shownMs=_cutinEntry.endAt-_cutinEntry.startAt; }, ms||2400);
 }
 function charCutHide(){ const el=$("charCut"); if(el) el.classList.remove("show"); clearTimeout(charCutTimer); }
 function gimmickSet(mode){ if(window.__gimmickSet) window.__gimmickSet(mode); }
@@ -11632,41 +11676,72 @@ present=false の区間（フェード・顔なし広角）は顔不在として
 合格にしない。顔源は「最前面で実際に見えている顔」を選ぶ：
 charcut表示中はカットイン画像、次にセイラ映像、環境映像が不透明に
 覆う間は顔不在、最後に巡航映像。 */
-const FACE_TRACKS = {
-"seira-cruise-cat-space-v2.mp4":[[0,.10,.46,.34,.52,1],[2,.12,.48,.36,.54,1],[4,.14,.50,.38,.56,1],[6,.02,.12,.30,.42,1],[8,.02,.11,.58,.68,1],[14,.02,.11,.60,.70,1],[16,.16,.31,.54,.70,1],[18,.10,.28,.62,.76,1],[20,.10,.24,.78,.88,1],[30.7,.10,.24,.78,.88,1]],
-"seira-cruise-cat-train-v2.mp4":[[0,.08,.44,.36,.54,1],[2,.08,.44,.36,.54,1],[4,0,0,0,0,0],[6,.78,.84,.30,.38,1],[8,.60,.68,.34,.44,1],[10,.52,.62,.32,.42,1],[12,.58,.70,.30,.40,1],[14,0,0,0,0,0],[16,0,0,0,0,0],[18,.30,.40,.62,.72,1],[20,.34,.48,.60,.72,1],[24.9,.52,.68,.58,.70,1]],
-"seira-cruise-cat-obs-v2.mp4":[[0,.06,.44,.40,.56,1],[2,.16,.30,.10,.24,1],[4,.42,.54,.26,.38,1],[6,.62,.72,.36,.46,1],[8,0,0,0,0,0],[10,0,0,0,0,0],[12,.30,.52,.38,.56,1],[14,.34,.58,.40,.58,1],[16,0,0,0,0,0],[20,0,0,0,0,0],[22,.86,.90,.66,.72,1],[24,.02,.06,.82,.88,1],[26.6,.02,.06,.82,.88,1]],
-"seira-cruise-cat-city-v2.mp4":[[0,.06,.42,.38,.56,1],[2,.06,.42,.38,.56,1],[4,0,0,0,0,0],[6,.16,.27,.16,.30,1],[8,.01,.12,.44,.56,1],[10,.10,.20,.50,.60,1],[12,.14,.22,.56,.64,1],[14,0,0,0,0,0],[16,0,0,0,0,0],[24.9,0,0,0,0,0]],
-"seira-orbit.mp4":[[0,.04,.13,.16,.38,1],[2,.03,.12,.15,.36,1],[4,.04,.13,.16,.38,1],[6,.05,.14,.17,.39,1],[8,.02,.10,.17,.40,1],[9.9,.02,.10,.17,.40,1]],
-"seira-crystal.mp4":[[0,.03,.13,.14,.34,1],[2,.04,.12,.16,.36,1],[4,.05,.11,.18,.38,1],[6,.06,.11,.19,.39,1],[8,.02,.09,.30,.44,1],[9.9,.02,.09,.31,.45,1]],
-"seira-voyage.mp4":[[0,.04,.13,.16,.38,1],[2,.03,.12,.15,.36,1],[4,.04,.13,.16,.38,1],[6,.05,.14,.17,.39,1],[8,.02,.10,.17,.40,1],[9.9,.02,.10,.17,.40,1]],
-"seira-cruise-v5.mp4":[[0,.14,.42,.13,.23,1],[5.8,.14,.42,.13,.23,1]]
+/* 顔正解データ再構築：元映像フレームに対する目・鼻・顎・
+顔外周のアノテーション（素材フレーム比率）。9.22 の FACE_TRACKS は
+実際の顔ではなく頭髪・後頭部を捉えていたため全面廃止した。
+アノテーションは素材から1秒刻み（巡航は4秒刻み）でフレームを抽出し、
+目・鼻・顎・顔外周を実測したもの（作成根拠は証拠 face-annotation-basis）。
+要素: [t, present, x0,y0,x1,y1, eyeX,eyeY, noseX,noseY, chinX,chinY]
+present=0 は顔不在・広角・フレーム外（合格にしない）。
+動画同期は requestVideoFrameCallback の mediaTime（実際に表示された
+フレーム）を使い、取得できない場合のみ currentTime へ退避して記録する。 */
+const FACE_ANN = {
+"seira-orbit.mp4":[[0,1,.270,.170,.505,.615,.426,.322,.489,.413,.460,.615],[1,1,.325,.155,.475,.635,.382,.330,.456,.440,.423,.635],[2,1,.195,.175,.382,.658,.288,.363,.366,.440,.335,.658],[3,1,.078,.195,.323,.698,.228,.423,.307,.533,.288,.698],[4,1,.100,.330,.290,.710,.210,.470,.273,.538,.238,.710],[5,1,.105,.195,.282,.675,.186,.395,.270,.435,.233,.675],[6,1,.140,.210,.285,.700,.188,.360,.273,.485,.248,.700],[7,1,.040,.180,.272,.712,.176,.411,.259,.503,.224,.712],[8,1,.095,.230,.270,.700,.193,.413,.255,.478,.213,.700],[9,1,.115,.315,.272,.695,.183,.403,.261,.520,.226,.695],[9.9,1,.115,.315,.272,.695,.183,.403,.261,.520,.226,.695]],
+"seira-crystal.mp4":[[0,1,.270,.210,.455,.605,.398,.330,.443,.410,.435,.605],[1,1,.250,.250,.405,.605,.345,.338,.392,.413,.382,.590],[2,1,.210,.315,.325,.605,.275,.435,.313,.475,.288,.605],[3,1,.198,.388,.312,.602,.271,.477,.302,.515,.287,.602],[4,1,.185,.385,.272,.640,.248,.500,.264,.550,.247,.640],[5,1,.185,.440,.275,.655,.240,.545,.266,.573,.250,.655],[7,1,.200,.470,.272,.628,.240,.541,.265,.570,.249,.628],[8,1,.195,.505,.276,.642,.251,.557,.268,.582,.256,.638],[9,1,.210,.490,.275,.650,.250,.553,.268,.588,.250,.650],[9.9,1,.210,.490,.275,.650,.250,.553,.268,.588,.250,.650]],
+"seira-voyage.mp4":[[0,1,.175,.265,.312,.505,.273,.350,.299,.398,.270,.505],[1,1,.175,.200,.270,.435,.243,.276,.258,.343,.246,.435],[2,1,.165,.185,.242,.485,.214,.335,.237,.385,.212,.485],[3,1,.070,.250,.200,.525,.163,.358,.189,.420,.170,.525],[4,0,0,0,0,0,0,0,0,0,0,0],[5,0,0,0,0,0,0,0,0,0,0,0],[7,1,.250,.210,.368,.592,.312,.360,.352,.450,.319,.592],[8,1,.375,.230,.665,.770,.468,.355,.568,.523,.523,.770],[9.9,1,.380,.235,.660,.765,.470,.360,.565,.525,.520,.765]],
+"seira-cruise-cat-space-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.355,.535,.672,.888,.445,.688,.534,.800,.488,.890],[4,1,.380,.580,.685,.920,.468,.708,.530,.785,.498,.920],[8,1,.275,.545,.395,.765,.350,.643,.378,.690,.348,.765],[12,1,.300,.615,.382,.815,.348,.678,.369,.718,.350,.815],[16,1,.430,.500,.790,.805,.520,.568,.625,.645,.615,.805],[20,0,0,0,0,0,0,0,0,0,0,0],[24,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928],[30.7,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928]],
+"seira-cruise-cat-train-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.320,.470,.780,.890,.525,.658,.378,.765,.490,.890],[4,1,.412,.465,.675,.858,.585,.605,.428,.693,.530,.862],[8,0,0,0,0,0,0,0,0,0,0,0],[12,1,.505,.345,.588,.498,.555,.400,.578,.425,.552,.498],[16,0,0,0,0,0,0,0,0,0,0,0],[20,1,.660,.575,.768,.695,.720,.623,.759,.648,.738,.692],[24,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828],[24.9,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828]],
+"seira-cruise-cat-obs-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.315,.325,.840,.830,.518,.565,.623,.670,.625,.830],[4,1,.335,.230,.475,.435,.428,.325,.465,.353,.445,.430],[8,0,0,0,0,0,0,0,0,0,0,0],[12,1,.315,.010,.475,.210,.403,.098,.465,.128,.438,.210],[16,1,.355,.555,.670,.905,.573,.680,.373,.720,.405,.905],[20,0,0,0,0,0,0,0,0,0,0,0],[26.6,0,0,0,0,0,0,0,0,0,0,0]],
+"seira-cruise-cat-city-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.435,.540,.730,.815,.500,.650,.595,.700,.598,.815],[4,1,.405,.540,.660,.825,.450,.677,.522,.715,.528,.825],[8,1,.380,.300,.485,.545,.455,.410,.473,.455,.450,.545],[12,1,.240,.705,.302,.830,.280,.751,.295,.774,.284,.826],[16,1,.130,.460,.210,.620,.174,.523,.201,.555,.183,.618],[20,0,0,0,0,0,0,0,0,0,0,0],[24.9,0,0,0,0,0,0,0,0,0,0,0]]
 };
-const FACE_CLOSE_SEEK = { "seira-cruise-cat-space-v2.mp4":2.0, "seira-cruise-cat-train-v2.mp4":1.0, "seira-cruise-cat-obs-v2.mp4":13.0, "seira-cruise-cat-city-v2.mp4":1.0};
-function faceTrackAt(base, t){
-const tr = FACE_TRACKS[base]; if(!tr) return null;
+/* 顔を見せる区間（主役段階で顔がフレーム内に大きく写る区間）。
+リーチ中はこの区間内をループし、顔不在・フレーム外区間へ入らない */
+const FACE_SEGMENTS = { "seira-orbit.mp4":[0,2.6], "seira-crystal.mp4":[0,2.2], "seira-voyage.mp4":[6.8,9.9]};
+const POSTER_FACE = {
+space:[.365,.555,.635,.865,.424,.664,.549,.745,.460,.865],
+train:[.305,.530,.595,.890,.505,.659,.365,.748,.480,.890],
+obs:[.570,.515,.915,.855,.860,.618,.805,.712,.773,.855],
+city:[.490,.420,.755,.825,.551,.663,.654,.719,.630,.825]};
+const CHAR_FACE_ANN = {
+"char-serious.webp":[.365,.285,.595,.415,.423,.353,.483,.371,.485,.415],
+"char-awaken.webp":[.355,.295,.590,.410,.419,.340,.480,.367,.490,.410],
+"char-resolve.webp":[.397,.415,.718,.712,.476,.514,.601,.580,.585,.712],
+"char-victory.webp":[.475,.235,.700,.378,.532,.279,.604,.307,.579,.376],
+"char-smile.webp":[.462,.355,.730,.575,.524,.409,.636,.458,.615,.575],
+"char-joy.webp":[.365,.215,.635,.365,.392,.257,.434,.287,.480,.366],
+"char-main.webp":[.430,.195,.745,.365,.512,.260,.605,.295,.615,.365]};
+function faceAnnAt(base, t){
+const tr = FACE_ANN[base]; if(!tr) return null;
 if(t <= tr[0][0]) return tr[0];
 for(let i=1;i<tr.length;i++){
 if(t <= tr[i][0]){
 const a=tr[i-1], b=tr[i];
-if(!a[5] ||!b[5]) return [t,0,0,0,0,0];
+if(!a[1] ||!b[1]) return [t,0,0,0,0,0,0,0,0,0,0,0];
 const f=(t-a[0])/Math.max(0.001,(b[0]-a[0]));
-return [t, a[1]+(b[1]-a[1])*f, a[2]+(b[2]-a[2])*f, a[3]+(b[3]-a[3])*f, a[4]+(b[4]-a[4])*f, 1];
+const out=[t,1]; for(let k=2;k<12;k++) out.push(a[k]+(b[k]-a[k])*f);
+return out;
 }
 }
 return tr[tr.length-1];
 }
-function videoFaceRect(vid){
-if(!vid ||!vid.videoWidth ||!vid.videoHeight) return null;
-const src = (vid.getAttribute("src")||"").split("/").pop();
-let kf = faceTrackAt(src, vid.currentTime||0);
-if(!kf){ if(vid.id!=="vidCruise") return null; kf=[0,.33,.67,.64,.91,1]; }   /* 未登録の巡航素材は焼き込み幾何（目64%・顎91%）へ退避し、合格扱いにはしない根拠として source に残す */
-if(!kf[5]) return { present:false, source:src, t:Math.round((vid.currentTime||0)*100)/100};
+/* 実際に表示された動画フレームの mediaTime（rVFC）。監査モード時のみ収集する */
+window.__faceMedia = {};
+function faceMediaStart(vid){
+if(!vid ||!vid.requestVideoFrameCallback || vid._faceRvfc) return;
+vid._faceRvfc = true;
+const cb=(now, meta)=>{
+window.__faceMedia[vid.id] = { mediaTime: Math.round(meta.mediaTime*1000)/1000, presentedFrames: meta.presentedFrames, captureTime: Math.round(meta.captureTime||now)};
+if(window.__auditMode) vid.requestVideoFrameCallback(cb); else vid._faceRvfc=false;
+};
+vid.requestVideoFrameCallback(cb);
+}
+function coverMapRect(el, iw, ih, ann){
+/* object-fit/object-position/transform 適用後の実矩形へ素材座標を写像する。
+推定矩形はアノテーション顔外周＋安全余白、正解矩形は外周そのもの */
 const lcd = $("lcd"); if(!lcd) return null;
-const lr = lcd.getBoundingClientRect(); const vr = vid.getBoundingClientRect();
-if(!(vr.width>0 && vr.height>0)) return null;
-const iw=vid.videoWidth, ih=vid.videoHeight;
-const cs = getComputedStyle(vid); const fit = cs.objectFit||"fill";
+const lr = lcd.getBoundingClientRect(); const vr = el.getBoundingClientRect();
+if(!(vr.width>0 && vr.height>0) ||!iw ||!ih) return null;
+const cs = getComputedStyle(el); const fit = cs.objectFit||"fill";
 let ox, oy, rw, rh;
 if(fit==="cover"){
 const scale=Math.max(vr.width/iw, vr.height/ih); rw=iw*scale; rh=ih*scale;
@@ -11674,31 +11749,50 @@ const pos=(cs.objectPosition||"50% 50%").split(/\s+/);
 const px=parseFloat(pos[0]), py=parseFloat(pos[1]);
 ox=vr.left+(vr.width-rw)*(isFinite(px)?px/100:0.5); oy=vr.top+(vr.height-rh)*(isFinite(py)?py/100:0.5);
 } else { ox=vr.left; oy=vr.top; rw=vr.width; rh=vr.height;}
-const M=0.03;
-const fx0=Math.max(0,kf[1]-M), fx1=Math.min(1,kf[2]+M);
-const fy0=Math.max(0,kf[3]-0.09), fy1=Math.min(1,kf[4]+0.02);
-const x=Math.max(lr.left, ox+fx0*rw), y=Math.max(lr.top, oy+fy0*rh);
-const x2=Math.min(lr.right, ox+fx1*rw), y2=Math.min(lr.bottom, oy+fy1*rh);
-if(!(x2>x && y2>y)) return { present:false, source:src, reason:"face-outside-crop", t:Math.round((vid.currentTime||0)*100)/100};
-return { present:true, x:x, y:y, w:x2-x, h:y2-y, eyesY:oy+kf[3]*rh, chinY:oy+kf[4]*rh, source:src,
-t:Math.round((vid.currentTime||0)*100)/100,
-video:{x:Math.round(vr.left),y:Math.round(vr.top),w:Math.round(vr.width),h:Math.round(vr.height),iw:iw,ih:ih,fit:fit},
+const M=0.015;
+const mapX=v=>ox+v*rw, mapY=v=>oy+v*rh;
+const gx=Math.max(lr.left,mapX(ann[0])), gy=Math.max(lr.top,mapY(ann[1]));
+const gx2=Math.min(lr.right,mapX(ann[2])), gy2=Math.min(lr.bottom,mapY(ann[3]));
+if(!(gx2>gx && gy2>gy)) return { present:false, reason:"face-outside-crop"};
+const ex=Math.max(lr.left,mapX(Math.max(0,ann[0]-M))), ey=Math.max(lr.top,mapY(Math.max(0,ann[5]-(ann[9]-ann[5])*0.55)));
+const ex2=Math.min(lr.right,mapX(Math.min(1,ann[2]+M))), ey2=Math.min(lr.bottom,mapY(Math.min(1,ann[3]+0.02)));
+const interW=Math.max(0,Math.min(ex2,gx2)-Math.max(ex,gx)), interH=Math.max(0,Math.min(ey2,gy2)-Math.max(ey,gy));
+const inter=interW*interH, union=(ex2-ex)*(ey2-ey)+(gx2-gx)*(gy2-gy)-inter;
+return { present:true, x:ex, y:ey, w:ex2-ex, h:ey2-ey, eyesY:mapY(ann[5]), chinY:mapY(ann[9]),
+gt:{x:Math.round(gx),y:Math.round(gy),w:Math.round(gx2-gx),h:Math.round(gy2-gy)},
+iou: union>0? Math.round(inter/union*1000)/1000: 0,
+ann:ann.slice(0,10),
+video:{x:Math.round(vr.left),y:Math.round(vr.top),w:Math.round(vr.width),h:Math.round(vr.height),iw:iw,ih:ih,fit:fit,pos:cs.objectPosition||""},
 lcd:{x:Math.round(lr.left),y:Math.round(lr.top),w:Math.round(lr.width),h:Math.round(lr.height)}};
 }
+function videoFaceRect(vid){
+if(!vid ||!vid.videoWidth ||!vid.videoHeight) return null;
+const src = (vid.getAttribute("src")||"").split("/").pop();
+const fm = window.__faceMedia[vid.id];
+const t = (fm && typeof fm.mediaTime==="number")? fm.mediaTime: (vid.currentTime||0);
+const syncSource = fm? "rvfc-mediaTime": "currentTime-fallback";
+const kf = faceAnnAt(src, t);
+if(!kf) return { present:false, source:src, reason:"unregistered-video", t:Math.round(t*100)/100, syncSource:syncSource};
+if(!kf[1]) return { present:false, source:src, reason:"face-absent-interval", t:Math.round(t*100)/100, syncSource:syncSource};
+const r = coverMapRect(vid, vid.videoWidth, vid.videoHeight, kf.slice(2));
+if(!r) return null;
+r.source=src; r.t=Math.round(t*100)/100; r.syncSource=syncSource;
+r.mediaTime = fm? fm.mediaTime: null; r.presentedFrames = fm? fm.presentedFrames: null;
+return r;
+}
+window.__videoFaceRectForTest = videoFaceRect;
+window.__faceAnnAt = faceAnnAt;
 window.__faceRect = function(){
-/* 顔源の選択：charcut表示中はカットイン画像の顔が主役。次にセイラ映像。
-環境映像（vidReach）が不透明に表示中でセイラ映像が無い間は顔不在。
-それ以外は巡航映像。取得不能は null（検査はエラー扱いで偽合格にしない） */
 const cc = document.querySelector(".charcut.show");
 if(cc){
-const img = cc.querySelector(".cc-img"); const lcd = $("lcd");
-if(img && lcd){
-const ir=img.getBoundingClientRect(), lr=lcd.getBoundingClientRect();
-if(ir.width>0 && ir.height>0){
-const x=Math.max(lr.left, ir.left+ir.width*0.27), x2=Math.min(lr.right, ir.left+ir.width*0.65);
-const y=Math.max(lr.top, ir.top+ir.height*0.18), y2=Math.min(lr.bottom, ir.top+ir.height*0.39);
-if(x2>x && y2>y) return { present:true, x:x, y:y, w:x2-x, h:y2-y, eyesY:ir.top+ir.height*0.27, chinY:ir.top+ir.height*0.37, source:"charcut"};
-}
+const img = cc.querySelector(".cc-img");
+if(img && img.naturalWidth>0){
+const src=(img.getAttribute("src")||"").split("/").pop();
+const ann=CHAR_FACE_ANN[src];
+if(!ann) return { present:false, source:"charcut:"+src, reason:"unregistered-charcut-image"};
+const r=coverMapRect(img, img.naturalWidth, img.naturalHeight, ann);
+if(r && r.present){ r.source="charcut:"+src; return r;}
+if(r) { r.source="charcut:"+src; return r;}
 }
 return { present:false, source:"charcut", reason:"charcut-face-unmeasured"};
 }
@@ -11719,37 +11813,63 @@ const cs = getComputedStyle(fbWrap);
 if(cs.display!=="none" && parseFloat(cs.opacity||"1")>0.05 && fbImg.naturalWidth>0){
 const src=(fbImg.getAttribute("src")||"").split("/").pop();
 const catm=/cruise-cat-(space|train|obs|city)/.exec(src);
-const cat=catm?catm[1]:"space";
-const trackKey="seira-cruise-cat-"+cat+((cat==="space"||cat==="city")?"-v2":"")+".mp4";
-const kf=faceTrackAt(trackKey, FACE_CLOSE_SEEK[cat]||2.0);
-const r=fbImg.getBoundingClientRect();
-if(kf && r.width>0){
-const eyesY=r.top+r.height*kf[3];
-return { present:true, source:"cruisefb:"+src, x:r.left+r.width*kf[1], y:eyesY-r.height*0.09, w:r.width*(kf[2]-kf[1]), h:r.height*(kf[4]-kf[3]+0.11), eyesY, chinY:r.top+r.height*kf[4] };
-}
+const ann = catm? POSTER_FACE[catm[1]]: null;
+if(!ann) return { present:false, source:"cruisefb:"+src, reason:"unregistered-poster"};
+const r=coverMapRect(fbImg, fbImg.naturalWidth, fbImg.naturalHeight, ann);
+if(r){ r.source="cruisefb:"+src; return r;}
 }
 }
 return null;
 };
 window.__faceCheckCalls = 0;
 window.__faceProtectionCheck = function(){
-/* 最終合成画面の遮蔽検査：DOM矩形だけでなく、半透明レイヤー
-（発光・結晶オーバーレイ・粒子canvas・環境映像）と疑似要素まで
-保護対象に含める。顔核マスクが効く段階（stage-seira）では、
-マスク対象レイヤーは顔核へ描画されないため masked として記録する。
-判定は目帯（目の上下帯）の可読性：不透明レイヤーの顔核侵入と、
-半透明レイヤーの目帯被覆×不透明度で測る */
+/* 最終合成の遮蔽検査：
+・不透明レイヤーは目帯侵入で判定する
+・半透明レイヤー（発光・結晶・粒子・疑似要素）は個別閾値ではなく
+合成被覆率 1-Π(1-cov×α) で判定する（複数半透明の重なりを見逃さない）
+・マスクは「存在」ではなく、顔核の穴が目帯を実際に覆っているか
+（穴中心と目帯中心の距離・穴の目帯被覆）で判定する。穴がずれていれば違反
+・顔不在・未登録素材は合格にしない */
 window.__faceCheckCalls++;
 const f = window.__faceRect();
 if(!f) return { count:-1, error:"FACE_RECT_UNAVAILABLE", violations:[{layer:"__faceRect", error:"unavailable"}]};
-if(f.present===false) return { count:-1, error:"FACE_NOT_PRESENT", violations:[{layer:"__faceRect", error:f.reason||"not-present", source:f.source||null}], faceSource:f.source||null};
+if(f.present===false) return { count:-1, error:"FACE_NOT_PRESENT", violations:[{layer:"__faceRect", error:f.reason||"not-present", source:f.source||null}], faceSource:f.source||null, faceT:(f.t!==undefined?f.t:null), syncSource:f.syncSource||null};
 const machine = $("machine");
-const maskedStage =!!(machine && machine.classList.contains("stage-seira"));
 const stageNow = window.__reachPhase||"none";
 const strictStage = (stageNow==="develop"||stageNow==="mid");
-const effZ=(el)=>{ for(let n=el; n && n!==document.body; n=n.parentElement){ const z=getComputedStyle(n).zIndex; if(z && z!=="auto") return parseInt(z,10)||0; } return 0; };
-const faceZ = (f.source==="charcut")? effZ(document.querySelector(".charcut.show")): 2;
+const effZ=(el)=>{ for(let n=el; n && n!==document.body; n=n.parentElement){ const z=getComputedStyle(n).zIndex; if(z && z!=="auto") return parseInt(z,10)||0;} return 0;};
+const faceZ = (f.source && f.source.indexOf("charcut")===0)? effZ(document.querySelector(".charcut.show")): 2;
 const eyeBand = { x:f.x, y:f.eyesY - f.h*0.10, w:f.w, h:f.h*0.26};
+const eyeCx = eyeBand.x+eyeBand.w/2, eyeCy = eyeBand.y+eyeBand.h/2;
+const violations = [];
+let compositeKeep = 1; const compositeParts = [];
+const addTranslucent=(name,cov,alpha)=>{ if(cov<=0) return; const eff=Math.min(1,cov)*Math.min(1,alpha); compositeKeep *= (1-eff); compositeParts.push({layer:name, eyeCover:Math.round(cov*100)/100, alpha:Math.round(alpha*100)/100, eff:Math.round(eff*100)/100});};
+/* マスク穴の実効被覆：computed mask-image の radial-gradient 中心・半径を
+読み、目帯のうち穴（透明部）に入る割合を格子サンプルで測る。
+穴中心が目帯中心から大きくずれていれば mask-misaligned 違反 */
+const maskHoleCoverage=(el, pseudo)=>{
+try{
+const cs = pseudo? getComputedStyle(el, "::before"): getComputedStyle(el);
+const mi = cs.maskImage || cs.webkitMaskImage || "";
+if(!mi || mi==="none") return { masked:false, holeCover:0};
+const m = /radial-gradient\((?:ellipse\s+)?([\d.]+)%\s+([\d.]+)%\s+at\s+([\d.]+)%\s+([\d.]+)%/.exec(mi);
+if(!m) return { masked:true, holeCover:0, unparsed:true};
+const erx=parseFloat(m[1])/100, ery=parseFloat(m[2])/100, cxp=parseFloat(m[3])/100, cyp=parseFloat(m[4])/100;
+/* 透明停留点は実グラデーションから読む（固定値で穴を過小評価しない） */
+const sm = /transparent\s+([\d.]+)%/.exec(mi);
+const stopFrac = sm? Math.min(1, parseFloat(sm[1])/100) : 0.52;
+const holeThresh = stopFrac*stopFrac;
+const r = el.getBoundingClientRect();
+const cx=r.left+cxp*r.width, cy=r.top+cyp*r.height, rx=erx*r.width, ry=ery*r.height;
+let inside=0, total=0;
+for(let i=0;i<9;i++) for(let j=0;j<5;j++){
+const px=eyeBand.x+eyeBand.w*(i+0.5)/9, py=eyeBand.y+eyeBand.h*(j+0.5)/5;
+const d=Math.pow((px-cx)/Math.max(1,rx),2)+Math.pow((py-cy)/Math.max(1,ry),2);
+total++; if(d<=holeThresh) inside++; /* 透明停留点の内側 */
+}
+return { masked:true, holeCover:inside/total, centerDist:Math.round(Math.hypot(cx-eyeCx, cy-eyeCy)), center:{x:Math.round(cx),y:Math.round(cy)}};
+}catch(e){ return { masked:false, holeCover:0, error:String(e)};}
+};
 const layers = [];
 const add = (name, el, kind)=>{ if(el) layers.push({name, el, kind:kind||"opaque"});};
 document.querySelectorAll(".reel").forEach((el,i)=>add("reel"+i, el));
@@ -11766,9 +11886,8 @@ add("aori", $("aoriBanner")); add("stagebar", $("stageBar"));
 add("xring", document.querySelector(".xring")); add("msg", $("msg"));
 add("seiramini", $("seiraMini")); add("settleBanner", $("settleBanner"));
 add("burstfx", $("burstfx"), "particles");
+add("fxVideo", document.getElementById("vidReach"), "translucent");
 const maskedLayers = [];
-if(maskedStage) maskedLayers.push("burstfx","fxVideo","routeOverlay");
-const violations = [];
 const unionRect = (el)=>{
 let L=Infinity,T=Infinity,R=-Infinity,B=-Infinity,alpha=1;
 const eat=(n)=>{ const rr=n.getBoundingClientRect(); if(rr.width===0||rr.height===0) return; const c2=getComputedStyle(n); if(c2.display==="none"||c2.visibility==="hidden") return; const op=parseFloat(c2.opacity); if(op<=0.02) return; alpha=Math.min(alpha, op);
@@ -11780,16 +11899,19 @@ if(!isFinite(L)) return null;
 return {x:L,y:T,w:R-L,h:B-T,alpha:alpha};
 };
 for(const {name, el, kind} of layers){
-if(maskedStage && name==="burstfx") continue;
 if(stageNow==="none" && /^reel/.test(name)) continue;
-if(f.source==="charcut" && effZ(el)<=faceZ) continue;
+if(f.source && f.source.indexOf("charcut")===0 && effZ(el)<=faceZ) continue;
 if(kind==="particles"){
 const cr=el.getBoundingClientRect(); const ps=(typeof window.__burstParticles==="function")?window.__burstParticles():[];
 let cov=0;
 for(const p of ps){ const px=cr.left+p.x/392*cr.width, py=cr.top+p.y/760*cr.height, pw=Math.max(2,p.w/392*cr.width), ph=Math.max(2,p.h/760*cr.height);
 const ox=Math.min(px+pw,eyeBand.x+eyeBand.w)-Math.max(px,eyeBand.x), oy=Math.min(py+ph,eyeBand.y+eyeBand.h)-Math.max(py,eyeBand.y);
-if(ox>0&&oy>0) cov+=(ox*oy)/(eyeBand.w*eyeBand.h); }
-if(cov*0.55>0.22) violations.push({layer:name, kind:"particles", eyeCover:Math.round(cov*100)/100, particles:ps.length});
+if(ox>0&&oy>0) cov+=(ox*oy)/(eyeBand.w*eyeBand.h);}
+const mh = maskHoleCoverage(el,false);
+if(mh.masked){ maskedLayers.push({layer:name, holeCover:Math.round(mh.holeCover*100)/100, centerDist:mh.centerDist});
+if(mh.centerDist > eyeBand.w*0.9) violations.push({layer:name, kind:"mask-misaligned", centerDist:mh.centerDist, holeCover:Math.round(mh.holeCover*100)/100});
+cov *= (1-mh.holeCover);}
+addTranslucent(name, Math.min(1,cov), 0.55);
 continue;
 }
 let vis=true;
@@ -11801,35 +11923,49 @@ const iy=Math.min(u.y+u.h, f.y+f.h)-Math.max(u.y, f.y);
 const bx2=Math.min(u.x+u.w, eyeBand.x+eyeBand.w)-Math.max(u.x, eyeBand.x);
 const by2=Math.min(u.y+u.h, eyeBand.y+eyeBand.h)-Math.max(u.y, eyeBand.y);
 const eyeCover = (bx2>0 && by2>0)? (bx2*by2)/(eyeBand.w*eyeBand.h): 0;
-const effAlpha = kind==="translucent"? Math.min(u.alpha, 0.55): u.alpha;
-if(kind!=="translucent" && u.alpha>0.85){
+if(kind==="translucent"){
+let cov=eyeCover;
+const mh = maskHoleCoverage(el,false);
+if(mh.masked){ maskedLayers.push({layer:name, holeCover:Math.round(mh.holeCover*100)/100, centerDist:mh.centerDist});
+if(mh.centerDist > eyeBand.w*0.9) violations.push({layer:name, kind:"mask-misaligned", centerDist:mh.centerDist, holeCover:Math.round(mh.holeCover*100)/100});
+cov *= (1-mh.holeCover);}
+addTranslucent(name, cov, Math.min(u.alpha,0.55));
+continue;
+}
+if(u.alpha>0.85){
 const areaRatio=(ix>0&&iy>0)?(ix*iy)/(f.w*f.h):0;
 if((bx2>2 && by2>2) || (strictStage && areaRatio>0.18)) violations.push({layer:name, kind:"opaque", overlapW:Math.round(ix), overlapH:Math.round(iy), eyeCover:Math.round(eyeCover*100)/100, areaRatio:Math.round(areaRatio*100)/100, rect:{x:Math.round(u.x),y:Math.round(u.y),w:Math.round(u.w),h:Math.round(u.h)}});
 } else {
-if(eyeCover*effAlpha > 0.22) violations.push({layer:name, kind:"translucent", eyeCover:Math.round(eyeCover*100)/100, alpha:Math.round(effAlpha*100)/100, rect:{x:Math.round(u.x),y:Math.round(u.y),w:Math.round(u.w),h:Math.round(u.h)}});
+addTranslucent(name, eyeCover, u.alpha);
 }
 }
-/* 疑似要素：系統オーバーレイ（.lcd::before）。マスク段階では顔核へ描画されない */
+/* 疑似要素：系統オーバーレイ（.lcd::before） */
 const lcd = $("lcd");
 const routeOn = lcd && (lcd.classList.contains("route-crystal")||lcd.classList.contains("route-orbit")||lcd.classList.contains("route-voyage"));
 if(lcd && routeOn){
 try{
 const pb = getComputedStyle(lcd, "::before");
 const pop = parseFloat(pb.opacity);
-const masked = (pb.maskImage && pb.maskImage!=="none") || (pb.webkitMaskImage && pb.webkitMaskImage!=="none");
-if(masked) maskedLayers.push("routeOverlay");
-else if(pb.content!=="none" && pop>0.15){
-const lr=lcd.getBoundingClientRect();
-const bx2=Math.min(lr.right, eyeBand.x+eyeBand.w)-Math.max(lr.left, eyeBand.x);
-const by2=Math.min(lr.bottom, eyeBand.y+eyeBand.h)-Math.max(lr.top, eyeBand.y);
-const cov=(bx2>0&&by2>0)?(bx2*by2)/(eyeBand.w*eyeBand.h):0;
-if(cov*pop>0.22) violations.push({layer:"routeOverlay", kind:"pseudo", eyeCover:Math.round(cov*100)/100, alpha:pop});
+if(pb.content!=="none" && pop>0.15){
+/* カットイン顔はオーバーレイ(::before z=1)より前面にあるため、オーバーレイは顔を覆い得ない */
+const overlayBehindFace = (f.source && f.source.indexOf("charcut")===0 && faceZ > 1);
+const mh = overlayBehindFace? {masked:true, holeCover:1, centerDist:0, behindFace:true} : maskHoleCoverage(lcd, true);
+let cov = 1;
+if(mh.masked){ maskedLayers.push({layer:"routeOverlay", holeCover:Math.round(mh.holeCover*100)/100, centerDist:mh.centerDist});
+if(mh.centerDist > eyeBand.w*0.9) violations.push({layer:"routeOverlay", kind:"mask-misaligned", centerDist:mh.centerDist, holeCover:Math.round(mh.holeCover*100)/100});
+cov = 1-mh.holeCover;}
+addTranslucent("routeOverlay", cov, pop);
 }
 }catch(e){}
 }
-return { count: violations.length, violations, maskedLayers,
+const compositeOcclusion = 1-compositeKeep;
+if(compositeOcclusion > 0.22) violations.push({layer:"__composite", kind:"translucent-composite", occlusion:Math.round(compositeOcclusion*100)/100, parts:compositeParts});
+return { count: violations.length, violations, maskedLayers, compositeOcclusion:Math.round(compositeOcclusion*100)/100, compositeParts,
 face:{x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),eyesY:Math.round(f.eyesY),chinY:Math.round(f.chinY)},
-faceSource:f.source||null, faceT:(f.t!==undefined?f.t:null), eyeBand:{x:Math.round(eyeBand.x),y:Math.round(eyeBand.y),w:Math.round(eyeBand.w),h:Math.round(eyeBand.h)}};
+gtRect:f.gt||null, iou:(f.iou!==undefined?f.iou:null), ann:f.ann||null,
+faceSource:f.source||null, faceT:(f.t!==undefined?f.t:null), mediaTime:(f.mediaTime!==undefined?f.mediaTime:null),
+presentedFrames:(f.presentedFrames!==undefined?f.presentedFrames:null), syncSource:f.syncSource||null,
+eyeBand:{x:Math.round(eyeBand.x),y:Math.round(eyeBand.y),w:Math.round(eyeBand.w),h:Math.round(eyeBand.h)}};
 };
 window.__faceProtectionSelfTest = function(){
 /* 故意欠陥の負の対照：各レイヤーを顔位置へ強制配置し検出を
@@ -11944,6 +12080,50 @@ st.remove();
 if(!hadRoute) lcd.classList.remove("route-crystal");
 results.push({case:"force-routeoverlay-unmasked", detected: chk.violations.some(v=>v.layer==="routeOverlay"), count:chk.count});
 }catch(e){ results.push({case:"force-routeoverlay-unmasked", detected:false, error:String(e)});}
+/* 9.23追加5：マスク穴を誤位置へずらすと検出できる */
+try{
+const st=document.createElement("style"); st.id="__selftest-mask-shift";
+st.textContent=".machine.stage-seira #burstfx{-webkit-mask-image:radial-gradient(ellipse 36% 34% at 92% 8%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%)!important;mask-image:radial-gradient(ellipse 36% 34% at 92% 8%, transparent 52%, rgba(0,0,0,.25) 68%, #000 84%)!important;}";
+document.head.appendChild(st);
+const bc=$("burstfx"); bc.style.display="block";
+const cr=bc.getBoundingClientRect();
+const px=(f.x+f.w/2-cr.left)/cr.width*392, py=(f.eyesY-cr.top)/cr.height*760;
+const inj=[]; for(let i=0;i<36;i++) inj.push({k:"shard",x:px+(i%6-3)*7,y:py+(Math.floor(i/6)-3)*7,vx:0,vy:0,g:0,w:9,rot:0,vr:0,col:"#fff",life:1,decay:0.001});
+window.__burstTestHooks.inject(inj);
+const chk=window.__faceProtectionCheck();
+window.__burstTestHooks.clear();
+bc.style.display="none"; st.remove();
+results.push({case:"wrong-mask-position", detected: chk.violations.some(v=>v.kind==="mask-misaligned"||v.layer==="burstfx"||v.layer==="__composite"), count:chk.count});
+}catch(e){ results.push({case:"wrong-mask-position", detected:false, error:String(e)});}
+/* 9.23追加6：半透明2層の合成被覆（単独では閾値未満でも合成で検出） */
+try{
+const bc=$("burstfx"), m=$("machine");
+const wasSeira=m.classList.contains("stage-seira");
+if(wasSeira) m.classList.remove("stage-seira");
+bc.style.display="block";
+const cr=bc.getBoundingClientRect();
+const px=(f.x+f.w/2-cr.left)/cr.width*392, py=(f.eyesY-cr.top)/cr.height*760;
+const inj=[]; for(let i=0;i<16;i++) inj.push({k:"shard",x:px+(i%4-2)*8,y:py+(Math.floor(i/4)-2)*8,vx:0,vy:0,g:0,w:9,rot:0,vr:0,col:"#fff",life:1,decay:0.001});
+window.__burstTestHooks.inject(inj);
+const lcd=$("lcd");
+const hadRoute=lcd.classList.contains("route-crystal")||lcd.classList.contains("route-orbit")||lcd.classList.contains("route-voyage");
+if(!hadRoute) lcd.classList.add("route-crystal");
+const st=document.createElement("style"); st.id="__selftest-composite";
+st.textContent=".lcd::before{-webkit-mask-image:none!important;mask-image:none!important;opacity:.5!important;}";
+document.head.appendChild(st);
+const chk=window.__faceProtectionCheck();
+st.remove();
+if(!hadRoute) lcd.classList.remove("route-crystal");
+window.__burstTestHooks.clear();
+bc.style.display="none";
+if(wasSeira) m.classList.add("stage-seira");
+results.push({case:"translucent-composite", detected: chk.violations.some(v=>v.layer==="__composite"), count:chk.count, occlusion:chk.compositeOcclusion});
+}catch(e){ results.push({case:"translucent-composite", detected:false, error:String(e)});}
+/* 9.23追加7：未登録動画は推定座標で合格しない */
+try{
+const ann=window.__faceAnnAt("unregistered-video.mp4", 1.0);
+results.push({case:"unregistered-video", detected: ann===null, ann:ann});
+}catch(e){ results.push({case:"unregistered-video", detected:false, error:String(e)});}
 const origFace=window.__faceRect;
 window.__faceRect=function(){ return null;};
 const failChk=window.__faceProtectionCheck();
@@ -11957,13 +12137,21 @@ return { ok: results.every(r=>r.detected), face:{x:Math.round(f.x),y:Math.round(
 テストホストでのみ有効化でき、通常プレイでは一切動作しない */
 const AUDIT_HOSTS=["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"];
 window.__auditMode=false; window.__auditRenderSeq=0; window.__auditCaptureSeq=0;
+/* 【9.23 P0-01】撮影識別子v2：試行(run)・スピン(spin)・撮影(capture)を分離発行し、
+当落・格・段階・modeName・状態ハッシュまで画像内コードへ符号化する。
+スタンプ発行連番(captureSeq)と実描画フレーム連番(frameSeq)は別々に数える */
+window.__auditRunId=null; window.__auditSpinSeq=0; window.__auditFrameSeq=0; window.__auditRunHash=0;
+function auditFnv(str){ let h=0x811c9dc5; for(let i=0;i<str.length;i++){ h^=str.charCodeAt(i); h=Math.imul(h,0x01000193)>>>0; } return h>>>0; }
 function auditCrc8(bytes){ let crc=0; for(const b of bytes){ crc^=b; for(let i=0;i<8;i++) crc=(crc&0x80)?((crc<<1)^0x07)&0xff:(crc<<1)&0xff;} return crc;}
 function auditEncodeBits(s){
 const bits=[];
 const push=(v,n)=>{ for(let i=n-1;i>=0;i--) bits.push((v>>i)&1);};
 const stageCode={develop:1,mid:2,final:3,settle:4}[s.stage]||0;
-push(0xA5,8); push(s.generation&0xff,8); push(s.stageSeq&0xfff,12); push(s.renderSeq&0xffff,16);
-push(stageCode,3); push(s.grade&3,2); push(s.activeCutin?1:0,1); push(s.inputPending?1:0,1); push(s.captureSeq&0xfff,12);
+const outcomeCode={hit:1,miss:2}[s.outcome]||0;
+push(0xA6,8); push(s.runHash&0xfff,12); push(s.spinHash&0xfff,12); push(s.captureSeq&0xffff,16);
+push(s.generation&0xfff,12); push(s.stageSeq&0xfff,12); push(s.frameSeq&0xffff,16);
+push(stageCode,3); push(s.grade&3,2); push(outcomeCode,2); push(s.revive?1:0,1);
+push(s.modeHash&0xff,8); push(s.activeCutin?1:0,1); push(s.inputPending?1:0,1); push(s.stateHash&0xffff,16);
 const bytes=[]; for(let i=0;i<bits.length;i+=8){ let b=0; for(let j=0;j<8;j++) b=(b<<1)|(bits[i+j]||0); bytes.push(b);}
 push(auditCrc8(bytes),8);
 return bits;
@@ -11973,39 +12161,61 @@ const c=document.getElementById("auditBarcode"); if(!c) return;
 const x=c.getContext("2d"); const bits=auditEncodeBits(s);
 x.fillStyle="#fff"; x.fillRect(0,0,c.width,c.height);
 x.fillStyle="#000";
-const bw=4, x0=8;
+const bw=2, x0=8; /* 130bit x 2px = 260px */
 bits.forEach((b,i)=>{ if(b) x.fillRect(x0+i*bw, 3, bw, 20);});
 x.fillRect(0,0,4,c.height); x.fillRect(x0+bits.length*bw+4,0,4,c.height);
 }
 window.__enableAuditOverlay=function(){
 if(!AUDIT_HOSTS.includes(location.hostname)) return false;
 window.__auditMode=true; document.body.classList.add("audit-on");
+window.__auditRunId="RUN-"+Math.round(performance.timeOrigin).toString(36)+"-"+Math.round(performance.now()).toString(36);
+window.__auditRunHash=auditFnv(window.__auditRunId);
+window.__auditSpinSeq=0; window.__auditCaptureSeq=0; window.__auditFrameSeq=0;
+const frameTick=()=>{ if(!window.__auditMode) return; window.__auditFrameSeq++; requestAnimationFrame(frameTick); };
+requestAnimationFrame(frameTick);
+document.querySelectorAll("video").forEach(v=>faceMediaStart(v));
 return true;
 };
 window.__auditStamp=function(){
 if(!window.__auditMode) return null;
-window.__auditCaptureSeq++; window.__auditRenderSeq++;
+window.__auditCaptureSeq++;
 const vis=id=>{ const e=$(id); return (e && e.offsetParent!==null)? (e.textContent||"").trim(): "";};
 const cutinActive=!!document.querySelector(".cutin.show,.storycard.show,.stagecard.show,.charcut.show,.fullvid.show,.actscene.show,.zenkai-scene.show");
 const btn=$("chanceBtn"), wn=$("waitNote");
 const inputPending=!!((wn && wn.classList.contains("show")) || (btn && btn.classList.contains("waiting")));
 const chk=window.__faceProtectionCheck();
-const s={
-captureId:"CAP-"+window.__auditCaptureSeq+"-"+Math.round(performance.now()).toString(36),
+const modeName=($("modeName")||{}).textContent||"";
+const outcome=window.__settleResult||null;
+const revive=!!(window.__settleTimes && window.__settleTimes.reviveReadableStartAt);
+const core={
+runId:window.__auditRunId, spinSeq:window.__auditSpinSeq,
 captureSeq:window.__auditCaptureSeq, generation:window.__reachGen, stageSeq:window.__stageSeq,
-renderSeq:window.__auditRenderSeq, stage:window.__reachPhase, grade:window.__reachGrade||0,
-modeName:($("modeName")||{}).textContent||"", activeCutin:cutinActive, inputPending:inputPending,
-visibleText:[vis("msg"),vis("resCap"),vis("rpCap"),vis("guideText"),vis("waitNote"),vis("aoriText"),vis("modeName"),vis("settleBanner")].filter(Boolean).join(" / "),
-machineClass:($("machine")||{}).className||"",
-faceProtectionViolations:chk.count, faceViolationLayers:chk.violations, faceError:chk.error||null,
-faceRect:chk.face||null, faceSource:chk.faceSource||null, faceT:(chk.faceT!==undefined?chk.faceT:null), maskedLayers:chk.maskedLayers||[],
-revealAt:(window.__revealAt||null), settleReadable:(window.__settleReadable||null),
-settleResult:(window.__settleResult||null),
-stampAtMs:Math.round(performance.now()), perfOriginMs:Math.round(performance.timeOrigin)
+frameSeq:window.__auditFrameSeq, stage:window.__reachPhase, grade:window.__reachGrade||0,
+outcome:outcome, revive:revive, modeName:modeName, activeCutin:cutinActive, inputPending:inputPending,
+machineClass:($("machine")||{}).className||"", lcdClass:($("lcd")||{}).className||""
 };
+const stateJson=JSON.stringify(core);
+const s=Object.assign({}, core, {
+captureId:window.__auditRunId+"-S"+window.__auditSpinSeq+"-C"+window.__auditCaptureSeq,
+runHash:window.__auditRunHash, spinHash:auditFnv(window.__auditRunId+":"+window.__auditSpinSeq),
+modeHash:auditFnv(modeName), stateHash:auditFnv(stateJson), stateJson:stateJson,
+renderSeq:window.__auditFrameSeq,
+visibleText:[vis("msg"),vis("resCap"),vis("rpCap"),vis("guideText"),vis("waitNote"),vis("aoriText"),vis("modeName"),vis("settleBanner")].filter(Boolean).join(" / "),
+faceProtectionViolations:chk.count, faceViolationLayers:chk.violations, faceError:chk.error||null,
+faceRect:(chk.face?Object.assign({},chk.face,{gt:chk.gtRect||null,ann:chk.ann||null,iou:(chk.iou!==undefined?chk.iou:null)}):null),
+faceSource:chk.faceSource||null, faceT:(chk.faceT!==undefined?chk.faceT:null),
+facePresent: chk.error ? false : true, faceIou:(chk.iou!==undefined?chk.iou:null),
+faceSync:{syncSource:chk.syncSource||null, mediaTime:(chk.mediaTime!==undefined?chk.mediaTime:null), presentedFrames:(chk.presentedFrames!==undefined?chk.presentedFrames:null), faceT:(chk.faceT!==undefined?chk.faceT:null)},
+maskedLayers:chk.maskedLayers||[], compositeOcclusion:(chk.compositeOcclusion!==undefined?chk.compositeOcclusion:null),
+revealAt:(window.__revealAt||null), settleReadable:(window.__settleReadable||null),
+settleTimes:(window.__settleTimes?Object.assign({},window.__settleTimes):null),
+settleResult:outcome,
+cutinLog:(window.__cutinLog?window.__cutinLog.slice(-8):[]),
+stampAtMs:Math.round(performance.now()), perfOriginMs:Math.round(performance.timeOrigin)
+});
 auditDrawBarcode(s);
 const t=document.getElementById("auditText");
-if(t) t.textContent=s.captureId+" GEN "+s.generation+" SEQ "+s.stageSeq+" RSEQ "+s.renderSeq+" STAGE "+s.stage+" GRADE "+s.grade+" MODE "+s.modeName+" CUTIN "+(s.activeCutin?1:0)+" INP "+(s.inputPending?1:0);
+if(t) t.textContent=s.captureId+" GEN "+s.generation+" SEQ "+s.stageSeq+" FSEQ "+s.frameSeq+" STAGE "+s.stage+" GRADE "+s.grade+" OUT "+(s.outcome||"-")+(s.revive?"+R":"")+" MODE "+s.modeName+" CUTIN "+(s.activeCutin?1:0)+" INP "+(s.inputPending?1:0);
 return s;
 };
 /* 監査用処理は通常プレイで常時稼働しない：段階スナップ
@@ -12014,7 +12224,7 @@ window.__sideEffectState=function(){
 return {
 stageLogLen:window.__stageLog.length, stageSeq:window.__stageSeq, rejectLogLen:window.__stageRejectLog.length,
 phase:window.__reachPhase, generation:window.__reachGen, glowLevel:window.__reachGlowLevel, glowOwner:window.__glowOwner,
-fxTimer:(typeof reachFxTimer!=="undefined" && reachFxTimer!==null), hbTimer:(typeof hbTimer!=="undefined" && hbTimer!==null),
+fxTimer:(typeof reachFxTimer!=="undefined" && reachFxTimer!==null), fxTimerId:(window.__reachFxTimerId||null), fxStartedAt:(window.__reachFxStartedAt||null), fxTicks:(window.__reachFxTicks||0), reachGlowGen:window.__reachGlowGen, hbTimer:(typeof hbTimer!=="undefined" && hbTimer!==null),
 animations:(document.getAnimations?document.getAnimations().length:-1),
 machineClass:($("machine")||{}).className||"", lcdClass:($("lcd")||{}).className||"",
 modeName:($("modeName")||{}).textContent||"",
@@ -12022,16 +12232,21 @@ inputPending:!!((($("waitNote")||{}).classList||{contains:()=>false}).contains("
 faceCheckCalls:window.__faceCheckCalls
 };
 };
-function applyReachGlow(owner){ if(window.__reachGlowGen < 0 || window.__reachGlowGen !== window.__reachGen) return false; if(owner!==undefined && owner !== window.__glowOwner) return false; const m=$("machine"); if(!m) return false; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); return true; }
-function setReachGlow(level, route, owner){
+/* 所有権は必須引数：gen・owner の省略・null・不正値は拒否する。
+正規の強制リセット（例外復旧・初期化）は forceResetReachGlow へ分離し、
+通常の所有権操作とは混同しない */
+window.__glowOwner = 0; window.__forceResetLog = [];
+function isValidReachOwner(gen, owner){ return Number.isInteger(gen) && Number.isInteger(owner) && gen === window.__reachGen && owner === window.__glowOwner && window.__reachGlowGen === gen;}
+window.__isValidReachOwner = isValidReachOwner;
+function claimReachOwnership(){ window.__reachGlowGen = window.__reachGen; window.__glowOwner = (window.__glowOwner||0)+1; window.__reachOwner = window.__glowOwner; return { gen:window.__reachGen, owner:window.__glowOwner};}
+function applyReachGlow(gen, owner){ if(!isValidReachOwner(gen, owner)) return false; const m=$("machine"); if(!m) return false; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); return true;}function setReachGlow(level, route, gen, owner){
   const m=$("machine");
-  if(window.__reachGlowGen !== window.__reachGen) return false;
-  if(owner!==undefined && owner !== window.__glowOwner) return false;   /* 【9.22 P0-04】同一世代でも旧所有者の適用・更新は拒否する */
+  if(!isValidReachOwner(gen, owner)) return false;
   window.__reachGlowLevel = level;
   m.classList.remove("crystal","voyage");
   lcdEl.classList.remove("reach-live","climax-live");
-  gimmickSet(level>=2 ? "hyper" : "reach");   /* 盤面の星環ギミックも連動して開く */
-  applyReachGlow();
+  gimmickSet(level>=2 ? "hyper" : "reach");
+  applyReachGlow(gen, owner);
   if(level>=1){
     if(level===1 && (route==="crystal"||route==="voyage")) m.classList.add(route);
     lcdEl.classList.add("reach-live");
@@ -12040,40 +12255,102 @@ function setReachGlow(level, route, owner){
 }
 function resetReachVisualState(){
   const _from = window.__reachPhase;
-  window.__reachGen++; window.__reachGlowGen = -1;
-  window.__midCutShown = false; window.__settleReadable = null;
+  window.__reachGen++; window.__reachGlowGen = -1; if(window.__auditMode) window.__auditSpinSeq++;
+  window.__midCutShown = false; window.__settleReadable = null; window.__settleTimes = null;
   window.__reachGrade = 0; window.__reachGlowLevel = 0;
   const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow","grade-1","grade-2","grade-3");
   lcdEl.classList.remove("rg1","rg2","rg3","reach-live","climax-live");
   setReachStage("none", undefined, "resetReachVisualState");   /* 段階クラス操作は setReachStage のみ */
   return true;
 }
-function clearReachGlow(gen, owner){ if(gen!==undefined && gen !== window.__reachGen) return false; if(owner!==undefined && owner !== window.__glowOwner) return false;
+function clearReachGlow(gen, owner){ if(!isValidReachOwner(gen, owner)) return false;
   stopReachFx();
-  reachStageClear();   /* §14：盤面の段階オーバーレイも必ず畳む */
+  reachStageClear();
   gimmickSet(S.mode==="st" ? "st" : "normal");
   resetReachVisualState();
   return true;
 }
+function forceResetReachGlow(reason){
+  window.__forceResetLog.push({ t:Math.round(performance.now()), reason:reason||"", gen:window.__reachGen, owner:window.__glowOwner });
+  if(window.__forceResetLog.length>50) window.__forceResetLog.shift();
+  stopReachFx();
+  reachStageClear();
+  gimmickSet(S.mode==="st" ? "st" : "normal");
+  resetReachVisualState();
+  return true;
+}
+window.__reachGlowApi = { apply:applyReachGlow, set:setReachGlow, clear:clearReachGlow, claim:claimReachOwnership, valid:isValidReachOwner, forceReset:forceResetReachGlow };
+window.__ownershipSelfTest = async function(){
+const api = window.__reachGlowApi;
+const results = [];
+const snap = ()=>({ level:window.__reachGlowLevel, owner:window.__glowOwner, gen:window.__reachGen, glowGen:window.__reachGlowGen, cls:($("machine")||{}).className||"" });
+const tokA = api.claim();
+results.push({case:"claim-set-ok", pass: api.set(1,"orbit",tokA.gen,tokA.owner)===true});
+const tokB = api.claim();
+results.push({case:"handover-set-ok", pass: api.set(2,"orbit",tokB.gen,tokB.owner)===true});
+const before = snap();
+const oldApply = api.apply(tokA.gen,tokA.owner), oldSet = api.set(1,"orbit",tokA.gen,tokA.owner), oldClear = api.clear(tokA.gen,tokA.owner);
+const after = snap();
+results.push({case:"old-owner-apply-rejected", pass: oldApply===false});
+results.push({case:"old-owner-update-rejected", pass: oldSet===false});
+results.push({case:"old-owner-clear-rejected", pass: oldClear===false});
+results.push({case:"old-owner-state-unchanged", pass: before.level===after.level && before.owner===after.owner && before.cls===after.cls});
+results.push({case:"owner-omitted-rejected", pass: api.apply(tokB.gen)===false && api.set(1,"orbit",tokB.gen)===false && api.clear(tokB.gen)===false});
+results.push({case:"gen-omitted-rejected", pass: api.apply(undefined,tokB.owner)===false && api.clear(undefined,tokB.owner)===false});
+results.push({case:"null-rejected", pass: api.apply(null,null)===false && api.set(1,"orbit",null,tokB.owner)===false});
+results.push({case:"invalid-type-rejected", pass: api.apply("1",tokB.owner)===false && api.apply(tokB.gen,1.5)===false && api.apply(tokB.gen,NaN)===false});
+await new Promise(r=>setTimeout(r,30));
+const staleTimerClear = api.clear(tokA.gen,tokA.owner);
+results.push({case:"stale-timer-clear-rejected", pass: staleTimerClear===false && snap().owner===tokB.owner});
+const stalePromise = await Promise.resolve().then(()=>api.apply(tokA.gen,tokA.owner));
+results.push({case:"stale-promise-apply-rejected", pass: stalePromise===false});
+const vs=document.getElementById("vidSeira");
+let videoGuardPass=false, videoGuardDetail="";
+if(vs){
+  const wasOn=vs.classList.contains("on");
+  vs.classList.add("on"); vs._reachTok={gen:tokA.gen, owner:tokA.owner};
+  vs.dispatchEvent(new Event("ended"));
+  const staleKept = vs.classList.contains("on");
+  vs._reachTok={gen:tokB.gen, owner:tokB.owner};
+  vs.dispatchEvent(new Event("ended"));
+  const currentDropped = !vs.classList.contains("on");
+  videoGuardPass = staleKept && currentDropped;
+  videoGuardDetail = "staleKept="+staleKept+" currentDropped="+currentDropped;
+  if(wasOn) vs.classList.add("on");
+}
+results.push({case:"stale-video-ended-rejected", pass: videoGuardPass, detail:videoGuardDetail});
+const toks=[tokB];
+for(let i=0;i<2;i++){ resetReachVisualState(); toks.push(api.claim()); }
+const latest=toks[toks.length-1];
+const onlyLatest = toks.slice(0,-1).every(t=>api.apply(t.gen,t.owner)===false) && api.apply(latest.gen,latest.owner)===true;
+results.push({case:"three-generations-latest-only", pass: onlyLatest});
+startReachFx(1,"orbit");
+const se1 = window.__sideEffectState();
+setReachStage(window.__reachPhase, window.__reachGen, "ownershipSelfTest-reentry");
+const se2 = window.__sideEffectState();
+results.push({case:"stage-reentry-timer-unchanged", pass: se1.fxTimerId===se2.fxTimerId && se1.fxStartedAt===se2.fxStartedAt && se1.stageSeq===se2.stageSeq, detail:JSON.stringify({a:se1.fxTimerId,b:se2.fxTimerId,sa:se1.stageSeq,sb:se2.stageSeq})});
+return { ok: results.every(r=>r.pass), results };
+};
 function startReachFx(level, route){
-  window.__reachGlowGen = window.__reachGen; window.__glowOwner = (window.__glowOwner||0)+1; window.__reachOwner = window.__glowOwner;
-  if(!window.__reachPhase) setReachStage("develop", window.__reachGen, "startReachFx");
+const tok = claimReachOwnership();if(!window.__reachPhase) setReachStage("develop", window.__reachGen, "startReachFx");
   stopReachFx();
   const meta=ROUTE_META[route]||ROUTE_META.orbit;
   const cols = level>=2 ? ["#ff8fa5","#ffd76e","#7dffce","#7fd4ff","#d3a6ff","#ffffff"]
     : route==="crystal" ? ["#b07dff","#e6d5ff","#ffffff","#ffd76e"]
-    : route==="voyage" ? ["#7fd4ff","#bdeaff","#ffffff","#ffd76e"] : ["#e6c877","#fff6d8","#ffffff","#ff8fa5"];
-  let n=0;
-  reachFxTimer=setInterval(()=>{
-    n++;
-    burstFx("dust", cols, level>=2?30:16);
+    : route==="voyage" ? ["#7fd4ff","#bdeaff","#ffffff","#ffd76e"] : ["#e6c877","#fff6d8","#ffffff","#ff8fa5"]; let n=0;
+window.__reachFxStartedAt = Math.round(performance.now()); window.__reachFxTicks = 0;
+reachFxTimer=setInterval(()=>{
+if(!isValidReachOwner(tok.gen, tok.owner)){ stopReachFx(); return;} /* 旧所有者のタイマーは新状態へ作用しない */
+window.__reachFxTicks++;
+n++;burstFx("dust", cols, level>=2?18:10);
     if(n%2===0) lampFlash();
     if(level>=2 && n%3===0){ const sh=$("shoot"); sh.classList.remove("go"); void sh.offsetWidth; sh.classList.add("go"); }
     if(meta) meta._c=cols;
-  }, level>=2?620:820);
+  }, level>=2?700:900); /* 粒子生成間隔を僅かに広げ、描画負荷を下げる（密度は維持） */
+window.__reachFxTimerId = reachFxTimer;
+return tok;
 }
-function stopReachFx(){ if(reachFxTimer){ clearInterval(reachFxTimer); reachFxTimer=null; } }
-async function showReachTitle(route, level){
+function stopReachFx(){ if(reachFxTimer){ clearInterval(reachFxTimer); reachFxTimer=null; window.__reachFxTimerId=null;}}async function showReachTitle(route, level){
   sexPlay("reachTitle");   /* EX-04：リーチタイトルカード専用SE */
   const meta=ROUTE_META[route]||ROUTE_META.orbit;
   const card=$("reachCard");
@@ -12188,8 +12465,7 @@ function setReachLayer(n){ window.__reachLayer=n; if(n===0) window.__reachGrade=
    場面選択は格で決める：格別曲は1回のリーチで聞き切れる尺で作るため、
    演出レイヤー（1→2→3と上がる）ではなくリーチ全体の格に曲を合わせる。
    レイヤーはシンセ側の楽器増減にそのまま使う */
-function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } const m=document.getElementById("machine"); if(m){ m.classList.remove("grade-1","grade-2","grade-3"); if(n>=1&&n<=3) m.classList.add("grade-"+n); } if(n>=3) gimmickSet("hyper"); else if(n===2) gimmickSet("reach"); if(typeof applyReachGlow==="function") applyReachGlow(); }
-function showResGauge(cap){
+function setReachGrade(n){ window.__reachGrade=n; const lcd=document.getElementById("lcd"); if(lcd){ lcd.classList.remove("rg1","rg2","rg3"); if(n>=1&&n<=3) lcd.classList.add("rg"+n); } const m=document.getElementById("machine"); if(m){ m.classList.remove("grade-1","grade-2","grade-3"); if(n>=1&&n<=3) m.classList.add("grade-"+n); } if(n>=3) gimmickSet("hyper"); else if(n===2) gimmickSet("reach"); if(typeof applyReachGlow==="function") applyReachGlow(window.__reachGen, window.__glowOwner);}function showResGauge(cap){
   const g=$("resGauge"); if(!g) return;
   g.classList.remove("broken"); g.classList.add("show");
   reachChargeVal=0; setResCharge(6, cap||"星環、起動…");
@@ -12281,7 +12557,7 @@ async function tapChargePhase(level, fromPct, toPct, label, route){
     if(prevFill < 0.85 && fill >= 0.85) SE.upgrade();
     prevFill = fill;
     safeFlash(level>=2?"#ffd76e":"#ffffff");
-    burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], isHold?6:12);
+    burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], isHold?4:8);
     vibe(22);
     btn.style.transform="translateX(var(--cbx,-50%)) scale(0.93)"; setTimeout(()=>{ btn.style.transform="translateX(var(--cbx,-50%))"; },80);
   }
@@ -12621,7 +12897,7 @@ function routeProgSet(route, pct){
 function routeProgFail(){ if(rpEl) rpEl.classList.add("failed"); }
 function routeProgHide(){ if(rpEl) rpEl.classList.remove("show","failed"); rpRoute=null; }
 async function routeFailScene(route){
-  if(window.__settleReadable && window.__settleReadable.coverAt===null) window.__settleReadable.coverAt = Math.round(performance.now());
+  settleMarkReadableEnd("effect-start");
   /* 系統固有の失敗シーン：共通の暗転・ゲージ破壊では終わらせない */
   const st=ROUTE_STORY[route]||ROUTE_STORY.orbit;
   routeProgFail();
@@ -12749,7 +13025,7 @@ async function awakenSequence(route){
 /* 必殺技「星環杖・斉射」：起動 → 発動（決め台詞）→ 結果 の一貫構成。
    覚醒した力の"行使"であり、覚醒そのものとは分ける */
 async function skillSequence(route){
-  if(window.__settleReadable && window.__settleReadable.coverAt===null) window.__settleReadable.coverAt = Math.round(performance.now());
+  settleMarkReadableEnd("effect-start");
   if(window.__achMark) window.__achMark("skill");   /* 図鑑：必殺技の記録 */
   const st=ROUTE_STORY[route]||ROUTE_STORY.orbit;
   camStart("skill");   /* 大場面：レターボックス＋液晶へ寄って横へ流れるカメラ */
@@ -12764,7 +13040,7 @@ async function skillSequence(route){
 }
 /* 復活アクション：セイラが止まった星環を自ら再起動させる具体的な操作 */
 async function reviveAction(){
-  if(window.__settleReadable && window.__settleReadable.coverAt===null) window.__settleReadable.coverAt = Math.round(performance.now());
+  settleMarkReadableEnd("effect-start");
   if(window.__achMark) window.__achMark("revive");   /* 図鑑：復活の記録 */
   await actSceneShow({mode:"revive", img:"reach", kick:"星環 ― 再起動操作", line:charLine("reviveAct"), sub:"RING REBOOT BY SEIRA", ms:2100});
   gimmickSet("hyper");
@@ -13875,17 +14151,20 @@ function renderBoardBase(){
    第4段：開閉と回転速度をバネ（加速度＋減衰）で駆動し、行き過ぎてから
    収まる「重量感のある加減速」にする。造形は3枚の装甲セグメントが
    ヒンジで開き、内環が逆回転する機械構造に改めた */
-const GIM = { x:196, y:205, r:56, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.25, speedT:0.25, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0 };
+const GIM = { x:196, y:205, r:56, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.25, speedT:0.25, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0, coreLink:0, coreLinkT:0 };
 /* 【9.22 P1-02】役物の段階連動（見た目のみ。開度・半径・回転速度＝物理
    シェルに関わる量は従来の gimmickSet のまま変えない）：develop で
    セグメントが整列し始め、mid で対決の形へ、final でロック位置へ
    収束し、settle 当たりで核が閃き、外れで静かに沈む */
 window.__gimmickStage = function(stage, result){
-  if(stage==="develop"){ GIM.visAlignT=0.35; GIM.flareT=0; GIM.dimT=0; }
-  else if(stage==="mid"){ GIM.visAlignT=0.65; }
-  else if(stage==="final"){ GIM.visAlignT=1; }
-  else if(stage==="settle"){ GIM.visAlignT=1; GIM.flareT=(result==="hit")?1:0; GIM.dimT=(result==="miss")?1:0; }
-  else { GIM.visAlignT=0; GIM.flareT=0; GIM.dimT=0; }
+  /* 【9.23 P1】格の構造差を盤面役物にも持たせる：格2=部分展開（visAlignのみ）、
+     格3=セグメント整列後に核接続（coreLink）が順に立ち上がる */
+  const g3 = (window.__reachGrade||0) >= 3;
+  if(stage==="develop"){ GIM.visAlignT=0.35; GIM.flareT=0; GIM.dimT=0; GIM.coreLinkT=0; }
+  else if(stage==="mid"){ GIM.visAlignT=0.65; GIM.coreLinkT=g3?0.35:0; }
+  else if(stage==="final"){ GIM.visAlignT=1; GIM.coreLinkT=g3?1:0; }
+  else if(stage==="settle"){ GIM.visAlignT=1; GIM.coreLinkT=g3?1:0; GIM.flareT=(result==="hit")?1:0; GIM.dimT=(result==="miss")?1:0; }
+  else { GIM.visAlignT=0; GIM.flareT=0; GIM.dimT=0; GIM.coreLinkT=0; }
 };
 window.__gimmickSet = function(mode){
   /* omen＝§14 予兆段階：環が僅かに開き、回転が静かに速まる（リーチ成立前） */
@@ -13907,6 +14186,7 @@ function drawGimmick(now){
   GIM.visAlign += (GIM.visAlignT - GIM.visAlign) * Math.min(1, dt*3.2);
   GIM.flare += (GIM.flareT - GIM.flare) * Math.min(1, dt*2.6);
   GIM.dim += (GIM.dimT - GIM.dim) * Math.min(1, dt*2.2);
+  GIM.coreLink += (GIM.coreLinkT - GIM.coreLink) * Math.min(1, dt*2.8);
   const openC = Math.max(-0.06, Math.min(1.12, GIM.open));
   const r = 56 + openC * 11;
   GIM.r = r;
@@ -13951,6 +14231,28 @@ function drawGimmick(now){
     bx.beginPath(); bx.arc(GIM.x + Math.cos(a) * (r - 9), GIM.y + Math.sin(a) * (r - 9), 1.5, 0, 7); bx.fill();
   }
   bx.restore();
+  /* 【9.23 P1】核接続：格3でセグメントから核へスポークが伸び、合体→核発光の順序が見える */
+  if(GIM.coreLink > 0.02){
+    const link = Math.min(1, GIM.coreLink);
+    bx.save();
+    bx.globalAlpha = link;
+    bx.strokeStyle = "rgba(64,224,208," + (0.35 + 0.5*link) + ")";
+    bx.lineWidth = 2.2;
+    for(let k = 0; k < 3; k++){
+      const cen = GIM.ang + k * Math.PI * 2 / 3 + Math.max(0, openC) * (k - 1) * 0.20 * (1 - GIM.visAlign * 0.85);
+      const r0 = (r - 9) + (segR - (r - 9)) * (1 - link);
+      bx.beginPath();
+      bx.moveTo(GIM.x + Math.cos(cen) * (r*0.30), GIM.y + Math.sin(cen) * (r*0.30));
+      bx.lineTo(GIM.x + Math.cos(cen) * r0, GIM.y + Math.sin(cen) * r0);
+      bx.stroke();
+      bx.fillStyle = "rgba(64,224,208,0.9)";
+      bx.beginPath(); bx.arc(GIM.x + Math.cos(cen) * r0, GIM.y + Math.sin(cen) * r0, 2.4, 0, 7); bx.fill();
+    }
+    bx.strokeStyle = "rgba(255,246,216," + (0.5*link) + ")";
+    bx.lineWidth = 1.4;
+    bx.beginPath(); bx.arc(GIM.x, GIM.y, r*0.30, 0, 7); bx.stroke();
+    bx.restore();
+  }
   /* 外環：3枚の装甲セグメント。開くほど継ぎ目が広がり、セグメント同士が
      互い違いにずれて「展開」する。端部にはヒンジの軸受けとボルトを描く */
   const segSpan = (Math.PI * 2 / 3) - 0.24 - Math.max(0, openC) * 0.46;
@@ -14808,20 +15110,49 @@ async function commonApproach(level, hitNum, route){
     await scTweenPos(2, P(0.50), T.slip, easeOutCubic, "none");
   }
 }
+/* 決着時刻の定義分離：確定時刻は一度だけ記録し上書きしない。
+lockStartAt=遮蔽開始 / resultCommittedAt=図柄確定（遮蔽下） /
+firstVisibleResultAt=当落を画面で初めて認識可能となった時刻 /
+readableStartAt=全3図柄が連続判読可能となった時刻 /
+readableEndAt=判読性が初めて失われた時刻 / resultEffectAt=当落固有演出開始 */
+window.__settleTimes = null; window.__settleTimeRejectLog = [];
+function settleMark(name){
+const st = window.__settleTimes; if(!st) return false;
+if(st[name]!==null && st[name]!==undefined){ window.__settleTimeRejectLog.push({ name:name, t:Math.round(performance.now()), reason:"overwrite-refused"}); return false;}
+st[name] = Math.round(performance.now()); return true;
+}
+function syncSettleReadable(){
+const st = window.__settleTimes; if(!st) return;
+window.__settleReadable = { revealAt:st.firstVisibleResultAt, coverAt:st.readableEndAt, result:window.__settleResult, times:Object.assign({}, st)};
+window.__revealAt = st.firstVisibleResultAt;
+}
+function settleMarkReadableEnd(reason){
+if(settleMark("readableEndAt")){ if(window.__settleTimes) window.__settleTimes.readableEndReason = reason||""; syncSettleReadable();}
+}
+function updateSettleResultUI(result){
+window.__settleResult = result;
+const m=$("machine"); if(!m) return;
+m.classList.remove("settle-hit","settle-miss");
+if(result==="hit") m.classList.add("settle-hit"); else if(result==="miss") m.classList.add("settle-miss");
+const sb=$("settleBanner");
+if(sb){ sb.textContent = result==="hit"? "星環共鳴・成立": "……届かなかった"; sb.classList.toggle("miss", result!=="hit"); sb.classList.add("show");}
+if(window.__gimmickStage) window.__gimmickStage("settle", result);
+}
 /* 遮蔽→確定→表示：共通の光学的遮蔽（エネルギー干渉ロック）の下で停止位置を
-   確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
-async function lockReveal(stopNum, level, resultKind){
-  /* 【9.22 P0-03】決着段階は遮蔽解除＝図柄表示の瞬間に開始する。
+確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
+async function lockReveal(stopNum, level, resultKind){/* 【9.22 P0-03】決着段階は遮蔽解除＝図柄表示の瞬間に開始する。
      遮蔽中（200ms）を決着構図として扱わないことで、決着画面は
      常に判読可能な図柄から始まる */
   const lockT0 = performance.now();
+window.__settleTimes = { lockStartAt:Math.round(lockT0), resultCommittedAt:null, firstVisibleResultAt:null, readableStartAt:null, readableEndAt:null, resultEffectAt:null, reviveReadableStartAt:null, reviveReadableEndAt:null, readableEndReason:""};
   const r2 = reelEls[2];
   let lockEl = r2.querySelector(".reellock");
   if(!lockEl){ lockEl = document.createElement("div"); lockEl.className = "reellock"; r2.appendChild(lockEl); }
   SE.shimmer(1);
   reachMark("T4.lockStart");
   lockEl.classList.add("on");
-  await sleep(200);   /* 遮蔽区間：固定200ms（2026-12-09：当落で演出秒数を揃えるため揺らぎを廃止。遮蔽そのものが当落を隠す） */
+  /* 遮蔽区間：固定200ms。setTimeout の超過揺れを表示時刻へ伝播させないため rAF で締める */
+  { const deadline = lockT0 + 200; while(true){ const rem = deadline - performance.now(); if(rem <= 0) break; await sleep(Math.min(rem, 10)); } }
   const sc = scrollers[2] || scBuild(2);
   const idx = SEQ.indexOf(stopNum);
   let target = Math.round(sc.pos);
@@ -14831,6 +15162,7 @@ async function lockReveal(stopNum, level, resultKind){
     if(hit != null){ target = hit; break; }
   }
   sc.pos = target; sc.tween = null; sc.mode = "settle";
+  settleMark("resultCommittedAt");
   sc.settle = { t0: performance.now(), amp: 5 }; sc.speed = 0;
   scRender(sc); scWake(sc);
   r2.classList.remove("landed"); void r2.offsetWidth; r2.classList.add("landed");
@@ -14838,14 +15170,12 @@ async function lockReveal(stopNum, level, resultKind){
   stopHeartbeat();
   SE.stop();   /* 物理的な停止音は当落共通 */
   lockEl.classList.remove("on");
-  window.__revealAt = performance.now();
   window.__settleResult = resultKind || null;
-  window.__settleReadable = { revealAt: Math.round(window.__revealAt), coverAt: null, result: window.__settleResult };
   setReachStage("settle", window.__reachGen, "lockReveal");
   if(window.__settleResult==="hit") setMsg("星環共鳴・成立","max");
   else if(window.__settleResult==="miss") setMsg("……届かなかった","dead");
-  /* 【9.22 P0-03】遮蔽開始から表示までの所要を固定化し、当落で表示時刻がずれないようにする */
-  { const rest = 800 - (performance.now() - lockT0); if(rest > 0) await sleep(rest); window.__revealAt = performance.now(); if(window.__settleReadable) window.__settleReadable.revealAt = Math.round(window.__revealAt); }
+  await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+  settleMark("firstVisibleResultAt"); settleMark("readableStartAt"); syncSettleReadable();
   reachMark("T5.reveal");
   if(window.__lockResolve){ const r=window.__lockResolve; window.__lockResolve=null; r(); }
   await sleep(50);   /* 表示フレームとの同期ガード：当落固有の音・演出はこの後 */
@@ -14906,7 +15236,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
   const slowMs = level===2 ? 5000 : level===1 ? 4400 : 2900;   /* 固定値（当落で秒数を揃える） */
   window.__lockP = new Promise(r=>{ window.__lockResolve=r; });
   const POST_MS = level>=1 ? 9200 : 3400;   /* 表示後の共通秒数（当落・復活で同一。必殺技・閉幕・判読窓900msを内包し、実測最大所要を超える値：9.22 P0-03） */
-  const padPost = async (kind)=>{ if(window.__settleReadable && window.__settleReadable.coverAt===null) window.__settleReadable.coverAt = Math.round(performance.now()); const el = performance.now() - (window.__revealAt||performance.now()); const rest = POST_MS - el; if(rest > 30){ if(kind==="miss"){ aoriShow("星は、巡り続ける…", false); setResCharge(34, "星環、静かに沈んでいく…"); } /* 【9.20 P0-02】結果告知後の復活示唆は排他：外れ確定後の煽りは閉幕文言のみ */ await sleep(rest); } };
+  const padPost = async (kind)=>{ const el = performance.now() - (window.__revealAt||performance.now()); const rest = POST_MS - el; if(rest > 30){ if(kind==="miss"){ aoriShow("星は、巡り続ける…", false); setResCharge(34, "星環、静かに沈んでいく…"); } await sleep(rest); } settleMarkReadableEnd("post-end"); };
   r2.classList.add("slow");
   if(level===2) r2.classList.add("after");
   if(level>=1) startHeartbeat(level);
@@ -14932,13 +15262,16 @@ async function finalReel(stopNums, isHit, level, revive, route){
     const elapsed = performance.now() - window.__reachClock.t0 - window.__reachClock.pushWait;
     const rest = TARGET - 250 - elapsed;
     reachMark("finalAdj", { target:TARGET, elapsedSys: Math.round(elapsed), rest: Math.round(rest), overrun: rest <= 30 });
-    if(rest > 30) await sleep(rest);
+    if(rest > 30){
+      /* setTimeout の超過揺れが表示時刻へ伝播しないよう、末尾100msは rAF で締める */
+      const deadline = performance.now() + rest;
+      while(true){ const rem = deadline - performance.now(); if(rem <= 0) break; await sleep(Math.min(rem, 10)); }
+    }
   }
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
-  await lockReveal(firstStop, level, firstStop===stopNums[0] ? "hit" : "miss");
-  if(isHit && !revive){
-    r2.classList.remove("tremble");
-    setResCharge(100, "共鳴 ― 星環、完全一致…！！");
+  await lockReveal(firstStop, level, firstStop===stopNums[0] ? "hit" : "miss"); if(isHit &&!revive){
+settleMark("resultEffectAt");
+r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一致…！！");
     routeProgSet(route, 100);
     r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
     /* 【9.22 P0-03】確定図柄の判読窓：必殺技の全画面演出の前に、
@@ -14947,15 +15280,14 @@ async function finalReel(stopNums, isHit, level, revive, route){
     await sleep(900);
     /* 当たり側の確定演出：外れ側の閉幕と同一秒数に揃える（スーパー以上は必殺技） */
     if(level>=1) await skillSequence(route);
-    else { await sleep(900); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
+    else { await sleep(900); settleMarkReadableEnd("g1-hit-burst"); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
     await padPost("hit");
     flowLog("finalReel.end", "result=hit");
     reachMark("T6.end", { result:"hit" }); reachTimingFinish("hit");
     return;
-  }
-  /* 外れ目表示後の共通待機（通常外れ・復活で完全共通、1.6秒） */
-  r2.classList.remove("tremble","slow");
-  r2.classList.add("dead"); SE.thud(); SE.heartbeat(0); breakResGauge();
+  } /* 外れ目表示後の共通待機（通常外れ・復活で完全共通、1.6秒） */
+settleMark("resultEffectAt");
+r2.classList.remove("tremble","slow");r2.classList.add("dead"); SE.thud(); SE.heartbeat(0); breakResGauge();
   setMsg("……届かなかった","dead");
   flowLog("missHold.start", "revive=" + !!revive);
   await tameBeat(1600, level);
@@ -14977,11 +15309,16 @@ async function finalReel(stopNums, isHit, level, revive, route){
   setMsg("――復活！！","max"); guidePick("surprise","revive",3600);
   r2.classList.remove("dead");
   scStart(2, { speed:9, from:1, tau:150 });
-  await sleep(850);
-  setResCharge(100, "復活 ― 星環、再び満ちた…！！");
-  await stopReel(2, stopNums[2]);
-  await padPost("hit");
-  flowLog("finalReel.end", "result=revive");
+  await sleep(850); setResCharge(100, "復活 ― 星環、再び満ちた…！！");
+await stopReel(2, stopNums[2]);
+/* 復活時は決着状態（settleResult・バナー・役物）を明示的に更新する */
+updateSettleResultUI("hit");
+r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
+await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+settleMark("reviveReadableStartAt"); syncSettleReadable();
+await sleep(900); /* 復活後の確定図柄も800ms以上判読できる静止構図を確保する */
+settleMark("reviveReadableEndAt"); syncSettleReadable();
+await padPost("hit");flowLog("finalReel.end", "result=revive");
   reachMark("T6.end", { result:"revive" }); reachTimingFinish("revive");
 }
 
@@ -15156,8 +15493,8 @@ async function maybeSpin(){
     /* 例外時の復旧（16-10/11）：動画・ゲージ・役物・鼓動を解除し、
        通常画面へ戻す。spinning は finally で必ず解放される */
     if(window.console && console.error) console.error("runSpin error", err);
-    stopHeartbeat(); stopReachMovie(); clearReachGlow(); hideResGauge();
-    const cb=$("chanceBtn"); if(cb) cb.classList.remove("show");
+    stopHeartbeat(); stopReachMovie(); forceResetReachGlow("spin-error"); hideResGauge();
+ const cb=$("chanceBtn");if(cb) cb.classList.remove("show");
     lcdEl.classList.remove("btn-on");
     const ci=$("cutin"); if(ci) ci.classList.remove("show");
     reelEls.forEach(r=>r.classList.remove("spinning","slow","tremble","dead","aura","crisis","crack","interfere","glare"));
@@ -15369,7 +15706,7 @@ async function runSpin(hold, sess){
       setMsg("星環、大きく開く！！","max");
       $("lcdState").textContent="星環加速";
       setHeartbeatLevel(1); SE.riser(1,1300);
-      setReachGlow(1, perf.route); startReachFx(1, perf.route);
+      { const _tok=startReachFx(1, perf.route); setReachGlow(1, perf.route, _tok.gen, _tok.owner);}
       await showReachTitle(perf.route, 1);
       if(!alive()) return;
       /* スーパー以上は充填ゲージを畳み、系統固有の進行表示に一本化する */
@@ -15415,7 +15752,7 @@ async function runSpin(hold, sess){
         if(vidReach.paused) playReachMovie(perf.route);   /* ハイパー発展でも映像を切らさない */
         $("lcdState").textContent="星環・臨界";
         setHeartbeatLevel(2); SE.riser(2,1500);
-        setReachGlow(2, perf.route); startReachFx(2, perf.route);
+        { const _tok=startReachFx(2, perf.route); setReachGlow(2, perf.route, _tok.gen, _tok.owner);}
         /* ハイパーだけの出来事：スーパーでは起きない「危機→決意→覚醒」を挟み、
            機関の見え方そのものが変わる（覚醒セイラ＋系統固有の進行表示） */
         await awakenSequence(perf.route);
@@ -15485,7 +15822,7 @@ async function runSpin(hold, sess){
 
   stopHeartbeat();
   stopReachMovie();
-  clearReachGlow();
+  forceResetReachGlow("cleanup");
   hideResGauge();
   routeProgHide(); hideStoryCard(); hideActScene();
   lcdEl.classList.remove("zone");
@@ -16097,7 +16434,7 @@ $("resetBtn").addEventListener("click", ()=>{
   camEnd();   /* カメラワーク・レターボックスも必ず素の構図へ戻す */
   balls.length=0; confetti.length=0;
   refreshStats(); refreshHolds();
-  hideOverlay(); fsHide(); stopReachMovie(); clearReachGlow(); hideResGauge(); hideResultCard();
+  hideOverlay(); fsHide(); stopReachMovie(); forceResetReachGlow("cleanup"); hideResGauge(); hideResultCard();
   for(let ki=0;ki<3;ki++){ scHalt(ki); scrollers[ki]=null; }
   /* 演出の表示状態を全て消す：カットイン／吹き出し／当落ボタン／STチャレンジ等 */
   $("aoriBanner").classList.remove("show"); $("reachCard").classList.remove("show");
@@ -17116,7 +17453,7 @@ window.__openHelp=openHelp;
       lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-"+route);
       setMsg("星環、大きく開く！！","max");
       setHeartbeatLevel(1); SE.riser(1,1300);
-      setReachGlow(1,route); startReachFx(1,route);
+      { const _tok=startReachFx(1,route); setReachGlow(1,route,_tok.gen,_tok.owner);}
       await showReachTitle(route,1);
       $("resGauge").classList.remove("show","hot");
       setResCharge(52,"星環、半ばまで満ちた ― ここからは、自らの手で…！");
@@ -17139,7 +17476,7 @@ window.__openHelp=openHelp;
       lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-"+route);
       setMsg("星環、大きく開く！！","max");
       setHeartbeatLevel(1); SE.riser(1,1300);
-      setReachGlow(1,route); startReachFx(1,route);
+      { const _tok=startReachFx(1,route); setReachGlow(1,route,_tok.gen,_tok.owner);}
       await showReachTitle(route,1);
       $("resGauge").classList.remove("show","hot");
       setResCharge(52,"星環、半ばまで満ちた ― さらに上へ…！");
@@ -17151,7 +17488,7 @@ window.__openHelp=openHelp;
       await sleep(400);
       lcdEl.classList.remove("super"); lcdEl.classList.add("hyper","zoomfx");
       setHeartbeatLevel(2); SE.riser(2,1500);
-      setReachGlow(2,route); startReachFx(2,route);
+      { const _tok=startReachFx(2,route); setReachGlow(2,route,_tok.gen,_tok.owner);}
       await awakenSequence(route);
       reachStageSet(route,3);   /* §14：第3段階「対決」――覚醒と同時に盤面も進む */
       await showReachTitle(route,2);
@@ -17176,7 +17513,7 @@ window.__openHelp=openHelp;
     playReachMovie("orbit");
     lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-orbit");
     setHeartbeatLevel(1); SE.riser(1,1300);
-    setReachGlow(1,"orbit"); startReachFx(1,"orbit");
+    { const _tok=startReachFx(1,"orbit"); setReachGlow(1,"orbit",_tok.gen,_tok.owner);}
     await showReachTitle("orbit",1);
     setResCharge(87,"星環、悲鳴と共に満ちていく…！");
     await finalReel(stopNums,true,1,true,"orbit");
@@ -17427,7 +17764,7 @@ window.__openHelp=openHelp;
     const t0 = performance.now();
     const token = ++dbgCleanupToken;
     waitNoteHide();
-    stopHeartbeat(); stopReachMovie(); fsHide(); hideOverlay(); clearReachGlow(); hideResGauge(); charCutHide(); hideResultCard();
+    stopHeartbeat(); stopReachMovie(); fsHide(); hideOverlay(); forceResetReachGlow("cleanup"); hideResGauge(); charCutHide(); hideResultCard();
     reachStageClear();   /* §14：盤面の段階オーバーレイも後片付けの対象 */
     for(let ki=0;ki<3;ki++){ scHalt(ki); scrollers[ki]=null; }
     routeProgHide(); hideStoryCard(); hideActScene();
