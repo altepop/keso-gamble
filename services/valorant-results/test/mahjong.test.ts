@@ -137,6 +137,13 @@ test('four-player first place celebrates all five score-margin bands without rid
   assert.doesNotMatch(msg,/低速モード|三麻の世界|ごめんごめん|自尊心|なお競技は四麻/);
  }
 });
+test('four-player crude score banter increases at lower ranks and never enters first place',()=>{
+ const crude=/うんこ|うんち|クソ|ゴミ/;
+ const counts=['first4','second4','third4','last4','bust4'].map(group=>pools[group].filter(lines=>lines.some((line,i)=>i!==1&&crude.test(line))).length);
+ assert.deepEqual(counts,[0,3,7,13,14]);
+ assert.ok(pools.last4.some(lines=>lines.includes('うんこすぎるやろ！！！！！')));
+ assert.ok(pools.bust4.some(lines=>lines.includes('マイナスってなんやねん！！！ うんこすぎるやろ！！')));
+});
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
  const f=fixture();
  const three=(id:string,score:number,start:number,end:number):MahjongRecord=>record({
