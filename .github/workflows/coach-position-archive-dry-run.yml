@@ -44,6 +44,9 @@ jobs:
         run: git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
       - name: Check out the original page reader
         run: git worktree add --detach "$RUNNER_TEMP/coach-position-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
+      - name: Check out independent background oracle for one read-only repetition
+        if: matrix.repetition == 1
+        run: git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -58,7 +61,9 @@ jobs:
           COACH_MAIN_SOURCE: ${{ runner.temp }}/coach-main
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-        run: node --experimental-strip-types scripts/rehearse-position-archive.mjs
+        run: |
+          if test '${{ matrix.repetition }}' = 1; then export COACH_FIXED_ORACLE_ROOT="$RUNNER_TEMP/coach-fixed-oracle"; fi
+          node --experimental-strip-types scripts/rehearse-position-archive.mjs
       - name: Retain all non-production CPU samples
         uses: actions/upload-artifact@v7
         with:

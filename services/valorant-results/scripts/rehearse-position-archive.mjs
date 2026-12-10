@@ -417,6 +417,32 @@ try{
   ]);
   const db={prepare(sql){return p.prepare(sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds'));}};
   assert.equal(await prepareOwnedCoachReportSections(db,'VDK',[{riotId:'Dolly#SDGs',puuid:id}],{people:[],enabled:true}),true);
+  if(!deployed&&env.COACH_FIXED_ORACLE_ROOT){
+   stage='fixed-oracle-staged-parity';
+   const {pathToFileURL}=await import('node:url');
+   const {resolve}=await import('node:path');
+   const root=env.COACH_FIXED_ORACLE_ROOT;
+   const old=await import(pathToFileURL(resolve(root,'services/valorant-results/src/coach-member-report.ts')).href);
+   const oldProject=await import(pathToFileURL(resolve(root,'services/valorant-results/src/coach-self-report.ts')).href);
+   const {projectCoachSelfReport}=await import('../src/coach-self-report.ts');
+   const accounts=[{riotId:'Dolly#SDGs',puuid:id}],coverage={people:[],enabled:true};
+   const reference=await old.readCoachMemberReport(db,'VDK',coverage,accounts,a,true,true);
+   const current=await readCoachMemberReport(db,'VDK',coverage,accounts,a,true,true);
+   assert.equal(reference.archivedMatches,250);assert.equal(reference.positionCoverage.sampleMatches,count);
+   // Do not print private data on mismatch.
+   const fullDigest=hash(JSON.stringify(reference)),projectedDigest=hash(JSON.stringify(oldProject.projectCoachSelfReport(reference)));
+   assert.equal(hash(JSON.stringify(current)),fullDigest,'Current full-report digest mismatch');
+   assert.equal(hash(JSON.stringify(projectCoachSelfReport(current))),projectedDigest,'Current projected-report digest mismatch');
+   const tested=[];
+   for(const n of [1,3,8]){
+    const candidate=await readCoachMemberReport(db,'VDK',coverage,accounts,a,true,true,n);
+    assert.equal(hash(JSON.stringify(candidate)),fullDigest,'Staged full-report digest mismatch');
+    assert.equal(hash(JSON.stringify(projectCoachSelfReport(candidate))),projectedDigest,'Staged projected-report digest mismatch');
+    tested.push(n);
+   }
+   console.log('COACH_FIXED_ORACLE_PARITY '+JSON.stringify({size:count,window:250,batches:tested,fullDigest,projectedDigest,sourceWrites:remoteWrites,cloudMutations:0}));
+   stage='indexed-fixture';
+  }
  }
  stage='workerd-cpu';
  const repetitions=Number(env.COACH_BENCH_REPETITION??1);
