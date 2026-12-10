@@ -4578,8 +4578,8 @@ body .machine.grade-3[data-stage="develop"] .lcd::before,body .machine.grade-3[d
    中央図柄最大化は廃止。SETTLEは全格等寸の横一列 */
 body .machine[data-stage] .reels{position:absolute;left:0;right:0;width:100%;margin:0;padding:0;z-index:5;transform:none !important;animation:none !important;display:flex;justify-content:center;align-items:center;gap:10px;}
 body .machine[data-stage] .reel{transition:transform .5s cubic-bezier(.2,.8,.3,1),scale .5s cubic-bezier(.2,.8,.3,1),opacity .45s;transform:none !important;translate:0 0 !important;rotate:0deg !important;}
-body .machine[data-stage="develop"] .reels,body .machine[data-stage="mid"] .reels{top:2%;}
-body .machine[data-stage="develop"] .reel,body .machine[data-stage="mid"] .reel{scale:.40 !important;transition:none !important;}
+body .machine[data-stage="develop"] .reels,body .machine[data-stage="mid"] .reels{top:11.5%;}
+body .machine[data-stage="develop"] .reel,body .machine[data-stage="mid"] .reel{scale:.34 !important;transition:none !important;}
 body .machine[data-stage="final"] .reels{top:50%;transform:translateY(-50%) scale(.82) !important;}
 body .machine.grade-1[data-stage="final"] .reel{scale:.95 !important;}
 body .machine.grade-2[data-stage="final"] .reel:nth-child(1),body .machine.grade-2[data-stage="final"] .reel:nth-child(2){scale:.84 !important;}
@@ -4674,6 +4674,97 @@ body .machine.grade-3[data-stage] .cabframe .cf-pil-l{left:-10px;transform:rotat
 body .machine.grade-3[data-stage] .cabframe .cf-pil-r{right:-10px;transform:rotate(4deg);}
 body .machine.grade-3[data-stage] .cabframe .cf-axis{display:block;left:50%;transform:translateX(-50%);top:calc(100% - 4px);width:14px;height:96px;background:repeating-linear-gradient(180deg,#d6af68 0 10px,#8a6a2f 10px 12px,#39445e 12px 22px);border:1px solid #101827;opacity:.35;transition:opacity .5s;}
 body .machine.grade-3[data-stage="mid"] .cabframe .cf-axis,body .machine.grade-3[data-stage="final"] .cabframe .cf-axis,body .machine.grade-3[data-stage="settle"] .cabframe .cf-axis{opacity:1;}
+
+/* ===== 【9.25】第32次査定対応（P0-01〜P0-04・P1-01〜P1-03） =====
+   帯構造の固定化：見出し帯（上）／顔帯（中）／字幕帯（下）／操作帯（最下）を
+   LCD比率で固定し、情報箱が顔帯へ侵入できない構造にする。顔目標矩形は
+   顔帯の内側に余白を持って収める（PRODUCT_LAYOUT.face 側で担保） */
+body .machine[data-stage] .lcd{--band-head:13.5%;--band-face-t:16%;--band-face-b:64.5%;--band-sub-t:66.5%;--band-sub-h:12.5%;--band-op-t:81%;}
+/* 見出し帯：見出し・煽り・物語カード・リーチ題名は上帯に収容し、溢れは切る */
+body .machine[data-stage] .lcd .msg{top:4px;height:calc(var(--band-head) - 6px);max-height:calc(var(--band-head) - 6px);overflow:hidden;font-size:13px;line-height:1.3;letter-spacing:.02em;white-space:normal;text-align:center;display:flex;align-items:center;justify-content:center;}
+body .machine[data-stage] .aori{top:4px;height:calc(var(--band-head) - 6px);display:flex;align-items:center;justify-content:center;}
+body .machine.stage-seira .lcd .storycard{top:3px;max-height:calc(var(--band-head) - 4px);overflow:hidden;padding:3px 40px;}
+body .machine.stage-seira .lcd .storycard .sc-sub{display:none;}
+body .machine.stage-seira .lcd .storycard .sc-big{font-size:14px;margin-top:1px;}
+body .machine[data-stage] .reachcard{top:2px;bottom:auto;height:calc(var(--band-head) - 2px);max-height:calc(var(--band-head) - 2px);overflow:hidden;padding:2px 12px 0;}
+body .machine[data-stage] .reachcard .rc-sub{display:none;}
+/* テロップ・ステップアップは見出し帯の直下の細帯へ（顔帯の上端より上） */
+body .machine[data-stage] .telop{top:calc(var(--band-head) + 1px);max-height:20px;overflow:hidden;}
+body .machine[data-stage] .stepup{top:calc(var(--band-head) + 1px);max-height:22px;overflow:hidden;}
+/* 字幕帯：専用下部帯に固定。顔帯の下端より下に置き、高さを固定する */
+body .machine[data-stage="develop"] .lcd .guide,body .machine[data-stage="mid"] .lcd .guide{
+  top:var(--band-sub-t);bottom:auto;height:var(--band-sub-h);max-height:var(--band-sub-h);overflow:hidden;align-items:center;}
+body .machine[data-stage] .charcut .cc-box{top:var(--band-sub-t);bottom:auto;height:var(--band-sub-h);max-height:var(--band-sub-h);overflow:hidden;}
+/* 進行表示：develop の充填ゲージは操作帯、mid の系統進行は顔帯右外の柱 */
+body .machine[data-stage="develop"] .lcd .resgauge{bottom:5px;}
+body .machine[data-stage="mid"] .lcd .routeprog{top:calc(var(--band-face-t) + 2px);width:21%;}
+/* 発展専用静止素材：develop 全格と格1 mid の主役。巡航映像はリーチ段階で止める */
+.devstill{position:absolute;z-index:1;opacity:0;visibility:hidden;pointer-events:none;object-fit:cover;transition:opacity .4s,visibility 0s linear .4s;}
+body .machine[data-stage="develop"] .devstill.on,body .machine[data-stage="mid"] .devstill.on{opacity:1;visibility:visible;transition:opacity .4s;}
+body .machine[data-stage="develop"] .cruisefb,body .machine[data-stage="mid"] .cruisefb{opacity:0 !important;visibility:hidden !important;}
+body .machine[data-stage="develop"] .lcdvid.seira{opacity:0 !important;visibility:hidden !important;}
+body .machine.grade-1[data-stage="mid"] .lcdvid.seira{opacity:0 !important;visibility:hidden !important;}
+body .machine[data-stage="develop"] .lcdvid.cruise,body .machine[data-stage="mid"] .lcdvid.cruise{opacity:0 !important;visibility:hidden !important;}
+/* 図柄の不透明化：主役図柄が薄く見える状態（旧格別 opacity）を全段階で廃止 */
+body .machine[data-stage] .reel{opacity:1 !important;}
+/* final の密度設計：図柄を大きくし、背後に静的ロック盤、下に停止ランプ帯 */
+body .machine[data-stage="final"] .reels{top:47%;transform:translateY(-50%) scale(.84) !important;}
+body .machine.grade-3[data-stage="final"] .reel:nth-child(3){scale:1.32 !important;}
+body .machine[data-stage="settle"] .msg{display:none !important;}
+body .machine[data-stage="final"] .reachcard,body .machine[data-stage="settle"] .reachcard{display:none !important;}
+body .machine[data-stage="final"] .storycard,body .machine[data-stage="settle"] .storycard{display:none !important;}
+body .machine[data-stage="settle"] .aori{display:none !important;}
+.finalplate{position:absolute;left:7%;right:7%;top:24%;height:46%;z-index:4;pointer-events:none;opacity:0;visibility:hidden;
+  background:linear-gradient(160deg, rgba(57,68,94,.55), rgba(16,24,39,.72) 55%, rgba(35,44,71,.55));
+  border:2px solid rgba(180,154,99,.75);box-shadow:inset 0 0 0 5px rgba(16,24,39,.55), inset 0 1px 0 rgba(255,241,208,.25), 0 10px 26px rgba(0,0,0,.5);
+  clip-path:polygon(14px 0,calc(100% - 14px) 0,100% 14px,100% calc(100% - 14px),calc(100% - 14px) 100%,14px 100%,0 calc(100% - 14px),0 14px);}
+.finalplate .fp-bolt{position:absolute;width:9px;height:9px;border-radius:50%;background:radial-gradient(circle at 38% 34%, #fff1d0, #b49a63 55%, #5e4a22);box-shadow:0 1px 3px rgba(0,0,0,.6);}
+.finalplate .fp-bolt.tl{left:10px;top:10px;} .finalplate .fp-bolt.tr{right:10px;top:10px;}
+.finalplate .fp-bolt.bl{left:10px;bottom:10px;} .finalplate .fp-bolt.br{right:10px;bottom:10px;}
+body .machine[data-stage="final"] .finalplate,body .machine[data-stage="settle"] .finalplate{opacity:1;visibility:visible;}
+.finallamps{position:absolute;left:8%;right:8%;top:var(--band-sub-t);height:var(--band-sub-h);z-index:6;pointer-events:none;opacity:0;visibility:hidden;
+  display:flex;align-items:center;justify-content:center;gap:10px;
+  background:linear-gradient(180deg, rgba(16,24,39,.88), rgba(8,10,20,.94));border:1px solid rgba(180,154,99,.6);border-radius:9px;
+  box-shadow:inset 0 1px 0 rgba(255,241,208,.16), 0 6px 16px rgba(0,0,0,.5);}
+body .machine[data-stage="final"] .finallamps{opacity:1;visibility:visible;}
+.finallamps .fl-cap,.finallamps .fl-note{font-size:11.5px;color:#dce5ee;letter-spacing:.14em;white-space:nowrap;}
+.finallamps .fl-lamp{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle at 38% 34%, #fff1d0, #d6af68 58%, #8a6a2f);box-shadow:0 0 9px rgba(214,175,104,.75);flex:none;}
+.finallamps .fl-lamp.wait{background:radial-gradient(circle at 38% 34%, #3d4a68, #232c47 60%, #101827);box-shadow:inset 0 0 0 1px rgba(114,155,184,.7);}
+/* 決着保護の強化：判読開始フレームから発光・色調変化・遷移を一切入れない */
+body .machine.settle-protect .lcdvid.fx{opacity:0 !important;}
+body .machine.settle-protect .flashfx{opacity:0 !important;animation:none !important;}
+body .machine.settle-protect .reel .reellock{transition:none !important;}
+body .machine.settle-protect .reel.dead .sym{filter:none !important;}
+body .machine.settle-protect .reel.stopped{box-shadow:0 0 10px rgba(230,200,119,.5);}
+body .machine[data-stage="settle"] .reel .sym{transition:filter .45s ease;}
+body .machine.settle-protect #settleBanner.show{animation:none !important;transform:translateX(-50%) scale(1);}
+/* PUSHユニット1部品化：ボタンと操作方法を同一プレートに収め、文字を衝突させない */
+body.layout-kabd .machine[data-stage="mid"] .lcd .chancebtn{--cbx:-86px;bottom:8px;width:64px !important;height:64px !important;padding:14px 4px 4px !important;}
+body.layout-kabd .machine[data-stage="mid"] .lcd .chancebtn.tapmode{width:64px !important;height:64px !important;}
+body.layout-kabd .machine[data-stage="mid"] .lcd .waitnote{transform:translateX(-18px);bottom:11px;width:118px;max-width:118px;}
+body.layout-kabd .machine[data-stage="mid"] .lcd .waitnote::before{left:-80px;right:-10px;top:-46px;bottom:-10px;border-color:rgba(180,154,99,.7);
+  clip-path:polygon(10px 0,calc(100% - 10px) 0,100% 10px,100% calc(100% - 10px),calc(100% - 10px) 100%,10px 100%,0 calc(100% - 10px),0 10px);}
+/* 格3大型機械構造（液晶側）：LCD自体の clip-path は廃止し（再描画負荷）、
+   準八角形は静的装甲部品の輪郭で作る。両支柱＋上梁＋斜材で三方向接続を示す */
+body .machine.grade-2[data-stage] .lcd,body .machine.grade-3[data-stage] .lcd{clip-path:none;}
+body .machine.grade-3[data-stage] .cabframe .cf-corner{width:58px;height:58px;}
+body .machine.grade-3[data-stage] .cabframe .cf-pil{width:20px;top:9%;height:82%;}
+body .machine.grade-3[data-stage] .cabframe .cf-pil-l{left:-13px;transform:rotate(-3deg);}
+body .machine.grade-3[data-stage] .cabframe .cf-pil-r{right:-13px;transform:rotate(3deg);}
+body .machine.grade-3[data-stage] .cabframe .cf-beam{display:block;left:6%;right:6%;top:-11px;height:13px;background:linear-gradient(180deg,#39445e,#101827);border:2px solid #b49a63;box-shadow:0 3px 9px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,241,208,.3);}
+body .machine.grade-3[data-stage] .cabframe .cf-brace{display:block;width:13px;height:30%;top:2%;background:linear-gradient(180deg,#39445e,#101827);border:2px solid #b49a63;}
+body .machine.grade-3[data-stage] .cabframe .cf-brace-l{left:2%;transform:rotate(24deg);transform-origin:top center;}
+body .machine.grade-3[data-stage] .cabframe .cf-brace-r{right:2%;transform:rotate(-24deg);transform-origin:top center;}
+body .machine.grade-3[data-stage="mid"] .cabframe .cf-pil,body .machine.grade-3[data-stage="final"] .cabframe .cf-pil,body .machine.grade-3[data-stage="settle"] .cabframe .cf-pil{box-shadow:0 0 0 1px rgba(214,175,104,.35), 0 6px 16px rgba(0,0,0,.6), inset 0 0 9px rgba(114,155,184,.35);}
+/* 筐体素材統一：全装甲部品で面取り・金属厚み・陰影方向・接合ボルトを揃える */
+.cabframe .cf-corner,.cabframe .cf-wing,.cabframe .cf-reso,.cabframe .cf-pil,.cabframe .cf-beam,.cabframe .cf-brace{
+  box-shadow:0 4px 12px rgba(0,0,0,.55), inset 0 1px 0 rgba(255,241,208,.32), inset 0 -3px 6px rgba(0,0,0,.45);}
+body .machine[data-stage] .reel{border-color:rgba(180,154,99,.85);}
+/* 性能：顔マスクは最前面の粒子層だけに残す（映像層はセイラ層が上にあるため不要） */
+body .machine.grade-1[data-stage="develop"] .lcdvid.fx,body .machine.grade-1[data-stage="mid"] .lcdvid.fx,
+body .machine.grade-2[data-stage="develop"] .lcdvid.fx,body .machine.grade-2[data-stage="mid"] .lcdvid.fx,
+body .machine.grade-3[data-stage="develop"] .lcdvid.fx,body .machine.grade-3[data-stage="mid"] .lcdvid.fx{
+  -webkit-mask-image:none;mask-image:none;}
 
 body.layout-kabd .lcd.reach-live .guide .g-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;}
 body.layout-kabd .guide .g-text{font-size:12px; line-height:1.5;}
@@ -5023,6 +5114,12 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <div class="cruisefb" id="cruiseFb" aria-hidden="true"><img id="cruiseFbImg" src="assets/video-poster-cruise-cat-space.webp" alt=""><div class="cf-cap">航路計算中</div></div>
       <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
+      <!-- 【9.25 P0-01】発展専用静止素材：develop（全格）と格1 mid は巡航静止顔を
+           流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
+      <img class="devstill" id="devStill" alt="" aria-hidden="true">
+      <!-- 【9.25 P0-03】final の密度設計：図柄背後の静的ロック盤と停止ランプ帯 -->
+      <div class="finalplate" id="finalPlate" aria-hidden="true"><i class="fp-bolt tl"></i><i class="fp-bolt tr"></i><i class="fp-bolt bl"></i><i class="fp-bolt br"></i></div>
+      <div class="finallamps" id="finalLamps" aria-hidden="true"><span class="fl-cap">最終図柄</span><span class="fl-lamp on"></span><span class="fl-lamp on"></span><span class="fl-lamp wait"></span><span class="fl-note">右図柄・停止待ち</span></div>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
       <div class="ringdrop" id="ringDrop" aria-hidden="true">
         <div class="rd-shadow"></div>
@@ -5084,7 +5181,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     </div>
     <!-- 【9.24】格別筐体外装：格1＝矩形、格2＝一翼非対称＋共鳴ユニット＋片側連動、
          格3＝準八角形＋両柱＋縦機械軸。形状だけで格を判別する -->
-    <div class="cabframe" aria-hidden="true"><i class="cf-corner cf-tl"></i><i class="cf-corner cf-tr"></i><i class="cf-corner cf-bl"></i><i class="cf-corner cf-br"></i><i class="cf-topbar"></i><i class="cf-wing"></i><i class="cf-reso"></i><i class="cf-linkr"></i><i class="cf-pil cf-pil-l"></i><i class="cf-pil cf-pil-r"></i><i class="cf-axis"></i></div>
+    <div class="cabframe" aria-hidden="true"><i class="cf-corner cf-tl"></i><i class="cf-corner cf-tr"></i><i class="cf-corner cf-bl"></i><i class="cf-corner cf-br"></i><i class="cf-topbar"></i><i class="cf-wing"></i><i class="cf-reso"></i><i class="cf-linkr"></i><i class="cf-pil cf-pil-l"></i><i class="cf-pil cf-pil-r"></i><i class="cf-axis"></i><i class="cf-beam"></i><i class="cf-brace cf-brace-l"></i><i class="cf-brace cf-brace-r"></i></div>
     </div>
 
     <div class="cab-seam" aria-hidden="true"><span class="cs-gem"></span><span class="cs-band"></span><span class="cs-name">SEIKAN</span><span class="cs-band"></span><span class="cs-gem g2"></span></div>
@@ -9775,7 +9872,7 @@ const CLIPS2 = {
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4",
-  superS:  "assets/video60s/seira-super-mid-924.mp4",
+  superS:  "assets/video60s/seira-super-mid-925.mp4",
   hyperS:  "assets/video60s/seira-hyper-mid-924.mp4"
 };
 const POSTERS2 = {
@@ -9801,7 +9898,7 @@ const POSTERS2 = {
   awaken:  "assets/video-poster-awaken.webp",
   zenkai:  "assets/video-poster-zenkai.webp",
   result:  "assets/video-poster-result.webp",
-  superS:  "assets/video-poster-seira-super-mid-924.webp",
+  superS:  "assets/video-poster-seira-super-mid-925.webp",
   hyperS:  "assets/video-poster-seira-hyper-mid-924.webp"
 };
 /* ---------- 映像の画質段階（第7次監査・第6弾 §14） ----------
@@ -9890,7 +9987,7 @@ const CLIP_REGISTRY = {
   awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   result:{ sd:{src:"assets/video60s/seira-result.mp4",sha256:"420c4a308aa54c4bae98cf3fcf51e5f92626504e5aa30e6294d0d07890103224",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-result.mp4",sha256:"d98f53ec5a7538d37c59b115745c3939d8ed5350404af66ad2996a91eda63760",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  superS:{ sd:{src:"assets/video60s/seira-super-mid-924.mp4",sha256:"559b85713d3b36b24770274ff7718e87717ab26d45b570b2426fda9689bbb862",w:704,h:768,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-super-mid-924.mp4",sha256:"d37badabfdfea1e4c56988bb40a42310641bcbd2160b4f27e67c96fbb20b8e25",w:880,h:960,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"} },
+  superS:{ sd:{src:"assets/video60s/seira-super-mid-925.mp4",sha256:"7d5047a284f64ed2b355181a18941b82c78af4e4965c64d18815d2243dd173eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:8.37,codec:"h264"}, hq:{src:"assets/video60-full/seira-super-mid-925.mp4",sha256:"73f4edcec8a3f030e6deb884e92d8f292ae344f8826f73cc1c304f9035dcc7b0",w:880,h:960,aspect:"11:12",fps:60.0,dur:8.37,codec:"h264"} },
   hyperS:{ sd:{src:"assets/video60s/seira-hyper-mid-924.mp4",sha256:"a68492d884cb6cac47dc00ad398a2e4d022627a783ce45cfa83a072f174ad79a",w:704,h:768,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-hyper-mid-924.mp4",sha256:"3ec84e589cd44ffada26bbf838046ea007451797d6c938ef6425a88106462f97",w:880,h:960,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"} }
 };
 window.__clipRegistry = CLIP_REGISTRY;
@@ -10753,7 +10850,7 @@ function playSeiraLayer(key){
     vidSeira.currentTime=0;
     /* CH-04（superS）はワンパス素材のため loop させず、終了時の
        クロスフェード頭出しで顔を切らさない。それ以外は従来どおり loop */
-    vidSeira.loop = layerKey!=="superS";
+    vidSeira.loop = true;   /* 【9.25】CH-04 は安定区間の往復素材（継ぎ目なし）で通常ループできる */
     vidSeira.classList.add("on");
     vidSeira._hk = layerKey;
     /* 【9.24 TD-05】再生開始時点のトークンを捕捉する。終了イベントは
@@ -11864,12 +11961,13 @@ function setReachStage(stage, gen, caller){
 const PRODUCT_LAYOUT = {
   /* 顔目標矩形（LCD比率）：格1 左寄り／格2 左大型／格3 中央最大 */
   face: {
-    1:{ x0:.108, y0:.294, x1:.465, y1:.665 },
-    2:{ x0:.140, y0:.271, x1:.548, y1:.682 },
-    3:{ x0:.271, y0:.262, x1:.729, y1:.688 }
+    1:{ x0:.100, y0:.300, x1:.440, y1:.600 },
+    2:{ x0:.130, y0:.290, x1:.520, y1:.620 },
+    3:{ x0:.300, y0:.280, x1:.700, y1:.610 }
   },
   /* 主役素材の顔基準矩形（素材比率、実測 t=5s のアノテーション） */
   charRef: {
+    "seira-super-mid-925.mp4": { x0:.301, y0:.205, x1:.611, y1:.428 },
     "seira-super-mid-924.mp4": { x0:.323, y0:.190, x1:.628, y1:.457 },
     "seira-hyper-mid-924.mp4": { x0:.399, y0:.323, x1:.689, y1:.584 }
   },
@@ -11898,6 +11996,44 @@ function applyProductLayout(){
     const stage = window.__reachPhase;
     m.dataset.layout = stage ? ("g"+grade+"-"+stage) : "";
     const vs = (typeof vidSeira!=="undefined") ? vidSeira : null;
+    /* 【9.25 P0-01】顔核マスクを実顔中心へ合わせる（粒子・フラッシュ層） */
+    if((stage==="develop" || stage==="mid") && PRODUCT_LAYOUT.face[grade]){
+      const fr3 = PRODUCT_LAYOUT.face[grade];
+      const lr = lcd.getBoundingClientRect();
+      const cx = lr.left + (fr3.x0+fr3.x1)/2*lr.width, cy = lr.top + (fr3.y0+fr3.y1)/2*lr.height;
+      const rx = (fr3.x1-fr3.x0)*lr.width*0.66, ry = (fr3.y1-fr3.y0)*lr.height*0.66;
+      const mr = m.getBoundingClientRect();
+      if(mr.width>0 && mr.height>0){
+        const pc = v=>Math.round(v*10)/10;
+        const g = "radial-gradient(ellipse " + pc(rx/mr.width*100) + "% " + pc(ry/mr.height*100) + "% at " + pc((cx-mr.left)/mr.width*100) + "% " + pc((cy-mr.top)/mr.height*100) + "%, transparent 55%, rgba(0,0,0,.25) 82%, #000 100%)";
+        for(const sel of ["#burstfx", ".flashfx"]){
+          const el = document.querySelector(sel); if(!el) continue;
+          el.style.webkitMaskImage = g; el.style.maskImage = g;
+        }
+      }
+    }
+    /* 【9.25 P0-01】発展専用静止素材：develop（全格）と格1 mid は専用静止画を
+       顔目標矩形へ配置し、巡航静止顔の流用をやめる。表情は段階で替える */
+    const ds = document.getElementById("devStill");
+    if(ds){
+      const stillSrc = stage==="develop" ? (grade>=3 ? "assets/char-awaken.webp" : grade===2 ? "assets/char-resolve.webp" : "assets/char-serious.webp")
+        : stage==="mid" ? (grade>=3 ? "assets/char-awaken.webp" : "assets/char-resolve.webp") : null;
+      const fr2 = PRODUCT_LAYOUT.face[grade];
+      if(stillSrc && fr2){
+        if(ds.getAttribute("src")!==stillSrc) ds.src = stillSrc;
+        const ann = (typeof CHAR_FACE_ANN!=="undefined") ? CHAR_FACE_ANN[stillSrc.split("/").pop()] : null;
+        const W2 = lcd.clientWidth, H2 = lcd.clientHeight;
+        if(ann){
+          const asp = stillSrc.indexOf("resolve")>=0 ? 1.0 : 0.5;
+          const tw2 = (fr2.x1-fr2.x0)*W2, tcx2 = (fr2.x0+fr2.x1)/2*W2, tcy2 = (fr2.y0+fr2.y1)/2*H2;
+          const fw2 = ann[2]-ann[0], fcx2 = (ann[0]+ann[2])/2, fcy2 = (ann[1]+ann[3])/2;
+          const ew2 = tw2/fw2, eh2 = ew2/asp;
+          ds.style.width = ew2+"px"; ds.style.height = eh2+"px";
+          ds.style.left = (tcx2-fcx2*ew2)+"px"; ds.style.top = (tcy2-fcy2*eh2)+"px";
+        }
+        ds.classList.add("on");
+      } else ds.classList.remove("on");
+    }
     if(!vs) return;
     const base = (vs.getAttribute("src")||"").split("/").pop();
     const ref = PRODUCT_LAYOUT.charRef[base];
@@ -11920,6 +12056,8 @@ function applyProductLayout(){
   }catch(e){}
 }
 window.__applyProductLayout = applyProductLayout;
+/* 【9.25】発展専用静止素材は起動時に先読みし、develop 開始時点で描画可能にする */
+["assets/char-serious.webp","assets/char-resolve.webp","assets/char-awaken.webp"].forEach(u=>{ const im=new Image(); im.src=u; });
 window.addEventListener("resize", ()=>{ if(window.__reachPhase) applyProductLayout(); });
 /* 【9.21】顔保護矩形：映像要素の実矩形（getBoundingClientRect、transform
    適用後）と顔ジオメトリから追従算出する。連結巡航素材は顔位置を
@@ -11950,6 +12088,7 @@ const FACE_ANN = {
 "seira-voyage.mp4":[[0,1,.175,.265,.312,.505,.273,.350,.299,.398,.270,.505],[1,1,.175,.200,.270,.435,.243,.276,.258,.343,.246,.435],[2,1,.165,.185,.242,.485,.214,.335,.237,.385,.212,.485],[3,1,.070,.250,.200,.525,.163,.358,.189,.420,.170,.525],[4,0,0,0,0,0,0,0,0,0,0,0],[5,0,0,0,0,0,0,0,0,0,0,0],[7,1,.250,.210,.368,.592,.312,.360,.352,.450,.319,.592],[8,1,.375,.230,.665,.770,.468,.355,.568,.523,.523,.770],[9.9,1,.380,.235,.660,.765,.470,.360,.565,.525,.520,.765]],
 /* 【9.24】格2/格3主役素材（CH-04/CH-05、880×960縦型）。顔外周・目・顎を
 2.5秒刻みフレームで実測（目・顎は点計測で裏付け）し、安全余白を加えた */
+"seira-super-mid-925.mp4":[[0,1,.264,.155,.624,.402,.451,.264,.480,.328,.441,.402],[1.05,1,.282,.180,.617,.415,.455,.285,.482,.345,.445,.415],[2.1,1,.301,.205,.611,.428,.459,.306,.485,.362,.449,.428],[3.15,1,.311,.203,.616,.439,.478,.311,.490,.372,.466,.434],[4.2,1,.319,.195,.624,.451,.500,.312,.496,.380,.486,.439],[5.25,1,.311,.203,.616,.439,.478,.311,.490,.372,.466,.434],[6.3,1,.301,.205,.611,.428,.459,.306,.485,.362,.449,.428],[7.35,1,.283,.180,.617,.415,.455,.285,.482,.345,.445,.415],[8.4,1,.264,.155,.624,.402,.451,.264,.480,.328,.441,.402]],
 "seira-super-mid-924.mp4":[[0,1,.260,.150,.625,.400,.450,.260,.480,.325,.440,.400],[2.5,1,.305,.210,.610,.430,.460,.310,.485,.365,.450,.430],[5,1,.323,.190,.628,.457,.513,.313,.500,.385,.497,.442],[7.5,1,.320,.195,.655,.465,.490,.320,.510,.390,.480,.450],[9.9,1,.250,.175,.650,.445,.450,.290,.475,.355,.445,.430]],
 "seira-hyper-mid-924.mp4":[[0,1,.385,.310,.670,.560,.530,.400,.535,.470,.528,.545],[2.5,1,.403,.317,.689,.583,.546,.410,.548,.482,.540,.568],[5,1,.399,.323,.689,.584,.550,.413,.548,.485,.545,.567],[7.5,1,.383,.270,.667,.558,.525,.375,.528,.450,.522,.543],[9.9,1,.395,.275,.675,.560,.535,.385,.538,.460,.533,.545]],
 "seira-cruise-cat-space-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.355,.535,.672,.888,.445,.688,.534,.800,.488,.890],[4,1,.380,.580,.685,.920,.468,.708,.530,.785,.498,.920],[8,1,.275,.545,.395,.765,.350,.643,.378,.690,.348,.765],[12,1,.300,.615,.382,.815,.348,.678,.369,.718,.350,.815],[16,1,.430,.500,.790,.805,.520,.568,.625,.645,.615,.805],[20,0,0,0,0,0,0,0,0,0,0,0],[24,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928],[30.7,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928]],
@@ -11959,7 +12098,7 @@ const FACE_ANN = {
 };
 /* 顔を見せる区間（主役段階で顔がフレーム内に大きく写る区間）。
 リーチ中はこの区間内をループし、顔不在・フレーム外区間へ入らない */
-const FACE_SEGMENTS = { "seira-orbit.mp4":[0,2.6], "seira-crystal.mp4":[0,2.2], "seira-voyage.mp4":[6.8,9.9], "seira-hyper-mid-924.mp4":[0,9.9] };
+const FACE_SEGMENTS = { "seira-orbit.mp4":[0,2.6], "seira-crystal.mp4":[0,2.2], "seira-voyage.mp4":[6.8,9.9], "seira-hyper-mid-924.mp4":[0,9.9], "seira-super-mid-925.mp4":[0,8.35] };
 /* 【9.24】seira-super-mid-924.mp4 はワンパス素材（頭の傾きで継ぎ目が合わない）。
 区間ループではなく、終了時に短いクロスフェードで頭出しする（playSeiraLayer 側） */
 const POSTER_FACE = {
@@ -11968,9 +12107,9 @@ train:[.305,.530,.595,.890,.505,.659,.365,.748,.480,.890],
 obs:[.570,.515,.915,.855,.860,.618,.805,.712,.773,.855],
 city:[.490,.420,.755,.825,.551,.663,.654,.719,.630,.825]};
 const CHAR_FACE_ANN = {
-"char-serious.webp":[.365,.285,.595,.415,.423,.353,.483,.371,.485,.415],
+"char-serious.webp":[.340,.185,.630,.365,.420,.285,.490,.325,.500,.365],
 "char-awaken.webp":[.355,.295,.590,.410,.419,.340,.480,.367,.490,.410],
-"char-resolve.webp":[.397,.415,.718,.712,.476,.514,.601,.580,.585,.712],
+"char-resolve.webp":[.360,.300,.740,.680,.470,.500,.600,.580,.590,.680],
 "char-victory.webp":[.475,.235,.700,.378,.532,.279,.604,.307,.579,.376],
 "char-smile.webp":[.462,.355,.730,.575,.524,.409,.636,.458,.615,.575],
 "char-joy.webp":[.365,.215,.635,.365,.392,.257,.434,.287,.480,.366],
@@ -12060,6 +12199,15 @@ if(r && r.present){ r.source="charcut:"+src; return r;}
 if(r) { r.source="charcut:"+src; return r;}
 }
 return { present:false, source:"charcut", reason:"charcut-face-unmeasured"};
+}
+const dsEl = document.getElementById("devStill");
+if(dsEl && dsEl.classList.contains("on") && dsEl.naturalWidth>0){
+const dsrc=(dsEl.getAttribute("src")||"").split("/").pop();
+const dann=CHAR_FACE_ANN[dsrc];
+if(!dann) return { present:false, source:"devstill:"+dsrc, reason:"unregistered-devstill-image"};
+const dr=coverMapRect(dsEl, dsEl.naturalWidth, dsEl.naturalHeight, dann);
+if(dr){ dr.source="devstill:"+dsrc; return dr;}
+return { present:false, source:"devstill:"+dsrc, reason:"devstill-face-unmeasured"};
 }
 const vs = document.getElementById("vidSeira");
 if(vs && vs.classList.contains("on") && vs.videoWidth){
@@ -14460,13 +14608,13 @@ function gimPhaseState(now){
   const ph = GIM.phase || "stow";
   const grade = window.__reachGrade || 0;
   const t = now - (GIM.phaseT0 || now);
-  const st = { ang:[0,0,0,0], off:[0,0,0,0], pin:[1,1,1,1], link:[0,0,0,0], core:0, linkT:0, linkR:0, glow:0 };
+  const st = { ang:[0,0,0,0], off:[0,0,0,0], pin:[1,1,1,1], link:[0,0,0,0], core:0, linkT:0, linkR:0, glow:0, pil:0, pilLink:0, oct:0 };
   const park = i=>GIM_SEG[i].park, quad = i=>GIM_SEG[i].quad;
   const staging = i=> quad(i) + (i===0||i===3 ? 0.16 : -0.16);   /* 合体前に外側へ開いた中間位置 */
   if(ph==="stow" || ph==="omen"){
     const f = ph==="omen" ? 0.5 : gimEaseInOut(gimWin(t,0,600));
     for(let i=0;i<4;i++){ st.ang[i]=park(i); st.off[i]=0; st.pin[i]=ph==="omen"?0.5:1; st.link[i]=0; }
-    if(ph==="stow" && GIM._stowFrom){ const sf=GIM._stowFrom; for(let i=0;i<4;i++){ st.ang[i]=gimLerp(sf.ang[i],park(i),gimEaseInOut(gimWin(t,150,500))); st.off[i]=gimLerp(sf.off[i],0,gimEaseInOut(gimWin(t,150,500))); st.link[i]=sf.link[i]*(1-gimWin(t,0,150)); st.pin[i]=gimWin(t,450,600); } st.core=sf.core*(1-gimWin(t,100,250)); st.linkT=sf.linkT*(1-gimWin(t,0,150)); st.linkR=sf.linkR*(1-gimWin(t,0,150)); }
+    if(ph==="stow" && GIM._stowFrom){ const sf=GIM._stowFrom; for(let i=0;i<4;i++){ st.ang[i]=gimLerp(sf.ang[i],park(i),gimEaseInOut(gimWin(t,150,500))); st.off[i]=gimLerp(sf.off[i],0,gimEaseInOut(gimWin(t,150,500))); st.link[i]=sf.link[i]*(1-gimWin(t,0,150)); st.pin[i]=gimWin(t,450,600); } st.core=sf.core*(1-gimWin(t,100,250)); st.linkT=sf.linkT*(1-gimWin(t,0,150)); st.linkR=sf.linkR*(1-gimWin(t,0,150)); st.pil=(sf.pil||0)*(1-gimWin(t,0,200)); st.oct=(sf.oct||0)*(1-gimWin(t,0,200)); st.pilLink=(sf.pilLink||0)*(1-gimWin(t,0,150)); }
     return st;
   }
   if(ph==="unlock" || (ph==="hold" && grade<2)){
@@ -14502,6 +14650,11 @@ function gimPhaseState(now){
     }
     st.core=gimEaseOut(gimWin(tt,760,980));
     st.linkT=gimEaseOut(gimWin(tt,1240,1520));
+    /* 【9.25 P0-02】格3大型構造の形成過程：支柱展開（160-520）→八角枠形成
+       （520-760）→支柱・核接続（980-1240）→中央軸接続（1240-1520）→起動発光 */
+    st.pil=gimEaseInOut(gimWin(tt,160,520));
+    st.oct=gimEaseOut(gimWin(tt,520,760));
+    st.pilLink=gimWin(tt,980,1240);
     st.glow = ph==="fever" ? 0.55+0.25*Math.sin(now/480) : (tt<1800 ? Math.sin(Math.PI*gimWin(tt,1520,1800)) : 0.3);
     return st;
   }
@@ -14525,39 +14678,44 @@ window.__gimmickSet = function(mode){
   else if(mode==="normal" || mode==="st"){ if(GIM.phase!=="stow" && GIM.phase!=="omen"){ GIM._stowFrom = gimPhaseState(performance.now()); GIM.phase="stow"; GIM.phaseT0=performance.now(); } }
 };
 let gimLast = 0;
+/* 【9.25 P0-04】役物描画の静的合成：状態が変わらないフレームは再描画せず、
+   キャッシュ画像を貼るだけにする（ST・格3保持・FEVERの負荷切り分け） */
+const gimCacheCv = document.createElement("canvas"); gimCacheCv.width = 392; gimCacheCv.height = 430;
+const gimCacheX = gimCacheCv.getContext("2d");
+let gimCacheKey = ""; let gx = bx;
 function gimDrawSeg(cen, rad, pinFrac, gold, stMode){
   const span = GIM_SEG_SPAN, x = GIM.x, y = GIM.y;
-  bx.strokeStyle = "rgba(6,9,18,0.92)"; bx.lineWidth = 16;
-  bx.beginPath(); bx.arc(x, y, rad, cen-span/2, cen+span/2); bx.stroke();
-  bx.strokeStyle = stMode ? "#3a2430" : "#232c47"; bx.lineWidth = 12;
-  bx.beginPath(); bx.arc(x, y, rad, cen-span/2, cen+span/2); bx.stroke();
-  bx.strokeStyle = "rgba(" + gold + ",0.95)"; bx.lineWidth = 7;
-  bx.beginPath(); bx.arc(x, y, rad, cen-span/2, cen+span/2); bx.stroke();
-  bx.strokeStyle = "rgba(255,241,208,0.85)"; bx.lineWidth = 2;
-  bx.beginPath(); bx.arc(x, y, rad-3.6, cen-span/2+0.04, cen+span/2-0.04); bx.stroke();
-  bx.strokeStyle = "rgba(16,24,39,0.85)"; bx.lineWidth = 2;
+  gx.strokeStyle = "rgba(6,9,18,0.92)"; gx.lineWidth = 16;
+  gx.beginPath(); gx.arc(x, y, rad, cen-span/2, cen+span/2); gx.stroke();
+  gx.strokeStyle = stMode ? "#3a2430" : "#232c47"; gx.lineWidth = 12;
+  gx.beginPath(); gx.arc(x, y, rad, cen-span/2, cen+span/2); gx.stroke();
+  gx.strokeStyle = "rgba(" + gold + ",0.95)"; gx.lineWidth = 7;
+  gx.beginPath(); gx.arc(x, y, rad, cen-span/2, cen+span/2); gx.stroke();
+  gx.strokeStyle = "rgba(255,241,208,0.85)"; gx.lineWidth = 2;
+  gx.beginPath(); gx.arc(x, y, rad-3.6, cen-span/2+0.04, cen+span/2-0.04); gx.stroke();
+  gx.strokeStyle = "rgba(16,24,39,0.85)"; gx.lineWidth = 2;
   for(const da of [-span/4, 0, span/4]){
     const a = cen+da;
-    bx.beginPath(); bx.moveTo(x+Math.cos(a)*(rad-5.5), y+Math.sin(a)*(rad-5.5)); bx.lineTo(x+Math.cos(a)*(rad+5.5), y+Math.sin(a)*(rad+5.5)); bx.stroke();
+    gx.beginPath(); gx.moveTo(x+Math.cos(a)*(rad-5.5), y+Math.sin(a)*(rad-5.5)); gx.lineTo(x+Math.cos(a)*(rad+5.5), y+Math.sin(a)*(rad+5.5)); gx.stroke();
   }
   for(const sgn of [-1, 1]){
     const a = cen + sgn*span/2;
-    bx.save();
-    bx.translate(x+Math.cos(a)*rad, y+Math.sin(a)*rad);
-    bx.rotate(a+Math.PI/2);
-    bx.fillStyle = "#39445e"; bx.fillRect(-4, -6, 8, 12);
-    bx.strokeStyle = "rgba(" + gold + ",0.9)"; bx.lineWidth = 1; bx.strokeRect(-4, -6, 8, 12);
-    bx.fillStyle = "#dce5ee"; bx.beginPath(); bx.arc(0, 0, 2.4, 0, 7); bx.fill();
-    bx.restore();
+    gx.save();
+    gx.translate(x+Math.cos(a)*rad, y+Math.sin(a)*rad);
+    gx.rotate(a+Math.PI/2);
+    gx.fillStyle = "#39445e"; gx.fillRect(-4, -6, 8, 12);
+    gx.strokeStyle = "rgba(" + gold + ",0.9)"; gx.lineWidth = 1; gx.strokeRect(-4, -6, 8, 12);
+    gx.fillStyle = "#dce5ee"; gx.beginPath(); gx.arc(0, 0, 2.4, 0, 7); gx.fill();
+    gx.restore();
   }
   if(pinFrac > 0.02){
     const px = x+Math.cos(cen)*(rad+10), py = y+Math.sin(cen)*(rad+10);
-    bx.save(); bx.translate(px, py); bx.rotate(cen+Math.PI/2);
-    bx.fillStyle = "#8a6a2f"; bx.fillRect(-2.2, -3.5*pinFrac, 4.4, 7*pinFrac);
-    bx.restore();
+    gx.save(); gx.translate(px, py); gx.rotate(cen+Math.PI/2);
+    gx.fillStyle = "#8a6a2f"; gx.fillRect(-2.2, -3.5*pinFrac, 4.4, 7*pinFrac);
+    gx.restore();
   }
-  bx.fillStyle = "#fff1d0";
-  bx.beginPath(); bx.arc(x+Math.cos(cen)*rad, y+Math.sin(cen)*rad, 2.6, 0, 7); bx.fill();
+  gx.fillStyle = "#fff1d0";
+  gx.beginPath(); gx.arc(x+Math.cos(cen)*rad, y+Math.sin(cen)*rad, 2.6, 0, 7); gx.fill();
 }
 function drawGimmick(now){
   const dt = gimLast ? Math.min(0.05,(now-gimLast)/1000) : 0.016;
@@ -14579,88 +14737,142 @@ function drawGimmick(now){
   const ps = gimPhaseState(now);
   const rot = GIM.phase==="fever" ? GIM.ang : 0;
   const maxLink = Math.max(ps.link[0], ps.link[1], ps.link[2], ps.link[3]);
-  bx.save();
+  const qz = (v, stp)=>Math.round(v/(stp||0.02));
+  const cacheKey = [GIM.phase, window.__reachGrade||0, stMode?1:0, qz(openC), qz(rot,0.03), qz(GIM.flare), qz(GIM.dim),
+    ps.ang.map(v=>qz(v,0.01)).join(","), ps.off.map(v=>qz(v,0.5)).join(","), ps.pin.map(v=>qz(v,0.05)).join(","),
+    ps.link.map(v=>qz(v,0.05)).join(","), qz(ps.core,0.05), qz(ps.linkT,0.05), qz(ps.linkR,0.05), qz(ps.glow,0.04),
+    qz(ps.pil||0,0.03), qz(ps.oct||0,0.03), qz(ps.pilLink||0,0.05)].join("|");
+  if(cacheKey === gimCacheKey){ bx.drawImage(gimCacheCv, 0, 0); return; }
+  gx = gimCacheX; gimCacheX.clearRect(0, 0, 392, 430);
+  gx.save();
   /* 核のエネルギー発光：接続が進んだ分だけ強まる（常時発光にしない） */
   {
     const coreCol = stMode ? "255,120,150" : "114,155,184";
     const cr = r * 0.66;
     const alpha = Math.min(0.85, (0.10 + 0.30*maxLink + 0.35*ps.glow + 0.38*GIM.flare) * (1 - GIM.dim*0.5));
     if(alpha > 0.02){
-      const cgr = bx.createRadialGradient(GIM.x, GIM.y, 2, GIM.x, GIM.y, cr);
+      const cgr = gx.createRadialGradient(GIM.x, GIM.y, 2, GIM.x, GIM.y, cr);
       cgr.addColorStop(0, "rgba(" + coreCol + "," + alpha + ")");
       cgr.addColorStop(0.6, "rgba(" + coreCol + "," + (alpha*0.18) + ")");
       cgr.addColorStop(1, "rgba(" + coreCol + ",0)");
-      bx.fillStyle = cgr; bx.beginPath(); bx.arc(GIM.x, GIM.y, cr, 0, 7); bx.fill();
+      gx.fillStyle = cgr; gx.beginPath(); gx.arc(GIM.x, GIM.y, cr, 0, 7); gx.fill();
+    }
+  }
+  /* 【9.25 P0-02】格3大型機械構造（視覚装甲のみ。物理半径・門ギャップは不変）：
+     左右支柱＋八角枠＋中央軸が星核へ三方向から接続する。形成過程が
+     読める順序で組み上がり、発光は接続完了の瞬間だけに使う */
+  if((ps.oct||0) > 0.01 || (ps.pil||0) > 0.01){
+    const OR = 112;
+    /* 八角枠：合体（520-760）で形成 */
+    if(ps.oct > 0.01){
+      gx.save(); gx.globalAlpha = Math.min(1, ps.oct*1.4);
+      gx.beginPath();
+      for(let k=0;k<8;k++){ const a=k*Math.PI/4+Math.PI/8; const px=GIM.x+Math.cos(a)*OR, py=GIM.y+Math.sin(a)*OR; if(k===0) gx.moveTo(px,py); else gx.lineTo(px,py); }
+      gx.closePath();
+      gx.strokeStyle = "#101827"; gx.lineWidth = 11; gx.stroke();
+      gx.strokeStyle = "#232c47"; gx.lineWidth = 7; gx.stroke();
+      gx.strokeStyle = "rgba(" + gold + ",0.95)"; gx.lineWidth = 3; gx.stroke();
+      if(ps.oct >= 1){
+        for(let k=0;k<8;k++){ const a=k*Math.PI/4+Math.PI/8; gx.fillStyle="#dce5ee"; gx.beginPath(); gx.arc(GIM.x+Math.cos(a)*OR, GIM.y+Math.sin(a)*OR, 2.6, 0, 7); gx.fill(); }
+      }
+      gx.restore();
+    }
+    /* 左右支柱：盤面端から展開（160-520）し、核へ接続（980-1240） */
+    if(ps.pil > 0.01){
+      const innerX = OR - 6;
+      for(const sgn of [-1, 1]){
+        const xEdge = sgn<0 ? 12 : 380;
+        const xIn = GIM.x + sgn*innerX;
+        const xNow = xEdge + (xIn - xEdge) * ps.pil;
+        gx.fillStyle = "#232c47"; gx.strokeStyle = "rgba(" + gold + ",0.95)"; gx.lineWidth = 1.6;
+        gx.beginPath(); gx.rect(Math.min(xEdge, xNow), GIM.y-10, Math.abs(xNow-xEdge), 20); gx.fill(); gx.stroke();
+        gx.strokeStyle = "rgba(220,229,238,0.5)"; gx.lineWidth = 1;
+        for(let tx = Math.min(xEdge, xNow)+18; tx < Math.max(xEdge, xNow)-6; tx += 24){ gx.beginPath(); gx.moveTo(tx, GIM.y-10); gx.lineTo(tx, GIM.y+10); gx.stroke(); }
+        /* 支柱→核の接続リンク（980-1240） */
+        if(ps.pilLink > 0.01){
+          const r0 = 24, r1 = r0 + (innerX - r0) * ps.pilLink;
+          gx.strokeStyle = "rgba(114,155,184,0.95)"; gx.lineWidth = 3.4;
+          gx.beginPath(); gx.moveTo(GIM.x + sgn*r0, GIM.y); gx.lineTo(GIM.x + sgn*r1, GIM.y); gx.stroke();
+          if(ps.pilLink >= 1){ gx.fillStyle = "#fff1d0"; gx.beginPath(); gx.arc(xIn, GIM.y, 3.2, 0, 7); gx.fill(); }
+        }
+      }
+    }
+    /* 中央軸：八角枠上端から盤面上端へ（1240-1520） */
+    if(ps.linkT > 0.01){
+      const yTop = GIM.y - OR, yNow = yTop + (6 - yTop) * ps.linkT;
+      gx.fillStyle = "#232c47"; gx.strokeStyle = "rgba(" + gold + ",0.95)"; gx.lineWidth = 1.6;
+      gx.beginPath(); gx.rect(GIM.x-7, yNow, 14, yTop-yNow); gx.fill(); gx.stroke();
     }
   }
   /* 内環：物理の下門ギャップと一致させて描く（玉が通る門） */
-  bx.strokeStyle = "rgba(" + gold + ",0.55)";
-  bx.lineWidth = 1.6;
-  bx.beginPath();
-  bx.arc(GIM.x, GIM.y, r - 9, Math.PI/2 + gapHalf, Math.PI/2 + Math.PI*2 - gapHalf);
-  bx.stroke();
+  gx.strokeStyle = "rgba(" + gold + ",0.55)";
+  gx.lineWidth = 1.6;
+  gx.beginPath();
+  gx.arc(GIM.x, GIM.y, r - 9, Math.PI/2 + gapHalf, Math.PI/2 + Math.PI*2 - gapHalf);
+  gx.stroke();
   /* 接続リンク（セグメント→核）：接合順に伸びる */
   const housingR = 23;
   for(let i=0;i<4;i++){
     const f = ps.link[i]; if(f <= 0.01) continue;
     const a = ps.ang[i] + rot, segRad = r + ps.off[i];
     const r0 = housingR + 1, r1 = r0 + (segRad - 7 - r0) * f;
-    bx.strokeStyle = "rgba(114,155,184,0.92)"; bx.lineWidth = 3;
-    bx.beginPath(); bx.moveTo(GIM.x+Math.cos(a)*r0, GIM.y+Math.sin(a)*r0); bx.lineTo(GIM.x+Math.cos(a)*r1, GIM.y+Math.sin(a)*r1); bx.stroke();
-    if(f >= 1){ bx.fillStyle = "#fff1d0"; bx.beginPath(); bx.arc(GIM.x+Math.cos(a)*(segRad-7), GIM.y+Math.sin(a)*(segRad-7), 2.4, 0, 7); bx.fill(); }
+    gx.strokeStyle = "rgba(114,155,184,0.92)"; gx.lineWidth = 3;
+    gx.beginPath(); gx.moveTo(GIM.x+Math.cos(a)*r0, GIM.y+Math.sin(a)*r0); gx.lineTo(GIM.x+Math.cos(a)*r1, GIM.y+Math.sin(a)*r1); gx.stroke();
+    if(f >= 1){ gx.fillStyle = "#fff1d0"; gx.beginPath(); gx.arc(GIM.x+Math.cos(a)*(segRad-7), GIM.y+Math.sin(a)*(segRad-7), 2.4, 0, 7); gx.fill(); }
   }
   /* LINK-T（格3）：上セグメントから盤面上端へ伸び、液晶側の軸と繋がる */
   if(ps.linkT > 0.01){
     const y0 = GIM.y - r - 6, y1 = y0 + (4 - y0) * ps.linkT;
-    bx.strokeStyle = "rgba(180,154,99,0.95)"; bx.lineWidth = 2.4;
-    for(const dx of [-6, 6]){ bx.beginPath(); bx.moveTo(GIM.x+dx, y0); bx.lineTo(GIM.x+dx, y1); bx.stroke(); }
-    bx.lineWidth = 1.4; bx.strokeStyle = "rgba(220,229,238,0.7)";
-    for(let yy = y0-8; yy > y1+4; yy -= 16){ bx.beginPath(); bx.moveTo(GIM.x-6, yy); bx.lineTo(GIM.x+6, yy); bx.stroke(); }
-    if(ps.linkT >= 1){ bx.fillStyle = "#fff1d0"; bx.beginPath(); bx.arc(GIM.x, 6, 3.6, 0, 7); bx.fill(); }
+    gx.strokeStyle = "rgba(180,154,99,0.95)"; gx.lineWidth = 2.4;
+    for(const dx of [-6, 6]){ gx.beginPath(); gx.moveTo(GIM.x+dx, y0); gx.lineTo(GIM.x+dx, y1); gx.stroke(); }
+    gx.lineWidth = 1.4; gx.strokeStyle = "rgba(220,229,238,0.7)";
+    for(let yy = y0-8; yy > y1+4; yy -= 16){ gx.beginPath(); gx.moveTo(GIM.x-6, yy); gx.lineTo(GIM.x+6, yy); gx.stroke(); }
+    if(ps.linkT >= 1){ gx.fillStyle = "#fff1d0"; gx.beginPath(); gx.arc(GIM.x, 6, 3.6, 0, 7); gx.fill(); }
   }
   /* LINK-R（格2）：右セグメントから盤面右上へ伸び、液晶側の接続帯と繋がる */
   if(ps.linkR > 0.01){
     const ax = GIM.x + r + 6, ay = GIM.y - 14, ex = 300, ey = GIM.y - 44;
     const f1 = Math.min(1, ps.linkR/0.35), f2 = Math.max(0, (ps.linkR-0.35)/0.65);
-    bx.strokeStyle = "rgba(180,154,99,0.95)"; bx.lineWidth = 2.6;
-    bx.beginPath(); bx.moveTo(ax, ay); bx.lineTo(ax + (ex-ax)*f1, ay + (ey-ay)*f1); bx.stroke();
-    if(f2 > 0){ bx.beginPath(); bx.moveTo(ex, ey); bx.lineTo(ex, ey + (4-ey)*f2); bx.stroke(); }
-    if(ps.linkR >= 1){ bx.fillStyle = "#fff1d0"; bx.beginPath(); bx.arc(ex, 6, 3.4, 0, 7); bx.fill(); }
+    gx.strokeStyle = "rgba(180,154,99,0.95)"; gx.lineWidth = 2.6;
+    gx.beginPath(); gx.moveTo(ax, ay); gx.lineTo(ax + (ex-ax)*f1, ay + (ey-ay)*f1); gx.stroke();
+    if(f2 > 0){ gx.beginPath(); gx.moveTo(ex, ey); gx.lineTo(ex, ey + (4-ey)*f2); gx.stroke(); }
+    if(ps.linkR >= 1){ gx.fillStyle = "#fff1d0"; gx.beginPath(); gx.arc(ex, 6, 3.4, 0, 7); gx.fill(); }
   }
   /* 4セグメント（装甲） */
   for(let i=0;i<4;i++) gimDrawSeg(ps.ang[i] + rot, r + ps.off[i], ps.pin[i], gold, stMode);
   /* 門の両端の飾り玉（物理ギャップ端） */
   for(const sgn of [-1, 1]){
     const a = Math.PI/2 + sgn * gapHalf;
-    bx.fillStyle = "#fff1d0";
-    bx.beginPath(); bx.arc(GIM.x + Math.cos(a)*r, GIM.y + Math.sin(a)*r, 3.2, 0, 7); bx.fill();
+    gx.fillStyle = "#fff1d0";
+    gx.beginPath(); gx.arc(GIM.x + Math.cos(a)*r, GIM.y + Math.sin(a)*r, 3.2, 0, 7); gx.fill();
   }
   /* 星核ハウジング：八角形の筐体＋左右シャッター＋星核結晶 */
   {
-    bx.save(); bx.translate(GIM.x, GIM.y);
-    bx.beginPath();
-    for(let k=0;k<8;k++){ const a = k*Math.PI/4 + Math.PI/8; const px = Math.cos(a)*housingR, py = Math.sin(a)*housingR; if(k===0) bx.moveTo(px, py); else bx.lineTo(px, py); }
-    bx.closePath();
-    bx.fillStyle = "#101827"; bx.fill();
-    bx.strokeStyle = "rgba(" + gold + ",0.95)"; bx.lineWidth = 2; bx.stroke();
-    bx.beginPath(); bx.arc(0, 0, 15, 0, 7);
-    bx.strokeStyle = "rgba(114,155,184,0.6)"; bx.lineWidth = 1.4; bx.stroke();
+    gx.save(); gx.translate(GIM.x, GIM.y);
+    gx.beginPath();
+    for(let k=0;k<8;k++){ const a = k*Math.PI/4 + Math.PI/8; const px = Math.cos(a)*housingR, py = Math.sin(a)*housingR; if(k===0) gx.moveTo(px, py); else gx.lineTo(px, py); }
+    gx.closePath();
+    gx.fillStyle = "#101827"; gx.fill();
+    gx.strokeStyle = "rgba(" + gold + ",0.95)"; gx.lineWidth = 2; gx.stroke();
+    gx.beginPath(); gx.arc(0, 0, 15, 0, 7);
+    gx.strokeStyle = "rgba(114,155,184,0.6)"; gx.lineWidth = 1.4; gx.stroke();
     const glowA = Math.min(0.9, ps.glow*0.8 + GIM.flare*0.5) * (1 - GIM.dim*0.5);
     if(glowA > 0.02){
-      const gg = bx.createRadialGradient(0, 0, 1, 0, 0, 20);
+      const gg = gx.createRadialGradient(0, 0, 1, 0, 0, 20);
       gg.addColorStop(0, "rgba(255,241,208," + glowA + ")"); gg.addColorStop(1, "rgba(255,241,208,0)");
-      bx.fillStyle = gg; bx.beginPath(); bx.arc(0, 0, 20, 0, 7); bx.fill();
+      gx.fillStyle = gg; gx.beginPath(); gx.arc(0, 0, 20, 0, 7); gx.fill();
     }
-    bx.beginPath(); bx.moveTo(0, -9.5); bx.lineTo(6, 0); bx.lineTo(0, 9.5); bx.lineTo(-6, 0); bx.closePath();
-    bx.fillStyle = "#fff1d0"; bx.fill();
-    bx.strokeStyle = "rgba(180,154,99,0.9)"; bx.lineWidth = 1; bx.stroke();
+    gx.beginPath(); gx.moveTo(0, -9.5); gx.lineTo(6, 0); gx.lineTo(0, 9.5); gx.lineTo(-6, 0); gx.closePath();
+    gx.fillStyle = "#fff1d0"; gx.fill();
+    gx.strokeStyle = "rgba(180,154,99,0.9)"; gx.lineWidth = 1; gx.stroke();
     const sh = ps.core * 13;
-    bx.fillStyle = "#2a3350"; bx.strokeStyle = "rgba(" + gold + ",0.8)"; bx.lineWidth = 1;
-    bx.fillRect(-15-sh, -11, 14, 22); bx.strokeRect(-15-sh, -11, 14, 22);
-    bx.fillRect(1+sh, -11, 14, 22); bx.strokeRect(1+sh, -11, 14, 22);
-    bx.restore();
+    gx.fillStyle = "#2a3350"; gx.strokeStyle = "rgba(" + gold + ",0.8)"; gx.lineWidth = 1;
+    gx.fillRect(-15-sh, -11, 14, 22); gx.strokeRect(-15-sh, -11, 14, 22);
+    gx.fillRect(1+sh, -11, 14, 22); gx.strokeRect(1+sh, -11, 14, 22);
+    gx.restore();
   }
-  bx.restore();
+  gx.restore();
+  bx.drawImage(gimCacheCv, 0, 0); gimCacheKey = cacheKey; gx = bx;
 }
 /* ---------- 第二役物「双翼の門」（第7段） ----------
    星環役物とは別の造形・別の動きを持つ副役物。大当たり中
@@ -15534,6 +15746,11 @@ window.__settleTimes = { lockStartAt:Math.round(lockT0), resultCommittedAt:null,
   scRender(sc); scWake(sc);
   stopHeartbeat();
   SE.stop();   /* 物理的な停止音は当落共通 */
+  /* 【9.25 P0-03】判読開始フレームから保護を成立させる：遮蔽解除の前に
+     保護窓を有効化し、図柄遷移・発光・色調変化が表示フレームへ入らない
+     ようにする。readableStartAt は保護下で実際に提示されたフレームで刻む */
+  settleProtectOn();
+  { const mm=$("machine"); if(mm) void mm.offsetWidth; }
   lockEl.classList.remove("on");
   window.__settleResult = resultKind || null;
   setReachStage("settle", window.__reachGen, "lockReveal");
@@ -15541,7 +15758,6 @@ window.__settleTimes = { lockStartAt:Math.round(lockT0), resultCommittedAt:null,
   else if(window.__settleResult==="miss") setMsg("……届かなかった","dead");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   settleMark("firstVisibleResultAt"); settleMark("readableStartAt"); syncSettleReadable();
-  settleProtectOn();
   reachMark("T5.reveal");
   if(window.__lockResolve){ const r=window.__lockResolve; window.__lockResolve=null; r(); }
   await sleep(50);   /* 表示フレームとの同期ガード：当落固有の音・演出はこの後 */
@@ -15643,7 +15859,9 @@ r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一�
     /* 【9.22 P0-03】確定図柄の判読窓：必殺技の全画面演出の前に、
        全3図柄が連続800ms以上明瞭に読み取れる静止構図を確保する
        （POST_MS の共通秒数の中で吸収し、当落の総秒数は変えない） */
-    await sleep(900);
+    /* 【9.25 P0-03】提示フレーム遅延を差し引いても判読800msを確保する
+       （内部1250ms。POST_MS共通秒数の中で吸収し総秒数は変えない） */
+    await sleep(1250);
     settleProtectOff();
     /* 当たり側の確定演出：外れ側の閉幕と同一秒数に揃える（スーパー以上は必殺技） */
     if(level>=1) await skillSequence(route);
@@ -15668,7 +15886,8 @@ r2.classList.remove("tremble","slow");r2.classList.add("dead"); SE.thud(); SE.he
     reachMark("T6.end", { result:"miss" }); reachTimingFinish("miss");
     return;
   }
-  /* 復活：共通待機の後にだけ分岐する */
+  /* 復活：共通待機の後にだけ分岐する（外れ目の判読区間は共通待機1.6秒で確保済み） */
+  settleMarkReadableEnd("revive-action");
   flowLog("revive.actionStart", "");
   await reviveAction();
   flowLog("revive.actionEnd", "");
@@ -15682,10 +15901,10 @@ await stopReel(2, stopNums[2]);
 /* 復活時は決着状態（settleResult・バナー・役物）を明示的に更新する */
 updateSettleResultUI("hit");
 r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
+settleProtectOn();
 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 settleMark("reviveReadableStartAt"); syncSettleReadable();
-settleProtectOn();
-await sleep(900); /* 復活後の確定図柄も800ms以上判読できる静止構図を確保する */
+await sleep(1250); /* 復活後の確定図柄も提示遅延込みで800ms以上判読できる静止構図を確保する */
 settleProtectOff();
 settleMark("reviveReadableEndAt"); syncSettleReadable();
 await padPost("hit");flowLog("finalReel.end", "result=revive");
