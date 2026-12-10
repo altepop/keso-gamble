@@ -111,6 +111,43 @@ async function reportStamp(db:D1Database,ids:readonly string[]){
  const revisionsById=new Map(read.results.map(r=>[r.puuid,r.revision]));
  return {scope:JSON.stringify(ordered),stamp:JSON.stringify(ordered.map(id=>revisionsById.get(id)??0)),ids:ordered};
 }
+// Private keyset reader for a revision-pinned, bounded background scan.
+// The cursor is internal; do not accept it from an unauthenticated client.
+export type CoachReportScanCursor={endedAt:number;matchId:string};
+export type CoachReportScan={version:1;scope:string;stamp:string;processed:number;cursor:CoachReportScanCursor|null;done:boolean};
+export async function beginCoachReportScan(db:D1Database,ids:readonly string[]):Promise<CoachReportScan>{
+ const r=await reportStamp(db,ids);return {version:1,scope:r.scope,stamp:r.stamp,processed:0,cursor:null,done:false};
+}
+export async function readCoachReportScanPage(db:D1Database,ids:readonly string[],scan:CoachReportScan,batchSize:number){
+ if(scan.version!==1||scan.done||!Number.isSafeInteger(scan.processed)||scan.processed<0||scan.processed>=250||!Number.isSafeInteger(batchSize)||batchSize<1||batchSize>8||Boolean(scan.cursor)!==(scan.processed>0))throw Error('Invalid report scan checkpoint');
+ const before=await reportStamp(db,ids);
+ if(before.scope!==scan.scope||before.stamp!==scan.stamp)throw Error('Stale or cross-owner report scan');
+ const limit=Math.min(batchSize,250-scan.processed),cursor=scan.cursor;
+ if(cursor&&(!Number.isSafeInteger(cursor.endedAt)||typeof cursor.matchId!=='string'||!cursor.matchId))throw Error('Invalid report scan cursor');
+ const perOwner=before.ids.map((_,i)=>`c${i} AS (SELECT match_id,ended_at FROM ${candidates}
+  WHERE puuid=?${cursor?' AND (ended_at,match_id)<(?,?)':''} ORDER BY ended_at DESC,match_id DESC LIMIT ?)`);
+ const union=before.ids.map((_,i)=>`SELECT match_id,ended_at FROM c${i}`).join(' UNION ');
+ const page=await db.prepare(`WITH ${perOwner.join(',')}, recent AS (
+  SELECT match_id,ended_at FROM (${union}) ORDER BY ended_at DESC,match_id DESC LIMIT ?
+ )
+ SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
+  e.rounds_json,e.kills_json,e.recorded_at AS events_recorded_at,f.rounds AS round_count,f.kills AS kill_count
+ FROM recent c JOIN valorant_match_rosters r ON r.match_id=c.match_id
+ LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id
+ LEFT JOIN ${facts} f ON f.match_id=c.match_id AND f.version=${COACH_REPORT_VERSION} AND f.events_recorded_at=e.recorded_at
+ ORDER BY c.ended_at DESC,c.match_id DESC`).bind(...before.ids.flatMap(id=>cursor?[id,cursor.endedAt,cursor.matchId,limit]:[id,limit]),limit).all<ReportMatchRow>();
+ const after=await reportStamp(db,ids);
+ if(after.stamp!==scan.stamp||after.scope!==scan.scope)throw Error('Report scan changed during read');
+ if(page.results.length>limit)throw Error('Report scan exceeded limit');
+ const last=page.results.at(-1),processed=scan.processed+page.results.length;
+ const next:CoachReportScan={...scan,processed,cursor:last?{endedAt:last.ended_at,matchId:last.match_id}:cursor,done:processed===250||page.results.length<limit};
+ if(last&&(!Number.isSafeInteger(last.ended_at)||!last.match_id))throw Error('Invalid report scan boundary');
+ // No checkpoint is advanced on failure; a caller can retry a smaller batch.
+ const chars=page.results.reduce((n,r)=>n+r.players_json.length+(r.teams_json?.length??0)+(r.rounds_json?.length??0)+(r.kills_json?.length??0),0);
+ if(chars>262144)throw Error('Report scan requires smaller batch or finer-grained row');
+ return {rows:page.results,next};
+}
+
 /** Call from offline/non-request preparation. CAS prevents publishing stale analysis. */
 export async function rebuildCoachReportSections(db:D1Database,ids:readonly string[],generate:()=>Promise<Record<string,unknown>>){
  const input=await reportStamp(db,ids);
