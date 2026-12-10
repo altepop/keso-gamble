@@ -31,10 +31,11 @@ const labelFor=(person:string):Profile=>{
   default:throw Error('Unknown profile');
  }
 };
-export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false,indexReady=false,stagedParityBatch?:number){
+export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false,indexReady=false,stagedParityBatch?:number,localSufficientParity?:ReturnType<typeof stagedCoachAnalysis>){
+ if(localSufficientParity&&(!indexReady||!verifiedAccounts||stagedParityBatch!==undefined))throw Error('Sufficient parity requires verified indexed scope');
  const staged=stagedParityBatch===undefined?null:stagedCoachAnalysis(stagedParityBatch);
  if(staged&&(!indexReady||!verifiedAccounts))throw Error('Staged parity requires verified indexed scope');
- const analysis=staged??{performance:coachPerformance,contribution:coachRoundContribution,context:coachRoundContext,sequence:coachRoundSequence,rounds:summarizeCoachRounds,trend:buildCoachMatchTrend};
+ const analysis=localSufficientParity??staged??{performance:coachPerformance,contribution:coachRoundContribution,context:coachRoundContext,sequence:coachRoundSequence,rounds:summarizeCoachRounds,trend:buildCoachMatchTrend};
  const entry=COACH_MEMBER_ACCOUNTS.find(x=>x.person===(person==='Aquatopia'?'神戸':person));
  if(!entry)throw Error('Unrecognized coaching person');
  // The user confirmed Kobe owns Abema#ttv AND Aquatopia#toppy.
