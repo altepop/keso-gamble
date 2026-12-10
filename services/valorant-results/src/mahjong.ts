@@ -66,6 +66,27 @@ export function mahjongScoreLine(record:MahjongRecord,player:number):string{
  const index=sorted.findIndex(p=>p.accountId===player);
  if(index<0)throw Error('mahjong_player_absent');
  const p=sorted[index]!,num=(n:number)=>Math.abs(n).toLocaleString('ja-JP');
+ if(record.players.length===4){
+  if(p.score<0)return `最終${num(p.score)}点のマイナス。4麻を選んだ結果がこの赤字かい。`;
+  if(index===0){
+   const gap=p.score-sorted[1]!.score;
+   if(gap===0)return '2着と同点でトップ。四麻の王冠、座席順で決まっとるやん。';
+   if(gap<=2000)return `2着と${num(gap)}点差のトップ。その僅差で王者の風格出されても困るわ。`;
+   if(gap<12000)return `2着に${num(gap)}点差。四麻の順位表の中では確かに立派やな。`;
+   if(gap<30000)return `2着に${num(gap)}点差。数字は立派や、なお競技は四麻です。`;
+   return `2着に${num(gap)}点差。四麻の低速モードで独走できてよかったねえ。`;
+  }
+  if(index===3){
+   const gap=sorted[index-1]!.score-p.score;
+   if(gap===0)return 'ひとつ上と同点でラス。点差ゼロでも着順だけはきっちり最下位や。';
+   return `ひとつ上まで${num(gap)}点差。まず最下位以外の席に座るところからやな。`;
+  }
+  const gap=sorted[0]!.score-p.score;
+  if(gap===0)return 'トップと同点やのに順位は下。公式の順位表に自称一着の欄はないで。';
+  if(gap<=2000)return `トップまで${num(gap)}点。惜しかったという称号には点棒も付かへんぞ。`;
+  if(gap<12000)return `トップまで${num(gap)}点。勝者の顔をするには数字が足りてへんな。`;
+  return `トップまで${num(gap)}点。口で差を埋めることはできません。`;
+ }
  if(p.score<0)return `最終${num(p.score)}点のマイナス。スコア欄にまで借金作らんといてくれ。`;
  if(index===0){
   const gap=p.score-sorted[1]!.score;
@@ -91,11 +112,12 @@ export function mahjongRoast(record:MahjongRecord,player:number,previousRoast=''
  const p=record.players.find(p=>p.accountId===player);if(!p)throw Error('mahjong_player_absent');
  const rank=mahjongRank(record,player);
  const group=p.score<0?'bust':rank===1?'first':rank===record.players.length?'last':rank===2?'second':'third';
- // Three-player games add their own lines (北抜き, two opponents) to the shared ones.
+ // Four-player results use their own anti-four-player voice, including at rank one.
+ // Keep the existing three-player selection and its ordering exactly unchanged.
  const all=taunts as Record<string,string[][]>;
- // Legacy shared sets that explicitly name three opponents belong to four-player tables only.
- const shared=record.players.length===3?all[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))):all[group];
- const pool=[...shared,...record.players.length===3?all[group+'3']??[]:[]];
+ const pool=record.players.length===4
+  ? all[group+'4']??all[group]
+  : [...all[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))),...all[group+'3']??[]];
  const selected=pick(pool,record._id+':'+player);
  // Verified scoreboard facts only; the paipu has not been decoded yet.
  const fact=mahjongScoreLine(record,player);
