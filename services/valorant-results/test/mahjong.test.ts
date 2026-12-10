@@ -121,6 +121,22 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
  const negative=record();negative.players[3]!.score=-2300;
  assert.match(mahjongScoreLine(negative,40),/最終2,300点のマイナス/);
 });
+test('four-player first place celebrates all five score-margin bands without ridicule',()=>{
+ const cases=[
+  {score:30000,runner:30000,pattern:/同点でトップ。接戦の栄冠/},
+  {score:31000,runner:30000,pattern:/1,000点差のトップ。僅差を制した栄光/},
+  {score:40000,runner:30000,pattern:/10,000点差。見事な勝利/},
+  {score:50000,runner:30000,pattern:/20,000点差。堂々たる勝利/},
+  {score:65000,runner:30000,pattern:/35,000点差。規格外の栄光/},
+ ];
+ for(const {score,runner,pattern} of cases){
+  const r=record();r.players[0]!.score=score;r.players[1]!.score=runner;
+  assert.match(mahjongScoreLine(r,10),pattern);
+  const msg=mahjongRoast(r,10);
+  assert.match(msg,pattern);assert.equal(msg.split('\n').length,3);
+  assert.doesNotMatch(msg,/低速モード|三麻の世界|ごめんごめん|自尊心|なお競技は四麻/);
+ }
+});
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
  const f=fixture();
  const three=(id:string,score:number,start:number,end:number):MahjongRecord=>record({
