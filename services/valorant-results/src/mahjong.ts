@@ -70,11 +70,11 @@ export function mahjongScoreLine(record:MahjongRecord,player:number):string{
   if(p.score<0)return `最終${num(p.score)}点のマイナス。4麻を選んだ結果がこの赤字かい。`;
   if(index===0){
    const gap=p.score-sorted[1]!.score;
-   if(gap===0)return '2着と同点でトップ。四麻の王冠、座席順で決まっとるやん。';
-   if(gap<=2000)return `2着と${num(gap)}点差のトップ。その僅差で王者の風格出されても困るわ。`;
-   if(gap<12000)return `2着に${num(gap)}点差。四麻の順位表の中では確かに立派やな。`;
-   if(gap<30000)return `2着に${num(gap)}点差。数字は立派や、なお競技は四麻です。`;
-   return `2着に${num(gap)}点差。四麻の低速モードで独走できてよかったねえ。`;
+   if(gap===0)return '2着と同点でトップ。接戦の栄冠に全世界から拍手を贈りたいわ！！！';
+   if(gap<=2000)return `2着と${num(gap)}点差のトップ。僅差を制した栄光に万歳三唱やあああ！！！`;
+   if(gap<12000)return `2着に${num(gap)}点差。見事な勝利や！！！ 王者に盛大なファンファーレを！！！`;
+   if(gap<30000)return `2着に${num(gap)}点差。堂々たる勝利に最大級の賛辞を送るでえええ！！！`;
+   return `2着に${num(gap)}点差。規格外の栄光や！！！！ 銀河規模の祝賀会を開きたい！！！`;
   }
   if(index===3){
    const gap=sorted[index-1]!.score-p.score;
@@ -112,7 +112,7 @@ export function mahjongRoast(record:MahjongRecord,player:number,previousRoast=''
  const p=record.players.find(p=>p.accountId===player);if(!p)throw Error('mahjong_player_absent');
  const rank=mahjongRank(record,player);
  const group=p.score<0?'bust':rank===1?'first':rank===record.players.length?'last':rank===2?'second':'third';
- // Four-player results use their own anti-four-player voice, including at rank one.
+ // Four-player results celebrate first place and use dedicated banter for other outcomes.
  // Keep the existing three-player selection and its ordering exactly unchanged.
  const all=taunts as Record<string,string[][]>;
  const pool=record.players.length===4
