@@ -83,7 +83,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
  const allFour=new Set<string>();
  for(const group of groups){
   const authored=pools[group+'4'];
-  assert.equal(authored.length,group==='first'?90:130,group);
+  assert.equal(authored.length,group==='first'?90:142,group);
   for(const lines of authored)for(const [i,line] of lines.entries())if(i!==1){assert.ok(!allFour.has(line),'duplicate dedicated line: '+line);allFour.add(line);}
   const player=group==='first'?10:group==='second'?20:group==='third'?30:40;
   const four=record();if(group==='bust')four.players[3]!.score=-1000;
@@ -99,7 +99,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
   assert.equal(mahjongRoast(four,player,first),rotated,group);
   assert.ok(mahjongMessage(four,player,'fixture').length<2000,group);
  }
- assert.equal(allFour.size,1870);
+ assert.equal(allFour.size,2026);
  for(const group of ['first','second','last','bust']){
   const player=group==='first'?10:group==='second'?20:30;
   const three=record({modeId:24,players:record().players.slice(0,3)});
@@ -147,9 +147,16 @@ test('four-player crude score banter increases at lower ranks and never enters f
 test('new four-player lower-rank sets broaden vocabulary without scatological wording',()=>{
  const excluded=/うんこ|うんち|ウンコ|ウンチ|クソ|くそ|ゴミ|ごみ|便所|排泄/;
  for(const group of ['second4','third4','last4','bust4']){
-  const added=pools[group].slice(110);
+  const added=pools[group].slice(110,130);
   assert.equal(added.length,20);
   for(const lines of added)assert.doesNotMatch(lines.join('\n'),excluded,group);
+ }
+});
+test('rank-based satire is appended only to lower four-player ranks',()=>{
+ for(const group of ['second4','third4','last4','bust4']){
+  const added=pools[group].slice(130);
+  assert.equal(added.length,12);
+  for(const lines of added)assert.doesNotMatch(lines.join('\n'),/うんこ|うんち|ウンコ|ウンチ|クソ|くそ|ゴミ|ごみ|便所|排泄/,group);
  }
 });
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
