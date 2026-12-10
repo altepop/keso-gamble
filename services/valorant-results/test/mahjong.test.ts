@@ -67,17 +67,60 @@ test('rank uses final scores and seat order for ties; three-player second is not
  assert.match(mahjongRoast(sanma,30),/ひとつ上まで[0-9,]+点/);
  const four=new Set<string>(),three=new Set<string>();
  for(let i=0;i<4000;i++){four.add(mahjongRoast(record({_id:'v-'+i}),10));three.add(mahjongRoast(record({_id:'v-'+i,modeId:24,players:record().players.slice(0,3)}),10));}
- assert.equal(four.size,pools.first.length,'every four-player top line appears');assert.equal(three.size,[...pools.first,...pools.first3].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))).length,'three-player tops add their own without four-player-only sets');
+ assert.equal(four.size,pools.first4.length,'every dedicated four-player top line appears');assert.equal(three.size,[...pools.first,...pools.first3].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))).length,'three-player tops add their own without four-player-only sets');
  assert.ok([...three].every(line=>!/他の3人|4人おって/.test(line)));
- assert.ok([...four].every(t=>!pools.first3.some(l=>l.join('\n')===t)),'three-player lines stay out of four-player games');
+ assert.ok([...four].every(t=>pools.first4.some(l=>l[0]===t.split('\n')[0]&&l[2]===t.split('\n')[2])),'only four-player top sets are selected');
 });
 test('every authored roast is three unique nonempty lines (four for third, five for last and bust); no fabricated deal-in or yakuman claim',()=>{
  assert.ok(Object.values(pools).flat().length>=124);
- for(const [group,list] of Object.entries(pools))for(const lines of list){const base=group.replace(/3$/,''),n=base==='last'||base==='bust'?5:base==='third'?4:3;assert.equal(lines.length,n);assert.equal(new Set(lines).size,n);assert.ok(lines.every(line=>line.length>5&&!line.includes('\n')));assert.doesNotMatch(lines.join(''),/放銃した|役満あが|振り込んだ/);}
+ for(const [group,list] of Object.entries(pools))for(const lines of list){const base=group.replace(/[34]$/,''),n=base==='last'||base==='bust'?5:base==='third'?4:3;assert.equal(lines.length,n);assert.equal(new Set(lines).size,n);assert.ok(lines.every(line=>line.length>5&&!line.includes('\n')));assert.doesNotMatch(lines.join(''),/放銃した|役満あが|振り込んだ/);}
  for(let i=0;i<100;i++){assert.equal(mahjongRoast(record({_id:'test-'+i}),10).split('\n').length,3);assert.equal(mahjongRoast(record({_id:'test-'+i}),40).split('\n').length,5);}
  const negative=record();negative.players[0].score=-1000;assert.match(mahjongRoast(negative,10),/最終1,000点のマイナス/);
 });
 
+test('four-player dedicated pools cover all rank and negative-score cases without altering three-player selection',()=>{
+ const groups=['first','second','third','last','bust'];
+ const allFour=new Set<string>();
+ for(const group of groups){
+  const authored=pools[group+'4'];
+  assert.equal(authored.length,45,group);
+  for(const lines of authored)for(const [i,line] of lines.entries())if(i!==1){assert.ok(!allFour.has(line),'duplicate dedicated line: '+line);allFour.add(line);}
+  const player=group==='first'?10:group==='second'?20:group==='third'?30:40;
+  const four=record();if(group==='bust')four.players[3]!.score=-1000;
+  const fact=mahjongScoreLine(four,player);
+  const expected=new Set(authored.map(lines=>lines.map((line,i)=>i===1?fact:line).join('\n')));
+  const seen=new Set<string>();
+  for(let i=0;i<4000;i++)seen.add(mahjongRoast({...four,_id:'four-'+group+'-'+i},player));
+  assert.deepEqual(seen,expected,group);
+  const first=mahjongRoast(four,player);
+  const rotated=mahjongRoast(four,player,first);
+  assert.notEqual(first,rotated,group);
+  assert.ok(expected.has(rotated),group);
+  assert.equal(mahjongRoast(four,player,first),rotated,group);
+  assert.ok(mahjongMessage(four,player,'fixture').length<2000,group);
+ }
+ assert.equal(allFour.size,675);
+ for(const group of ['first','second','last','bust']){
+  const player=group==='first'?10:group==='second'?20:30;
+  const three=record({modeId:24,players:record().players.slice(0,3)});
+  if(group==='bust')three.players[2]!.score=-1000;
+  const original=[...pools[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))),...pools[group+'3']];
+  for(let i=0;i<1000;i++){
+   const r={...three,_id:'three-'+group+'-'+i};
+   let h=2166136261;for(const c of r._id+':'+player)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>16;
+   const lines=original[(h>>>0)%original.length]!;
+   const expected=lines.map((line,i)=>i===1?mahjongScoreLine(r,player):line).join('\n');
+   assert.equal(mahjongRoast(r,player),expected,group);
+  }
+ }
+ const tied=record();tied.players[0]!.score=30000;
+ assert.match(mahjongScoreLine(tied,10),/2着と同点/);
+ assert.match(mahjongScoreLine(tied,20),/トップと同点/);
+ const lastTie=record();lastTie.players[3]!.score=20000;
+ assert.match(mahjongScoreLine(lastTie,40),/ひとつ上と同点/);
+ const negative=record();negative.players[3]!.score=-2300;
+ assert.match(mahjongScoreLine(negative,40),/最終2,300点のマイナス/);
+});
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
  const f=fixture();
  const three=(id:string,score:number,start:number,end:number):MahjongRecord=>record({
