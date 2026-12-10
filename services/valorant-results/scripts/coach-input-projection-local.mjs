@@ -8,7 +8,8 @@ import {resolve} from 'node:path';
 import {readCoachIndexedRows} from '../src/coach-report-storage.ts';
 import {readCoachMemberReport} from '../src/coach-member-report.ts';
 import {projectCoachSelfReport} from '../src/coach-self-report.ts';
-import {snapshot,reserveCost} from './coach-seed-prefix.mjs';
+import {snapshot,reserveCost,SCHEMA_SQL} from './coach-seed-prefix.mjs';
+import {planOrderedPages,measureD1,scanSnapshotOnce} from './coach-input-projection-local-budget.mjs';
 const fields=['match_id','ended_at','recorded_at','map','act_name','players_json','teams_json','rounds_json','kills_json','events_recorded_at','round_count','kill_count'];
 const cols=fields.join(',');
 const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
@@ -68,13 +69,16 @@ async function headerReady(db,c,scope,generation,manifest,revision,archiveDigest
  const h=r[0];assert.ok(h.state==='ready'&&h.source_manifest===manifest&&h.source_revision===revision&&h.archive_digest===archiveDigest&&h.algorithm_version==='raw-v1'&&h.expected_count===scope.size,'Stale or incomplete generation');
  return h;
 }
-async function scan(db,c,scope,generation,limit,batchSize,{manifest,revision,archiveDigest,checkEveryPage=true}){
+async function scan(db,c,scope,generation,limit,batchSize,{manifest,revision,archiveDigest,checkEveryPage=true,pageSizes=null}){
  assert.ok(Number.isSafeInteger(batchSize)&&batchSize>=1&&batchSize<=18&&Number.isSafeInteger(limit)&&limit>=1&&limit<=scope.size);
  let cursor=null,rows=[],pages=0,maxPageBytes=0,maxRowBytes=0,oversizePages=0;
  const start=await headerReady(db,c,scope,generation,manifest,revision,archiveDigest);
  while(rows.length<limit){
   if(checkEveryPage){assert.equal(await stamp(db,c,scope),revision,'Source revision changed');await headerReady(db,c,scope,generation,manifest,revision,archiveDigest);}
-  const page=await select(db,c,pageSql(cursor),[scope.key,generation,...(cursor??[]),Math.min(batchSize,limit-rows.length)]);
+  const take=pageSizes?pageSizes[pages]:Math.min(batchSize,limit-rows.length);
+  assert.ok(Number.isSafeInteger(take)&&take>=1&&take<=batchSize&&take<=limit-rows.length);
+  const page=await select(db,c,pageSql(cursor),[scope.key,generation,...(cursor??[]),take]);
+  assert.equal(page.length,take,'Projection page boundary mismatch');
   assert.ok(page.length>0&&page.length<=batchSize,'Incomplete input page');
   const shaped=page.map(row=>{const v=rowShape(row);assert.equal(digest(v),row.input_digest,'Input digest mismatch');maxRowBytes=Math.max(maxRowBytes,bytes(v));return v;});
   const n=bytes(shaped);maxPageBytes=Math.max(maxPageBytes,n);if(n>MAX_BYTES)oversizePages++;
@@ -100,15 +104,23 @@ async function oracleAdapter(rows,owner){
 export async function runLocalInputProjection({runtime,workerName,manifest,oracleRoot,output,remoteWrites}){
  assert.equal(remoteWrites,0);assert.equal(manifest,'e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0');
  assert.equal(process.env.COACH_PROJECTION_LOCAL_ONLY,'1');assert.ok(!process.env.COACH_DEPLOYED_REHEARSAL);
- const db=await runtime.getD1Database('PRIMARY',workerName),archive=await runtime.getD1Database('ARCHIVE',workerName);
+ const rawDb=await runtime.getD1Database('PRIMARY',workerName),rawArchive=await runtime.getD1Database('ARCHIVE',workerName);
+ const meter={phase:'baseline',byPhase:{}};
+ const db=measureD1(rawDb,meter),archive=measureD1(rawArchive,meter);
  const build=counter(),attest=counter(),parity=counter();
  const original=await baseSnapshot(db,attest),originalArchive=await baseSnapshot(archive,attest);
+ const originalSchema=await select(db,attest,SCHEMA_SQL),archiveSchema=await select(archive,attest,SCHEMA_SQL);
+ meter.phase='singlePassAttest';
+ const onePrimary=await scanSnapshotOnce(db),oneArchive=await scanSnapshotOnce(archive);
+ assert.deepEqual(onePrimary,original);assert.deepEqual(oneArchive,originalArchive);
+ meter.phase='generation';
  const generation=digest([manifest,'raw-v1',original,originalArchive]),archiveDigest=digest(originalArchive);
  await batch(db,build,ddl.map(q=>db.prepare(q)));
  const tests=[];
  const old=await import(pathToFileURL(resolve(oracleRoot,'services/valorant-results/src/coach-member-report.ts')).href);
  const oldProject=await import(pathToFileURL(resolve(oracleRoot,'services/valorant-results/src/coach-self-report.ts')).href);
  for(const scope of scopes){
+  meter.phase='generation';
   const revision=await stamp(db,build,scope);
   const source=await allSource(db,build,scope);
   const inputDigest=digest(source);
@@ -124,6 +136,7 @@ export async function runLocalInputProjection({runtime,workerName,manifest,oracl
   assert.ok(stored.every(row=>digest(rowShape(row))===row.input_digest));
   const publish=await batch(db,build,[db.prepare('UPDATE '+header+' SET state=? WHERE scope_key=? AND generation=? AND state=? AND source_revision=? AND input_digest=?').bind('ready',scope.key,generation,'staging',revision,inputDigest)]);
   assert.equal(publish[0].meta.changes,1);
+  meter.phase='fixedScan';
   const plan=await select(db,parity,'EXPLAIN QUERY PLAN '+pageSql(true),[scope.key,generation,source[0].ended_at,source[0].match_id,14]);
   const candidates=[];
   for(const n of [8,10,12,14,16,18]){
@@ -133,23 +146,56 @@ export async function runLocalInputProjection({runtime,workerName,manifest,oracl
    candidates.push({batch:n,...metrics,reads:c.reads,queries:c.queries,writes:c.writes,readTarget:c.reads<=330,readHard:c.reads<=419,plannedInvocations:1+res.pages+6+2,byteTarget:res.oversizePages===0});
    parity.reads+=c.reads;parity.queries+=c.queries;
   }
+  meter.phase='variableScan';
+  const window=source.slice(0,250);
+  const sizes=window.map(row=>bytes(row));
+  const wireSizes=window.map(row=>bytes({...row,input_digest:digest(row)}));
+  const rawSizes=window.map(row=>fields.reduce((n,k)=>n+Buffer.byteLength(typeof row[k]==='string'?row[k]:JSON.stringify(row[k]),'utf8'),0));
+  const shapedPlan=planOrderedPages(sizes,MAX_BYTES,18),wirePlan=planOrderedPages(wireSizes,MAX_BYTES,18);
+  const c=counter(),variable=await scan(db,c,scope,generation,250,18,{manifest,revision,archiveDigest,pageSizes:wirePlan.sizes});
+  assert.equal(digest(variable.rows),digest(window));
+  assert.equal(variable.oversizePages,0);
+  assert.equal(variable.pages,wirePlan.sizes.length);
+  const {rows:variableRows,...variableMetrics}=variable;
+  const variableResult={...variableMetrics,read:c.reads,queries:c.queries,write:c.writes,plan:wirePlan.sizes,wireMaxBytes:wirePlan.maxPageBytes,wireTotalBytes:wirePlan.totalRowBytes,shapedTotalBytes:shapedPlan.totalRowBytes,rawFieldBytes:rawSizes.reduce((a,b)=>a+b,0),shapedMinimumPages:shapedPlan.sizes.length,wireMinimumPages:wirePlan.sizes.length,shapedLowerBound:Math.ceil(shapedPlan.totalRowBytes/MAX_BYTES),wireLowerBound:Math.ceil(wirePlan.totalRowBytes/MAX_BYTES),rawFieldLowerBound:Math.ceil(rawSizes.reduce((a,b)=>a+b,0)/MAX_BYTES),plannedInvocations:1+variable.pages+6+2,plannedInvocationsNoRetry:1+variable.pages+6,readTarget:c.reads<=330,readHard:c.reads<=419,readScope:'projection scan including per-page revision/header; excludes auth/rollup/finish/retries'};
+  meter.phase='oracle';
   const expected=(await readCoachIndexedRows(oldDb(db),[scope.owner])).results;
   assert.equal(digest(expected),digest(source.slice(0,250)));
   const coverage={people:[],enabled:true},accounts=[{riotId:'Dolly#SDGs',puuid:scope.owner}];
   const reference=await old.readCoachMemberReport(oldDb(db),'VDK',coverage,accounts,archive,true,true);
-  const adapt=await oracleAdapter(source.slice(0,250),scope.owner);
+  const adapt=await oracleAdapter(variableRows,scope.owner);
   const current=await readCoachMemberReport(adapt.db,'VDK',coverage,accounts,archive,true,true);
   assert.equal(adapt.calls(),1);assert.equal(reference.archivedMatches,250);
   const fullDigest=digest(reference),projectedDigest=digest(oldProject.projectCoachSelfReport(reference));
   assert.equal(digest(current),fullDigest);assert.equal(digest(projectCoachSelfReport(current)),projectedDigest);
-  tests.push({size:scope.size,sourceRows:source.length,inputDigest,fullDigest,projectedDigest,plan:plan.map(x=>x.detail),candidates});
+  tests.push({size:scope.size,sourceRows:source.length,inputDigest,fullDigest,projectedDigest,plan:plan.map(x=>x.detail),candidates,variable:variableResult});
  }
+ // Candidate delta verification: schema exactness + immutable input full reread.
+ // This is deliberately NOT a replacement for a full data attestation; it
+ // cannot detect independent changes to pre-existing tables outside inputs.
+ meter.phase='deltaCandidate';
+ const finalSchema=await select(db,parity,SCHEMA_SQL),finalArchiveSchema=await select(archive,parity,SCHEMA_SQL);
+ const namesAllowed=new Set([table,header]);
+ assert.deepEqual(finalSchema.filter(x=>!namesAllowed.has(x.name)),originalSchema);
+ assert.deepEqual(finalArchiveSchema,archiveSchema);
+ const created=finalSchema.filter(x=>namesAllowed.has(x.name));
+ assert.equal(created.length,2);assert.ok(created.every(x=>x.type==='table'));
+ for(const scope of scopes){
+  const source=await allSource(db,parity,scope),revision=await stamp(db,parity,scope);
+  const h=await headerReady(db,parity,scope,generation,manifest,revision,archiveDigest);
+  assert.equal(digest(source),h.input_digest);
+  const stored=await select(db,parity,'SELECT '+cols+',input_digest FROM '+table+' WHERE scope_key=? AND generation=? ORDER BY ended_at DESC,match_id DESC',[scope.key,generation]);
+  assert.equal(stored.length,scope.size);assert.equal(digest(stored.map(rowShape)),h.input_digest);
+  assert.ok(stored.every(row=>digest(rowShape(row))===row.input_digest));
+ }
+ meter.phase='finalFullAttest';
  const after=await baseSnapshot(db,attest),afterArchive=await baseSnapshot(archive,attest);
  const names=new Set([table,header]);
  assert.equal(after.tables.length,original.tables.length+2);
  assert.deepEqual(after.tables.filter(t=>!names.has(t.name)),original.tables);
  assert.deepEqual(afterArchive,originalArchive);
- const result={scope:'ephemeral Miniflare D1; no deployed Worker CPU or remote write evidence',manifest,generation,archiveDigest,build,parity,attest,buildReadGate:build.reads<=20000,buildReservationGate:build.reserved<=5000,allMeasuredReadGate:build.reads+parity.reads+attest.reads<=20000,tests,oldTablesUnchanged:true,sourceWrites:remoteWrites,cloudMutations:0};
+ const meteredTotal=Object.values(meter.byPhase).reduce((n,x)=>n+x.reads,0),candidateCost=['generation','variableScan','oracle','deltaCandidate'].reduce((n,k)=>n+(meter.byPhase[k]?.reads??0),0);
+ const result={meteredTotal,phaseMetadata:meter.byPhase,candidateCost,fullOriginalRows:original.tables.reduce((n,t)=>n+t.count,0)+originalArchive.tables.reduce((n,t)=>n+t.count,0),deltaCandidateFullIntegrity:false,scope:'ephemeral Miniflare D1; no deployed Worker CPU or remote write evidence',manifest,generation,archiveDigest,build,parity,attest,buildReadGate:build.reads<=20000,buildReservationGate:build.reserved<=5000,allMeasuredReadGate:build.reads+parity.reads+attest.reads<=20000,tests,oldTablesUnchanged:true,sourceWrites:remoteWrites,cloudMutations:0};
  const {writeFileSync}=await import('node:fs');
  writeFileSync(output,JSON.stringify(result,null,2)+'\n',{mode:0o600});
  console.log('COACH_INPUT_PROJECTION_LOCAL '+JSON.stringify(result));
