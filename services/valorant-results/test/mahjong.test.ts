@@ -83,7 +83,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
  const allFour=new Set<string>();
  for(const group of groups){
   const authored=pools[group+'4'];
-  assert.equal(authored.length,45,group);
+  assert.equal(authored.length,90,group);
   for(const lines of authored)for(const [i,line] of lines.entries())if(i!==1){assert.ok(!allFour.has(line),'duplicate dedicated line: '+line);allFour.add(line);}
   const player=group==='first'?10:group==='second'?20:group==='third'?30:40;
   const four=record();if(group==='bust')four.players[3]!.score=-1000;
@@ -99,7 +99,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
   assert.equal(mahjongRoast(four,player,first),rotated,group);
   assert.ok(mahjongMessage(four,player,'fixture').length<2000,group);
  }
- assert.equal(allFour.size,675);
+ assert.equal(allFour.size,1350);
  for(const group of ['first','second','last','bust']){
   const player=group==='first'?10:group==='second'?20:30;
   const three=record({modeId:24,players:record().players.slice(0,3)});
