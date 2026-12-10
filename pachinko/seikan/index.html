@@ -315,7 +315,7 @@
   .machine.stage-reel .resgauge{opacity:0;visibility:hidden;}
   .machine.stage-reel .xring{top:15%;width:130px;height:130px;margin:-65px 0 0 -65px;opacity:.5;}
   .machine.stage-settle .reel{transform:scale(1) translateY(0) rotate(0);opacity:1;}
-  .machine.stage-settle .xring{opacity:0;transform:scale(.6);}
+  .machine.stage-settle .xring{opacity:0;visibility:hidden;transform:scale(.6);}
   .machine.stage-seira .xring{transform:scale(.72);opacity:.5;}
   .machine.grade-3.stage-seira .xring{opacity:.55;}
   .machine.grade-3 .boardwrap::after{content:"";position:absolute;inset:8% 6%;border-radius:50%;border:3px double rgba(255,215,110,.55);pointer-events:none;}
@@ -4339,6 +4339,66 @@ body.layout-kabd .lcd.reach-live .guide{bottom:8px;}
 body.layout-kabd .machine.stage-seira .guide{left:4px;right:auto;top:118px;bottom:auto;max-width:27%;}
 body.layout-kabd .machine.stage-seira .lcd.reach-live .guide{bottom:auto;top:118px;}
 body.layout-kabd .machine.stage-seira .lcd.btn-on .guide{display:none;}
+/* 【9.21】顔保護レイアウト確定：第28次査定の反証対応。顔核は映像要素の
+   実矩形＋顔ジオメトリ（目64%・顎91%）で算出され、LCD相対で
+   x33–67% / y54–93% に位置する。全UIレイヤーはこの矩形の外へ置く。
+   退避先：上帯（図柄・煽り・充填ゲージ）／左列（セリフ帯・入力待ち）／
+   右列（系統進行・PUSH）。段階は data-stage 属性でも識別する */
+body .machine.stage-seira .lcd .guide,body .machine.stage-reel .lcd .guide,body .machine.stage-settle .lcd .guide{left:4px;right:auto;top:134px;bottom:auto;max-width:29%;flex-direction:column;align-items:flex-start;gap:4px;}
+body .machine.stage-seira .lcd .guide .g-face,body .machine.stage-reel .lcd .guide .g-face,body .machine.stage-settle .lcd .guide .g-face{width:36px;height:36px;}
+body .machine.stage-seira .lcd .guide .g-text,body .machine.stage-reel .lcd .guide .g-text,body .machine.stage-settle .lcd .guide .g-text{font-size:10px;line-height:1.4;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+body .machine.stage-seira .lcd .guide,body .machine.stage-reel .lcd .guide,body .machine.stage-settle .lcd .guide{width:29%;}
+body .machine.stage-seira .lcd .guide .g-line,body .machine.stage-reel .lcd .guide .g-line,body .machine.stage-settle .lcd .guide .g-line{max-width:100%;box-sizing:border-box;overflow:hidden;}
+body .machine.stage-seira .lcd .guide .g-name,body .machine.stage-reel .lcd .guide .g-name,body .machine.stage-settle .lcd .guide .g-name{font-size:8px;letter-spacing:.08em;white-space:normal;line-height:1.3;}
+/* 巡航時もセリフ帯は顔核外の左列へ（顔が見えることを全状態で守る：9.21） */
+body.layout-kabd .lcd .guide{left:4px;right:auto;bottom:6px;width:29%;max-width:29%;flex-direction:column;align-items:flex-start;gap:4px;}
+body.layout-kabd .lcd .guide .g-line{max-width:100%;box-sizing:border-box;overflow:hidden;}
+body.layout-kabd .lcd .guide .g-name{font-size:8px;letter-spacing:.08em;white-space:normal;line-height:1.3;}
+body.layout-kabd .lcd .guide .g-face{width:36px;height:36px;}
+body .machine.stage-seira .lcd .resgauge{position:absolute;left:10px;right:10px;top:96px;bottom:auto;margin:0;padding:3px 8px 4px;}
+body .machine.stage-seira .lcd .resgauge .res-head{font-size:9px;line-height:1.2;}
+body .machine.stage-seira .lcd .resgauge .res-head b{font-size:12px;}
+body .machine.stage-seira .lcd .resgauge .res-track{height:8px;margin-top:2px;}
+body .machine.stage-seira .lcd .resgauge .res-cap{font-size:9px;margin-top:1px;line-height:1.25;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+body .machine.stage-seira .lcd .routeprog{position:absolute;right:6px;left:auto;top:134px;width:26%;margin:0;padding:5px 6px 6px;transform:none;}
+body .machine.stage-seira .lcd .routeprog .rp-cap{font-size:9px;letter-spacing:.02em;white-space:normal;line-height:1.3;}
+body .machine.stage-seira .lcd .waitnote{left:6px;right:auto;transform:none;bottom:52px;width:29%;max-width:29%;text-align:left;font-size:10px;}
+body .machine.stage-seira .lcd .chancebtn{right:2px;left:auto;bottom:52px;}
+body .machine.stage-seira .lcd .chancebtn.tapmode{width:76px;height:76px;font-size:13px;right:2px;}
+/* セリフ帯（カットイン台詞箱）も顔核外の左列へ完全退避する */
+body .machine.stage-seira .charcut .cc-box,body .machine.stage-reel .charcut .cc-box,body .machine.stage-settle .charcut .cc-box{left:4px;right:auto;top:134px;bottom:auto;width:29%;padding:7px 8px 8px;}
+body .machine.stage-seira .charcut .cc-name,body .machine.stage-reel .charcut .cc-name,body .machine.stage-settle .charcut .cc-name{font-size:8px;letter-spacing:.12em;white-space:normal;line-height:1.4;}
+body .machine.stage-seira .charcut .cc-line,body .machine.stage-reel .charcut .cc-line,body .machine.stage-settle .charcut .cc-line{font-size:13px;line-height:1.45;margin-top:4px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;}
+body .machine.stage-seira .charcut .cc-sub,body .machine.stage-reel .charcut .cc-sub,body .machine.stage-settle .charcut .cc-sub{font-size:8px;letter-spacing:.14em;}
+body .machine:has(.charcut.show) .lcd .guide{opacity:0 !important;visibility:hidden;}
+/* カットイン文字は上帯へ（顔核へ掛けない） */
+body .machine.stage-seira .cutin .ct,body .machine.stage-reel .cutin .ct{margin-top:-120px;}
+/* 入力待ちUIは mid 段階でのみ表示する */
+body .machine[data-stage="develop"] .waitnote,body .machine[data-stage="final"] .waitnote,body .machine[data-stage="settle"] .waitnote{display:none !important;}
+body .machine[data-stage="develop"] .chancebtn,body .machine[data-stage="final"] .chancebtn,body .machine[data-stage="settle"] .chancebtn{display:none !important;}
+/* final：図柄列を液晶上端から離す（端干渉の解消） */
+body .machine.stage-reel .reels .reel:nth-child(1),body .machine.stage-reel .reels .reel:nth-child(2),body .machine.stage-reel .reels .reel:nth-child(3){translate:0 -22px;}
+body .machine.grade-2.stage-reel .reels .reel:nth-child(2){transform:scale(1.14);translate:0 -26px;}
+body .machine.grade-3.stage-reel .reels .reel:nth-child(2){transform:scale(1.24);translate:0 -30px;}
+body .machine.grade-3.stage-reel .reels .reel:nth-child(1),body .machine.grade-3.stage-reel .reels .reel:nth-child(3){translate:0 -18px;}
+/* settle：結果図柄を明るく大きく（暗転で視認性を落とさない） */
+body .machine.stage-settle .reels .reel:nth-child(1),body .machine.stage-settle .reels .reel:nth-child(2),body .machine.stage-settle .reels .reel:nth-child(3){transform:none;scale:1.02;translate:0 -28px;rotate:0deg;opacity:1;filter:brightness(1.07) saturate(1.05);}
+body .machine.stage-settle .relic.special{box-shadow:0 0 0 2px rgba(255,215,110,.75),0 0 12px rgba(255,190,60,.45);}
+body .machine.stage-settle .dnum{text-shadow:0 1px 0 rgba(0,0,0,.9),0 0 7px rgba(0,0,0,.65);}
+body .machine.stage-settle .reel.dead .sym{filter:grayscale(.2) brightness(1.03);}
+body .machine.stage-settle .reel .sym{filter:brightness(1.06);}
+/* ハイパー develop：役物リングの予備展開シルエット（分割アーク）で
+   スーパーの閉じた小リングと構造的に分離する（色・発光量の差ではない） */
+body .machine.grade-3[data-stage="develop"] .xring{opacity:.95;translate:0 18px;scale:.92;background:repeating-conic-gradient(from 210deg, #f7d98a 0 14deg, #8a6a2f 14deg 18deg, #ffe9b0 18deg 32deg, #6e5426 32deg 36deg, transparent 36deg 140deg, #f7d98a 140deg 154deg, #8a6a2f 154deg 158deg, #ffe9b0 158deg 172deg, #6e5426 172deg 176deg, transparent 176deg 360deg);}
+body .machine.grade-3[data-stage="mid"] .xring{opacity:1;translate:0 20px;scale:.95;}
+body .machine.grade-2[data-stage="develop"] .xring{opacity:.5;transform:scale(.8);}
+body .machine.grade-2[data-stage="mid"] .xring{opacity:.65;transform:scale(.95);}
+/* 発光・白飛びの顔上減衰：フラッシュと粒子を顔核の位置でマスクし、
+   液晶フィルタの明度も顔主役段階では素通しへ戻す */
+body .machine.stage-seira .flashfx,body .machine.stage-seira #burstfx{-webkit-mask-image:radial-gradient(ellipse 100px 88px at 50% 38%, transparent 52%, #000 88%);mask-image:radial-gradient(ellipse 100px 88px at 50% 38%, transparent 52%, #000 88%);}
+body .machine.stage-seira .lcd.reach-live{filter:saturate(1.1) brightness(1.0);}
+body .machine.stage-seira .lcd.climax-live{filter:saturate(1.16) brightness(1.04) contrast(1.02);}
+
 body.layout-kabd .lcd.reach-live .guide .g-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font-size:11px;}
 body.layout-kabd .guide .g-text{font-size:12px; line-height:1.5;}
 body.layout-kabd .guide .g-name{white-space:nowrap;}
@@ -6430,6 +6490,7 @@ window.__flowLogPush = flowLog;
    「入力待ちで止まっている」ことがログだけでなく画面でも確認できる
    ようにする（演出が固まったように見える状態との区別） */
 function waitNoteShow(text){
+  if(window.__reachPhase && window.__reachPhase !== "mid") return;   /* 【9.21】入力待ちUIは mid 段階でのみ表示 */
   const el = document.getElementById("waitNote");
   if(el){ el.textContent = text; el.classList.add("show"); const L=document.getElementById("lcd"); if(L) L.classList.add("wait-on"); }
 }
@@ -10724,6 +10785,7 @@ try{
   if(!lcdEl) return;
   let EYE = 0.441, CHIN = 0.552;      /* 素材内の目・顎（基準ポーズ実測・素材ごとに差し替え） */
   window.__setCruiseAnchors = function(eye, chin){ if(eye > 0 && chin > eye){ EYE = eye; CHIN = chin; fit(); } };
+  window.__cruiseAnchors = function(){ return { eye: EYE, chin: CHIN, wide: vidCruise.classList.contains("wide") }; };
   const EYE_Y = 0.64, CHIN_Y = 0.91;    /* 液晶高さに対する目標位置 */
   let last = null;
   function fit(){
@@ -11334,51 +11396,91 @@ window.__reachGen = 0; window.__reachGlowGen = 0;
    発光から分離した明示的状态機械 setReachStage のみが遷移させる。
    発光の再適用・旧世代解除では段階は巻き戻らない。遷移は世代ガード付き・
    前進のみ（同一段階の再指定は冪等に成功、後退は拒否）。 */
-window.__reachPhase = null; window.__stageLog = []; window.__stageSnap = {};
+window.__reachPhase = null; window.__stageLog = []; window.__stageSnap = {}; window.__stageSeq = 0; window.__stageRejectLog = [];
 const REACH_STAGE_ORDER = { develop:1, mid:2, final:3, settle:4 };
+const STAGE_MODE_LABEL = { develop:"発展中", mid:"発展中", final:"最終煽り", settle:"決着" };
+function stageModeRestore(){
+  const mn=$("modeName"); if(!mn) return;
+  const names={normal:"巡航中", st:"連星の刻", jitan:"残響の刻", zan:"残星の刻"};
+  mn.textContent = (typeof S!=="undefined" && S.mode==="st" && S.lastZone) ? "連星の刻 ― 終幕接近" : (names[(typeof S!=="undefined"&&S.mode)||"normal"] || "巡航中");
+}
+function stageSnapNow(stage, transitionAt){
+  const chk = (typeof window.__faceProtectionCheck==="function") ? window.__faceProtectionCheck() : {count:-1, violations:[], error:"CHECK_UNAVAILABLE"};
+  const vis = id=>{ const e=$(id); return (e && e.offsetParent!==null) ? (e.textContent||"").trim() : ""; };
+  const btn=$("chanceBtn"), wn=$("waitNote");
+  const wnVisible = !!(wn && wn.classList.contains("show") && getComputedStyle(wn).display!=="none");
+  const btnVisible = !!(btn && btn.classList.contains("waiting") && getComputedStyle(btn).display!=="none");
+  return {
+    actualPhase: stage, phaseAtCapture: window.__reachPhase, generation: window.__reachGen,
+    stageSeq: window.__stageSeq,
+    transitionAtMs: Math.round(transitionAt), frameReadyAtMs: Math.round(performance.now()),
+    perfOriginMs: Math.round(performance.timeOrigin),
+    machineClass: ($("machine")||{}).className || "",
+    modeName: ($("modeName")||{}).textContent || "",
+    visibleText: [vis("msg"), vis("resCap"), vis("rpCap"), vis("guideText"), vis("waitNote"), vis("aoriText"), vis("modeName")].filter(Boolean).join(" / "),
+    faceProtectionViolations: chk.count, faceViolationLayers: chk.violations,
+    faceRect: chk.face || null, faceError: chk.error || null,
+    inputPending: !!(wnVisible || btnVisible)
+  };
+}
+window.__stageSnapNow = function(){ return stageSnapNow(window.__reachPhase, performance.now()); };
 function stageSnapCapture(stage, gen, transitionAt){
-  /* 遷移直後はCSS遷移の途中のため、遷移完了（520ms）後に2rAF通過した
-     フレームで採取する。actualPhase は遷移先段階を記録する */
+  /* 【9.21】採取は段階が同一の間にだけ成立させる。遷移直後はCSS遷移の
+     途中のため520ms待って2rAF通過後に採取するが、その間に段階が
+     進んでいたら旧段階の証拠として流用せず、失敗として記録する
+     （第28次査定：develop/mid同一フレーム流用の根絶） */
+  const seqAtTransition = window.__stageSeq;
   const snapStart = performance.now();
-  const trySnap = ()=>{ 
-    const cutinActive = !!document.querySelector(".cutin.show,.storycard.show,.stagecard.show") || document.body.dataset.uifocus==="cutin"
-      || ((stage==="develop"||stage==="mid") && document.body.dataset.uifocus==="seira");
-    if(cutinActive && window.__reachPhase===stage && performance.now()-snapStart < 4500){ setTimeout(trySnap, 120); return; }
+  const trySnap = ()=>{
+    if(window.__reachPhase !== stage || window.__stageSeq !== seqAtTransition){
+      window.__stageSnap[stage] = { actualPhase: stage, captureFailed: true, reason: "phase-advanced", phaseAtCapture: window.__reachPhase, generation: gen, stageSeq: seqAtTransition, transitionAtMs: Math.round(transitionAt), frameReadyAtMs: Math.round(performance.now()), perfOriginMs: Math.round(performance.timeOrigin) };
+      return;
+    }
+    /* uifocus="seira"（セイラ映像主役）は develop/mid の通常状態であり
+       採取を妨げない。待機するのは全面カットイン系の表示中のみ */
+    const cutinActive = !!document.querySelector(".cutin.show,.storycard.show,.stagecard.show,.charcut.show") || document.body.dataset.uifocus==="cutin";
+    if(cutinActive && performance.now()-snapStart < 4500){ setTimeout(trySnap, 120); return; }
     requestAnimationFrame(()=>requestAnimationFrame(()=>{
-    try{
-      const chk = (typeof window.__faceProtectionCheck==="function") ? window.__faceProtectionCheck() : {count:-1, violations:[]};
-      const vis = id=>{ const e=$(id); return (e && e.offsetParent!==null) ? (e.textContent||"").trim() : ""; };
-      const btn=$("chanceBtn"), wn=$("waitNote");
-      window.__stageSnap[stage] = {
-        actualPhase: stage, phaseAtCapture: window.__reachPhase, generation: gen,
-        transitionAtMs: Math.round(transitionAt), frameReadyAtMs: Math.round(performance.now()),
-        perfOriginMs: Math.round(Date.now() - performance.now()),
-        machineClass: ($("machine")||{}).className || "",
-        visibleText: [vis("msg"), vis("resCap"), vis("rpCap"), vis("guideText"), vis("waitNote"), vis("aoriText")].filter(Boolean).join(" / "),
-        faceProtectionViolations: chk.count, faceViolationLayers: chk.violations,
-        inputPending: !!((wn && wn.classList.contains("show")) || (btn && btn.classList.contains("waiting")))
-      };
-    }catch(e){}
+      if(window.__reachPhase !== stage || window.__stageSeq !== seqAtTransition){
+        window.__stageSnap[stage] = { actualPhase: stage, captureFailed: true, reason: "phase-advanced-2raf", phaseAtCapture: window.__reachPhase, generation: gen, stageSeq: seqAtTransition, transitionAtMs: Math.round(transitionAt), frameReadyAtMs: Math.round(performance.now()), perfOriginMs: Math.round(performance.timeOrigin) };
+        return;
+      }
+      try{ const s = stageSnapNow(stage, transitionAt); s.stageSeq = seqAtTransition; window.__stageSnap[stage] = s; }catch(e){}
     })); };
-  setTimeout(trySnap, 520);
+  setTimeout(trySnap, 360);
 }
 function setReachStage(stage, gen, caller){
-  if(gen !== undefined && gen !== window.__reachGen) return false;
-  if(window.__reachGlowGen < 0 && stage !== "develop") return false;
-  if(!REACH_STAGE_ORDER[stage]) return false;
-  const cur = window.__reachPhase;
-  if(cur === stage) return true;
-  if(cur && REACH_STAGE_ORDER[stage] < REACH_STAGE_ORDER[cur]) return false;
+  /* 【9.21】段階遷移は setReachStage のみが行う（stageクラスの操作は
+     ここ以外に存在しない）。遷移は前進1段のみ：同一段階の再指定は
+     副作用なしで冪等に成功し、後退・飛越しは拒否して記録する */
   const m=$("machine"); if(!m) return false;
+  if(gen !== undefined && gen !== window.__reachGen){ window.__stageRejectLog.push({t:Math.round(performance.now()), gen:window.__reachGen, reqGen:gen, from:window.__reachPhase, to:stage, caller:caller||"", reason:"stale-gen"}); return false; }
+  const cur = window.__reachPhase;
+  if(stage === "none"){
+    if(cur === null) return true;
+    const t0 = performance.now();
+    window.__reachPhase = null; window.__stageSeq++;
+    m.classList.remove("stage-seira","stage-reel","stage-settle"); m.removeAttribute("data-stage");
+    stageModeRestore();
+    window.__stageLog.push({ t: Math.round(t0), gen: window.__reachGen, from: cur, to: "none", caller: caller || "", seq: window.__stageSeq });
+    if(window.__stageLog.length > 200) window.__stageLog.shift();
+    return true;
+  }
+  if(!REACH_STAGE_ORDER[stage]) return false;
+  if(cur === stage) return true;   /* 同一段階再入：副作用の重複なし */
+  const expected = cur ? REACH_STAGE_ORDER[cur] + 1 : 1;
+  if(REACH_STAGE_ORDER[stage] !== expected){
+    window.__stageRejectLog.push({ t: Math.round(performance.now()), gen: window.__reachGen, from: cur, to: stage, caller: caller || "", reason: REACH_STAGE_ORDER[stage] < expected ? "backward" : "skip" });
+    return false;
+  }
   const t = performance.now();
-  window.__reachPhase = stage;
+  window.__reachPhase = stage; window.__stageSeq++;
   m.classList.remove("stage-seira","stage-reel","stage-settle");
   if(stage==="develop" || stage==="mid") m.classList.add("stage-seira");
   else if(stage==="final") m.classList.add("stage-reel");
   else if(stage==="settle"){
     m.classList.add("stage-settle");
-    /* 【9.20 P0-02】決着時の一括消去：旧段階UI（充填表示・入力待ち・
-       進捗パネル・煽り）を残留させない */
+    /* 決着時の一括消去：旧段階UI（充填表示・入力待ち・進捗・煽り）を残留させない */
     try{ waitNoteHide(); }catch(e){}
     try{ routeProgHide(); }catch(e){}
     const g=$("resGauge"); if(g) g.classList.remove("show","hot");
@@ -11386,46 +11488,160 @@ function setReachStage(stage, gen, caller){
     m.classList.remove("btn-glow"); lcdEl.classList.remove("btn-on","wait-on");
     try{ aoriHide(); }catch(e){}
   }
-  window.__stageLog.push({ t: Math.round(t), gen: window.__reachGen, from: cur, to: stage, caller: caller || "" });
+  m.setAttribute("data-stage", stage);
+  const mn=$("modeName"); if(mn && STAGE_MODE_LABEL[stage]) mn.textContent = STAGE_MODE_LABEL[stage];
+  window.__stageLog.push({ t: Math.round(t), gen: window.__reachGen, from: cur, to: stage, caller: caller || "", seq: window.__stageSeq });
   if(window.__stageLog.length > 200) window.__stageLog.shift();
+  const seqNow = window.__stageSeq;
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{ window.__stageRafAt = { stage: stage, seq: seqNow, t: Math.round(performance.now()) }; }));
   stageSnapCapture(stage, window.__reachGen, t);
   return true;
 }
-/* 【9.20 P0-02】顔保護矩形：クルーズ映像に焼き込まれたセイラ顔の核
-   （目・鼻・口）領域をLCD座標で算出する。映像は top:-18%/height:183%・
-   object-position 50% 0% で配置されるため、実測した顔核のLCD相対位置
-   （x .30–.70 / y .28–.85）を基準とし、映像要素の実矩形から換算する。 */
+/* 【9.21】顔保護矩形：映像要素の実矩形（getBoundingClientRect、transform
+   適用後）と顔ジオメトリから追従算出する。連結巡航素材は顔位置を
+   液晶比率へ焼き込み済み（目64%・顎91%・顔核x33–67%）。旧方式素材は
+   fitCruiseFace の素材別アンカー（目・顎）を使う。映像が取得できない
+   場合は null を返し、検査は偽合格にせずエラーとして扱う */
 window.__faceRect = function(){
   const lcd = $("lcd"); if(!lcd) return null;
+  const vid = document.getElementById("vidCruise");
+  if(!vid || !vid.videoWidth || !vid.videoHeight) return null;
   const lr = lcd.getBoundingClientRect();
-  /* stage-reel では映像を scale(.97) translateY(40px) するため顔矩形も同量ずらす */
-  const reelStage = window.__reachPhase==="final";
-  const dy = reelStage ? 38 : 0, hs = reelStage ? 0.97 : 1;
-  return { x: lr.left + lr.width*0.30, y: lr.top + lr.height*0.28 + dy, w: lr.width*0.40, h: lr.height*0.57*hs,
-           eyesY: lr.top + lr.height*0.55 + dy, lcd: {x:lr.left, y:lr.top, w:lr.width, h:lr.height} };
+  const vr = vid.getBoundingClientRect();
+  if(!(vr.width > 0 && vr.height > 0)) return null;
+  const iw = vid.videoWidth, ih = vid.videoHeight;
+  const fit = getComputedStyle(vid).objectFit || "fill";
+  let ox, oy, rw, rh;
+  if(fit === "cover"){
+    const scale = Math.max(vr.width/iw, vr.height/ih);
+    rw = iw*scale; rh = ih*scale;
+    const pos = (getComputedStyle(vid).objectPosition || "50% 0%").split(/\s+/);
+    const px = parseFloat(pos[0]); const py = parseFloat(pos[1]);
+    ox = vr.left + (vr.width - rw) * (isFinite(px) ? px/100 : 0.5);
+    oy = vr.top + (vr.height - rh) * (isFinite(py) ? py/100 : 0);
+  } else { ox = vr.left; oy = vr.top; rw = vr.width; rh = vr.height; }
+  let eye = 0.64, chin = 0.91;
+  const anch = (typeof window.__cruiseAnchors === "function") ? window.__cruiseAnchors() : null;
+  if(anch && !anch.wide && anch.eye > 0 && anch.chin > anch.eye){ eye = anch.eye; chin = anch.chin; }
+  const fx0 = 0.33, fx1 = 0.67;
+  const fy0 = Math.max(0, eye - 0.10), fy1 = Math.min(1, chin + 0.02);
+  const x = Math.max(lr.left, ox + fx0*rw), y = Math.max(lr.top, oy + fy0*rh);
+  const x2 = Math.min(lr.right, ox + fx1*rw), y2 = Math.min(lr.bottom, oy + fy1*rh);
+  if(!(x2 > x && y2 > y)) return null;
+  return { x:x, y:y, w:x2-x, h:y2-y, eyesY: oy + eye*rh, chinY: oy + chin*rh,
+           video: {x:Math.round(vr.left), y:Math.round(vr.top), w:Math.round(vr.width), h:Math.round(vr.height), iw:iw, ih:ih, fit:fit, eye:eye, chin:chin},
+           lcd: {x:lr.left, y:lr.top, w:lr.width, h:lr.height} };
 };
 window.__faceProtectionCheck = function(){
-  const f = window.__faceRect(); if(!f) return { count:-1, violations:[] };
+  /* 【9.21】全レイヤーを描画後矩形で測る。可視判定はクラス名の推測では
+     なく実描画（矩形・visibility・opacity・checkVisibility）で行う。
+     顔矩形が取得できない場合は count:-1 のエラーとし、合格にしない */
+  const f = window.__faceRect();
+  if(!f) return { count:-1, error:"FACE_RECT_UNAVAILABLE", violations:[{layer:"__faceRect", error:"unavailable"}] };
   const layers = [];
-  const add = (name, el, cond)=>{ if(el && cond) layers.push({name, el}); };
-  document.querySelectorAll(".reel").forEach((el,i)=>add("reel"+i, el, true));
-  add("guide", $("guide"), !!($("guideLine") && $("guideLine").classList.contains("show")));
-  add("resGauge", $("resGauge"), !!($("resGauge") && $("resGauge").classList.contains("show")));
-  add("routeProg", $("routeProg"), !!($("routeProg") && $("routeProg").classList.contains("show")));
-  add("chanceBtn", $("chanceBtn"), !!($("chanceBtn") && $("chanceBtn").classList.contains("show")));
-  add("waitNote", $("waitNote"), !!($("waitNote") && $("waitNote").classList.contains("show")));
-  add("aori", $("aoriBanner"), !!($("aoriBanner") && $("aoriBanner").classList.contains("show")));
-  add("stagebar", $("stageBar"), true);
-  add("xring", document.querySelector(".xring"), true);
+  const add = (name, el)=>{ if(el) layers.push({name, el}); };
+  document.querySelectorAll(".reel").forEach((el,i)=>add("reel"+i, el));
+  add("guide", $("guide"));
+  add("charcutBox", document.querySelector(".charcut .cc-box"));
+  add("cutinTitle", $("cutinTitle")); add("cutinSub", $("cutinSub"));
+  add("resGauge", $("resGauge")); add("routeProg", $("routeProg"));
+  add("chanceBtn", $("chanceBtn")); add("waitNote", $("waitNote"));
+  add("aori", $("aoriBanner")); add("stagebar", $("stageBar"));
+  add("xring", document.querySelector(".xring")); add("msg", $("msg"));
   const violations = [];
   for(const {name, el} of layers){
-    const r = el.getBoundingClientRect(); if(r.width===0 || r.height===0) continue;
-    const cs = getComputedStyle(el); if(cs.visibility==="hidden" || parseFloat(cs.opacity)===0) continue;
-    const ix = Math.min(r.right, f.x+f.w) - Math.max(r.left, f.x);
-    const iy = Math.min(r.bottom, f.y+f.h) - Math.max(r.top, f.y);
-    if(ix > 2 && iy > 2) violations.push({ layer:name, overlapW:Math.round(ix), overlapH:Math.round(iy) });
+    let vis = true;
+    try{ if(el.checkVisibility) vis = el.checkVisibility({checkOpacity:true, checkVisibilityCSS:true}); }catch(e){}
+    if(!vis) continue;
+    const cs = getComputedStyle(el); if(cs.visibility==="hidden" || cs.display==="none" || parseFloat(cs.opacity) <= 0.02) continue;
+    /* 子孫のはみ出し描画も含めた和集合矩形で測る（吹き出しが親矩形を
+       超えて顔へ侵入する欠陥を見逃さない：9.21） */
+    let L=Infinity,T=Infinity,R=-Infinity,B=-Infinity;
+    const eat = (n)=>{ let rr=n.getBoundingClientRect(); if(rr.width===0||rr.height===0) return; const c2=getComputedStyle(n); if(c2.display==="none"||c2.visibility==="hidden"||parseFloat(c2.opacity)<=0.02) return;
+      /* 祖先のクリップ（overflow:hidden 等）で切り取られた部分は描画されないため除外する */
+      let l=rr.left,t=rr.top,r=rr.right,b=rr.bottom;
+      for(let a=n.parentElement; a; a=a.parentElement){ const ca=getComputedStyle(a); if(ca.overflowX!=="visible"||ca.overflowY!=="visible"){ const ar=a.getBoundingClientRect(); l=Math.max(l,ar.left); t=Math.max(t,ar.top); r=Math.min(r,ar.right); b=Math.min(b,ar.bottom); } if(a===el) break; }
+      if(r<=l||b<=t) return; L=Math.min(L,l); T=Math.min(T,t); R=Math.max(R,r); B=Math.max(B,b); };
+    eat(el); el.querySelectorAll("*").forEach(eat);
+    if(!isFinite(L)) continue;
+    const ix = Math.min(R, f.x+f.w) - Math.max(L, f.x);
+    const iy = Math.min(B, f.y+f.h) - Math.max(T, f.y);
+    if(ix > 2 && iy > 2) violations.push({ layer:name, overlapW:Math.round(ix), overlapH:Math.round(iy), rect:{x:Math.round(L),y:Math.round(T),w:Math.round(R-L),h:Math.round(B-T)} });
   }
-  return { count: violations.length, violations, face:{x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h)} };
+  return { count: violations.length, violations, face:{x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h),eyesY:Math.round(f.eyesY),chinY:Math.round(f.chinY)}, video:f.video };
+};
+window.__faceProtectionSelfTest = function(){
+  /* 【9.21】故意欠陥の負の対照：各レイヤーを顔位置へ強制配置し、検査が
+     必ず違反として検出することを確認する。transform移動での遮蔽と、
+     顔矩形取得失敗時のエラー化も検証する。状態は全て復元する */
+  const f = window.__faceRect();
+  if(!f) return { ok:false, error:"FACE_RECT_UNAVAILABLE", results:[] };
+  const cx = f.x + f.w/2, cy = f.y + f.h/2;
+  const cases = [
+    ["guide", $("guide")], ["resGauge", $("resGauge")],
+    ["reel0", document.querySelectorAll(".reel")[0]],
+    ["chanceBtn", $("chanceBtn")], ["xring", document.querySelector(".xring")],
+    ["waitNote", $("waitNote")], ["charcutBox", document.querySelector(".charcut .cc-box")]
+  ];
+  const results = [];
+  /* 子孫はみ出しの負の対照：ガイド本体は顔核外でも、吹き出し子要素が
+     顔へはみ出せば検出しなければならない */
+  try{
+    const gEl = $("guide"), line = gEl ? gEl.querySelector(".g-line") : null;
+    if(gEl && line){
+      const gSaved = gEl.getAttribute("style"), lSaved = line.getAttribute("style");
+      const lineWas = line.classList.contains("show");
+      gEl.style.cssText = "position:fixed;left:0px;top:"+(cy-20)+"px;width:60px;opacity:1 !important;visibility:visible !important;display:flex !important;z-index:9999;transform:none;transition:none !important;animation:none !important;";
+      if(!lineWas) line.classList.add("show");
+      line.style.cssText = "display:block;flex:none;width:220px;max-width:none;height:40px;opacity:1 !important;visibility:visible !important;";
+      const chkO = window.__faceProtectionCheck();
+      results.push({case:"force-guide-descendant-overflow", detected: chkO.violations.some(v=>v.layer==="guide")});
+      if(!lineWas) line.classList.remove("show");
+      if(lSaved===null) line.removeAttribute("style"); else line.setAttribute("style", lSaved);
+      if(gSaved===null) gEl.removeAttribute("style"); else gEl.setAttribute("style", gSaved);
+    } else results.push({case:"force-guide-descendant-overflow", detected:false, error:"element-missing"});
+  }catch(e){ results.push({case:"force-guide-descendant-overflow", detected:false, error:String(e)}); }
+  const force = (el, css)=>{ const saved = el.getAttribute("style"); el.style.cssText = css; return saved; };
+  const restore = (el, saved)=>{ if(saved===null) el.removeAttribute("style"); else el.setAttribute("style", saved); };
+  const baseCss = "position:fixed;left:"+(cx-20)+"px;top:"+(cy-20)+"px;width:40px;height:40px;opacity:1 !important;visibility:visible !important;display:block !important;z-index:9999;transform:none;margin:0;transition:none !important;animation:none !important;";
+  const centerOnFace = (el)=>{
+    /* transform を持つ祖先の下では fixed の原点がずれるため、実矩形で
+       測って顔中心へ寄せ直す（描画後矩形で測る検査の前提を守る） */
+    const r = el.getBoundingClientRect();
+    const dx = cx - (r.left + r.width/2), dy = cy - (r.top + r.height/2);
+    el.style.left = ((parseFloat(el.style.left)||0) + dx) + "px";
+    el.style.top = ((parseFloat(el.style.top)||0) + dy) + "px";
+  };
+  for(const [name, el] of cases){
+    if(!el){ results.push({case:"force-"+name, detected:false, error:"element-missing"}); continue; }
+    const parent = el.closest ? el.closest(".charcut") : null;
+    const parentWas = parent ? parent.classList.contains("show") : false;
+    const parentSaved = parent ? parent.getAttribute("style") : null;
+    if(parent && !parentWas) parent.classList.add("show");
+    if(parent){ parent.style.animation = "none"; parent.style.transform = "none"; parent.style.opacity = "1"; parent.style.visibility = "visible"; parent.style.transition = "none"; }
+    const saved = force(el, baseCss);
+    centerOnFace(el);
+    const chk = window.__faceProtectionCheck();
+    restore(el, saved);
+    if(parent) restore(parent, parentSaved);
+    if(parent && !parentWas) parent.classList.remove("show");
+    results.push({ case:"force-"+name, detected: chk.violations.some(v=>v.layer===name), count: chk.count });
+  }
+  const g = $("guide");
+  if(g){
+    const saved = force(g, "position:fixed;left:"+(f.x-70)+"px;top:"+(cy-20)+"px;width:40px;height:40px;opacity:1;visibility:visible;display:block;z-index:9999;transform:none;margin:0;");
+    const before = window.__faceProtectionCheck();
+    g.style.transform = "translateX(90px)";
+    const after = window.__faceProtectionCheck();
+    restore(g, saved);
+    results.push({ case:"transform-move-guide", detected: after.violations.some(v=>v.layer==="guide") && !before.violations.some(v=>v.layer==="guide"), beforeCount: before.count, afterCount: after.count });
+  }
+  const origFace = window.__faceRect;
+  window.__faceRect = function(){ return null; };
+  const failChk = window.__faceProtectionCheck();
+  window.__faceRect = origFace;
+  results.push({ case:"face-rect-unavailable", detected: failChk.count === -1 && failChk.error === "FACE_RECT_UNAVAILABLE", count: failChk.count });
+  return { ok: results.every(r=>r.detected), face:{x:Math.round(f.x),y:Math.round(f.y),w:Math.round(f.w),h:Math.round(f.h)}, results };
 };
 function applyReachGlow(){ if(window.__reachGlowGen < 0 || window.__reachGlowGen !== window.__reachGen) return false; const m=$("machine"); if(!m) return false; const g=window.__reachGrade||0, l=window.__reachGlowLevel||0; const eff=Math.max(g,l); m.classList.remove("rglow-1","rglow-2","rglow-3"); if(eff>=1) m.classList.add("rglow-"+Math.min(3,eff)); return true; }
 function setReachGlow(level, route){
@@ -11446,10 +11662,9 @@ function resetReachVisualState(){
   const _from = window.__reachPhase;
   window.__reachGen++; window.__reachGlowGen = -1;
   window.__reachGrade = 0; window.__reachGlowLevel = 0;
-  window.__reachPhase = null;
-  const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow","stage-seira","stage-reel","stage-settle","grade-1","grade-2","grade-3");
+  const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow","grade-1","grade-2","grade-3");
   lcdEl.classList.remove("rg1","rg2","rg3","reach-live","climax-live");
-  window.__stageLog.push({ t: Math.round(performance.now()), gen: window.__reachGen, from: _from, to: "none", caller: "resetReachVisualState" });
+  setReachStage("none", undefined, "resetReachVisualState");   /* 段階クラス操作は setReachStage のみ */
   return true;
 }
 function clearReachGlow(gen, owner){ if(gen!==undefined && gen !== window.__reachGen) return false; if(owner!==undefined && owner !== window.__glowOwner) return false;
@@ -14277,7 +14492,7 @@ async function finalReel(stopNums, isHit, level, revive, route){
   const sc = scrollers[2] || scBuild(2);
   const slowMs = level===2 ? 5000 : level===1 ? 4400 : 2900;   /* 固定値（当落で秒数を揃える） */
   window.__lockP = new Promise(r=>{ window.__lockResolve=r; });
-  const POST_MS = level>=1 ? 6300 : 2000;   /* 表示後の共通秒数（当落・復活で同一。必殺技6.15秒を内包） */
+  const POST_MS = level>=1 ? 8600 : 2000;   /* 表示後の共通秒数（当落・復活で同一。必殺技6.15秒＋決着構図の読み取り滞留を内包：9.21） */
   const padPost = async (kind)=>{ const el = performance.now() - (window.__revealAt||performance.now()); const rest = POST_MS - el; if(rest > 30){ if(kind==="miss"){ aoriShow("星は、巡り続ける…", false); setResCharge(34, "星環、静かに沈んでいく…"); } /* 【9.20 P0-02】結果告知後の復活示唆は排他：外れ確定後の煽りは閉幕文言のみ */ await sleep(rest); } };
   r2.classList.add("slow");
   if(level===2) r2.classList.add("after");
@@ -14462,6 +14677,7 @@ async function pseudoRen(count, baseNum){
    放置しても自動では進まない：押されるまで場面は止まって待つ */
 function waitChanceButton(grade){
   return new Promise(res=>{
+    setReachStage("mid", window.__reachGen, "waitChanceButton");   /* 【9.21】PUSH入力待ちは mid 段階の入力状態 */
     flowLog("push.waitStart", "grade=" + grade + " ― PUSH入力待ち（押されるまで進まない）");
     waitNoteShow("入力待ち ― PUSHボタンを押すまで演出は進みません");
     const btn=$("chanceBtn");
@@ -14705,9 +14921,10 @@ async function runSpin(hold, sess){
       sexPlay("storyCard");   /* EX-02：物語導入カード専用SE */
       await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 2100);
       if(!alive()) return;
+      await sleep(2200);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
     }
     aoriShow("星環、震えている…！", false);
-    await sleep(350);
+    await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
 
     if(!isSuper){
       /* 【弱リーチ：予兆→決着の2段階】発展・対決の段階は踏まない。
@@ -14716,7 +14933,7 @@ async function runSpin(hold, sess){
       reachStageClear();
       setMsg(pick(["あと一つ…！","決まれ…！","星環よ、応えろ"]),"hot");
       setResCharge(42, "星環、静かに満ちていく…"); aoriShow("決まれ…星環よ…！", false);
-      await sleep(420);
+      await sleep(550);
       await figureCrisis(0, stopNums[0]);
       setResCharge(64, "星環、震えながら耐える…");
       await reachPad(0);
@@ -16460,11 +16677,18 @@ window.__openHelp=openHelp;
       routeProgShow(route);
       const rstoryD=ROUTE_STORY[route]||ROUTE_STORY.orbit;
       await showStoryCard(route, "危機接近 ― "+rstoryD.foe, rstoryD.intro, rstoryD.foeSub, 2100);
+      await sleep(2200);   /* 【9.21】本編と同じ develop 滞留 */
     }
     if(level===0){
-      /* §14：弱リーチは予兆→決着の2段階。盤面のざわつきを畳んで決着へ */
+      /* §14：弱リーチは予兆→決着の2段階。本編と同じく develop の
+         滞留（煽り→溜め）を置いてから図柄危機へ渡す（9.21：検証再生の
+         develop が1msで消え、段階証拠が成立しなかった欠陥の是正） */
+      aoriShow("星環、震えている…！", false);
+      await sleep(550);
       reachStageClear();
-      setResCharge(42,"星環、静かに満ちていく…");
+      setMsg("決まれ…！","hot");
+      setResCharge(42,"星環、静かに満ちていく…"); aoriShow("決まれ…星環よ…！", false);
+      await sleep(550);
       await figureCrisis(0,n);
       setResCharge(64,"星環、震えながら耐える…");
       await reachPad(0);
@@ -19109,7 +19333,7 @@ function voidSync(){
       for(var ch = 0; ch < ob.numberOfChannels; ch++){ var od = ob.getChannelData(ch); for(var i = 0; i < od.length; i++) od[i] = 0; }
     };
     if(scDef.ctx) scDef.ctx();
-    await sleep(1400);   /* BGMクロスフェード（1.2秒）が場面文脈へ寄り切ってから代表音を鳴らす */
+    await sleep(2200);   /* BGMクロスフェード（1.2秒）が場面文脈へ寄り切ってから代表音を鳴らす */
     chunksL = []; chunksR = [];
     try{ scDef.fire(); }catch(e){}
     await sleep(5000);
@@ -20333,7 +20557,7 @@ function voidSync(){
   V75.unifiedScenes = SCENES_UNIFIED.map(function(d){ return { id:d.id, label:d.label, inPrev11:d.src !== "cur", inCurrent11:d.src !== "prev", kind:d.kind || "representative" }; });
   async function captureScene(def){
     if(def.ctx) def.ctx();
-    await sleep(1400);   /* BGMクロスフェードが場面文脈へ寄り切ってから鳴らす（第4弾と同一） */
+    await sleep(2200);   /* BGMクロスフェードが場面文脈へ寄り切ってから鳴らす（第4弾と同一） */
     var tap = makeTap();
     try{ def.fire(); }catch(e){}
     await sleep(def.dur || 5000);
