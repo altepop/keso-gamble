@@ -7,6 +7,7 @@ import {resolve,relative} from 'node:path';
 import {build} from 'esbuild';
 import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from '../../../scripts/d1-daily-guard.mjs';
 import {accountBudget,localSelect,snapshot,compareSnapshots} from './coach-seed-prefix.mjs';
+import {checkBackgroundEvidence} from './coach-background-evidence.mjs';
 const DB_NAMES={PRIMARY:'keso-coach-rehearsal-primary-950',ARCHIVE:'keso-coach-rehearsal-archive-950'};
 const WORKERS={light:'keso-coach-rehearsal-light-950',load:'keso-coach-rehearsal-load-950'};
 const FIXTURE='e1eb46c97ae9de05faa943c56de283c3ee548b43962f7685dc60d58a9c4df4e0';
@@ -271,14 +272,18 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
  // Actual invocation CPU/outcome must be joined against every attempt. Do
  // not call wall-clock or D1 SQL time CPU. No raw logs written to evidence.
  const telemetryStart=Math.min(...allAttempts.map(a=>a.started))-1000;
- const expectedIds=new Set(allAttempts.map(a=>a.id)),seen=new Set();
+ const expectedIds=new Set(allAttempts.map(a=>a.id)),seen=new Set(),invocations=[];
+ const attemptById=new Map(allAttempts.map(a=>[a.id,a]));
  for(const [role,name] of Object.entries(WORKERS)){
   const rows=allAttempts.filter(a=>a.role===role);
   for(let i=0;i<rows.length;i+=100){
    const batch=rows.slice(i,i+100),from=Math.min(...batch.map(x=>x.started))-1000,to=Math.max(...batch.map(x=>x.ended))+1000;
+   // Bounded read-only retry for ingestion lag; never repeat a measured invocation.
+   for(let retry=0;retry<4&&batch.some(x=>!seen.has(x.id));retry++){
+   if(retry)await new Promise(resolve=>setTimeout(resolve,10000));
    let data;
    try{
-    const j=await api('/workers/observability/telemetry/query',{method:'POST',body:{queryId:'coach-950-'+runId+'-'+role+'-'+i,dry:true,view:'invocations',limit:2000,timeframe:{from:Math.max(telemetryStart,from),to},parameters:{datasets:['cloudflare-workers'],filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}}});
+    const j=await api('/workers/observability/telemetry/query',{method:'POST',body:{queryId:'coach-950-'+runId+'-'+role+'-'+i+'-'+retry,dry:true,view:'invocations',limit:2000,timeframe:{from:Math.max(telemetryStart,from),to},parameters:{datasets:['cloudflare-workers'],filters:[{key:'$metadata.service',operation:'eq',type:'string',value:name}]}}});
     data=j.result?.invocations;
    }catch(e){safeLog(op.output,{type:'telemetry-unavailable',role,reason:'API error'});continue;}
    for(const events of Object.values(data??{})){
@@ -286,7 +291,7 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
     const worker=events.map(e=>e.$workers).find(w=>Number.isFinite(w?.cpuTimeMs)&&typeof w?.outcome==='string');
     const text=JSON.stringify(events);
     const id=text.match(new RegExp(runId+'-\\d+'))?.[0];
-    if(!worker||!expectedIds.has(id)||seen.has(id))continue;
+    if(!worker||!expectedIds.has(id)||attemptById.get(id)?.role!==role||seen.has(id))continue;
     seen.add(id);
     const phases=[],d1=[];
     for(const e of events){
@@ -296,13 +301,16 @@ export async function runDeployed({sourceEntry,journal,localCall,manifest,rep,re
       try{const v=JSON.parse(message.slice(prefix.length));if(v.trial===id)target.push(prefix==='COACH_PHASE '?{phase:v.phase}:{auth:v.auth,rowsRead:v.rowsRead,rowsWritten:v.rowsWritten,sqlMs:v.sqlMs});}catch{}
      }
     }
-    safeLog(op.output,{type:'invocation',id,cpuMs:worker.cpuTimeMs,outcome:worker.outcome,phases,d1});
+    const evidence={type:'invocation',id,role,cpuMs:worker.cpuTimeMs,outcome:worker.outcome,phases,d1};invocations.push(evidence);safeLog(op.output,evidence);
+   }
    }
   }
  }
- const missing=allAttempts.filter(a=>!seen.has(a.id)).map(a=>a.id);
+ const proof=checkBackgroundEvidence(allAttempts,invocations),missing=proof.missing;
+ const candidate=failures===0&&backgroundFailures===0&&proof.ok;
+ safeLog(op.output,{type:'background-evidence-gate',rep,...proof});
  attest(await inventory(),state);
- safeLog(op.output,{type:'summary',rep,logical,failures,backgroundFailures,attemptCount,telemetryMissing:missing,sourceWrites:0,verdict:failures===0&&backgroundFailures===0&&missing.length===0?'candidate-pass':'not-proven'});
- state.completed.push(rep);state.lastVerdict=failures===0&&backgroundFailures===0&&missing.length===0?'candidate-pass':'not-proven';safeWrite(op.state,state);
- safeAssert(failures===0&&backgroundFailures===0&&missing.length===0,'Repetition has failure or missing invocation evidence');
+ safeLog(op.output,{type:'summary',rep,logical,failures,backgroundFailures,attemptCount,telemetryMissing:missing,sourceWrites:0,verdict:candidate?'candidate-pass':'not-proven'});
+ state.completed.push(rep);state.lastVerdict=candidate?'candidate-pass':'not-proven';safeWrite(op.state,state);
+ safeAssert(candidate,'Repetition has response/background/CPU or invocation evidence failure');
 }
