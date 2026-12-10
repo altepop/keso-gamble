@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {coachRoundContribution} from '../src/coach-round-contribution.ts';
+import test from 'node:test';import assert from 'node:assert/strict';import {coachRoundContribution,createCoachContributionCheckpoint,advanceCoachContribution,finishCoachContribution} from '../src/coach-round-contribution.ts';
 const accounts=[{name:'Self',tag:'X',puuid:'private-self'}];
 const fixture=()=>({match_id:'private-game',players_json:JSON.stringify([{puuid:'private-self',team_id:'Blue',k:2,d:0},...Array.from({length:9},(_,i)=>({puuid:'other'+i,team_id:i<4?'Blue':'Red',k:0,d:i===4||i===5?1:0}))]),teams_json:JSON.stringify([{id:'Blue',rounds:1},{id:'Red',rounds:0}]),rounds_json:JSON.stringify([{r:0,winner:'Blue',attack:'Blue',defense:'Red'}]),kills_json:JSON.stringify([{r:0,t:10,killer:'private-self',victim:'other4'},{r:0,t:20,killer:'private-self',victim:'other5'}])});
 test('per-match verified observations are independent and never emitted for partial events',()=>{
@@ -112,4 +112,27 @@ test('valid focus-player K/D alone never certifies a match with a different play
  const forTeammate=coachRoundContribution([invalid],[{name:'Other',tag:'X',puuid:'other0'}]);
  assert.equal(forTeammate.quality.validMatches,0);
  assert.equal(forTeammate.quality.excluded['kill-totals-do-not-match-roster'],1);
+});
+
+test('one-match checkpoint survives JSON round trips and exactly preserves full result and observation order',()=>{
+ const row=fixture();
+ const rows=[{...row,events_recorded_at:1700000000000},{...row,match_id:'missing',kills_json:'[]'},
+  {...row,match_id:'second',events_recorded_at:1700000001000},row,{...row,match_id:'third'}];
+ const fullObservations:unknown[]=[],stepObservations:unknown[]=[];
+ const full=coachRoundContribution(rows,accounts,(r,o)=>fullObservations.push([r.match_id,o]));
+ let state=createCoachContributionCheckpoint();
+ for(const r of rows){state=advanceCoachContribution(state,r,accounts,(r,o)=>stepObservations.push([r.match_id,o]));state=JSON.parse(JSON.stringify(state));}
+ assert.deepEqual(finishCoachContribution(state),full);
+ assert.equal(JSON.stringify(finishCoachContribution(state)),JSON.stringify(full));
+ assert.deepEqual(stepObservations,fullObservations);
+ assert.equal(state.processed,rows.length);
+ assert.equal(full.quality.excluded['duplicate-match'],1);
+});
+test('staged contribution rejects an oversized input or exhausted window rather than silently skipping',()=>{
+ const state=createCoachContributionCheckpoint(),row=fixture();
+ assert.throws(()=>advanceCoachContribution(state,{...row,kills_json:' '.repeat(262145)},accounts),/finer-grained/);
+ assert.equal(state.processed,0);
+ state.processed=250;
+ assert.throws(()=>advanceCoachContribution(state,row,accounts),/window exceeded/);
+ assert.equal(state.processed,250);
 });
