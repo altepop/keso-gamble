@@ -41,3 +41,18 @@ test('full report staged scan/analysis parity for one-account and two-account sc
   }
  }finally{sql.close();}
 });
+
+test('fixed oracle: grouped summaries and bounded form history preserve tie order and sparse stats',async()=>{
+ const baseline=process.env.COACH_FIXED_ORACLE_ROOT;if(!baseline)return;
+ const old=await import(pathToFileURL(resolve(baseline,'services/valorant-results/src/coach-performance.ts')).href);
+ const {coachPerformance}=await import('../src/coach-performance.ts');
+ const accounts=[{name:'A',tag:'T',puuid:'a'}];
+ const rows=Array.from({length:250},(_,i)=>{
+  const p=[{puuid:'a',name:'A',tag:'T',team_id:'Blue',agent:i%3===0?'Sage':'Jett',k:i%17===0?null:1+i%28,d:i%13===0?null:1+i%14,a:i%7,score:1000+i,damageDealt:10.1+i,damageReceived:2.2+i},...Array.from({length:9},(_,j)=>({puuid:'p'+j,team_id:j<4?'Blue':'Red',agent:'Sage',k:j,d:j,a:j}))];
+  return {match_id:'m'+i,ended_at:i%37===0?0:1700000000000+Math.floor(i/4),recorded_at:1700000000000+i,map:i%2?'Ascent':'Lotus',players_json:JSON.stringify(p),teams_json:JSON.stringify([{id:'Blue',rounds:13,won:true},{id:'Red',rounds:7,won:false}]),rounds_json:null};
+ });
+ for(const input of [rows,rows.slice().reverse(),[...rows.slice(0,100),rows[12],...rows.slice(100,249)]]){
+  const actual=coachPerformance(input,accounts),expected=old.coachPerformance(input,accounts);
+  assert.deepEqual(actual,expected);assert.equal(JSON.stringify(actual),JSON.stringify(expected));
+ }
+});

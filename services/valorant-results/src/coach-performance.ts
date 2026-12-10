@@ -81,6 +81,7 @@ export function finishCoachPerformance(state:CoachPerformanceCheckpoint){const {
   const kills=sum(kd,'k'),deaths=sum(kd,'d'),r=sum(rates,'rounds'),sr=sum(scores,'rounds');
   const konly=ms.filter(m=>m.k!==null),donly=ms.filter(m=>m.d!==null),aonly=ms.filter(m=>m.a!==null);
   const ratios=kd.filter(m=>m.d!>0).map(m=>m.k!/m.d!);
+  const killSd=sd(konly.map(m=>m.k!)),deathSd=sd(donly.map(m=>m.d!));
   const dm=ms.filter(m=>m.damageDealt!==null&&m.rounds!==null),dd=dm.filter(m=>m.damageReceived!==null),damageRounds=dm.reduce((s,m)=>s+m.rounds!,0),ddRounds=dd.reduce((s,m)=>s+m.rounds!,0),damageTotal=dm.reduce((s,m)=>s+m.damageDealt!,0),damageDelta=dd.reduce((s,m)=>s+m.damageDealt!-m.damageReceived!,0);
   return {adr:damageRounds?damageTotal/damageRounds:null,ddDeltaPerRound:ddRounds?damageDelta/ddRounds:null,damageMatches:dm.length,damageRounds,damageTotal,damageDeltaMatches:dd.length,damageDeltaRounds:ddRounds,damageDeltaTotal:damageDelta,hsPct:shots?heads*100/shots:null,headHits:heads,totalHits:shots,hitMatches:hits.length,matches:ms.length,kdMatches:kd.length,kdaMatches:kda.length,rateMatches:rates.length,acsMatches:scores.length,
    kills,deaths,assists:sum(aonly,'a'),statTotals:{kills:{value:sum(konly,'k'),matches:konly.length},deaths:{value:sum(donly,'d'),matches:donly.length},assists:{value:sum(aonly,'a'),matches:aonly.length}},kd:deaths?kills/deaths:null,
@@ -88,7 +89,7 @@ export function finishCoachPerformance(state:CoachPerformanceCheckpoint){const {
    kpr:sum(kr,'rounds')?sum(kr,'k')/sum(kr,'rounds'):null,dpr:sum(dr,'rounds')?sum(dr,'d')/sum(dr,'rounds'):null,apr:sum(ar,'rounds')?sum(ar,'a')/sum(ar,'rounds'):null,rateRounds:r,
    rateBases:{kpr:{numerator:sum(kr,'k'),rounds:sum(kr,'rounds'),matches:kr.length},dpr:{numerator:sum(dr,'d'),rounds:sum(dr,'rounds'),matches:dr.length},apr:{numerator:sum(ar,'a'),rounds:sum(ar,'rounds'),matches:ar.length}},
    acs:sr?sum(scores,'score')/sr:null,scoreTotal:sum(scores,'score'),scoreRounds:sr,
-   meanMatchKd:mean(ratios),medianKd:median(ratios),kdStandardDeviation:sd(ratios),killStandardDeviation:sd(konly.map(m=>m.k!)),deathStandardDeviation:sd(donly.map(m=>m.d!)),killVariance:sd(konly.map(m=>m.k!))===null?null:sd(konly.map(m=>m.k!))!**2,deathVariance:sd(donly.map(m=>m.d!))===null?null:sd(donly.map(m=>m.d!))!**2,ratioMatches:ratios.length,zeroDeathRatioExclusions:kd.filter(m=>m.d===0).length,
+   meanMatchKd:mean(ratios),medianKd:median(ratios),kdStandardDeviation:sd(ratios),killStandardDeviation:killSd,deathStandardDeviation:deathSd,killVariance:killSd===null?null:killSd**2,deathVariance:deathSd===null?null:deathSd**2,ratioMatches:ratios.length,zeroDeathRatioExclusions:kd.filter(m=>m.d===0).length,
    winPct:ms.some(m=>m.outcome!=='unknown')?ms.filter(m=>m.outcome==='win').length*100/ms.filter(m=>m.outcome!=='unknown').length:null,losses:ms.filter(m=>m.outcome==='loss').length,draws:ms.filter(m=>m.outcome==='draw').length,unknownOutcomes:ms.filter(m=>m.outcome==='unknown').length,wins:ms.filter(m=>m.outcome==='win').length,knownOutcomes:ms.filter(m=>m.outcome!=='unknown').length,
    negativeKdMatches:kd.filter(m=>m.k!<m.d!).length};
  }
@@ -96,23 +97,40 @@ export function finishCoachPerformance(state:CoachPerformanceCheckpoint){const {
  const interval=(ms:typeof matches,key:'recordedAt'|'hsAt'|'damageAt'|'deltaAt'='recordedAt')=>{const times=ms.flatMap(m=>m[key]===null?[]:[m[key]!]);return {valid:ms.length,excluded:matches.length-ms.length,recordedAt:times.length?{oldest:Math.min(...times),newest:Math.max(...times)}:null,missingTimestamps:ms.length-times.length};};
  const metricCoverage={kd:interval(matches.filter(m=>m.k!==null&&m.d!==null)),kpr:interval(matches.filter(m=>m.k!==null&&m.rounds!==null)),dpr:interval(matches.filter(m=>m.d!==null&&m.rounds!==null)),apr:interval(matches.filter(m=>m.a!==null&&m.rounds!==null)),acs:interval(matches.filter(m=>m.score!==null&&m.rounds!==null)),hs:interval(matches.filter(m=>m.hs!==null&&m.bs!==null&&m.ls!==null),'hsAt'),adr:interval(matches.filter(m=>m.damageDealt!==null&&m.rounds!==null),'damageAt'),ddDelta:interval(matches.filter(m=>m.damageDealt!==null&&m.damageReceived!==null&&m.rounds!==null),'deltaAt')};
  const missingFields={kills:matches.filter(m=>m.k===null).length,deaths:matches.filter(m=>m.d===null).length,assists:matches.filter(m=>m.a===null).length,score:matches.filter(m=>m.score===null).length,verifiedRounds:matches.filter(m=>m.rounds===null).length,hitTriple:matches.filter(m=>m.hs===null||m.bs===null||m.ls===null).length,damageDealt:matches.filter(m=>m.damageDealt===null).length,damageReceived:matches.filter(m=>m.damageReceived===null).length};
+ // Preserve first-appearance order and original per-group accumulation order.
+ const groupRows=(ms:typeof matches,key:keyof (typeof matches)[number])=>{
+  const groups=new Map<string,typeof matches>();for(const m of ms){const value=String(m[key]);const list=groups.get(value);if(list)list.push(m);else groups.set(value,[m]);}return groups;
+ };
+ const chronologicalByMapAgent=groupRows(chronological,'mapAgent');
  const conditionalWindows=[...new Set(chronological.filter(m=>m.agent!=='不明'&&m.map!=='不明').map(m=>m.mapAgent))].map(value=>{
-  const same=chronological.filter(m=>m.mapAgent===value);
+  const same=chronologicalByMapAgent.get(value)!;
   return {value,control:'same-map-and-agent',uncontrolled:['相手の強さ','party人数','構成','攻守','ACT'],recent:summary(same.slice(0,10)),previous:summary(same.slice(10,20))};
  });
- const overall=summary(matches),groups=(key:'map'|'agent'|'outcome'|'partySize'|'role'|'mapAgent'|'composition'|'act'|'timeBucket')=>[...new Set(matches.map(m=>m[key]))].map(value=>({value,...summary(matches.filter(m=>m[key]===value))}));
+ const overall=summary(matches),groups=(key:'map'|'agent'|'outcome'|'partySize'|'role'|'mapAgent'|'composition'|'act'|'timeBucket')=>[...groupRows(matches,key)].map(([value,ms])=>({value,...summary(ms)}));
  const windows=[5,10,20,50].map(n=>({requested:n,recent:summary(chronological.slice(0,n)),previous:summary(chronological.slice(n,2*n)),sameCondition:false}));
- const formStates=matches.map(m=>{
-  if(!chronological.includes(m))return 'unclassified';
-  const history=chronological.filter(x=>x.at<m.at).filter(x=>x.agent===m.agent&&x.rounds!==null&&x.k!==null&&x.d!==null).slice(0,10);
-  const totalR=history.reduce((s,x)=>s+x.rounds!,0);
-  if(m.agent==='不明'||history.length<5||totalR<80||m.rounds===null||m.rounds<12||m.k===null||m.d===null)return 'unclassified';
-  const k=history.reduce((s,x)=>s+x.k!,0)/totalR,d=history.reduce((s,x)=>s+x.d!,0)/totalR;
-  if(k<=0||d<=0)return 'unclassified';
-  if(m.k/m.rounds>=k*1.2&&m.d/m.rounds<=d*.8)return 'positive';
-  if(m.k/m.rounds<=k*.8&&m.d/m.rounds>=d*1.2)return 'negative';
-  return 'ordinary';
- });
+ // Old rule: only strictly earlier timestamps, latest ten eligible same-agent
+ // games, preserving stable order for ties. Process whole equal-time blocks
+ // backwards, then publish those games to the bounded history for newer blocks.
+ const priorByAgent=new Map<string,typeof matches>(),formIndex=new Map<(typeof matches)[number],string>();
+ for(let end=chronological.length;end>0;){
+  let start=end-1;while(start>0&&chronological[start-1].at===chronological[end-1].at)start--;
+  for(let i=start;i<end;i++){
+   const m=chronological[i],history=priorByAgent.get(m.agent)??[];
+   const totalR=history.reduce((n,x)=>n+x.rounds!,0);
+   let result='unclassified';
+   if(m.agent!=='不明'&&history.length>=5&&totalR>=80&&m.rounds!==null&&m.rounds>=12&&m.k!==null&&m.d!==null){
+    const k=history.reduce((n,x)=>n+x.k!,0)/totalR,d=history.reduce((n,x)=>n+x.d!,0)/totalR;
+    if(k>0&&d>0)result=m.k/m.rounds>=k*1.2&&m.d/m.rounds<=d*.8?'positive':m.k/m.rounds<=k*.8&&m.d/m.rounds>=d*1.2?'negative':'ordinary';
+   }
+   formIndex.set(m,result);
+  }
+  for(let i=end-1;i>=start;i--){
+   const m=chronological[i];if(m.rounds===null||m.k===null||m.d===null)continue;
+   const list=priorByAgent.get(m.agent)??[];list.unshift(m);if(list.length>10)list.pop();priorByAgent.set(m.agent,list);
+  }
+  end=start;
+ }
+ const formStates=matches.map(m=>formIndex.get(m)??'unclassified');
  const formByMatch=new Map(matches.map((m,i)=>[m,formStates[i]]));
  const streak=(state:string)=>{if(chronological.length!==matches.length)return null;let n=0;for(const s of chronological.map(m=>formByMatch.get(m))){if(s!==state)break;n++;}return n;};
  const form={valid:formStates.filter(s=>s!=='unclassified').length,positive:formStates.filter(s=>s==='positive').length,negative:formStates.filter(s=>s==='negative').length,unclassified:formStates.filter(s=>s==='unclassified').length,currentPositiveStreak:streak('positive'),currentNegativeStreak:streak('negative'),definition:'同エージェントの過去最大10試合（5試合/80R以上）に対し、KPR+20%以上かつDPR-20%以上を好調候補、逆を不調候補。対象試合は12R以上。ローカル規則であり実力やミスの確定ではない。マップ・相手・攻守は未補正。'};
@@ -147,11 +165,11 @@ export function finishCoachPerformance(state:CoachPerformanceCheckpoint){const {
  const won=summary(matches.filter(m=>m.outcome==='win')),lost=summary(matches.filter(m=>m.outcome==='loss'));
  if(won.acsMatches>=5&&lost.acsMatches>=5&&won.acs!==null&&lost.acs!==null&&lost.acs-won.acs>=20)notes.push({kind:'observation',title:'高スコアと勝敗のずれ',evidence:`敗戦ACS ${lost.acs.toFixed(1)} (${lost.acsMatches}件/${lost.scoreRounds}R) vs 勝利 ${won.acs.toFixed(1)} (${won.acsMatches}件/${won.scoreRounds}R)。差20以上を確認目安とするローカル規則。高得点だけで勝利貢献や無意味なキルとは断定しない。`,action:'敗戦でスコアが高かった試合を録画で選び、得点した時間帯・設置状況・人数差・相手の強さを勝利試合と比較する'});
  if(overall.ratioMatches>=10&&overall.medianKd!==null&&overall.medianKd>=1&&overall.kdStandardDeviation!==null&&overall.kdStandardDeviation<.25)notes.push({kind:'strength',title:'同期間で維持したK/Dの安定性',evidence:`D>0の${overall.ratioMatches}件で試合KD中央値${overall.medianKd.toFixed(2)}、母標準偏差${overall.kdStandardDeviation.toFixed(2)}。中央値1以上・標準偏差0.25未満はこの画面のローカル抽出条件で、ランク基準ではない。`,action:'安定した試合のエージェント・マップ・交戦の距離を記録して再現する。勝利貢献はラウンド結果やVODも併せて確認する'});
- for(const agent of [...new Set(matches.map(m=>m.agent))]){
+ for(const [agent,agentRows] of groupRows(matches,'agent')){
   if(agent==='不明')continue;
-  for(const map of [...new Set(matches.filter(m=>m.agent===agent).map(m=>m.map))]){
+  for(const [map,hereRows] of groupRows(agentRows,'map')){
    if(map==='不明')continue;
-   const here=summary(matches.filter(m=>m.agent===agent&&m.map===map)),other=summary(matches.filter(m=>m.agent===agent&&m.map!==map));
+   const here=summary(hereRows),other=summary(agentRows.filter(m=>m.map!==map));
    for(const [key,label,direction,action] of [['kpr','キル効率','higher','同エージェントの他マップと比べ、接敵地点・交戦参加・距離の取り方をVODで確認する'],['dpr','死亡頻度','lower','同エージェントの他マップと比べ、死亡地点・同じ射線への再ピーク・味方との距離を確認する']] as const){
     const x=here.rateBases[key],y=other.rateBases[key];
     if(x.matches<5||y.matches<5||x.rounds<80||y.rounds<80||here[key]===null||other[key]===null)continue;
