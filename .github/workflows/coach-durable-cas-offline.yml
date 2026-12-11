@@ -1,0 +1,140 @@
+name: Coach B durable CAS and identity (offline only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-durable-cas-offline.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pin independent fixed oracle
+        run: git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
+      - name: Synthetic inputs only; no Cloudflare, no secrets, no network during calculation
+        working-directory: services/valorant-results
+        env:
+          ORACLE_ROOT: ${{ runner.temp }}/coach-fixed-oracle
+          EVIDENCE: ${{ runner.temp }}/coach-durable-cas.json
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {DatabaseSync} from 'node:sqlite';
+          import {Worker} from 'node:worker_threads';
+          import {mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {kpHash} from './src/kp-session-hash.ts';
+          assert.ok(!process.env.CLOUDFLARE_API_TOKEN&&!process.env.COACH_DEPLOYED_REHEARSAL&&!process.env.COACH_SEED_PHASE);
+          globalThis.fetch=async()=>{throw Error('network denied');};
+          const dir=mkdtempSync(resolve(tmpdir(),'coach-cas-')),path=resolve(dir,'state.sqlite'),db=new DatabaseSync(path);
+          const token='synthetic-session-token',hash=await kpHash(token),mapping={guildId:'test-guild',accounts:[{discordUserId:'owner',riotId:'Dolly#SDGs'}]},now=1700000000000;
+          db.exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=10000;
+          CREATE TABLE kp_sessions(hash TEXT PRIMARY KEY,guild TEXT,user TEXT,expires INTEGER);
+          CREATE TABLE kp_settings(key TEXT PRIMARY KEY,value TEXT);
+          CREATE TABLE kp_accounts(guild TEXT,user TEXT,puuid TEXT,riot TEXT);
+          CREATE TABLE coach_profiles(guild TEXT,subject_id TEXT,owner_user TEXT,person_key TEXT,display_name TEXT,visibility TEXT,policy_version INTEGER,shared_fields_json TEXT);
+          CREATE TABLE coach_profile_accounts(guild TEXT,subject_id TEXT,puuid TEXT,account_key TEXT);
+          CREATE TABLE jobs(id TEXT PRIMARY KEY,step INTEGER,head TEXT,finished INTEGER);
+          CREATE TABLE receipts(job TEXT,request TEXT,step INTEGER,prior TEXT,next TEXT,final INTEGER,PRIMARY KEY(job,request));
+          CREATE TABLE publication(job TEXT PRIMARY KEY,body TEXT);
+          INSERT INTO kp_accounts VALUES('test-guild','owner','synthetic-owner','Dolly#SDGs');
+          INSERT INTO coach_profiles VALUES('test-guild','subject','owner','vdk','VDK','private',1,'[]');
+          INSERT INTO coach_profile_accounts VALUES('test-guild','subject','synthetic-owner','Dolly#SDGs');
+          INSERT INTO jobs VALUES('job',0,'root',0);`);
+          db.prepare('INSERT INTO kp_sessions VALUES(?,?,?,?)').run(hash,mapping.guildId,'owner',-1);
+          const identityURL=pathToFileURL(resolve('src/coach-identity.ts')).href;
+          const workerSource=`
+          import {parentPort,workerData as d} from 'node:worker_threads';
+          import {DatabaseSync} from 'node:sqlite';
+          import {readCoachSession} from ${JSON.stringify(identityURL)};
+          globalThis.fetch=async()=>{throw Error('network denied');};
+          const db=new DatabaseSync(d.path);db.exec('PRAGMA busy_timeout=10000');
+          const barrier=new Int32Array(d.barrier);Atomics.add(barrier,0,1);Atomics.notify(barrier,0);Atomics.wait(barrier,1,0,10000);
+          const adapter={prepare(sql){return {bind(...params){return {all:async()=>({results:db.prepare(sql).all(...params).map(x=>({...x}))})};}};}};
+          let result;
+          try{
+           db.exec('BEGIN IMMEDIATE');
+           const a=await readCoachSession(adapter,d.mapping,d.token,d.now);
+           const i=a.identity;
+           if(a.kind!=='verified'||i?.status!=='linked'||a.optionalMode||a.owner.guild!==d.mapping.guildId||a.owner.user!=='owner'||i.subjectId!=='subject'||i.policyVersion!==1||i.accounts.length!==1||i.accounts[0].puuid!=='synthetic-owner')throw Error('authorization-denied');
+           const r=d.request,j=db.prepare('SELECT * FROM jobs WHERE id=?').get(r.job);
+           if(!j)throw Error('unknown-job');
+           const previous=db.prepare('SELECT * FROM receipts WHERE job=? AND request=?').get(r.job,r.id);
+           if(previous){
+            if(previous.step!==r.step||previous.prior!==r.prior||previous.next!==r.next||previous.final!==Number(r.final))throw Error('request-conflict');
+            result={status:'retry',head:previous.next};
+           }else{
+            if(j.finished||j.step!==r.step||j.head!==r.prior)throw Error('stale-or-finished');
+            const u=db.prepare('UPDATE jobs SET step=step+1,head=?,finished=? WHERE id=? AND step=? AND head=? AND finished=0').run(r.next,Number(r.final),r.job,r.step,r.prior);
+            if(u.changes!==1)throw Error('cas-lost');
+            db.prepare('INSERT INTO receipts VALUES(?,?,?,?,?,?)').run(r.job,r.id,r.step,r.prior,r.next,Number(r.final));
+            if(r.final)db.prepare('INSERT INTO publication VALUES(?,?)').run(r.job,r.next);
+            if(r.interrupt)throw Error('interrupted');
+            result={status:'committed',head:r.next};
+           }
+           db.exec('COMMIT');
+          }catch(e){try{db.exec('ROLLBACK');}catch{}result={status:'rejected',reason:String(e.message)};}
+          finally{db.close();parentPort.postMessage(result);}
+          `;
+          async function run(requests,credential=token){
+           const barrier=new SharedArrayBuffer(8),b=new Int32Array(barrier);
+           const tasks=requests.map(request=>new Promise((resolve,reject)=>{
+            const w=new Worker(new URL('data:text/javascript,'+encodeURIComponent(workerSource)),{workerData:{path,barrier,request,mapping,token:credential,now}});
+            w.once('message',resolve);w.once('error',reject);w.once('exit',code=>{if(code!==0)reject(Error('worker exit '+code));});
+           }));
+           const deadline=Date.now()+10000;
+           while(Atomics.load(b,0)<requests.length){assert.ok(Date.now()<deadline,'barrier timeout');await new Promise(r=>setTimeout(r,5));}
+           Atomics.store(b,1,1);Atomics.notify(b,1);
+           return Promise.all(tasks);
+          }
+          const req=(id,step,prior,next,final=false,interrupt=false)=>({job:'job',id,step,prior,next,final,interrupt});
+          const tests=[];
+          async function check(name,requests,want,credential=token){const result=await run(requests,credential);assert.deepEqual(result.map(x=>x.status).sort(),want.slice().sort(),name);tests.push({name,result});return result;}
+          try{
+           const a=req('a',0,'root','one');await check('simultaneous-identical',[a,a],['committed','retry']);
+           await check('lost-response-retry',[a],['retry']);
+           await check('same-request-different-payload',[req('a',0,'root','forged')],['rejected']);
+           await check('stale-predecessor',[req('stale',0,'root','two')],['rejected']);
+           await check('bad-session',[req('bad',1,'one','two')],['rejected'],'wrong-token');
+           db.exec("UPDATE coach_profiles SET policy_version=2");
+           await check('policy-revoked-before-retry',[a],['rejected']);
+           db.exec("UPDATE coach_profiles SET policy_version=1");
+           db.exec("DELETE FROM kp_sessions");await check('session-revoked-before-retry',[a],['rejected']);
+           db.prepare('INSERT INTO kp_sessions VALUES(?,?,?,?)').run(hash,mapping.guildId,'owner',-1);
+           db.exec("UPDATE kp_accounts SET user='other'");
+           await check('owner-link-revoked',[req('bad-owner',1,'one','two')],['rejected']);
+           db.exec("UPDATE kp_accounts SET user='owner'");
+           const b=req('b',1,'one','two'),c=req('c',1,'one','three');
+           const race=await check('competing-different-requests',[b,c],['committed','rejected']);
+           const winner=race.find(x=>x.status==='committed').head;
+           const before=db.prepare('SELECT * FROM jobs').get();
+           await check('interrupt-before-commit',[req('interrupt',2,winner,'final',true,true)],['rejected']);
+           assert.deepEqual(db.prepare('SELECT * FROM jobs').get(),before);assert.equal(db.prepare('SELECT COUNT(*) n FROM publication').get().n,0);
+           const final=req('final',2,winner,'final',true);await check('concurrent-final-publication',[final,final],['committed','retry']);
+           await check('final-lost-response',[final],['retry']);
+           await check('different-final-after-publish',[req('late',2,winner,'wrong',true)],['rejected']);
+           db.exec("DELETE FROM kp_sessions");await check('revoked-final-retry',[final],['rejected']);
+           assert.equal(db.prepare('SELECT COUNT(*) n FROM publication').get().n,1);
+           assert.equal(db.prepare('SELECT COUNT(*) n FROM receipts').get().n,3);
+           assert.equal(db.prepare('SELECT step FROM jobs').get().step,3);
+           const result={tests,publicationCount:1,receiptCount:3,finalStep:3,actualReadCoachSession:true,sqliteFile:true,separateWorkerThreads:true,remoteReads:0,cloudMutations:0,cloudflareD1Measured:false,checkpointAeadIntegrated:false};
+           writeFileSync(process.env.EVIDENCE,JSON.stringify(result,null,2)+'\n');console.log('COACH_DURABLE_CAS_OFFLINE '+JSON.stringify(result));
+          }finally{db.close();rmSync(dir,{recursive:true,force:true});}
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coach-durable-cas-offline-evidence
+          path: ${{ runner.temp }}/coach-durable-cas.json
+          if-no-files-found: warn
+          retention-days: 14
