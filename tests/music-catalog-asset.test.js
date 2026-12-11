@@ -40,3 +40,29 @@ test('アリマスカ・アポフェニアは採用音源1本をWeb・Voice・�
   'a5beedd9334dcc2f84bbb4b0cef16f212d67cf82cdc15aa693494c502d477cba',
   '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
 });
+
+test('正真正銘ダイヤモンドは採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/正真正銘ダイヤモンド.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='diamond'),
+  [{id:'diamond',title:'正真正銘ダイヤモンド',file:'正真正銘ダイヤモンド.mp3'}]);
+ assert.ok(browser.includes('id:"diamond",title:"正真正銘ダイヤモンド",src:"music/assets/正真正銘ダイヤモンド.mp3"'));
+ assert.ok(lyrics.includes('"diamond":'));
+ assert.ok(existsSync(recording),'採用音源 正真正銘ダイヤモンド.mp3 が未配置');
+ assert.equal(statSync(recording).size,6605183,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  '9dfb6bfd30d9e21e0d7374311bd0efebc16f66369220a210d696cd19fc256bbc',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});
+
+test('言い訳は聞きたくないは採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/言い訳は聞きたくない.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='iiwake'),
+  [{id:'iiwake',title:'言い訳は聞きたくない',file:'言い訳は聞きたくない.mp3'}]);
+ assert.ok(browser.includes('id:"iiwake",title:"言い訳は聞きたくない",src:"music/assets/言い訳は聞きたくない.mp3"'));
+ assert.ok(lyrics.includes('"iiwake":'));
+ assert.ok(existsSync(recording),'採用音源 言い訳は聞きたくない.mp3 が未配置');
+ assert.equal(statSync(recording).size,7664075,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  'b0ad663f07bbe308a94e0000493e66cbb9b89e4be25e93302fc7e8fba36e2d19',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});

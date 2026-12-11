@@ -12,7 +12,9 @@
     {id:"relic",title:"値札のない遺物",src:"music/assets/値札のない遺物B.mp3",icon:"◆"},
     {id:"masakane",title:"まさかね",src:"music/assets/まさかねC.mp3",icon:"♪"},
     {id:"yuzuan",title:"ゆず庵⁉️",src:"music/assets/ゆず庵.mp3",icon:"🍈"},
-    {id:"arimasuka",title:"アリマスカ・アポフェニア",src:"music/assets/arimasuka-apophenia.mp3",icon:"✳"}
+    {id:"arimasuka",title:"アリマスカ・アポフェニア",src:"music/assets/arimasuka-apophenia.mp3",icon:"✳"},
+    {id:"diamond",title:"正真正銘ダイヤモンド",src:"music/assets/正真正銘ダイヤモンド.mp3",icon:"💎"},
+    {id:"iiwake",title:"言い訳は聞きたくない",src:"music/assets/言い訳は聞きたくない.mp3",icon:"💬"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};
