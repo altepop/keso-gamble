@@ -240,7 +240,13 @@
   @keyframes lcdzoom{0%{transform:scale(1)}35%{transform:scale(1.16)}100%{transform:scale(1)}}
   .lcd .stars{position:absolute;inset:0;width:100%;height:100%;opacity:.22;pointer-events:none;}
   /* 【9.8 製品品質】図柄不可侵・格の階段・全回転・ボタン確定感 */
-  .reel.tenpai .relic{box-shadow:0 0 0 2px rgba(255,215,110,.95),0 0 22px rgba(255,190,60,.85),0 0 44px rgba(255,160,40,.45);animation:tenpaipulse .7s ease-in-out infinite alternate;}
+.reel.tenpai.relic{box-shadow:0 0 0 2px rgba(255,215,110,.95),0 0 22px rgba(255,190,60,.85),0 0 44px rgba(255,160,40,.45);animation:tenpaipulse.7s ease-in-out infinite alternate;}
+/* 主軸接続後は液晶枠と盤面枠が同じ周期で連動発光し、
+筐体全体が一つの機構として駆動していることを示す */
+.machine.axis-linked927 #lcd{box-shadow:0 0 0 2px rgba(255,215,110,.55),0 0 18px rgba(255,190,60,.35);animation:axislink927 1.6s ease-in-out infinite alternate;}
+.machine.axis-linked927.boardwrap{box-shadow:0 0 0 2px rgba(255,215,110,.45),0 0 16px rgba(255,190,60,.3);animation:axislink927 1.6s ease-in-out infinite alternate;}
+@keyframes axislink927{from{filter:brightness(1);}to{filter:brightness(1.12);}}
+body.reduce-flash .machine.axis-linked927 #lcd,body.reduce-flash .machine.axis-linked927 .boardwrap{animation:none;}
   @keyframes tenpaipulse{from{filter:brightness(1)}to{filter:brightness(1.22)}}
   body.reduce-flash .reel.tenpai .relic{animation:none;}
   .lcd.rg1{box-shadow:inset 0 0 0 2px rgba(127,212,255,.35),inset 0 0 34px rgba(80,160,255,.16);}
@@ -523,20 +529,25 @@
   .relic{position:relative;width:74px;height:76px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;}
   .relic .rart{position:absolute;inset:0;filter:drop-shadow(0 3px 3px rgba(0,0,0,.55));}
   .relic .rart svg{width:100%;height:100%;display:block;overflow:visible;}
-  .relic .dnum{
-    position:absolute;left:0;right:0;top:50%;transform:translateY(-56%);text-align:center;
-    font-family:var(--mincho);font-weight:800;font-size:34px;line-height:1;letter-spacing:0;
-    background:linear-gradient(180deg,#ffffff 0%,var(--cl) 34%,var(--c) 58%,var(--cd) 88%);
-    -webkit-background-clip:text;background-clip:text;color:transparent;
-    filter:drop-shadow(0 2px 1px rgba(0,0,0,.9)) drop-shadow(0 0 7px rgba(0,0,0,.6));
-  }
+.relic .dnum{
+position:absolute;left:0;right:0;top:50%;transform:translateY(-56%);text-align:center;z-index:2;
+font-family:var(--mincho);font-weight:800;font-size:40px;line-height:1;letter-spacing:0;
+/* 数字が装飾より先に目へ入る塗り：白の単色塗り＋濃い彫り込みの縁取りで
+1・3・5・7・8 の輪郭差を発光や反射に依存せず判別できるようにする。
+背景クリップ塗りは要素自身の影フィルタと併用すると合成条件で
+描けなくなる実測があるため、塗りは単色で確定させる（9.27修正ラウンド） */
+background:none;color:#ffffff;-webkit-text-fill-color:#ffffff;
+-webkit-text-stroke:2px rgba(14,9,2,.95);
+text-shadow:0 2px 2px rgba(0,0,0,.9),0 0 7px rgba(0,0,0,.6);
+filter:drop-shadow(0 2px 1px rgba(0,0,0,.95)) drop-shadow(0 0 3px rgba(0,0,0,.95)) drop-shadow(0 0 8px rgba(0,0,0,.7));
+}
   .relic.special{width:82px;height:84px;}
   .relic.special .rart{filter:drop-shadow(0 3px 3px rgba(0,0,0,.55)) drop-shadow(0 0 10px rgba(255,190,60,.6));}
   /* ST（連星の刻）の刻印環：メダリオン基調のまま、環の刻印リングが紅金に染まる */
   body.st-mode .relic .kring{stroke:#ff8296;stroke-width:1.8;stroke-dasharray:6.5 3.1;filter:drop-shadow(0 0 3px rgba(255,90,120,.9));}
-  .relic.special .dnum{font-size:39px;
-    background:linear-gradient(180deg,#ffffff 0%,#fff3cf 26%,#ffd76e 48%,#ff9d5c 68%,#ff5f8f 88%);
-    -webkit-background-clip:text;background-clip:text;
+.relic.special .dnum{font-size:46px;
+    background:none;color:#ffe9a8;-webkit-text-fill-color:#ffe9a8;
+    -webkit-text-stroke:2px rgba(60,32,0,.95);
     filter:drop-shadow(0 2px 1px rgba(60,20,0,.9)) drop-shadow(0 0 12px rgba(255,190,60,.85));}
   .reel .chip{
     display:flex;align-items:baseline;gap:4px;border-radius:2px;padding:1px 7px 2px;
@@ -549,15 +560,15 @@
      質感（無彩色・破線の八角枠）で明確に区別し、3つ並んでも当たりに見えない */
   .relic.pseudo{opacity:.92;}
   .relic.pseudo .rart{filter:grayscale(1) brightness(1.25);opacity:.5;}
-  .relic.pseudo .dnum{background:linear-gradient(180deg,#ffffff,#aebadd 60%,#5f6c92);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 1px 1px rgba(0,0,0,.8));}
+  .relic.pseudo .dnum{background:none;color:#dfe6f5;-webkit-text-fill-color:#dfe6f5;-webkit-text-stroke:1px rgba(20,28,48,.55);text-shadow:0 1px 1px rgba(0,0,0,.7);filter:drop-shadow(0 1px 1px rgba(0,0,0,.8));}
   .relic .ptag{position:absolute;top:-4px;right:-7px;z-index:2;font-family:var(--mincho);font-size:11px;font-weight:800;color:#dfe6f5;
     border:1.5px dashed rgba(220,230,250,.9);border-radius:3px;padding:0 4px 1px;background:rgba(8,12,24,.88);transform:rotate(10deg);letter-spacing:.1em;}
   .reel.pseudo-stop .sym::after{content:"";position:absolute;inset:5px;border:1.5px dashed rgba(190,205,235,.4);border-radius:6px;pointer-events:none;}
   /* ST（連星の刻）専用図柄：星環の刻印枠＋紅金の銘＋回る破線環。
      背景色の変化ではなく、図柄そのものの造形が変わる */
   body.st-mode .relic::before{content:"";position:absolute;inset:-5px;border:1.5px dashed rgba(255,150,170,.65);border-radius:50%;animation:ringspin 9s linear infinite;pointer-events:none;}
-  body.st-mode .relic .dnum{background:linear-gradient(180deg,#ffffff 0%,#ffd9de 30%,#ff8fa5 55%,#e5484d 82%);-webkit-background-clip:text;background-clip:text;filter:drop-shadow(0 2px 1px rgba(50,0,10,.9)) drop-shadow(0 0 9px rgba(255,80,110,.6));}
-  body.st-mode .relic.special .dnum{background:linear-gradient(180deg,#ffffff 0%,#fff3cf 24%,#ffd76e 46%,#ff8fa5 72%,#e5484d 92%);-webkit-background-clip:text;background-clip:text;}
+  body.st-mode .relic .dnum{background:none;color:#fff0f3;-webkit-text-fill-color:#fff0f3;-webkit-text-stroke:2px rgba(80,10,20,.95);filter:drop-shadow(0 2px 1px rgba(50,0,10,.9)) drop-shadow(0 0 9px rgba(255,80,110,.6));}
+  body.st-mode .relic.special .dnum{background:none;color:#ffe9a8;-webkit-text-fill-color:#ffe9a8;}
   body.st-mode .reel .chip{border-color:rgba(255,150,170,.6);}
   body.st-mode .reel{border-color:rgba(255,150,170,.65);}
   /* 3つ揃った瞬間の造形変化：メダリオンが一度膨らみ、球面の光が走る */
@@ -4519,7 +4530,12 @@ body .machine.grade-2.stage-settle .reels .reel:nth-child(2){transform:scale(1.1
 body .machine.grade-3.stage-settle .reels .reel:nth-child(2){transform:scale(1.24);translate:0 -88px;}
 body .machine.grade-3.stage-settle .reels .reel:nth-child(1),body .machine.grade-3.stage-settle .reels .reel:nth-child(3){scale:.72;translate:0 -100px;}
 body .machine.stage-settle .relic.special{box-shadow:0 0 0 2px rgba(255,215,110,.75),0 0 12px rgba(255,190,60,.45);}
-body .machine.stage-settle .dnum{text-shadow:0 1px 0 rgba(0,0,0,.9),0 0 7px rgba(0,0,0,.65);}
+body .machine.stage-settle .dnum{text-shadow:0 2px 2px rgba(0,0,0,.9),0 0 7px rgba(0,0,0,.6);}
+/* 決着時は数字が主役：拡大し、装飾の光沢を退避させる（当落共通） */
+body .machine.stage-settle .relic .dnum{font-size:45px;}
+body .machine.stage-settle .relic.special .dnum{font-size:51px;}
+body .machine.stage-settle .relic .rart{opacity:.88;}
+body .machine.stage-final .relic .dnum{font-size:43px;}
 body .machine.stage-settle .reel.dead .sym{filter:grayscale(.2) brightness(1.03);}
 body .machine.stage-settle .reel .sym{filter:brightness(1.06);}
 /* ハイパー develop：役物リングの予備展開シルエット（分割アーク）で
@@ -4940,13 +4956,16 @@ button{font-family:var(--gothic); letter-spacing:.05em;}
 .medalimg{width:100%; height:100%; object-fit:contain; display:block; pointer-events:none;}
 /* 数字の可読性：白を主役に、濃い影で彫り込みのように輪郭を立てる */
 .relic .dnum{
-  background:linear-gradient(180deg,#ffffff 0%,#ffffff 52%,var(--cl) 78%,var(--c) 100%) !important;
-  -webkit-background-clip:text !important; background-clip:text !important;
+  background:none !important;
+  color:#ffffff !important; -webkit-text-fill-color:#ffffff !important;
+  -webkit-text-stroke:2px rgba(14,9,2,.95) !important;
+  text-shadow:0 2px 2px rgba(0,0,0,.9),0 0 7px rgba(0,0,0,.6) !important;
   filter:drop-shadow(0 2px 1px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(0,0,0,.75)) drop-shadow(0 0 2px rgba(0,0,0,.9)) !important;
 }
 .relic.special .dnum{
-  background:linear-gradient(180deg,#ffffff 0%,#ffffff 45%,#fff3cf 72%,#ffd76e 100%) !important;
-  -webkit-background-clip:text !important; background-clip:text !important;
+  background:none !important;
+  color:#ffe9a8 !important; -webkit-text-fill-color:#ffe9a8 !important;
+  -webkit-text-stroke:2px rgba(60,32,0,.95) !important;
 }
 /* 全体をかっこよく：数字はAnton、図柄の枠と名前札はプレート造形、見出しは金グラデ */
 .relic .dnum{font-family:var(--mincho) !important; font-weight:800 !important; letter-spacing:0;}
@@ -5051,6 +5070,82 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
   background-image:url(assets/modebar-plate.webp) !important; background-size:100% 100% !important; background-position:center !important; background-repeat:no-repeat !important;
   border:none !important; padding:4px 16px 5px !important;
 }
+
+/* ===== 9.27 U-01..U-05 device findings fix ===== */
+/* U-01 cruise poster dome residue: replace poster image with starfield gradient; hide poster in all reach stages */
+.cruisefb{background:radial-gradient(ellipse 120% 55% at 50% -12%, rgba(70,110,180,.38), transparent 60%),radial-gradient(1px 1px at 18% 22%, #ffffff, transparent),radial-gradient(1px 1px at 72% 14%, #cfe4ff, transparent),radial-gradient(1.5px 1.5px at 44% 30%, #ffffff, transparent),radial-gradient(1px 1px at 86% 38%, #ffe9b0, transparent),radial-gradient(1px 1px at 30% 52%, #9fd8ff, transparent),linear-gradient(180deg,#0a142e,#05070f);}
+.cruisefb img{display:none !important;}
+body .machine[data-stage] .cruisefb{opacity:0 !important;visibility:hidden !important;}
+/* U-02 dialogue clipping: name single line, body clamped at line boundary (3 lines cruise / 2 reach), no fixed-height cut */
+body.layout-kabd .lcd .guide .g-name,body .machine .lcd .guide .g-name{white-space:nowrap !important;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em !important;font-size:8.5px !important;}
+body.layout-kabd .lcd .guide .gn-sub{display:none;}
+body.layout-kabd .lcd .guide .g-name::after{display:none;}
+.guide .g-line{flex:1 1 auto;min-width:0;}
+.guide .g-line{height:auto !important;max-height:none !important;overflow:visible !important;}
+.guide .g-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;line-height:1.5;}
+body .machine.stage-seira .lcd .guide,body .machine.stage-reel .lcd .guide,body .machine.stage-settle .lcd .guide{max-height:none !important;overflow:visible !important;}
+body .machine.stage-seira .lcd .guide .g-text{-webkit-line-clamp:2;}
+body.layout-a .tc-comm .guide .g-line,body.layout-c1 .tc-comm .guide .g-line,body.layout-d .tc-comm .guide .g-line{height:auto;min-height:100%;}
+body.layout-a .tc-comm .guide .g-text,body.layout-c1 .tc-comm .guide .g-text,body.layout-d .tc-comm .guide .g-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;font-size:11px;line-height:1.35;}
+/* U-03 miss blackout abolished: symbols/numerals/labels keep readability on miss; miss shown via background saturation/light and Seira reaction. Banner below label row */
+body .machine[data-stage="settle"] #settleBanner{top:61%;bottom:auto;}
+body .machine.stage-settle.settle-miss .reel,body .machine.stage-settle.settle-miss .relic,body .machine.stage-settle.settle-miss .chip,body .machine.stage-settle.settle-miss .chip .gly{opacity:1 !important;filter:none !important;}
+body .machine.stage-settle.settle-miss .relic .dnum{opacity:1 !important;filter:drop-shadow(0 2px 1px rgba(0,0,0,.95)) drop-shadow(0 0 6px rgba(0,0,0,.75)) drop-shadow(0 0 2px rgba(0,0,0,.9)) !important;}
+body .machine.stage-settle.settle-miss .lcd::before{filter:saturate(.68) brightness(.88);}
+body .machine.stage-settle.settle-miss .lcdvid.fx{opacity:.32;filter:saturate(.7);}
+/* U-04 layered reach background: starfield + ring glow + grade color light; density/heat rises with grade. Static gradients + slow opacity pulse only */
+body .machine[data-stage="develop"] .lcd::before,body .machine[data-stage="mid"] .lcd::before,body .machine[data-stage="final"] .lcd::before,body .machine[data-stage="settle"] .lcd::before{
+  background:
+    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
+    radial-gradient(1px 1px at 84% 12%, #cfe4ff, transparent),
+    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
+    radial-gradient(1px 1px at 63% 26%, #9fd8ff, transparent),
+    radial-gradient(1px 1px at 24% 44%, #ffe9b0, transparent),
+    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
+    radial-gradient(1px 1px at 6% 68%, #cfe4ff, transparent),
+    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
+    radial-gradient(ellipse 62% 30% at 50% 16%, rgba(127,212,255,.16), transparent 70%),
+    linear-gradient(180deg,#0b1531 0%,#070d22 55%,#05070f 100%);
+}
+body .machine.grade-2[data-stage="develop"] .lcd::before,body .machine.grade-2[data-stage="mid"] .lcd::before,body .machine.grade-2[data-stage="final"] .lcd::before,body .machine.grade-2[data-stage="settle"] .lcd::before{
+  background:
+    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
+    radial-gradient(1px 1px at 84% 12%, #d8ccff, transparent),
+    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
+    radial-gradient(1px 1px at 63% 26%, #b9a7ff, transparent),
+    radial-gradient(1px 1px at 24% 44%, #ffe9b0, transparent),
+    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
+    radial-gradient(1px 1px at 6% 68%, #9fd8ff, transparent),
+    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
+    radial-gradient(1px 1px at 74% 66%, #d8ccff, transparent),
+    radial-gradient(1.5px 1.5px at 30% 84%, #ffffff, transparent),
+    radial-gradient(ellipse 46% 26% at 50% 34%, transparent 62%, rgba(150,140,255,.30) 78%, transparent 92%),
+    radial-gradient(ellipse 70% 34% at 50% 12%, rgba(140,120,255,.22), transparent 70%),
+    linear-gradient(180deg,#0d1233 0%,#090d26 55%,#05070f 100%);}
+body .machine.grade-3[data-stage="develop"] .lcd::before,body .machine.grade-3[data-stage="mid"] .lcd::before,body .machine.grade-3[data-stage="final"] .lcd::before,body .machine.grade-3[data-stage="settle"] .lcd::before{
+  background:
+    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
+    radial-gradient(1px 1px at 84% 12%, #ffe9b0, transparent),
+    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
+    radial-gradient(1px 1px at 63% 26%, #ffd76e, transparent),
+    radial-gradient(1px 1px at 24% 44%, #ffb0c0, transparent),
+    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
+    radial-gradient(1px 1px at 6% 68%, #ffe9b0, transparent),
+    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
+    radial-gradient(1px 1px at 74% 66%, #ffd76e, transparent),
+    radial-gradient(1.5px 1.5px at 30% 84%, #ffffff, transparent),
+    radial-gradient(1px 1px at 44% 58%, #ffb0c0, transparent),
+    radial-gradient(1.5px 1.5px at 66% 40%, #ffffff, transparent),
+    radial-gradient(ellipse 50% 28% at 50% 32%, transparent 58%, rgba(255,200,90,.42) 76%, rgba(255,120,150,.18) 88%, transparent 96%),
+    radial-gradient(ellipse 76% 38% at 50% 10%, rgba(255,170,90,.26), transparent 70%),
+    radial-gradient(ellipse 90% 30% at 50% 96%, rgba(200,60,90,.20), transparent 70%),
+    linear-gradient(180deg,#141033 0%,#0d0a26 55%,#05070f 100%);}
+@keyframes bgpulse927{from{opacity:.82}to{opacity:1}}
+body.reduce-flash .machine[data-stage] .lcd::before{animation:none !important;}
+/* U-05 erosion gauge clear of gimmick base plates */
+.voidmeter{z-index:45 !important;background:rgba(5,8,18,.55);border-radius:4px;padding:2px 5px;}
+body.layout-kabd .voidmeter{top:54px !important;left:8px !important;}
+.lcd-head{z-index:44 !important;}
 </style>
 </head>
 <body>
@@ -5188,7 +5283,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <div class="shoot" id="shoot"></div>
       <div class="guide" id="guide">
         <div class="g-face" id="guideFaceWrap"><img id="guideFace" src="assets/char-main.webp" alt="星環機関の専属秘書セイラ"><span class="g-lid" aria-hidden="true"></span></div>
-        <div class="g-line" id="guideLine"><div class="g-name">セイラ ― 星環機関・専属秘書</div><div class="g-text" id="guideText">お帰りなさいませ。秘書のセイラです。本日の巡航、ご一緒いたします。</div></div>
+        <div class="g-line" id="guideLine"><div class="g-name">セイラ<span class="gn-sub"> ― 星環機関・専属秘書</span></div><div class="g-text" id="guideText">お帰りなさいませ。秘書のセイラです。本日の巡航、ご一緒いたします。</div></div>
       </div>
       <button class="chancebtn" id="chanceBtn" type="button">PUSH</button>
       <!-- 入力待ち表示帯（§73）：PUSH／充填／連打の入力待ちの間だけ出る。
@@ -10900,21 +10995,26 @@ function playSeiraLayer(key){
     vidSeira.currentTime=0;
     /* CH-04（superS）はワンパス素材のため loop させず、終了時の
        クロスフェード頭出しで顔を切らさない。それ以外は従来どおり loop */
-    vidSeira.loop = true;   /* 【9.25】CH-04 は安定区間の往復素材（継ぎ目なし）で通常ループできる */
+ vidSeira.loop = true; /* CH-04 は安定区間の往復素材（継ぎ目なし）で通常ループできる */
+faceMediaStart(vidSeira); /* 通常プレイでも提示フレーム追跡を有効化する */
     vidSeira.classList.add("on");
     vidSeira._hk = layerKey;
     /* 【9.26 TD-05】再生開始時点でトークンを凍結し、終了ハンドラの
        クロージャへ不変捕捉する。イベント処理時に可変プロパティ
        （_playTok）を読み直す方式は廃止した。_playTok は状態参照用に
        同じ凍結オブジェクトを保持するだけであり、判定には使わない */
-    const tok926 = Object.freeze({ gen:window.__reachGen, owner:window.__glowOwner, key:layerKey });
-    vidSeira._playTok = tok926;
-    vidSeira._reachTok = tok926;
-    bindSeiraEnded(tok926);
+ /* 再生実体番号とソースをトークンへ結び付ける。
+旧再生の終了イベントが新ハンドラへ配送されても、現行再生が
+終了状態でなければ作用しない（イベント発生元と再生実体の照合） */
+const inst927 = (vidSeira._playInst927 = (vidSeira._playInst927 || 0) + 1);
+const tok927 = Object.freeze({ gen:window.__reachGen, owner:window.__glowOwner, key:layerKey, inst:inst927, src:src});
+vidSeira._playTok = tok927;
+vidSeira._reachTok = tok927;
+bindSeiraEnded(tok927);
 { const seg=FACE_SEGMENTS[src.split("/").pop()]; if(seg) vidSeira.currentTime=seg[0]+0.05;} /* 顔が見える区間から再生する */
     if(typeof applyProductLayout==="function") applyProductLayout();
     switchWatchUpper(vidSeira, layerKey, reqPerf);
-    tryPlay(vidSeira, ()=>{ switchLog("upper-fail", { label:layerKey, el:"vidSeira", delayMs:Math.round(performance.now() - reqPerf), reason:"tryPlay の失敗処理（軽減設定／再生拒否／フレーム不進行）" }); vidSeira.classList.remove("on"); }, layerKey);
+ tryPlay(vidSeira, ()=>{ switchLog("upper-fail", { label:layerKey, el:"vidSeira", delayMs:Math.round(performance.now() - reqPerf), reason:"tryPlay の失敗処理（軽減設定／再生拒否／フレーム不進行）"}); if(vidSeira._playInst927===inst927) vidSeira.classList.remove("on");}, layerKey);
   }catch(e){}
 }
 /* 【9.26 TD-05】終了ハンドラは再生開始ごとに結び直し、その再生の
@@ -10923,21 +11023,27 @@ function playSeiraLayer(key){
    新所有者の表示を落とす経路はない。ハンドラ未結線（トークン欠落）
    の終了イベントは何にも作用しない */
 function bindSeiraEnded(tok){
-  if(vidSeira._endedHandler){ try{ vidSeira.removeEventListener("ended", vidSeira._endedHandler); }catch(e){} vidSeira._endedHandler = null; }
-  if(!tok) return;
-  const h = ()=>{
-    try{ vidSeira.removeEventListener("ended", h); }catch(e){}
-    if(vidSeira._endedHandler === h) vidSeira._endedHandler = null;
-    if(!isValidReachOwner(tok.gen, tok.owner)) return;   /* 旧世代の終了イベントは現行状態へ作用しない */
-    if(tok.key==="superS" && (window.__reachPhase==="develop" || window.__reachPhase==="mid")){
-      vidSeira.style.transition = "opacity .18s";
-      vidSeira.style.opacity = "0";
-      setTimeout(()=>{ if(!isValidReachOwner(tok.gen, tok.owner)){ vidSeira.style.opacity=""; vidSeira.style.transition=""; return; } try{ vidSeira.currentTime=0.05; }catch(e){} vidSeira.style.opacity=""; vidSeira.style.transition=""; try{ vidSeira.play(); }catch(e){} }, 190);
-      return;
-    }
-    vidSeira._playTok = null;
-    vidSeira.classList.remove("on");
-  };
+if(vidSeira._endedHandler){ try{ vidSeira.removeEventListener("ended", vidSeira._endedHandler);}catch(e){} vidSeira._endedHandler = null;}
+if(!tok) return;
+const h = ()=>{
+/* イベント発生元と再生実体の照合：再生実体番号・
+ソース・実際の終了状態が一致する場合だけ作用する。旧再生の
+終了イベントが新ハンドラへ配送されても、現行再生が終了して
+いなければ無作用（配送競合の排除） */
+const sameInst = (tok.inst===undefined) || (vidSeira._playInst927===tok.inst && (vidSeira.getAttribute("src")||"")===tok.src);
+if(!sameInst ||!vidSeira.ended) return;
+try{ vidSeira.removeEventListener("ended", h);}catch(e){}
+if(vidSeira._endedHandler === h) vidSeira._endedHandler = null;
+if(!isValidReachOwner(tok.gen, tok.owner)) return; /* 旧世代の終了イベントは現行状態へ作用しない */
+if(tok.key==="superS" && (window.__reachPhase==="develop" || window.__reachPhase==="mid")){
+vidSeira.style.transition = "opacity.18s";
+vidSeira.style.opacity = "0";
+setTimeout(()=>{ if(vidSeira._playInst927!==tok.inst ||!isValidReachOwner(tok.gen, tok.owner)){ vidSeira.style.opacity=""; vidSeira.style.transition=""; return;} try{ vidSeira.currentTime=0.05;}catch(e){} vidSeira.style.opacity=""; vidSeira.style.transition=""; try{ vidSeira.play();}catch(e){}}, 190);
+return;
+}
+vidSeira._playTok = null;
+vidSeira.classList.remove("on");
+};
   vidSeira._endedHandler = h;
   vidSeira.addEventListener("ended", h);
 }
@@ -10953,8 +11059,12 @@ vidSeira.addEventListener("error", ()=>{
     try{ vidSeira.load(); const p = vidSeira.play(); if(p && p.catch) p.catch(()=>{}); }catch(e){}
     return;
   }
-  if(vidSeira._hk) srcDecode("vid:"+vidSeira._hk, false, "動画要素エラー");
-  vidSeira.classList.remove("on");
+ /* error も所有権規則の対象：現行再生でないエラーの
+表示解除は行わない */
+const etok927 = vidSeira._playTok;
+if(etok927 &&!isValidReachOwner(etok927.gen, etok927.owner)) return;
+if(vidSeira._hk) srcDecode("vid:"+vidSeira._hk, false, "動画要素エラー");
+vidSeira.classList.remove("on");
 }, true);
 vidSeira.addEventListener("timeupdate", ()=>{ const seg=FACE_SEGMENTS[(vidSeira.getAttribute("src")||"").split("/").pop()]; if(seg && vidSeira.classList.contains("on") && vidSeira.currentTime>=seg[1]){ try{ vidSeira.currentTime=seg[0]+0.05;}catch(e){}} if(vidSeira.classList.contains("on") && typeof updateFaceMask926==="function") updateFaceMask926(false); }); /* 【9.26 P0-02】提示フレームの顔移動へマスクを追従させる */ /* 主役段階では顔が見える区間内をループする */function playReachMovie(route){
   const key = (route==="crystal"||route==="voyage") ? route : "orbit";
@@ -11035,8 +11145,10 @@ function stopReachMovie(){
 function bindReachEnded(mySeq){
   if(vidReach._endedHandler){ try{ vidReach.removeEventListener("ended", vidReach._endedHandler); }catch(e){} vidReach._endedHandler = null; }
   if(vidReach._errorHandler){ try{ vidReach.removeEventListener("error", vidReach._errorHandler, true); }catch(e){} vidReach._errorHandler = null; }
-  const hEnd = ()=>{ if(mySeq!==reachSeq) return; stopReachMovie(); };
-  const hErr = ()=>{ if(mySeq!==reachSeq) return; if(vidReach._hk) srcDecode("vid:"+vidReach._hk, false, "動画要素エラー"); stopReachMovie(); };
+ /* vidReach も再生実体照合：現行再生が実際に終了
+していない限り旧イベントでは止めない */
+const hEnd = ()=>{ if(mySeq!==reachSeq ||!vidReach.ended) return; stopReachMovie();};
+const hErr = ()=>{ if(mySeq!==reachSeq) return; if(vidReach._hk) srcDecode("vid:"+vidReach._hk, false, "動画要素エラー"); stopReachMovie();};
   vidReach._endedHandler = hEnd; vidReach._errorHandler = hErr;
   vidReach.addEventListener("ended", hEnd);
   vidReach.addEventListener("error", hErr, true);
@@ -11088,7 +11200,8 @@ function playOverlayMovie(kind){
             vidOverlay2.currentTime=0;
             vidOverlay2.classList.add("on");
             vidOverlay2._hk = key+"S";
-            const otok926 = Object.freeze({ gen:window.__reachGen, owner:window.__glowOwner, seq:overlaySeq });
+ const oinst927 = (vidOverlay2._playInst927 = (vidOverlay2._playInst927 || 0) + 1);
+const otok926 = Object.freeze({ gen:window.__reachGen, owner:window.__glowOwner, seq:overlaySeq, inst:oinst927, src:srcS});
             vidOverlay2._playTok = otok926;   /* 状態参照用 */
             bindOverlay2Ended(otok926);   /* 【9.26 TD-05】判定用トークンはハンドラへ不変捕捉 */
             switchWatchUpper(vidOverlay2, key + "S", reqPerf);
@@ -11103,12 +11216,12 @@ function playOverlayMovie(kind){
 function bindOverlay2Ended(tok){
   if(vidOverlay2._endedHandler){ try{ vidOverlay2.removeEventListener("ended", vidOverlay2._endedHandler); }catch(e){} vidOverlay2._endedHandler = null; }
   if(!tok) return;
-  const h = ()=>{ try{ vidOverlay2.removeEventListener("ended", h); }catch(e){} if(vidOverlay2._endedHandler===h) vidOverlay2._endedHandler=null; if(tok.seq!==overlaySeq) return; vidOverlay2._playTok=null; vidOverlay2.classList.remove("on"); };
+ const h = ()=>{ const sameInst=(tok.inst===undefined)||(vidOverlay2._playInst927===tok.inst && (vidOverlay2.getAttribute("src")||"")===tok.src); if(!sameInst ||!vidOverlay2.ended) return; try{ vidOverlay2.removeEventListener("ended", h);}catch(e){} if(vidOverlay2._endedHandler===h) vidOverlay2._endedHandler=null; if(tok.seq!==overlaySeq) return; vidOverlay2._playTok=null; vidOverlay2.classList.remove("on");};
   vidOverlay2._endedHandler = h;
   vidOverlay2.addEventListener("ended", h);
 }
 window.__bindOverlay2Ended = bindOverlay2Ended;
-vidOverlay2.addEventListener("error", ()=>{ if(vidOverlay2._hk) srcDecode("vid:"+vidOverlay2._hk, false, "動画要素エラー"); vidOverlay2.classList.remove("on"); }, true);
+vidOverlay2.addEventListener("error", ()=>{ const otok=vidOverlay2._playTok; if(otok && otok.seq!==overlaySeq) return; if(vidOverlay2._hk) srcDecode("vid:"+vidOverlay2._hk, false, "動画要素エラー"); vidOverlay2.classList.remove("on");}, true);
 function stopOverlayMovie(){
   overlaySeq++;
   if(overlaySeiraCancel){ overlaySeiraCancel("stopped（オーバーレイ映像の停止）"); overlaySeiraCancel = null; }   /* §18：古い演出のキューを無効化する */
@@ -11702,6 +11815,22 @@ function guideSay(face, text, ms){
   if(face && CHAR_FACE[face]){ fadeSwapImg(f, CHAR_FACE[face]); f.dataset.face = face; }   /* 目の差分システムが「いまの表情」を知るための記録 */
   if(g){ g.classList.toggle("awaken", face==="serious"||face==="awaken"); g.classList.remove("pop"); requestAnimationFrame(function(){ g.classList.add("pop"); }); }   /* 【第9次§49】強制レイアウト回避 */
   t.textContent=text;
+ t.style.fontSize = text.length>30 ? "10.5px" : "11.5px"; /* 9.27 U-02 pagination below */
+  if(!l.classList.contains("show")) l.classList.add("show");
+  const _fs = parseFloat(t.style.fontSize);
+  const _cw = t.clientWidth || 63;
+  const _cpl = Math.max(4, Math.floor(_cw/(_fs*1.22)));
+  const _stage = document.getElementById("machine").getAttribute("data-stage");
+  const _per = _cpl * (_stage ? 2 : 3);
+  const _pages=[]; let _rest=text;
+  while(_rest.length>_per){ let cut=_per; const seg=_rest.slice(0,_per+6); const br=Math.max(seg.lastIndexOf("。"),seg.lastIndexOf("、"),seg.lastIndexOf("！"),seg.lastIndexOf("？")); if(br>=Math.floor(_per*0.5)&&br+1<=_per) cut=br+1; if("。、！？」』".includes(_rest[cut]||"")) cut=Math.max(1,cut-1); _pages.push(_rest.slice(0,cut)); _rest=_rest.slice(cut); }
+  _pages.push(_rest);
+  t.textContent=_pages[0];
+  window.__guidePages927={pages:_pages.length,per:_per,cpl:_cpl};
+  let _pi=0; const _total=ms||3600; const _step=Math.max(1500,Math.floor(_total/Math.max(1,_pages.length)));
+  clearTimeout(guideSay._pt);
+  const _next=()=>{ _pi++; if(_pi<_pages.length){ t.textContent=_pages[_pi]; guideSay._pt=setTimeout(_next,_step); } };
+  if(_pages.length>1) guideSay._pt=setTimeout(_next,_step);
   /* 表示中の連続差し替えではスライドアニメを再始動しない。再始動すると
      前の文が横滑りする最中に次の文へ切り替わり、文字が二重に重なって
      潰れて見える（充填完了直後の重なり対策） */
@@ -11920,6 +12049,19 @@ function reachStageSet(route, stage){
 }
 function reachStageClear(){ if(window.__reachStageClear) window.__reachStageClear(); }
 window.__reachGen = 0; window.__reachGlowGen = 0;
+/* 【9.27】変動コンテキスト：変動開始時にセッションID・変動ID・
+世代・所有権を1つのオブジェクトへまとめ、例外復旧はこのコンテキストを
+受け取って現行変動に属する場合だけ画面状態を解除する。別関数の
+ローカル変数を参照する構造（TD-33）は廃止した */
+window.__spinSeq927 = 0;
+window.__spinCtx927 = null;
+window.__spinErrorLog927 = [];
+window.__faultInject927 = { stage:null, fired:false, at:null};
+function fault927(stage){
+const f = window.__faultInject927;
+if(f && f.stage===stage &&!f.fired){ f.fired=true; f.at=Math.round(performance.now()); throw new Error("fault-injected-927:"+stage);}
+}
+window.__fault927 = fault927;
 /* 【9.20 P0-01】演出段階の単一責任化：段階（develop/mid/final/settle）は
    発光から分離した明示的状态機械 setReachStage のみが遷移させる。
    発光の再適用・旧世代解除では段階は巻き戻らない。遷移は世代ガード付き・
@@ -11980,6 +12122,7 @@ function stageSnapCapture(stage, gen, transitionAt){
   setTimeout(trySnap, 360);
 }
 function setReachStage(stage, gen, caller){
+if(stage==="develop" || stage==="mid") fault927(stage); /* 故障注入点（発展中・中盤） */
   /* 【9.21】段階遷移は setReachStage のみが行う（stageクラスの操作は
      ここ以外に存在しない）。遷移は前進1段のみ：同一段階の再指定は
      副作用なしで冪等に成功し、後退・飛越しは拒否して記録する */
@@ -12118,8 +12261,10 @@ function applyProductLayout(){
        顔目標矩形へ配置し、巡航静止顔の流用をやめる。表情は段階で替える */
     const ds = document.getElementById("devStill");
     if(ds){
-      const stillSrc = stage==="develop" ? (grade>=3 ? "assets/char-awaken.webp" : grade===2 ? "assets/char-resolve.webp" : "assets/char-serious.webp")
-        : stage==="mid" ? (grade>=3 ? "assets/char-awaken.webp" : "assets/char-resolve.webp") : null;
+ /* 演技の目的を段階で替える：発展＝状況確認（真剣）、
+中盤＝機構操作（格2は接続試行の真剣、格3は機関起動の覚醒） */
+const stillSrc = stage==="develop"? (grade===2? "assets/char-resolve.webp": "assets/char-serious.webp")
+: stage==="mid"? (grade>=3? "assets/char-awaken.webp": grade===2? "assets/char-serious.webp": "assets/char-resolve.webp"): null;
       const fr2 = (stage==="mid" && PRODUCT_LAYOUT.faceMid[grade]) || PRODUCT_LAYOUT.face[grade];   /* 【9.26 P1】中盤の構図変化 */
       if(stillSrc && fr2){
         if(ds.getAttribute("src")!==stillSrc) ds.src = stillSrc;
@@ -12166,7 +12311,7 @@ let __maskLast926 = 0;
 function updateFaceMask926(force){
   try{
     const now = performance.now();
-    if(!force && now - __maskLast926 < 120) return;
+ if(!force && now - __maskLast926 < 34) return; /* 提示フレーム追従に合わせ抑制間隔を短縮（rVFC駆動） */
     __maskLast926 = now;
     const m = $("machine"), lcd = $("lcd"); if(!m || !lcd) return;
     let cx = null, cy = null, rx = 0, ry = 0;
@@ -12188,7 +12333,8 @@ function updateFaceMask926(force){
       const el = document.querySelector(sel); if(!el) continue;
       if(el.style.maskImage !== g){ el.style.webkitMaskImage = g; el.style.maskImage = g; }
     }
-    window.__maskState926 = { cx:Math.round(cx), cy:Math.round(cy), rx:Math.round(rx), ry:Math.round(ry), source:(f && f.present!==false) ? (f.source||"face") : "target-fallback", at:Math.round(now) };
+ window.__maskState926 = { cx:Math.round(cx), cy:Math.round(cy), rx:Math.round(rx), ry:Math.round(ry), source:(f && f.present!==false)? (f.source||"face"): "target-fallback", at:Math.round(now), syncSource:(f && f.syncSource) || null, mediaTime:(f && f.mediaTime!==undefined)? f.mediaTime: null, presentedFrames:(f && f.presentedFrames!==undefined)? f.presentedFrames: null};
+window.__maskState927 = window.__maskState926;
   }catch(e){}
 }
 window.__updateFaceMask926 = updateFaceMask926;
@@ -12265,16 +12411,22 @@ return out;
 return tr[tr.length-1];
 }
 /* 実際に表示された動画フレームの mediaTime（rVFC）。監査モード時のみ収集する */
+/* 実際に表示された動画フレームの mediaTime（rVFC）。
+顔位置追跡は製品機能であり、監査モード専用にしない。
+通常プレイでも提示フレーム時刻を収集し、マスク追従へ使う。
+収集は提示フレームごとの軽量な記録のみで、矩形検査は常時実行しない */
 window.__faceMedia = {};
 function faceMediaStart(vid){
 if(!vid ||!vid.requestVideoFrameCallback || vid._faceRvfc) return;
 vid._faceRvfc = true;
 const cb=(now, meta)=>{
-window.__faceMedia[vid.id] = { mediaTime: Math.round(meta.mediaTime*1000)/1000, presentedFrames: meta.presentedFrames, captureTime: Math.round(meta.captureTime||now)};
-if(window.__auditMode) vid.requestVideoFrameCallback(cb); else vid._faceRvfc=false;
+window.__faceMedia[vid.id] = { mediaTime: Math.round(meta.mediaTime*1000)/1000, presentedFrames: meta.presentedFrames, captureTime: Math.round(meta.captureTime||now), presentedAt: Math.round(now)};
+if(vid.id==="vidSeira" && vid.classList.contains("on") && typeof updateFaceMask926==="function") updateFaceMask926(false);
+vid.requestVideoFrameCallback(cb);
 };
 vid.requestVideoFrameCallback(cb);
 }
+window.__faceMediaStart927 = faceMediaStart;
 function coverMapRect(el, iw, ih, ann){
 /* object-fit/object-position/transform 適用後の実矩形へ素材座標を写像する。
 推定矩形はアノテーション顔外周＋安全余白、正解矩形は外周そのもの */
@@ -12800,6 +12952,59 @@ const bw=2, x0=8; /* 130bit x 2px = 260px */
 bits.forEach((b,i)=>{ if(b) x.fillRect(x0+i*bw, 3, bw, 20);});
 x.fillRect(0,0,4,c.height); x.fillRect(x0+bits.length*bw+4,0,4,c.height);
 }
+/* 同一観測単位の同時確定：バーコード欄と検査状態を
+同じ rAF 時点でまとめて確定する */
+function auditFaceSnapshot927(){
+try{
+const f = (typeof window.__faceRect==="function")? window.__faceRect(): null;
+if(!f) return { present:false, reason:"face-rect-unavailable"};
+return { present:(f.present!==false), source:f.source||null, reason:f.reason||null,
+x:(f.x!==undefined?Math.round(f.x):null), y:(f.y!==undefined?Math.round(f.y):null),
+w:(f.w!==undefined?Math.round(f.w):null), h:(f.h!==undefined?Math.round(f.h):null),
+eyesY:(f.eyesY!==undefined?Math.round(f.eyesY):null),
+syncSource:f.syncSource||null, mediaTime:(f.mediaTime!==undefined?f.mediaTime:null),
+presentedFrames:(f.presentedFrames!==undefined?f.presentedFrames:null), t:(f.t!==undefined?f.t:null)};
+}catch(e){ return { present:false, reason:"face-snapshot-error"};}
+}
+function auditSymbolSnapshot927(){
+try{
+const syms = (typeof scrollers!=="undefined")? scrollers.map(sc=>({ num:scNumAt(sc.pos), pos:Math.round(sc.pos*1000)/1000, mode:sc.mode})): [];
+const dnums = [...document.querySelectorAll(".reel")].slice(0,3).map(reel=>{ const rr=reel.getBoundingClientRect(); let best=null,ba=-1; reel.querySelectorAll(".sym .dnum").forEach(el=>{ const r=el.getBoundingClientRect(); const ix=Math.max(0,Math.min(r.x+r.width,rr.x+rr.width)-Math.max(r.x,rr.x)); const iy=Math.max(0,Math.min(r.y+r.height,rr.y+rr.height)-Math.max(r.y,rr.y)); const a=ix*iy; if(a>ba){ba=a;best=el;} }); if(!best||ba<=0) return { text:null, x:0, y:0, w:0, h:0, opacity:0}; const r=best.getBoundingClientRect(); const cs=getComputedStyle(best); return { text:(best.textContent||"").trim(), x:Math.round(r.x), y:Math.round(r.y), w:Math.round(r.width), h:Math.round(r.height), opacity:parseFloat(cs.opacity)};});
+const protect =!!($("machine") && $("machine").classList.contains("settle-protect"));
+return { syms:syms, dnums:dnums, settleProtect:protect, settleResult:window.__settleResult||null};
+}catch(e){ return { syms:[], dnums:[], error:String(e)};}
+}
+window.__auditFrameStates927 = new Map();
+function auditFrameState927(){
+const vis=id=>{ const e=$(id); return (e && e.offsetParent!==null)? (e.textContent||"").trim(): "";};
+const cutinActive=!!document.querySelector(".cutin.show,.storycard.show,.stagecard.show,.charcut.show,.fullvid.show,.actscene.show,.zenkai-scene.show");
+const btn=$("chanceBtn"), wn=$("waitNote");
+const inputPending=!!((wn && wn.classList.contains("show")) || (btn && btn.classList.contains("waiting")));
+const modeName=($("modeName")||{}).textContent||"";
+const outcome=window.__settleResult||null;
+const revive=!!(window.__settleTimes && window.__settleTimes.reviveReadableStartAt);
+const core={
+runId:window.__auditRunId, spinSeq:window.__auditSpinSeq,
+captureSeq:window.__auditCaptureSeq, generation:window.__reachGen, stageSeq:window.__stageSeq,
+frameSeq:window.__auditFrameSeq, stage:window.__reachPhase, grade:window.__reachGrade||0,
+outcome:outcome, revive:revive, modeName:modeName, activeCutin:cutinActive, inputPending:inputPending,
+machineClass:($("machine")||{}).className||"", lcdClass:($("lcd")||{}).className||""
+};
+const stateJson=JSON.stringify(core);
+const barcode=Object.assign({}, core, {
+runHash:window.__auditRunHash, spinHash:auditFnv(window.__auditRunId+":"+window.__auditSpinSeq),
+modeHash:auditFnv(modeName), stateHash:auditFnv(stateJson), stateJson:stateJson
+});
+const rec={ frameSeq:core.frameSeq, t:Math.round(performance.now()), core:core, stateHash:barcode.stateHash,
+face:auditFaceSnapshot927(), sym:auditSymbolSnapshot927(),
+mask:(window.__maskState927?Object.assign({}, window.__maskState927):null),
+spinCtx:(window.__spinCtx927?{ spinId:window.__spinCtx927.spinId, gen:window.__spinCtx927.gen, owner:window.__spinCtx927.owner}:null),
+barcode:barcode};
+window.__auditFrameStates927.set(core.frameSeq, rec);
+if(window.__auditFrameStates927.size>1200){ const k=window.__auditFrameStates927.keys().next().value; window.__auditFrameStates927.delete(k);}
+return rec;
+}
+window.__auditFrameState927 = auditFrameState927;
 window.__enableAuditOverlay=function(){
 if(!AUDIT_HOSTS.includes(location.hostname)) return false;
 window.__auditMode=true; document.body.classList.add("audit-on");
@@ -12811,7 +13016,8 @@ const frameTick=()=>{ if(!window.__auditMode) return; window.__auditFrameSeq++;
    画像から直接読めるようにする（スタンプ時だけの描画では非スタンプ
    フレームの提示時刻を同一時計で証明できない）。他の欄は直近
    スタンプの値を保持し、stateHash も変えない */
-if(window.__auditLastStamp && window.__auditLastStamp.frameSeq!==window.__auditFrameSeq){ auditDrawBarcode(Object.assign({}, window.__auditLastStamp, {frameSeq:window.__auditFrameSeq})); }
+const fs927 = auditFrameState927();
+auditDrawBarcode(fs927.barcode);
 requestAnimationFrame(frameTick); };
 requestAnimationFrame(frameTick);
 document.querySelectorAll("video").forEach(v=>faceMediaStart(v));
@@ -12855,7 +13061,7 @@ cutinLog:(window.__cutinLog?window.__cutinLog.slice(-8):[]),
 stampAtMs:Math.round(performance.now()), perfOriginMs:Math.round(performance.timeOrigin)
 });
 auditDrawBarcode(s);
-window.__auditLastStamp=s;   /* 【9.26】毎フレーム再描画の保持元 */
+window.__auditLastStamp=s; /* スタンプは撮影要求の記録。同一性判定は __auditFrameStates927 の同時確定記録で行う */
 const t=document.getElementById("auditText");
 if(t) t.textContent=s.captureId+" GEN "+s.generation+" SEQ "+s.stageSeq+" FSEQ "+s.frameSeq+" STAGE "+s.stage+" GRADE "+s.grade+" OUT "+(s.outcome||"-")+(s.revive?"+R":"")+" MODE "+s.modeName+" CUTIN "+(s.activeCutin?1:0)+" INP "+(s.inputPending?1:0);
 return s;
@@ -13464,6 +13670,9 @@ function burstLoop(ts){
   /* 【60fps必須】紙吹雪と同じく隔フレーム描画は廃止し、毎フレーム描く */
   /* 【第9次§15】実経過時間基準 */
   const nowTs = ts || performance.now();
+  /* 9.27 P0-06: settle-protect中は不可視の粒子描画を止める（判読保護と性能の両立） */
+  const _m927=document.getElementById("machine");
+  if(_m927 && _m927.classList.contains("settle-protect")){ burstPs.length=0; burstX.clearRect(0,0,392,760); burstRunning=false; burstC.style.display="none"; return; }
   const stepMul = burstLastTs ? Math.min(3, Math.max(0.25, (nowTs-burstLastTs)/16.667)) : 1;
   burstLastTs = nowTs;
   burstX.clearRect(0,0,392,760);
@@ -14891,10 +15100,12 @@ function gimPhaseState(now){
     st.core=0.45*gimWin(tt,400,560);
     /* 【9.26 P0-01】格2は格3の縮小版にしない：右側だけに展開する
        一翼の面状装甲が格2の骨格。翼は移動→接触停止→圧着の順で閉じる */
-    st.wing=gimEaseOut(gimWin(tt,120,400));
-    st.wingPress=gimWin(tt,400,520);
-    st.linkR=gimEaseOut(gimWin(tt,560,800));
-    st.glow = tt<800 ? 0.5*Math.sin(Math.PI*gimWin(tt,660,800)) : 0.15;   /* 発光は圧着完了後だけ */
+ /* セイラの接続試行（中盤カットイン）を受けて翼が
+展開する因果順序：カットイン終了後に翼展開→接触→圧着→液晶接続 */
+st.wing=gimEaseOut(gimWin(tt,520,840));
+st.wingPress=gimWin(tt,840,960);
+st.linkR=gimEaseOut(gimWin(tt,960,1200));
+st.glow = tt<1200? 0.5*Math.sin(Math.PI*gimWin(tt,1060,1200)): 0.15; /* 発光は圧着完了後だけ */
     return st;
   }
   if(ph==="deploy3" || ph==="fever" || (ph==="hold" && grade>=3)){
@@ -14905,10 +15116,10 @@ function gimPhaseState(now){
       st.pin[i]=1-rel;
       st.ang[i]=gimLerp(gimLerp(park(i), staging(i), dep), quad(i), mer);
       st.off[i]=gimLerp(14*dep + 4*rel*(1-dep), 0, mer);
-      st.link[i]=gimWin(tt, 980+i*60, 1180+i*60);
+ st.link[i]=gimWin(tt, 1280+i*60, 1480+i*60);
     }
-    st.core=gimEaseOut(gimWin(tt,760,980));
-    st.linkT=gimEaseOut(gimWin(tt,1240,1520));
+ st.core=gimEaseOut(gimWin(tt,1060,1280));
+st.linkT=gimEaseOut(gimWin(tt,1540,1820));
     /* 【9.26 P0-01】格3大型構造の形成過程：面状支柱の展開（160-520、
        減速して接触停止）→支柱圧着（520-640）→八角装甲帯の形成
        （520-760）→帯圧着（760-880）→核露出（760-980）→セグメント
@@ -14916,14 +15127,17 @@ function gimPhaseState(now){
        （1240-1520）→主軸圧着（1520-1640）→起動発光（1640-1800）。
        接続は線の出現ではなく、部品同士の接触・停止・圧着・起動を
        区別して描く。発光は圧着完了後の起動だけに使う */
-    st.pil=gimEaseOut(gimWin(tt,160,520));
-    st.pilPress=gimWin(tt,520,640);
-    st.oct=gimEaseOut(gimWin(tt,520,760));
-    st.octPress=gimWin(tt,760,880);
-    st.pilLink=gimWin(tt,980,1240);
-    for(let i=0;i<4;i++) st.linkPress[i]=gimWin(tt, 1180+i*60, 1300+i*60);
-    st.axisPress=gimWin(tt,1520,1640);
-    st.glow = ph==="fever" ? 0.55+0.25*Math.sin(now/480) : (tt<1800 ? Math.sin(Math.PI*gimWin(tt,1640,1800)) : 0.3);
+ /* 格3の段階結合はセイラの起動操作（中盤の演技変化）を
+受けて始まる：支柱展開→圧着→装甲帯→帯圧着→核露出→接続→
+接続圧着→主軸接続→主軸圧着→起動発光 */
+st.pil=gimEaseOut(gimWin(tt,460,820));
+st.pilPress=gimWin(tt,820,940);
+st.oct=gimEaseOut(gimWin(tt,820,1060));
+st.octPress=gimWin(tt,1060,1180);
+st.pilLink=gimWin(tt,1280,1540);
+for(let i=0;i<4;i++) st.linkPress[i]=gimWin(tt, 1480+i*60, 1600+i*60);
+st.axisPress=gimWin(tt,1820,1940);
+st.glow = ph==="fever"? 0.55+0.25*Math.sin(now/480): (tt<2100? Math.sin(Math.PI*gimWin(tt,1940,2100)): 0.3);
     return st;
   }
   return st;
@@ -14963,6 +15177,14 @@ const gimMoveCv = document.createElement("canvas"); gimMoveCv.width = 392; gimMo
 const gimMoveX = gimMoveCv.getContext("2d");
 const gimCompCv = document.createElement("canvas"); gimCompCv.width = 392; gimCompCv.height = 430;
 const gimCompX = gimCompCv.getContext("2d");
+/* 性能診断フラグ（テスト配置ホスト限定・診断専用。
+非表示測定を製品合格として採用することは禁止） */
+const DIAG927 = (["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname))? (new URLSearchParams(location.search).get("diag927") || ""): "";
+window.__diag927 = DIAG927;
+const gimBaseCv = document.createElement("canvas"); gimBaseCv.width = 392; gimBaseCv.height = 430;
+const gimBaseX = gimBaseCv.getContext("2d");
+let gimBaseKey = "";
+const gimGradCache927 = new Map();
 let gimStaticKey = "", gimMoveKey = "", gimCompKey = "";
 const GIM_PERF = { frames:0, compHit:0, compMiss:0, staticRedraws:0, movingRedraws:0, movingMs:[], drawMs:[], glowDraws:0, glowOverlapMax:0, lastGlowCount:0 };
 window.__gimPerf = GIM_PERF;
@@ -14996,10 +15218,15 @@ window.__gimmickState = function(){
 };
 /* 金属材質の統一：面の明暗（上辺の反射・下辺の影・厚み）で描く */
 function gimMetalGrad(c, y0, y1, stMode){
-  const g = c.createLinearGradient(0, y0, 0, y1);
+/* グラデーション生成のキャッシュ（同一条件の再生成を避ける） */
+const gk = (stMode?1:0) + "|" + Math.round(y0/8) + "|" + Math.round(y1/8);
+const cached = gimGradCache927.get(gk);
+if(cached) return cached;
+const g = c.createLinearGradient(0, y0, 0, y1);
   if(stMode){ g.addColorStop(0, "#5a3242"); g.addColorStop(0.35, "#33202c"); g.addColorStop(1, "#160d14"); }
-  else { g.addColorStop(0, "#46557a"); g.addColorStop(0.35, "#232c47"); g.addColorStop(1, "#0d1322"); }
-  return g;
+ else { g.addColorStop(0, "#46557a"); g.addColorStop(0.35, "#232c47"); g.addColorStop(1, "#0d1322");}
+if(gimGradCache927.size<64) gimGradCache927.set(gk, g);
+return g;
 }
 function gimBolt(c, x, y, r, gold){
   c.fillStyle = "#101827"; c.beginPath(); c.arc(x, y, r+1.1, 0, 7); c.fill();
@@ -15130,15 +15357,21 @@ function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold){
       const xEdge = sgn<0 ? 8 : 384;
       const xIn = GIM.x + sgn*innerX + sgn*2*ps.pilPress;   /* 圧着の押し込み */
       const xNow = xEdge + (xIn - xEdge) * ps.pil;
-      const x0 = Math.min(xEdge, xNow), w = Math.abs(xNow-xEdge);
-      if(w > 2){
-        c.fillStyle = gimMetalGrad(c, GIM.y-18, GIM.y+18, stMode);
-        c.fillRect(x0, GIM.y-18, w, 36);
-        c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.strokeRect(x0, GIM.y-18, w, 36);
-        c.strokeStyle = "rgba(220,229,238,0.45)"; c.lineWidth = 1;
-        c.beginPath(); c.moveTo(x0+3, GIM.y-13); c.lineTo(x0+w-3, GIM.y-13); c.stroke();
-        c.strokeStyle = "rgba(10,14,26,0.7)";
-        for(let tx = x0+22; tx < x0+w-8; tx += 26){ c.beginPath(); c.moveTo(tx, GIM.y-18); c.lineTo(tx, GIM.y+18); c.stroke(); }
+ const x0 = Math.min(xEdge, xNow), w = Math.abs(xNow-xEdge);
+if(w > 2){
+/* 支柱は厚みのある面状装甲：上下の面取り面と
+内側の影面を持ち、主軸・核と同じ金属文法で描く */
+c.fillStyle = gimMetalGrad(c, GIM.y-22, GIM.y+22, stMode);
+c.fillRect(x0, GIM.y-22, w, 44);
+c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.strokeRect(x0, GIM.y-22, w, 44);
+c.fillStyle = "rgba(220,229,238,0.16)"; c.fillRect(x0, GIM.y-22, w, 7);
+c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(x0, GIM.y+15, w, 7);
+c.strokeStyle = "rgba(10,14,26,0.8)"; c.lineWidth = 1;
+c.beginPath(); c.moveTo(x0, GIM.y-15); c.lineTo(x0+w, GIM.y-15); c.moveTo(x0, GIM.y+15); c.lineTo(x0+w, GIM.y+15); c.stroke();
+ c.strokeStyle = "rgba(220,229,238,0.45)"; c.lineWidth = 1;
+c.beginPath(); c.moveTo(x0+3, GIM.y-13); c.lineTo(x0+w-3, GIM.y-13); c.stroke();
+c.strokeStyle = "rgba(10,14,26,0.7)";
+for(let tx = x0+22; tx < x0+w-8; tx += 26){ c.beginPath(); c.moveTo(tx, GIM.y-22); c.lineTo(tx, GIM.y+22); c.stroke();}
         for(let tx = x0+16; tx < x0+w-6; tx += 26){ gimBolt(c, tx, GIM.y, 2.2, gold); }
         /* 先端の圧着クランプ：圧着で上下から閉じる */
         const clampH = 6 + 14*ps.pilPress;
@@ -15167,24 +15400,38 @@ function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold){
     c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.stroke();
     c.strokeStyle = "rgba(10,14,26,0.7)"; c.lineWidth = 1.2;
     c.beginPath(); c.moveTo(384, GIM.y-20); c.lineTo(wx+6, GIM.y-12); c.moveTo(384, GIM.y+8); c.lineTo(wx+6, GIM.y+4); c.stroke();
-    gimBolt(c, wx+12, GIM.y-30, 2.4, gold); gimBolt(c, wx+12, GIM.y+12, 2.4, gold);
+ gimBolt(c, wx+12, GIM.y-30, 2.4, gold); gimBolt(c, wx+12, GIM.y+12, 2.4, gold);
+/* 翼先端は接続ソケット：二股の受け口が環側の接続点を
+掴む形状にし、板ではなく接続機構として読めるようにする */
+c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
+c.beginPath();
+c.moveTo(wx-4, GIM.y-16); c.lineTo(wx+14, GIM.y-16); c.lineTo(wx+14, GIM.y-6); c.lineTo(wx+2, GIM.y-6);
+c.lineTo(wx+2, GIM.y+6); c.lineTo(wx+14, GIM.y+6); c.lineTo(wx+14, GIM.y+16); c.lineTo(wx-4, GIM.y+16);
+c.closePath(); c.fill(); c.stroke();
+c.fillStyle = "#fff1d0"; c.beginPath(); c.arc(wx+8, GIM.y, 2.6, 0, 7); c.fill();
     const clampH = 5 + 11*ps.wingPress;
     c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
     c.fillRect(wx-2, GIM.y-clampH-3, 9, clampH); c.strokeRect(wx-2, GIM.y-clampH-3, 9, clampH);
     c.fillRect(wx-2, GIM.y+3, 9, clampH); c.strokeRect(wx-2, GIM.y+3, 9, clampH);
   }
   /* 中央主軸：液晶と盤面を結ぶ明確な主軸（シャフト＋両端ハウジング） */
-  if(ps.linkT > 0.01){
-    const yTop = GIM.y - OR + 4, yNow = yTop + (14 - yTop) * ps.linkT;
-    c.fillStyle = gimMetalGrad(c, yNow, yTop, stMode);
-    c.fillRect(GIM.x-12, yNow, 24, yTop-yNow);
-    c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.strokeRect(GIM.x-12, yNow, 24, yTop-yNow);
-    c.strokeStyle = "rgba(220,229,238,0.5)"; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(GIM.x, yNow+4); c.lineTo(GIM.x, yTop-4); c.stroke();
-    for(let yy = yTop-14; yy > yNow+8; yy -= 22){ gimBolt(c, GIM.x, yy, 2, gold); }
+ if(ps.linkT > 0.01){
+const yTop = GIM.y - OR + 4, yNow = yTop + (14 - yTop) * ps.linkT;
+/* 主軸は梯子状の線ではなく、重量物を結ぶ太い梁：
+面取り面を持つシャフト＋等間隔のカラー環で描く */
+c.fillStyle = gimMetalGrad(c, yNow, yTop, stMode);
+c.fillRect(GIM.x-15, yNow, 30, yTop-yNow);
+c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.strokeRect(GIM.x-15, yNow, 30, yTop-yNow);
+c.fillStyle = "rgba(220,229,238,0.18)"; c.fillRect(GIM.x-15, yNow, 8, yTop-yNow);
+c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(GIM.x+7, yNow, 8, yTop-yNow);
+for(let yy = yTop-16; yy > yNow+10; yy -= 26){
+c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.9)"; c.lineWidth = 1;
+c.fillRect(GIM.x-19, yy-3, 38, 6); c.strokeRect(GIM.x-19, yy-3, 38, 6);
+gimBolt(c, GIM.x, yy, 1.8, gold);
+}
     /* 下端ハウジングと圧着クランプ */
-    c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
-    c.fillRect(GIM.x-17, yTop-6, 34, 12); c.strokeRect(GIM.x-17, yTop-6, 34, 12);
+ c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
+c.fillRect(GIM.x-22, yTop-7, 44, 14); c.strokeRect(GIM.x-22, yTop-7, 44, 14);
     if(ps.axisPress > 0.01){
       const cw = 6 + 8*ps.axisPress;
       c.fillRect(GIM.x-cw-8, yNow-2, cw, 10); c.strokeRect(GIM.x-cw-8, yNow-2, cw, 10);
@@ -15237,18 +15484,41 @@ function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold){
     c.beginPath(); c.arc(GIM.x + Math.cos(a)*rD, GIM.y + Math.sin(a)*rD, 3.2, 0, 7); c.fill();
   }
   /* 星核結晶＋シャッター（可動） */
-  {
-    c.save(); c.translate(GIM.x, GIM.y);
-    c.beginPath(); c.moveTo(0, -13); c.lineTo(8.5, 0); c.lineTo(0, 13); c.lineTo(-8.5, 0); c.closePath();
-    c.fillStyle = "#fff1d0"; c.fill();
-    c.strokeStyle = "rgba(180,154,99,0.9)"; c.lineWidth = 1.2; c.stroke();
-    c.beginPath(); c.moveTo(0, -13); c.lineTo(0, 13); c.strokeStyle = "rgba(180,154,99,0.5)"; c.lineWidth = 0.8; c.stroke();
-    const sh = ps.core * 17;
-    c.fillStyle = "#2a3350"; c.strokeStyle = "rgba(" + gold + ",0.85)"; c.lineWidth = 1;
-    c.fillRect(-20-sh, -14, 18, 28); c.strokeRect(-20-sh, -14, 18, 28);
-    c.fillRect(2+sh, -14, 18, 28); c.strokeRect(2+sh, -14, 18, 28);
-    c.restore();
-  }
+ /* 星核結晶＋シャッター（可動）
+締結前後で星核の外形が変わる：主軸圧着（axisPress）
+に応じて核が拡大し、4方向のラグが伸びて支柱・主軸と噛み合う。
+部品が定位置へ移動しただけではなく、結合の結果として一つの
+機構が完成した形になる */
+{
+c.save(); c.translate(GIM.x, GIM.y);
+const cf = ps.axisPress;
+const coreR = 13 + 10*cf;
+if(cf > 0.01){
+c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
+const lugLen = 8 + 34*cf, lugW = 5 + 4*cf;
+for(const a of [0, Math.PI/2, Math.PI, -Math.PI/2]){
+c.save(); c.rotate(a);
+c.fillRect(14, -lugW/2, lugLen, lugW); c.strokeRect(14, -lugW/2, lugLen, lugW);
+c.fillStyle = "#fff1d0"; c.beginPath(); c.arc(14+lugLen, 0, 2.4, 0, 7); c.fill();
+c.fillStyle = "#39445e";
+c.restore();
+}
+gimOctPath(c, 0, 0, coreR+7);
+c.strokeStyle = "rgba(" + gold + ",0.9)"; c.lineWidth = 1.6; c.stroke();
+}
+c.beginPath(); c.moveTo(0, -coreR); c.lineTo(coreR*0.65, 0); c.lineTo(0, coreR); c.lineTo(-coreR*0.65, 0); c.closePath();
+c.fillStyle = "#fff1d0"; c.fill();
+c.strokeStyle = "rgba(180,154,99,0.9)"; c.lineWidth = 1.2; c.stroke();
+c.beginPath(); c.moveTo(0, -coreR); c.lineTo(0, coreR); c.strokeStyle = "rgba(180,154,99,0.5)"; c.lineWidth = 0.8; c.stroke();
+if(cf > 0.01){
+c.beginPath(); c.moveTo(-coreR*0.65, 0); c.lineTo(coreR*0.65, 0); c.strokeStyle = "rgba(180,154,99,0.5)"; c.lineWidth = 0.8; c.stroke();
+}
+const sh = ps.core * 17;
+c.fillStyle = "#2a3350"; c.strokeStyle = "rgba(" + gold + ",0.85)"; c.lineWidth = 1;
+c.fillRect(-20-sh, -14, 18, 28); c.strokeRect(-20-sh, -14, 18, 28);
+c.fillRect(2+sh, -14, 18, 28); c.strokeRect(2+sh, -14, 18, 28);
+c.restore();
+}
   c.restore();
 }
 /* 発光層：接続完了・起動の瞬間だけ。生成数を数える */
@@ -15302,34 +15572,52 @@ function drawGimmick(now){
   const qz = (v, stp)=>Math.round(v/(stp||0.02));
   GIM_PERF.frames++;
   const staticKey = [window.__reachGrade||0, stMode?1:0, ps.oct>=1?1:0, ps.octPress>=1?1:0].join("|");
-  const moveKey = [GIM.phase, window.__reachGrade||0, stMode?1:0, qz(rD,0.5), qz(gapHalf,0.01), qz(rot,0.03),
-    ps.ang.map(v=>qz(v,0.01)).join(","), ps.off.map(v=>qz(v,0.5)).join(","), ps.pin.map(v=>qz(v,0.05)).join(","),
+ const moveKey = [GIM.phase, window.__reachGrade||0, stMode?1:0, qz(rD,0.5), qz(gapHalf,0.01), qz(rot,0.03),
+ps.ang.map(v=>qz(v,0.02)).join(","), ps.off.map(v=>qz(v,1)).join(","), ps.pin.map(v=>qz(v,0.05)).join(","),
     ps.link.map(v=>qz(v,0.05)).join(","), ps.linkPress.map(v=>qz(v,0.05)).join(","),
     qz(ps.core,0.05), qz(ps.linkT,0.05), qz(ps.linkR,0.05), qz(ps.pil,0.02), qz(ps.pilPress,0.05),
     qz(ps.oct,0.02), qz(ps.pilLink,0.05), qz(ps.axisPress,0.05), qz(ps.wing,0.02), qz(ps.wingPress,0.05)].join("|");
   const glowKey = [qz(ps.glow,0.04), qz(GIM.flare,0.03), qz(GIM.dim,0.03), qz(Math.max(ps.link[0],ps.link[1],ps.link[2],ps.link[3]),0.05)].join("|");
-  const compKey = staticKey + "#" + moveKey + "#" + glowKey;
-  if(compKey === gimCompKey){
-    GIM_PERF.compHit++;
-    bx.drawImage(gimCompCv, 0, 0);
-    if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
-    return;
-  }
-  GIM_PERF.compMiss++;
-  if(staticKey !== gimStaticKey){ gimDrawStatic(ps, stMode, gold); gimStaticKey = staticKey; GIM_PERF.staticRedraws++; }
-  if(moveKey !== gimMoveKey){
-    const tM0 = performance.now();
-    gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold);
-    gimMoveKey = moveKey; GIM_PERF.movingRedraws++;
-    if(GIM_PERF.movingMs.length < 4000) GIM_PERF.movingMs.push(performance.now()-tM0);
-  }
-  gimCompX.clearRect(0, 0, 392, 430);
-  gimCompX.drawImage(gimStaticCv, 0, 0);
-  gimCompX.drawImage(gimMoveCv, 0, 0);
-  gimDrawGlow(ps, rD, stMode);
-  gimCompKey = compKey;
-  bx.drawImage(gimCompCv, 0, 0);
-  if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
+ const compKey = staticKey + "#" + moveKey + "#" + glowKey;
+/* 主軸圧着完了後は液晶と盤面を一機構として連動させる */
+const linked927 = ps.axisPress >= 1;
+if(linked927!== drawGimmick._linked927){ drawGimmick._linked927 = linked927; const mEl = document.getElementById("machine"); if(mEl) mEl.classList.toggle("axis-linked927", linked927);}
+if(DIAG927 === "blitonly"){
+/* 診断専用：合成面の転送のみを計測する */
+bx.drawImage(gimCompCv, 0, 0);
+if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
+return;
+}
+if(compKey === gimCompKey){
+GIM_PERF.compHit++;
+bx.drawImage(gimCompCv, 0, 0);
+if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
+return;
+}
+GIM_PERF.compMiss++;
+/* 静的+可動の基礎合成を分離キャッシュし、発光だけが
+変わるフレームでは基礎合成を描き直さない。最終合成は基礎画像へ
+発光を直接重ねる（全面転送の回数を減らす） */
+const baseKey = staticKey + "#" + moveKey;
+if(baseKey!== gimBaseKey){
+if(staticKey!== gimStaticKey){ if(DIAG927!== "noarmor") gimDrawStatic(ps, stMode, gold); else gimStaticX.clearRect(0,0,392,430); gimStaticKey = staticKey; GIM_PERF.staticRedraws++;}
+if(moveKey!== gimMoveKey){
+const tM0 = performance.now();
+gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold);
+gimMoveKey = moveKey; GIM_PERF.movingRedraws++;
+if(GIM_PERF.movingMs.length < 4000) GIM_PERF.movingMs.push(performance.now()-tM0);
+}
+gimBaseX.clearRect(0, 0, 392, 430);
+gimBaseX.drawImage(gimStaticCv, 0, 0);
+gimBaseX.drawImage(gimMoveCv, 0, 0);
+gimBaseKey = baseKey;
+}
+gimCompX.clearRect(0, 0, 392, 430);
+gimCompX.drawImage(gimBaseCv, 0, 0);
+if(DIAG927!== "noglow") gimDrawGlow(ps, rD, stMode);
+gimCompKey = compKey;
+bx.drawImage(gimCompCv, 0, 0);
+if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
 }
 /* ---------- 第二役物「双翼の門」（第7段） ----------
    星環役物とは別の造形・別の動きを持つ副役物。大当たり中
@@ -16210,7 +16498,8 @@ window.__settleTimes = { lockStartAt:Math.round(lockT0), resultCommittedAt:null,
   { const mm=$("machine"); if(mm) void mm.offsetWidth; }
   lockEl.classList.remove("on");
   window.__settleResult = resultKind || null;
-  setReachStage("settle", window.__reachGen, "lockReveal");
+ setReachStage("settle", window.__reachGen, "lockReveal");
+fault927("settle"); /* 故障注入点（決着中） */
   if(window.__settleResult==="hit") setMsg("星環共鳴・成立","max");
   else if(window.__settleResult==="miss") setMsg("……届かなかった","dead");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
@@ -16276,6 +16565,8 @@ async function finalReel(stopNums, isHit, level, revive, route){
   try{ if(window.__reachClock){ window.__reachClock.level = level; window.__reachClock.hit = isHit; window.__reachClock.revive = !!revive; window.__reachClock.route = route || null; } }catch(e){}
   reachMark("finalReel.start", { level:level, hit:isHit, revive:!!revive, route:route || null });
   setReachStage("final", window.__reachGen, "finalReel"); /* 全格で stage-reel（発光レベル非依存） */
+  /* 9.27 P0-06: 決着で使う動画を最終段階で先読みし、決着直後の読込停止を避ける（当落で差を付けない） */
+  try{ ["jackpotS","jackpotA","result"].forEach(k=>{ const src=(typeof LAYER_SRC60!=="undefined"&&LAYER_SRC60[k])||null; if(src){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },20000); } }); }catch(e){}
   const r2 = reelEls[2];
   routeProgHide();
   if(level>=1 && route==="voyage"){ lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx"); safeFlash("#7fd4ff"); }
@@ -16487,9 +16778,13 @@ async function pseudoRen(count, baseNum){
    放置しても自動では進まない：押されるまで場面は止まって待つ */
 function waitChanceButton(grade){
   return new Promise(res=>{
-    setReachStage("mid", window.__reachGen, "waitChanceButton");   /* 【9.21】PUSH入力待ちは mid 段階の入力状態 */
+ setReachStage("mid", window.__reachGen, "waitChanceButton"); /* PUSH入力待ちは mid 段階の入力状態 */
+fault927("push"); /* 故障注入点（PUSH待機中） */
     flowLog("push.waitStart", "grade=" + grade + " ― PUSH入力待ち（押されるまで進まない）");
-    waitNoteShow("入力待ち ― PUSHボタンを押すまで演出は進みません");
+ /* 押下目的を明示する：何を起動するために押すのかを
+格別に示し、周辺の説明情報は増やさない */
+const pushPurpose927 = (window.__reachGrade>=3)? "機関を起動せよ ― PUSH": (window.__reachGrade===2)? "接続を起動せよ ― PUSH": "共鳴を試みよ ― PUSH";
+waitNoteShow(pushPurpose927);
     const btn=$("chanceBtn");
     /* 当落ボタン専用の文言を必ず自分で持つ：直前の充填ボタンの文言
        （「星環を回せ」等）を引き継ぐと、二度目の充填場面に見えてしまう */
@@ -16530,10 +16825,12 @@ async function maybeSpin(){
   if(S.spinning || S.holds.length===0) return;
   S.spinning=true;
   perfEvent("spinStart", { holds:S.holds.length });
-  const sess = sessionId;
-  const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry; S._curZenkai = !!hold.zenkai; S._curSeq = hold.seq;
+ const sess = sessionId;
+const spinCtx = { sess:sess, spinId:++window.__spinSeq927, gen:window.__reachGen, owner:window.__glowOwner, startedAt:Math.round(performance.now())};
+window.__spinCtx927 = spinCtx;
+const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry; S._curZenkai = !!hold.zenkai; S._curSeq = hold.seq;
   try{
-    await runSpin(hold, sess);
+ await runSpin(hold, sess, spinCtx);
     if(sess===sessionId){
       refreshStats();
       /* ST残りわずかの警告煽り：spinning を保ったまま行う。
@@ -16546,18 +16843,25 @@ async function maybeSpin(){
         await sleep(560);
       }
     }
-  }catch(err){
-    /* 例外時の復旧（16-10/11）：動画・ゲージ・役物・鼓動を解除し、
-       通常画面へ戻す。spinning は finally で必ず解放される */
-    if(window.console && console.error) console.error("runSpin error", err);
-    stopHeartbeat(); stopReachMovie(); forceResetReachGlow("spin-error", spinGen926); hideResGauge();
- const cb=$("chanceBtn");if(cb) cb.classList.remove("show");
-    lcdEl.classList.remove("btn-on");
-    const ci=$("cutin"); if(ci) ci.classList.remove("show");
-    reelEls.forEach(r=>r.classList.remove("spinning","slow","tremble","dead","aura","crisis","crack","interfere","glare"));
-    for(let ki=0;ki<3;ki++){ scHalt(ki); }
-    refreshStats();
-  }finally{
+}catch(err){
+/* 例外時の復旧（16-10/11）：変動コンテキストを受け取り、
+現行変動（同一セッション）に属する場合だけ画面状態を解除する。
+旧セッションの例外が新セッションの画面を壊す経路はない。
+復旧処理自体の失敗も捕捉し、復旧中例外で画面を残さない */
+if(window.console && console.error) console.error("runSpin error", err);
+window.__spinErrorLog927.push({ spinId:spinCtx.spinId, sess:sess, current:(sess===sessionId), gen:spinCtx.gen, message:String((err && err.message) || err), at:Math.round(performance.now())});
+if(sess===sessionId){
+try{
+stopHeartbeat(); stopReachMovie(); forceResetReachGlow("spin-error", spinCtx.gen); hideResGauge();
+const cb=$("chanceBtn"); if(cb) cb.classList.remove("show","waiting");
+lcdEl.classList.remove("btn-on");
+const ci=$("cutin"); if(ci) ci.classList.remove("show");
+reelEls.forEach(r=>r.classList.remove("spinning","slow","tremble","dead","aura","crisis","crack","interfere","glare"));
+for(let ki=0;ki<3;ki++){ scHalt(ki);}
+refreshStats();
+}catch(recErr){ if(window.console && console.error) console.error("spin recovery error", recErr); window.__spinErrorLog927.push({ spinId:spinCtx.spinId, recoveryError:String((recErr && recErr.message) || recErr), at:Math.round(performance.now())});}
+}
+}finally{
     /* 【第9次§69】古いセッションの finally が新しい変動の状態を解除しない */
     if(sess===undefined || sess===sessionId){ S.spinning=false; perfEvent("spinEnd", { spins:S.spins, holds:S.holds.length }); }
   }
@@ -16566,8 +16870,9 @@ async function maybeSpin(){
   else if(!S.firing) setMsg("巡航開始を待つ");
 }
 
-async function runSpin(hold, sess){
-  let spinGen926 = window.__reachGen;   /* 【9.26 TD-07】この変動の開始世代（局所捕捉） */
+async function runSpin(hold, sess, spinCtx){
+let spinGen927 = spinCtx? spinCtx.gen: window.__reachGen; /* この変動の世代は変動コンテキストから受け取る */
+fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   /* --- 当落は入賞時に確定済み（二段抽選）。ここでは漏らし方だけ決める --- */
   /* セッション照合：初期化されたら、この変動の続きは状態を書き戻さない */
   const alive = ()=> (sess===undefined || sess===sessionId);
@@ -16723,7 +17028,7 @@ async function runSpin(hold, sess){
     setMsg("共鳴まで、あと1つ！！","hot");
     $("lcdState").textContent="共鳴接近";
     showResGauge("星環、起動 ― 共鳴まで、あと1つ…"); setReachLayer(1); setReachGrade(isHyper?3:isSuper?2:1); setResCharge(18, "星環、起動 ― 鼓動と共に満ちていく…"); reachClockStart();
-    spinGen926 = window.__reachClock.gen;   /* 【9.26 TD-07】cleanup 用世代を開始時に局所捕捉する */
+ spinGen927 = window.__reachClock.gen; if(spinCtx) spinCtx.gen = spinGen927; /* cleanup 用世代を変動コンテキストへ同期する */
     guidePick("point","reach",3000);
     /* 物語の導入：系統固有の危機を提示し、スーパー以上では進行表示も
        充填ゲージから系統固有のものへ切り替える */
@@ -16850,8 +17155,8 @@ async function runSpin(hold, sess){
         if(perf.full && perf.fullKind==="finale"){
           /* 全画面のまま最後の数字が決まる：全画面演出と最終図柄を並行させる */
           const fpH = finalReel(stopNums, isHit, 2, revive, perf.route);
-          await fsFinale(perf.route, 2, stopNums[2]);
-          await fpH;
+          /* 9.27 P0-01: 並行する finalReel の例外は fsFinale の完了を待たず即時復旧へ渡す */
+          await Promise.all([fsFinale(perf.route, 2, stopNums[2]), fpH]);
         } else {
           await finalReel(stopNums, isHit, 2, revive, perf.route);
         }
@@ -16869,8 +17174,7 @@ async function runSpin(hold, sess){
         if(perf.full && perf.fullKind==="finale"){
           /* 全画面のまま最後の数字が決まる：全画面演出と最終図柄を並行させる */
           const fpS = finalReel(stopNums, isHit, 1, revive, perf.route);
-          await fsFinale(perf.route, 1, stopNums[2]);
-          await fpS;
+          await Promise.all([fsFinale(perf.route, 1, stopNums[2]), fpS]);
         } else {
           await finalReel(stopNums, isHit, 1, revive, perf.route);
         }
@@ -16881,7 +17185,7 @@ async function runSpin(hold, sess){
 
   stopHeartbeat();
   stopReachMovie();
-  forceResetReachGlow("cleanup", spinGen926);   /* 【9.26 TD-07】開始時捕捉の世代で判定する */
+ forceResetReachGlow("cleanup", spinGen927); /* 開始時捕捉の世代で判定する */
   hideResGauge();
   routeProgHide(); hideStoryCard(); hideActScene();
   lcdEl.classList.remove("zone");
