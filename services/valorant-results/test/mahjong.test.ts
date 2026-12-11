@@ -67,17 +67,106 @@ test('rank uses final scores and seat order for ties; three-player second is not
  assert.match(mahjongRoast(sanma,30),/ひとつ上まで[0-9,]+点/);
  const four=new Set<string>(),three=new Set<string>();
  for(let i=0;i<4000;i++){four.add(mahjongRoast(record({_id:'v-'+i}),10));three.add(mahjongRoast(record({_id:'v-'+i,modeId:24,players:record().players.slice(0,3)}),10));}
- assert.equal(four.size,pools.first.length,'every four-player top line appears');assert.equal(three.size,[...pools.first,...pools.first3].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))).length,'three-player tops add their own without four-player-only sets');
+ assert.equal(four.size,pools.first4.length,'every dedicated four-player top line appears');assert.equal(three.size,[...pools.first,...pools.first3].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))).length,'three-player tops add their own without four-player-only sets');
  assert.ok([...three].every(line=>!/他の3人|4人おって/.test(line)));
- assert.ok([...four].every(t=>!pools.first3.some(l=>l.join('\n')===t)),'three-player lines stay out of four-player games');
+ assert.ok([...four].every(t=>pools.first4.some(l=>l[0]===t.split('\n')[0]&&l[2]===t.split('\n')[2])),'only four-player top sets are selected');
 });
 test('every authored roast is three unique nonempty lines (four for third, five for last and bust); no fabricated deal-in or yakuman claim',()=>{
  assert.ok(Object.values(pools).flat().length>=124);
- for(const [group,list] of Object.entries(pools))for(const lines of list){const base=group.replace(/3$/,''),n=base==='last'||base==='bust'?5:base==='third'?4:3;assert.equal(lines.length,n);assert.equal(new Set(lines).size,n);assert.ok(lines.every(line=>line.length>5&&!line.includes('\n')));assert.doesNotMatch(lines.join(''),/放銃した|役満あが|振り込んだ/);}
+ for(const [group,list] of Object.entries(pools))for(const lines of list){const base=group.replace(/[34]$/,''),n=base==='last'||base==='bust'?5:base==='third'?4:3;assert.equal(lines.length,n);assert.equal(new Set(lines).size,n);assert.ok(lines.every(line=>line.length>5&&!line.includes('\n')));assert.doesNotMatch(lines.join(''),/放銃した|役満あが|振り込んだ/);}
  for(let i=0;i<100;i++){assert.equal(mahjongRoast(record({_id:'test-'+i}),10).split('\n').length,3);assert.equal(mahjongRoast(record({_id:'test-'+i}),40).split('\n').length,5);}
  const negative=record();negative.players[0].score=-1000;assert.match(mahjongRoast(negative,10),/最終1,000点のマイナス/);
 });
 
+test('four-player dedicated pools cover all rank and negative-score cases without altering three-player selection',()=>{
+ const groups=['first','second','third','last','bust'];
+ const allFour=new Set<string>();
+ for(const group of groups){
+  const authored=pools[group+'4'];
+  assert.equal(authored.length,group==='first'?90:162,group);
+  for(const lines of authored)for(const [i,line] of lines.entries())if(i!==1){assert.ok(!allFour.has(line),'duplicate dedicated line: '+line);allFour.add(line);}
+  const player=group==='first'?10:group==='second'?20:group==='third'?30:40;
+  const four=record();if(group==='bust')four.players[3]!.score=-1000;
+  const fact=mahjongScoreLine(four,player);
+  const expected=new Set(authored.map(lines=>lines.map((line,i)=>i===1?fact:line).join('\n')));
+  const seen=new Set<string>();
+  for(let i=0;i<4000;i++)seen.add(mahjongRoast({...four,_id:'four-'+group+'-'+i},player));
+  assert.deepEqual(seen,expected,group);
+  const first=mahjongRoast(four,player);
+  const rotated=mahjongRoast(four,player,first);
+  assert.notEqual(first,rotated,group);
+  assert.ok(expected.has(rotated),group);
+  assert.equal(mahjongRoast(four,player,first),rotated,group);
+  assert.ok(mahjongMessage(four,player,'fixture').length<2000,group);
+ }
+ assert.equal(allFour.size,2286);
+ for(const group of ['first','second','last','bust']){
+  const player=group==='first'?10:group==='second'?20:30;
+  const three=record({modeId:24,players:record().players.slice(0,3)});
+  if(group==='bust')three.players[2]!.score=-1000;
+  const original=[...pools[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))),...pools[group+'3']];
+  for(let i=0;i<1000;i++){
+   const r={...three,_id:'three-'+group+'-'+i};
+   let h=2166136261;for(const c of r._id+':'+player)h=Math.imul(h^c.charCodeAt(0),16777619);h^=h>>>16;
+   const lines=original[(h>>>0)%original.length]!;
+   const expected=lines.map((line,i)=>i===1?mahjongScoreLine(r,player):line).join('\n');
+   assert.equal(mahjongRoast(r,player),expected,group);
+  }
+ }
+ const tied=record();tied.players[0]!.score=30000;
+ assert.match(mahjongScoreLine(tied,10),/2着と同点/);
+ assert.match(mahjongScoreLine(tied,20),/トップと同点/);
+ const lastTie=record();lastTie.players[3]!.score=20000;
+ assert.match(mahjongScoreLine(lastTie,40),/ひとつ上と同点/);
+ const negative=record();negative.players[3]!.score=-2300;
+ assert.match(mahjongScoreLine(negative,40),/最終2,300点のマイナス/);
+});
+test('four-player first place celebrates all five score-margin bands without ridicule',()=>{
+ const cases=[
+  {score:30000,runner:30000,pattern:/同点でトップ。接戦の栄冠/},
+  {score:31000,runner:30000,pattern:/1,000点差のトップ。僅差を制した栄光/},
+  {score:40000,runner:30000,pattern:/10,000点差。見事な勝利/},
+  {score:50000,runner:30000,pattern:/20,000点差。堂々たる勝利/},
+  {score:65000,runner:30000,pattern:/35,000点差。規格外の栄光/},
+ ];
+ for(const {score,runner,pattern} of cases){
+  const r=record();r.players[0]!.score=score;r.players[1]!.score=runner;
+  assert.match(mahjongScoreLine(r,10),pattern);
+  const msg=mahjongRoast(r,10);
+  assert.match(msg,pattern);assert.equal(msg.split('\n').length,3);
+  assert.doesNotMatch(msg,/低速モード|三麻の世界|ごめんごめん|自尊心|なお競技は四麻/);
+ }
+});
+test('four-player crude score banter increases at lower ranks and never enters first place',()=>{
+ const crude=/うんこ|うんち|クソ|ゴミ/;
+ const counts=['first4','second4','third4','last4','bust4'].map(group=>pools[group].filter(lines=>lines.some((line,i)=>i!==1&&crude.test(line))).length);
+ assert.deepEqual(counts,[0,21,29,36,39]);
+ assert.ok(pools.last4.some(lines=>lines.includes('うんこすぎるやろ！！！！！')));
+ assert.ok(pools.bust4.some(lines=>lines.includes('マイナスってなんやねん！！！ うんこすぎるやろ！！')));
+});
+test('new four-player lower-rank sets broaden vocabulary without scatological wording',()=>{
+ const excluded=/うんこ|うんち|ウンコ|ウンチ|クソ|くそ|ゴミ|ごみ|便所|排泄/;
+ for(const group of ['second4','third4','last4','bust4']){
+  const added=pools[group].slice(110,130);
+  assert.equal(added.length,20);
+  for(const lines of added)assert.doesNotMatch(lines.join('\n'),excluded,group);
+ }
+});
+test('rank-based satire is appended only to lower four-player ranks',()=>{
+ for(const group of ['second4','third4','last4','bust4']){
+  const added=pools[group].slice(130,142);
+  assert.equal(added.length,12);
+  for(const lines of added)assert.doesNotMatch(lines.join('\n'),/うんこ|うんち|ウンコ|ウンチ|クソ|くそ|ゴミ|ごみ|便所|排泄/,group);
+ }
+});
+test('new high-energy four-player score banter keeps first place separate',()=>{
+ for(const group of ['second4','third4','last4','bust4']){
+  const added=pools[group].slice(142);
+  assert.equal(added.length,20);
+  for(const lines of added)assert.ok(lines[0]!.includes('！'),group);
+ }
+ assert.equal(pools.first4.length,90);
+});
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
  const f=fixture();
  const three=(id:string,score:number,start:number,end:number):MahjongRecord=>record({
