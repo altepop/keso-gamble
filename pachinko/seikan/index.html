@@ -5180,6 +5180,48 @@ body.reduce-flash .machine[data-stage] .lcd::before{animation:none !important;}
 .voidmeter{z-index:45 !important;background:rgba(5,8,18,.55);border-radius:4px;padding:2px 5px;}
 body.layout-kabd .voidmeter{top:54px !important;left:8px !important;}
 .lcd-head{z-index:44 !important;}
+/* ===== 9.29 巡航画面の視覚欠陥修正（描画・レイアウトのみ。物理・確率・タイミング不変） ===== */
+/* (1) 見出し改行：保留列は lcd-head 行へ分離済み（9.28）で msg 行はその下にあるため、
+   見出し幅を確保して待機見出しを1行に収める。長文は balance で均等に改行する。
+   終端（final/settle）の幅制限は従来規則の特異度が上位のため維持される */
+.msg{max-width:calc(100% - 92px);margin-left:auto;margin-right:24px;font-size:16px;letter-spacing:.04em;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;}
+/* 同種見出し（煽り帯）：長文でも帯の中で不自然に折れず1行に収める */
+.aori span{white-space:nowrap;font-size:clamp(13px,4.4vw,20px);letter-spacing:.05em;padding:6px 12px 7px;}
+.aori.max span{font-size:clamp(14px,4.8vw,24px);}
+/* リーチ中は煽り帯も msg と同じく保留列の表示域へ届かせない（帯の右端を分離し、
+   長文は句読点で均等に2行へ折る。帯高さ内に収まる字寸にする） */
+body .machine[data-stage] .aori{left:56px;right:132px;}
+body .machine[data-stage] .aori span{font-size:10.5px;line-height:1.25;letter-spacing:.03em;padding:3px 8px 4px;white-space:normal;text-wrap:balance;word-break:keep-all;overflow-wrap:anywhere;max-width:100%;}
+body .machine[data-stage] .aori.max span{font-size:11.5px;}
+/* (2) セイラ円形ポートレート：枠下端から離して円全体を LCD 内に収め、
+   背後の弧・星から暗い縁取りで分離する（欠けて見えない形） */
+body.layout-kabd .lcd .guide{left:10px;bottom:14px;}
+body.layout-kabd .lcd.reach-live .guide{bottom:14px;}
+body.layout-kabd .lcd .guide .g-face{box-shadow:0 0 0 2px rgba(4,6,14,.92),0 0 0 3px rgba(230,200,119,.4),0 4px 12px rgba(0,0,0,.65);}
+/* (4) 「航路計算中」：舞台アート（弧線）より前面のピルに載せ、線と分離して可読性を確保。
+   セリフ箱（左下・拡大後も右端は LCD 幅の46%まで）と重ならない右下へ寄せる */
+.cruisefb{z-index:auto;}
+.cruisefb .cf-cap{z-index:3;left:auto;right:10px;transform:none;bottom:20px;padding:5px 14px 5px 18px;background:rgba(5,9,20,.88);border:1px solid rgba(230,200,119,.45);border-radius:999px;color:#eef4ff;font-size:11.5px;letter-spacing:.34em;text-shadow:none;box-shadow:0 2px 10px rgba(0,0,0,.55);white-space:nowrap;}
+/* (追加4) セリフの単語途中改行（「セ／イラです…」）を全セリフ表示で防ぐ：
+   keep-all で句読点・助詞境界でのみ折り、収まらない長連なりだけ anywhere で逃がす */
+.guide .g-text,.charcut .cc-line,.storycard .sc-big,.storycard .sc-sub,.waitnote{word-break:keep-all;overflow-wrap:normal;line-break:strict;}
+/* (追加5) ポートレートとセリフ箱の重なり解消＋箱の拡大：
+   縦積みの間隔を広げ、箱幅を LCD 幅の29%→46%へ（1行の文字数を増やし改行を減らす）。
+   リーチ中（stage-seira）の字幕配置は従来の27%上限を維持する */
+body.layout-kabd .lcd .guide{width:46%;max-width:46%;gap:8px;}
+body.layout-kabd .lcd .guide .g-line{margin-top:2px;}
+body.layout-kabd .machine.stage-seira .guide{width:auto;max-width:27%;}
+/* (追加6) 盤面枠を筐体アートの盤面窓いっぱいへ広げ、キャンバスが枠全面を
+   覆う（fitBoard 側でレターボックス描画）。LCD 高さは維持し、盤面は
+   LCD 下の隙間と窓下端までを使う */
+body.layout-kabd .boardframe{left:12.8%;top:53.4%;width:74.4%;height:40.3%;}
+/* (6) 始動口ラベル：右ラベルを左と同寸法へ揃え、影で盤面から分離する（位置は JS 側で口から離す） */
+.pocket-lbl{box-shadow:0 1px 4px rgba(0,0,0,.6);border-radius:3px;font-size:8px !important;line-height:1.15;padding:1px 5px !important;}
+#lblRight{font-size:8px !important;letter-spacing:.14em !important;padding:1px 5px !important;}
+/* 素材不足の警告帯：ボタン共通骨格の position:relative に上書きされ文書先頭へ
+   流れ込んでいた（表示時に全体を押し下げる）ため fixed を回復し、
+   操作デッキ（巡航開始・設定ボタン）に重ならない位置へ上げて1行に収める */
+#assetWarnChip{position:fixed !important;right:10px;left:auto;bottom:100px;z-index:285;font-size:10.5px;line-height:1.3;padding:5px 11px;white-space:nowrap;max-width:calc(100vw - 20px);min-height:0 !important;height:auto;}
 </style>
 </head>
 <body>
@@ -6675,6 +6717,18 @@ function scNumAt(pos){ return SEQ[((Math.round(pos)%9)+9)%9]; }
    毎フレーム発生し、変動中（遊技時間の大半）のカクつきになる。
    transform の動きと残像レイヤー自体は残し、ぼかし表現だけを外す */
 const SC_COARSE = (function(){ try{ return !!(window.matchMedia && matchMedia("(pointer:coarse)").matches); }catch(e){ return false; } })();
+/* 【9.29】アニメーション再起動を強制同期レイアウトなしで行う（確定窓の
+   同期レイアウト集中対策）。CSSアニメーションだけを cancel+play で再始動し、
+   遷移（transition）には触れない */
+function restartAnim929(el){
+  try{
+    if(!el || !el.getAnimations) return;
+    for(const a of el.getAnimations()){
+      if(typeof CSSAnimation !== "undefined" && !(a instanceof CSSAnimation)) continue;
+      try{ a.cancel(); a.play(); }catch(e){}
+    }
+  }catch(e){}
+}
 function scRender(sc){
   /* 疑似図柄の切替時のみストリップを組み直す（回転中は組み直さない） */
   if(sc.builtPseudo !== sc.pseudo){
@@ -6689,17 +6743,25 @@ function scRender(sc){
     const t = (performance.now() - sc.settle.t0)/1000;
     extra = sc.settle.amp * Math.sin(t*30) * Math.exp(-t*6.5);
   }
-  sc.strip.style.transform = "translate3d(0," + (-(posmod+1)*CELL_H + extra) + "px,0)";
+  /* 【9.29】同一値の style 書込みを省略する（確定静止中は書込みゼロになる） */
+  const _c929 = sc._c929 || (sc._c929 = {});
+  const _tf929 = "translate3d(0," + (-(posmod+1)*CELL_H + extra) + "px,0)";
+  if(_c929.tf !== _tf929){ _c929.tf = _tf929; sc.strip.style.transform = _tf929; }
   const sp = Math.abs(sc.speed);
-  sc.strip.style.filter = (!SC_COARSE && sp > 1.2) ? "blur(" + Math.min(2.6, (sp-1.2)*0.55) + "px)" : "";
+  const _fl929 = (!SC_COARSE && sp > 1.2) ? "blur(" + Math.min(2.6, (sp-1.2)*0.55) + "px)" : "";
+  if(_c929.fl !== _fl929){ _c929.fl = _fl929; sc.strip.style.filter = _fl929; }
   const ghostMul = PerfFlags.noGhost ? 0 : (typeof PerfGov!=="undefined" ? (PerfGov.level>=2 ? 0 : PerfGov.level>=1 ? 0.6 : 1) : 1);
   if(sp > 2.2 && ghostMul > 0){
-    sc.ghost.style.display = "flex";
-    sc.ghost.style.opacity = Math.min(0.34, (sp-2.2)*0.075) * ghostMul;
-    sc.ghost.style.transform = "translate3d(0," + (10 + frac*22) + "px,0)";
-    sc.ghost.style.filter = SC_COARSE ? "" : "blur(2.5px)";
-    sc.gstrip.style.transform = "translate3d(0," + (-(posmod+1)*CELL_H) + "px,0)";
-  } else sc.ghost.style.display = "none";
+    if(_c929.gd !== "flex"){ _c929.gd = "flex"; sc.ghost.style.display = "flex"; }
+    const _go929 = String(Math.min(0.34, (sp-2.2)*0.075) * ghostMul);
+    if(_c929.go !== _go929){ _c929.go = _go929; sc.ghost.style.opacity = _go929; }
+    const _gt929 = "translate3d(0," + (10 + frac*22) + "px,0)";
+    if(_c929.gt !== _gt929){ _c929.gt = _gt929; sc.ghost.style.transform = _gt929; }
+    const _gf929 = SC_COARSE ? "" : "blur(2.5px)";
+    if(_c929.gf !== _gf929){ _c929.gf = _gf929; sc.ghost.style.filter = _gf929; }
+    const _gs929 = "translate3d(0," + (-(posmod+1)*CELL_H) + "px,0)";
+    if(_c929.gs !== _gs929){ _c929.gs = _gs929; sc.gstrip.style.transform = _gs929; }
+  } else if(_c929.gd !== "none"){ _c929.gd = "none"; sc.ghost.style.display = "none"; }
 }
 let reelTickLastAt = 0;
 function reelPassTick(sc){
@@ -6746,7 +6808,7 @@ function scStep(sc, now){
       sc.settle = { t0: now, amp: tw.amp != null ? tw.amp : 6 };
       sc.speed = 0;
       const r = reelEls[sc.i];
-      r.classList.remove("landed"); void r.offsetWidth; r.classList.add("landed");
+      r.classList.add("landed"); restartAnim929(r);
       setTimeout(()=>r.classList.remove("landed"), 420);
       if(tw.land === "tick") SE.tick(); else if(tw.land !== "none") SE.stop();
       const cb = sc.onLand; sc.onLand = null;
@@ -9856,9 +9918,14 @@ function perfRecordFrame(now){
         if(dt >= 50){
           try{
             if(!window.__longStops) window.__longStops = [];
-            window.__longStops.push({ t:Math.round(now), dtMs:Math.round(dt*10)/10, scene:_scNow, workMs:Math.round((window.__perfWorkMs||0)*10)/10,
-              gim:(typeof window.__gimPerfSnapshot==="function") ? window.__gimPerfSnapshot() : null,
-              videos:(typeof window.__videoStateSnapshot==="function") ? window.__videoStateSnapshot() : null });
+            /* 【9.29】停止直後のスナップショット取得（video全走査等）をフレーム外へ
+               延期し、確定窓のメインスレッドを圧迫しない。記録内容は同じ */
+            const _lsEntry929 = { t:Math.round(now), dtMs:Math.round(dt*10)/10, scene:_scNow, workMs:Math.round((window.__perfWorkMs||0)*10)/10, gim:null, videos:null };
+            window.__longStops.push(_lsEntry929);
+            setTimeout(()=>{ try{
+              _lsEntry929.gim = (typeof window.__gimPerfSnapshot==="function") ? window.__gimPerfSnapshot() : null;
+              _lsEntry929.videos = (typeof window.__videoStateSnapshot==="function") ? window.__videoStateSnapshot() : null;
+            }catch(e){} }, 0);
             if(window.__longStops.length > 200) window.__longStops.shift();
           }catch(e){}
         }
@@ -10164,7 +10231,7 @@ const CLIP_REGISTRY = {
      HQ は単一実体（SD と同一ファイル）のため、画質解決では SD へ
      フォールバックする既存の扱いに乗る */
   cruiseCatSpace:{ sd:{src:"assets/video60s/seira-cruise-cat-space-v2.mp4",sha256:"e53a98aafbf4993d0bb353d6c0f6ef88cc7fe852e4c560980775fcbf2ec21fee",w:880,h:960,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-space-v2.mp4",sha256:"4f012026433b8f11b0eed995b08bff425a785783ed1efbdb9715428904c36841",w:880,h:960,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"} },
-  cruiseCatTrain:{ sd:{src:"assets/video60s/seira-cruise-cat-train-v2.mp4",sha256:"2439faf7d0eeb656c04b1883561d79067ff5822579b67cc5308fdbb07a066557",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-train-v2.mp4",sha256:"06c006fe07f548427ff387c821a5dfeb7aeb4e32a43e64945ab487f4c4992b0c",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
+  cruiseCatTrain:{ sd:{src:"assets/video60s/seira-cruise-cat-train-v2.mp4",sha256:"2439faf7d0eeb656c04b1883561d79067ff5822579b67cc5308fdbb07a066557",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-train-v3.mp4",sha256:"456e87847b7b5881e7c43c7c86e8713453065f72427271eb030f6cdc15f484d0",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
   cruiseCatObs:{ sd:{src:"assets/video60s/seira-cruise-cat-obs-v2.mp4",sha256:"7999a8914f6152eeac1be640e5f10aa283ef10ff7a3120d7dba3bfa864d436d3",w:880,h:960,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-obs-v2.mp4",sha256:"9e6186f16b930d17b7718dc99f4bf7ed7b944542d33084d8c7714c9cbb2d6001",w:880,h:960,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"} },
   cruiseCatCity:{ sd:{src:"assets/video60s/seira-cruise-cat-city-v2.mp4",sha256:"ede5687a3154172e7ade76922c45059215988b76365c317f108252250f9c0aad",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-city-v2.mp4",sha256:"4a3ceadae7ba523db350aec3afe9e079f1532e63e78dd6309166391b68b3d7dc",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
   cruiseSpaceV:{ sd:{src:"assets/video60s/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
@@ -11591,7 +11658,7 @@ function fsShow(kind, route, level){
   fsKick.textContent = kind==="finale" ? "この画面のまま、決着する…！"
     : kind==="engulf" ? "画面全て、光に呑まれる…！！" : "映像、画面全域へ！！";
   fsBig.textContent = meta.name+" ― 共鳴まで、あと1つ！！";
-  fsBig.style.animation="none"; void fsBig.offsetWidth; fsBig.style.animation="";
+  restartAnim929(fsBig);
   fsSub.textContent = "稀なる兆し ― 星環の合図";
   fsNum.style.display="none";
   document.body.classList.add("fs-on");
@@ -11650,9 +11717,9 @@ async function fsFinale(route, level, targetNum){
 /* ---------- 表示更新 ---------- */
 const msgEl=$("msg");
 function setMsg(t, cls){
-  msgEl.textContent=t; msgEl.className="msg"+(cls?" "+cls:"");
-  /* 文字の出現演出（字間が締まりながら顕れる）を毎回リトリガー */
-  msgEl.classList.remove("enter"); void msgEl.offsetWidth; msgEl.classList.add("enter");
+  msgEl.textContent=t; msgEl.className="msg"+(cls?" "+cls:"")+" enter";
+  /* 文字の出現演出（字間が締まりながら顕れる）を毎回リトリガー（9.29: 強制レイアウトなし） */
+  restartAnim929(msgEl);
 }
 function refreshStats(){
   $("stSpins").textContent=S.spins; $("stHits").textContent=S.hits;
@@ -11698,7 +11765,7 @@ function refreshStats(){
   const tb=$("totalbar");
   tb.classList.toggle("show", S.inChain && S.chain>=1 && (S.mode!=="normal"));
   $("totalChain").textContent = S.chain+"連星"+(S.chain>=10?"！":S.chain>=5?"！":"");
-  { const _tw=$("totalWon"); if(_tw && _tw.textContent !== String(S.totalWon)){ _tw.textContent = S.totalWon; _tw.classList.remove("pop"); void _tw.offsetWidth; _tw.classList.add("pop"); } }
+  { const _tw=$("totalWon"); if(_tw && _tw.textContent !== String(S.totalWon)){ _tw.textContent = S.totalWon; _tw.classList.add("pop"); restartAnim929(_tw); } }
   syncAmbientMovie();
 }
 const HOLD_LV_NAME={ "-1":"白・ひし形", 0:"青・丸", 1:"緑・三角", 2:"赤・四角", 3:"金・六角", 4:"虹・星" };
@@ -11854,6 +11921,92 @@ function fadeSwapImg(img, src){
   img.style.opacity = "0";
   setTimeout(()=>{ img.src = src; img.style.opacity = ""; }, 130);
 }
+/* 【9.29追加4】セリフの改行制御：文節（単語）境界にだけ改行機会（wbr）を置き、
+   「セ／イラです…」のような単語途中の改行を防ぐ。Intl.Segmenter が無い環境では
+   助詞・読点の直後へ wbr を置く簡易規則へ落とす。表示文字列そのものは不変 */
+/* 文節分割：Intl.Segmenter の単語分割だけでは「セイ／ラ」のように固有名詞まで
+   割れるため、助詞・助動詞・複合語の継続を直前へ吸収して文節単位へ束ね直す */
+const SEIRA_PARTICLE = ["は","が","を","に","へ","と","の","も","や","か","ね","よ","わ","さ","から","まで","より","けど","けれど","のに","ので","たら","なら","ば"];
+const SEIRA_AUX = ["です","ます","し","て","で","います","いる","ある","ない","たい","れる","られる","せる","させる","ちゃ","じゃ","ませ","なさい","ください","くださ","い","う","た","だ","ん","こと","もの","ため","よう","そう","らしい","べき","はず"];
+function bunsetsuSplit(text){
+  if(!(window.Intl && Intl.Segmenter)) return null;
+  const seg = new Intl.Segmenter("ja", { granularity: "word" });
+  const PARTICLE = SEIRA_PARTICLE, AUX = SEIRA_AUX;
+  const isKanji = c => /[\u4e00-\u9fff]/.test(c), isKata = c => /[\u30a0-\u30ff]/.test(c), isHira = c => /[\u3040-\u309f]/.test(c);
+  const out = [];
+  for(const part of seg.segment(text)){
+    const s = part.segment;
+    if(!out.length){ out.push(s); continue; }
+    const prev = out[out.length - 1];
+    const prevLast = prev[prev.length - 1];
+    let attach = false;
+    if("。、！？」』）…・".includes(s[0])) attach = true;
+    else if(PARTICLE.includes(s) || AUX.includes(s)) attach = true;
+    else if(isHira(s[0]) && (s[0] === "て" || s[0] === "で")) attach = true; /* て形の継続（しています等） */
+    else if(isHira(s[0]) && "しちてでっせさ".includes(prevLast)) attach = true;  /* 動詞語幹＋助動詞の連なり */
+    else if(/^(ます|です|ました|でした|ません|ましょう|たい|ない|れる|られる|せる|させる|ちゃ|じゃ|しょ)/.test(s) && isHira(s[0])) attach = true;
+    else if(/(ます|です|ました|でした|ません|ましょう|たい|ない|れる|られる|せる|させる)$/.test(s) && isHira(s[0])) attach = true;
+    else if(isHira(s[0]) && (s[0] === "せ" || s[0] === "さ") && isHira(prevLast)) attach = true; /* 使役の継続（巡らせましょう等） */
+    else if(isKata(s[0]) && isKata(prevLast)) attach = true;
+    else if(isKanji(s[0]) && [...prev].every(c => isKanji(c) || isKata(c))) attach = true;
+    else if(prev.length === 1 && (prev === "お" || prev === "ご")) attach = true; /* 接頭辞（ご一緒等） */
+    else if(isHira(s[0]) && prev.length === 1 && isHira(prevLast)) attach = true;
+    if(attach) out[out.length - 1] = prev + s;
+    else out.push(s);
+  }
+  return out;
+}
+/* 文節内の二次分割：語幹＋助詞／助動詞の連なりの境目に改行機会を置く。
+   狭い字幕帯でも文節がはみ出さず、かつ「完了し／ています」のような
+   助動詞の途中では割れない形にする */
+function bunsetsuParts(b){
+  if(b.length <= 6 || !(window.Intl && Intl.Segmenter)) return [b];
+  const seg = new Intl.Segmenter("ja", { granularity: "word" });
+  const isKanji = c => /[\u4e00-\u9fff]/.test(c), isKata = c => /[\u30a0-\u30ff]/.test(c), isHira = c => /[\u3040-\u309f]/.test(c);
+  const segs = [...seg.segment(b)].map(p => p.segment);
+  let auxStart = -1;
+  for(let i = 1; i < segs.length; i++){
+    const s = segs[i];
+    if(SEIRA_AUX.includes(s) || (isHira(s[0]) && /^(て|で|せ|さ|しょ|ちゃ|じゃ|ます|です|ました|でした|ません|ましょう|たい|ない|れる|られる|せる|させる)/.test(s)) || /(ます|です|ました|でした|ません|ましょう|たい|ない|れる|られる|せる|させる)$/.test(s)){ auxStart = i; break; }
+  }
+  let parts;
+  if(auxStart > 0) parts = [segs.slice(0, auxStart).join(""), segs.slice(auxStart).join("")];
+  else {
+    parts = [];
+    for(const s of segs){
+      if(parts.length && ((isKata(s[0]) && isKata(parts[parts.length-1].slice(-1))) || (isKanji(s[0]) && [...parts[parts.length-1]].every(c => isKanji(c) || isKata(c))))) parts[parts.length-1] += s;
+      else parts.push(s);
+    }
+  }
+  /* 6字を超える部分は単語単位で詰め直し、狭い字幕帯でもはみ出さない粒度にする */
+  const fine = [];
+  for(const p of parts.filter(Boolean)){
+    if(p.length <= 6){ fine.push(p); continue; }
+    const units = [];
+    for(const s of [...seg.segment(p)].map(x => x.segment)){
+      if(units.length && ("。、！？」』）…・".includes(s[0]) || (isKata(s[0]) && isKata(units[units.length-1].slice(-1))) || (isKanji(s[0]) && [...units[units.length-1]].every(c => isKanji(c) || isKata(c))) || (isHira(s[0]) && /^(さ|しょ|ちゃ|じゃ)/.test(s)))) units[units.length-1] += s;
+      else units.push(s);
+    }
+    let cur = "";
+    for(const u of units){
+      if(cur && cur.length + u.length > 6){ fine.push(cur); cur = u; }
+      else cur += u;
+    }
+    if(cur) fine.push(cur);
+  }
+  return fine;
+}
+function seiraLineHTML(text){
+  const esc = String(text).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+  try{
+    const bunsetsu = bunsetsuSplit(String(text));
+    if(bunsetsu){
+      const esc1 = s => s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;");
+      return bunsetsu.map((b, i) => (i ? "<wbr>" : "") + bunsetsuParts(b).map(esc1).join("<wbr>")).join("");
+    }
+  }catch(e){}
+  return esc.replace(/([はがをにへとのでもや、，。！？…])(?=[^。、！？」』）…・])/g, "$1<wbr>");
+}
 function guideSay(face, text, ms){
   const f=$("guideFace"), t=$("guideText"), l=$("guideLine"), g=$("guide");
   if(!f||!t||!l) return;
@@ -11872,14 +12025,49 @@ function guideSay(face, text, ms){
   const _cpl = Math.max(4, Math.floor(_cw/(_fs*1.22)));
   const _stage = document.getElementById("machine").getAttribute("data-stage");
   const _per = _cpl * (_stage ? 2 : 3);
-  const _pages=[]; let _rest=text;
-  while(_rest.length>_per){ let cut=_per; const seg=_rest.slice(0,_per+6); const br=Math.max(seg.lastIndexOf("。"),seg.lastIndexOf("、"),seg.lastIndexOf("！"),seg.lastIndexOf("？")); if(br>=Math.floor(_per*0.5)&&br+1<=_per) cut=br+1; if("。、！？」』".includes(_rest[cut]||"")) cut=Math.max(1,cut-1); _pages.push(_rest.slice(0,cut)); _rest=_rest.slice(cut); }
-  _pages.push(_rest);
-  t.textContent=_pages[0];
+  /* 【9.29追加4】ページ分割は文節単位の行シミュレーションで行う。
+     文字数だけで切ると文節改行の余白で最終行が溢れ、行クランプに
+     隠れて文字が欠けるため、実際に収まる行数でページを組む */
+  const _cap = Math.max(4, Math.floor(_cw/(_fs*1.06)));
+  /* 表示行数は実効の line-clamp に合わせる（短い画面では2行クランプになるため、
+     3行前提でページを組むと3行目が省略記号に隠れてしまう） */
+  const _clamp = parseInt(getComputedStyle(t).webkitLineClamp, 10);
+  const _linesPer = (_clamp >= 1 && _clamp <= 4) ? _clamp : (_stage ? 2 : 3);
+  const _units = [];
+  try{
+    const _bs = bunsetsuSplit(text);
+    if(_bs){ for(const b of _bs){ const _ps = bunsetsuParts(b); _ps.forEach((p, _pi) => { const _last = _pi === _ps.length - 1; if(p.length <= _cap) _units.push({ t: p, bEnd: _last }); else { for(let i = 0; i < p.length; i += _cap) _units.push({ t: p.slice(i, i + _cap), bEnd: _last && i + _cap >= p.length }); } }); } }
+  }catch(e){}
+  if(!_units.length){ for(let i = 0; i < text.length; i += _cap) _units.push({ t: text.slice(i, i + _cap), bEnd: true }); }
+  const _pages = [];
+  { let _pageUnits = [], _lineLen = 0, _lines = 1;
+    const _flush = () => { if(_pageUnits.length) _pages.push(_pageUnits.map(u => u.t).join("")); _pageUnits = []; _lineLen = 0; _lines = 1; };
+    const _resim = () => { _lineLen = 0; _lines = 1; for(const u of _pageUnits){ if(_lineLen > 0 && _lineLen + u.t.length > _cap){ _lines++; _lineLen = 0; } _lineLen += u.t.length; } };
+    for(const u of _units){
+      if(_lineLen > 0 && _lineLen + u.t.length > _cap){
+        _lines++; _lineLen = 0;
+        if(_lines > _linesPer){
+          /* ページ境界は文節境界へ寄せる：文節の途中なら、その文節の
+             残りを次ページへ送る（文節がページ全体より長い場合を除く） */
+          let _cut = -1;
+          for(let i = _pageUnits.length - 1; i >= 0; i--){ if(_pageUnits[i].bEnd){ _cut = i; break; } }
+          if(_cut >= 0 && _cut < _pageUnits.length - 1){
+            const _carry = _pageUnits.splice(_cut + 1);
+            _flush();
+            _pageUnits = _carry; _resim();
+          } else _flush();
+        }
+      }
+      _pageUnits.push(u); _lineLen += u.t.length;
+    }
+    _flush();
+    if(!_pages.length) _pages.push(text);
+  }
+  t.innerHTML=seiraLineHTML(_pages[0]);
   window.__guidePages927={pages:_pages.length,per:_per,cpl:_cpl};
   let _pi=0; const _total=ms||3600; const _step=Math.max(1500,Math.floor(_total/Math.max(1,_pages.length)));
   clearTimeout(guideSay._pt);
-  const _next=()=>{ _pi++; if(_pi<_pages.length){ t.textContent=_pages[_pi]; guideSay._pt=setTimeout(_next,_step); } };
+  const _next=()=>{ _pi++; if(_pi<_pages.length){ t.innerHTML=seiraLineHTML(_pages[_pi]); guideSay._pt=setTimeout(_next,_step); } };
   if(_pages.length>1) guideSay._pt=setTimeout(_next,_step);
   /* 表示中の連続差し替えではスライドアニメを再始動しない。再始動すると
      前の文が横滑りする最中に次の文へ切り替わり、文字が二重に重なって
@@ -11903,7 +12091,7 @@ function seiraMiniShow(face, key, force){
   const miniLine = charLine(key);
   $("seiraMiniText").textContent = miniLine;
   el.className="seiramini show"+(face==="serious"?" awaken":"");
-  el.style.animation="none"; void el.offsetWidth; el.style.animation="";
+  restartAnim929(el);
   clearTimeout(seiraMiniShow._t);
   seiraMiniShow._t=setTimeout(()=>{ el.classList.remove("show"); }, 2100);
 }
@@ -11982,7 +12170,7 @@ function seiraGazeOnce(){
       else{
         wraps.forEach(get=>{
           const w = get(); if(!w) return;
-          w.classList.remove("blink"); void w.offsetWidth; w.classList.add("blink");
+          w.classList.add("blink"); restartAnim929(w);
         });
       }
     }
@@ -12011,7 +12199,7 @@ function charCutShow(kind, line, sub, ms){
   const lcdG=$("lcd"); if(lcdG) lcdG.classList.remove("guide-on");
   if(window.__achFace) window.__achFace(kind);   /* 図鑑：セイラ画廊の収集 */
   fadeSwapImg($("charCutImg"), CHAR_FACE[kind]||CHAR_FACE.serious);
-  $("charCutLine").textContent = line;
+  $("charCutLine").innerHTML = seiraLineHTML(line);
   $("charCutSub").textContent = sub||"SEIRA, KEEPER OF THE RING";
   const awaken = (kind==="serious"||kind==="awaken");
   el.className="charcut show "+kind+(awaken?" awaken":"");
@@ -12065,7 +12253,7 @@ async function stepUp(steps){
     if(sess!==sessionId){ el.classList.remove("show"); return; }   /* 初期化されたら出直さない */
     el.className="stepup show s"+n;
     badge.textContent="兆し 第"+n+"段階"; cap.textContent=STEP_CAPS[n];
-    badge.style.animation="none"; void badge.offsetWidth; badge.style.animation="";
+    restartAnim929(badge);
     SE.step(n); lampFlash();
     if(n>=3) safeFlash(n>=4?"#ffd76e":"#ff8fa5");
     await sleep(n>=3?760:620);
@@ -12424,7 +12612,7 @@ const FACE_ANN = {
 "seira-super-mid-924.mp4":[[0,1,.260,.150,.625,.400,.450,.260,.480,.325,.440,.400],[2.5,1,.305,.210,.610,.430,.460,.310,.485,.365,.450,.430],[5,1,.323,.190,.628,.457,.513,.313,.500,.385,.497,.442],[7.5,1,.320,.195,.655,.465,.490,.320,.510,.390,.480,.450],[9.9,1,.250,.175,.650,.445,.450,.290,.475,.355,.445,.430]],
 "seira-hyper-mid-924.mp4":[[0,1,.385,.310,.670,.560,.530,.400,.535,.470,.528,.545],[2.5,1,.403,.317,.689,.583,.546,.410,.548,.482,.540,.568],[5,1,.399,.323,.689,.584,.550,.413,.548,.485,.545,.567],[7.5,1,.383,.270,.667,.558,.525,.375,.528,.450,.522,.543],[9.9,1,.395,.275,.675,.560,.535,.385,.538,.460,.533,.545]],
 "seira-cruise-cat-space-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.355,.535,.672,.888,.445,.688,.534,.800,.488,.890],[4,1,.380,.580,.685,.920,.468,.708,.530,.785,.498,.920],[8,1,.275,.545,.395,.765,.350,.643,.378,.690,.348,.765],[12,1,.300,.615,.382,.815,.348,.678,.369,.718,.350,.815],[16,1,.430,.500,.790,.805,.520,.568,.625,.645,.615,.805],[20,0,0,0,0,0,0,0,0,0,0,0],[24,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928],[30.7,1,.298,.785,.362,.928,.332,.840,.354,.867,.333,.928]],
-"seira-cruise-cat-train-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.320,.470,.780,.890,.525,.658,.378,.765,.490,.890],[4,1,.412,.465,.675,.858,.585,.605,.428,.693,.530,.862],[8,0,0,0,0,0,0,0,0,0,0,0],[12,1,.505,.345,.588,.498,.555,.400,.578,.425,.552,.498],[16,0,0,0,0,0,0,0,0,0,0,0],[20,1,.660,.575,.768,.695,.720,.623,.759,.648,.738,.692],[24,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828],[24.9,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828]],
+"seira-cruise-cat-train-v3.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.320,.470,.780,.890,.525,.658,.378,.765,.490,.890],[4,1,.412,.465,.675,.858,.585,.605,.428,.693,.530,.862],[8,0,0,0,0,0,0,0,0,0,0,0],[12,1,.505,.345,.588,.498,.555,.400,.578,.425,.552,.498],[16,0,0,0,0,0,0,0,0,0,0,0],[20,1,.660,.575,.768,.695,.720,.623,.759,.648,.738,.692],[24,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828],[24.9,1,.670,.655,.768,.830,.744,.740,.759,.774,.745,.828]],
 "seira-cruise-cat-obs-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.315,.325,.840,.830,.518,.565,.623,.670,.625,.830],[4,1,.335,.230,.475,.435,.428,.325,.465,.353,.445,.430],[8,0,0,0,0,0,0,0,0,0,0,0],[12,1,.315,.010,.475,.210,.403,.098,.465,.128,.438,.210],[16,1,.355,.555,.670,.905,.573,.680,.373,.720,.405,.905],[20,0,0,0,0,0,0,0,0,0,0,0],[26.6,0,0,0,0,0,0,0,0,0,0,0]],
 "seira-cruise-cat-city-v2.mp4":[[0,0,0,0,0,0,0,0,0,0,0,0],[2,1,.435,.540,.730,.815,.500,.650,.595,.700,.598,.815],[4,1,.405,.540,.660,.825,.450,.677,.522,.715,.528,.825],[8,1,.380,.300,.485,.545,.455,.410,.473,.455,.450,.545],[12,1,.240,.705,.302,.830,.280,.751,.295,.774,.284,.826],[16,1,.130,.460,.210,.620,.174,.523,.201,.555,.183,.618],[20,0,0,0,0,0,0,0,0,0,0,0],[24.9,0,0,0,0,0,0,0,0,0,0,0]]
 };
@@ -13278,7 +13466,7 @@ if(!isValidReachOwner(tok.gen, tok.owner)){ stopReachFx(myTimer); return;} /* �
 window.__reachFxTicks++;
 n++;burstFx("dust", cols, level>=2?18:10);
     if(n%2===0) lampFlash();
-    if(level>=2 && n%3===0){ const sh=$("shoot"); sh.classList.remove("go"); void sh.offsetWidth; sh.classList.add("go"); }
+    if(level>=2 && n%3===0){ const sh=$("shoot"); sh.classList.add("go"); restartAnim929(sh); }
     if(meta) meta._c=cols;
   }, level>=2?700:900); /* 粒子生成間隔を僅かに広げ、描画負荷を下げる（密度は維持） */
 window.__reachFxTimerId = reachFxTimer;
@@ -13308,7 +13496,7 @@ function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(rea
   const big=$("rcBig");
   big.textContent = level>=2 ? meta.hyperBig : meta.superBig;
   big.style.whiteSpace="pre-line";
-  big.style.animation="none"; void big.offsetWidth; big.style.animation="";
+  restartAnim929(big);
   $("rcSub").textContent = level>=2 ? meta.hyperSub : meta.superSub;
   card.className="reachcard show lvl"+level+(level===1?" "+route:"");
   if(level>=2){
@@ -13346,7 +13534,7 @@ async function climaxBuild(level, route){
   setReachLayer(3); setResCharge(level>=2?96:93, "星環、臨界 ― 共鳴まで、あと僅か…！");
   routeProgSet(route, 90);
   m.classList.add("climax-glow"); lcdEl.classList.add("climax-live");
-  lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx");
+  lcdEl.classList.add("zoomfx"); restartAnim929(lcdEl);
   SE.riser(level, 1150); SE.heartbeat(level);
   vibe(level>=2?[70,40,70,40,160]:[50,40,110]);
   burstFx("dust", [meta.color,"#fff6d8","#ffffff"], level>=2?50:26);
@@ -13425,7 +13613,7 @@ function aoriShow(text, isMax){
   const b=$("aoriBanner"), tx=$("aoriText"); if(!b||!tx) return;
   tx.textContent=text;
   b.className="aori show"+(isMax?" max":"");
-  tx.style.animation="none"; void tx.offsetWidth; tx.style.animation="";
+  restartAnim929(tx);
   clearTimeout(aoriShow._t);
   aoriShow._t=setTimeout(()=>{ b.classList.remove("show"); }, 1150);
 }
@@ -13595,7 +13783,7 @@ function showMini(num){
 async function figureAction(){
   sexPlay("symbolAction");   /* SE-40：図柄アクション専用SE */
   reelEls.forEach(r=>r.classList.add("aura"));
-  const sh=$("shoot"); sh.classList.remove("go"); void sh.offsetWidth; sh.classList.add("go");
+  const sh=$("shoot"); sh.classList.add("go"); restartAnim929(sh);
   SE.upgrade();
   await sleep(650);
   reelEls.forEach(r=>r.classList.remove("aura"));
@@ -13795,9 +13983,9 @@ async function showStoryCard(cls, kick, big, sub, ms){
   if(!storyEl){ await sleep(ms||1000); return; }
   storyEl.className="storycard show "+(cls||"");
   $("scKick").textContent=kick||"";
-  const b=$("scBig"); b.textContent=big||"";
-  b.style.animation="none"; void b.offsetWidth; b.style.animation="";
-  $("scSub").textContent=sub||"";
+  const b=$("scBig"); b.innerHTML=seiraLineHTML(big||"");
+  restartAnim929(b);
+  $("scSub").innerHTML=seiraLineHTML(sub||"");
   if((cls||"").indexOf("fail")>=0) SE.thud();
   if((cls||"").indexOf("awaken")>=0) SE.riser(1,700);
   await sleep(ms||1100);
@@ -13893,7 +14081,7 @@ async function actSceneShow(o){
   $("actLine").textContent=o.line||"";
   $("actSub").textContent=o.sub||"";
   actEl.className="actscene show "+(o.mode||"");
-  actEl.style.animation="none"; void actEl.offsetWidth; actEl.style.animation="";
+  restartAnim929(actEl);
   if(o.mode==="skill"){
     SE.hyper(); SE.orchHit(1);
     seLater(()=>{ SE.shimmer(2); burstFx("trail", ["#ffd76e","#fff6d8","#ffffff"], 46); }, 480);
@@ -14045,25 +14233,37 @@ const cv=$("board"), bx=cv.getContext("2d");
 const W=392, H=430;
 /* 釘レイアウト（密配置・段ごとにオフセット） */
 const nails=[];
-for(let row=0; row<11; row++){
-  const y=118+row*26, off=(row%2)*11;
-  for(let x=52+off; x<=336; x+=22){
-    if(row<3 && x>150 && x<242) continue;         /* 上部は液晶下の空間 */
-    if(row>=8 && x>158 && x<234) continue;        /* 始動口まわりは空ける */
-    /* 星環ギミック（中心196,205）の環状帯には釘を置かない。
-       環の衝突シェル（中心から約48〜75px）に釘があると、玉が環と釘の間に
-       挟まれて投影し合い、その場で固まって「詰まり」になっていた。
-       【9.28 中央通路】環内部（gd<49）の既存釘5本も除去する：中空化した
-       星環の星核（物理半径14px）と脇通路を塞ぐため（GPT設計・除去原則） */
-    const gd = Math.hypot(x-196, y-205);
-    if(gd<49) continue;   /* 9.28：星環内部の釘5本（gd 8〜24）を除去し中空化する */
-    nails.push({x:x+rnd(-1.5,1.5), y:y+rnd(-1.5,1.5), r:2.4});
+/* 【9.29】釘配置は決定的シード20261204で固定し、物理測定シミュレータ
+   （sim929）と同一配置を再現する。読み込みごとの±1.5pxばらつきでは
+   入賞率が配置抽選で±0.5〜1pt変動し受入が移らないため。
+   除外は9.27式（環状帯34〜90px除外）＋ジッタ後の環内部（gd<49）除去 */
+{
+  const rng929 = (function(a){ return function(){ a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; })(20261204);
+  const rnd929 = (a,b)=> a + rng929()*(b-a);
+  for(let row=0; row<11; row++){
+    const y=118+row*26, off=(row%2)*11;
+    for(let x=52+off; x<=336; x+=22){
+      if(row<3 && x>150 && x<242) continue;         /* 上部は液晶下の空間 */
+      if(row>=8 && x>158 && x<234) continue;        /* 始動口まわりは空ける */
+      const gd = Math.hypot(x-196, y-205);
+      if(gd>34 && gd<90) continue;                  /* 環状帯には釘を置かない（9.27式） */
+      const nx = x+rnd929(-1.5,1.5), ny = y+rnd929(-1.5,1.5);
+      if(Math.hypot(nx-196, ny-205) < 49) continue; /* 環内部の釘を除去し中空化する */
+      nails.push({x:nx, y:ny, r:2.4});
+    }
+  }
+  /* 【9.29】上流釘の最小調整（第3段階、入賞性能の分離調整） */
+  const SHIFT929 = [{row:0,nominalX:294,dy:-8},{row:0,nominalX:272,dy:-8},{row:0,nominalX:118,dy:8},{row:0,nominalX:74,dy:-8},{row:0,nominalX:96,dy:8},{row:1,nominalX:129,dy:8}];
+  for(const sh of SHIFT929){
+    let best=null, bd=1e9;
+    for(const n of nails){ const d=Math.hypot(n.x-sh.nominalX, n.y-(118+sh.row*26)); if(d<bd){bd=d;best=n;} }
+    if(best && bd<6) best.y += sh.dy;
   }
 }
 /* 【9.28 中央通路】分水釘：上部入口の直上（中心から81px）。中央経路比率の
    主調整要素。open上限62pxでは玉中心通過幅5.9px以上を確保する（実測済み）。
    位置は単一パラメータ調整の対象のため定数で一元管理する */
-const DIVIDER928 = { x:196, y:136, r:2.4 };   /* 9.28最終候補（物理測定OT25e30ir105）。通過幅基準とのトレードオフは証拠に開示 */
+const DIVIDER928 = { x:196, y:115, r:2.4 };   /* 9.29候補D（分水釘上流再配置。FEVER通過幅12.10px・領域A） */
 nails.push({x:DIVIDER928.x, y:DIVIDER928.y, r:DIVIDER928.r});
 /* 風車・脇釘 */
 nails.push({x:150,y:352,r:3.2},{x:242,y:352,r:3.2},{x:118,y:313,r:2.6},{x:274,y:313,r:2.6});
@@ -14564,8 +14764,8 @@ function stepBallPhysics(b, dt){
     const d=Math.hypot(dx,dy);
     const band=b.r;   /* 9.28最終：玉中心の接触円は外 Rout+5／内 Rin−5（物理測定と同一） */
     const rOut=GIM.r, rIn=(GIM.rIn!=null?GIM.rIn:rOut-7), coreR=(GIM.coreR!=null?GIM.coreR:14);
-    const gapHalf=(GIM.gapHalf!=null?GIM.gapHalf:0.34 + Math.max(0,GIM.open)*0.06);
-    const entryHalf=(GIM.entryHalf!=null?GIM.entryHalf:0.30 + Math.max(0,GIM.open)*0.03);
+    const gapHalf=(GIM.gapHalf!=null?GIM.gapHalf:0.34 + Math.max(-0.06,Math.min(1.12,GIM.open))*0.06);
+    const entryHalf=(GIM.entryHalf!=null?GIM.entryHalf:0.29 + Math.max(-0.06,Math.min(1.12,GIM.open))*0.0725);
     if(d>0.001){
       const ang=Math.atan2(dy,dx);
       let botDiff=Math.abs(ang-Math.PI/2); if(botDiff>Math.PI) botDiff=2*Math.PI-botDiff;
@@ -14606,7 +14806,7 @@ function stepBallPhysics(b, dt){
       for(const sgn of [-1,1]){
         const pa=-Math.PI/2 + sgn*entryHalf;
         const pcx=Math.cos(pa), pcy=Math.sin(pa);
-        const x1=GIM.x+pcx*rIn, y1=GIM.y+pcy*rIn, x2=GIM.x+pcx*(rOut+3), y2=GIM.y+pcy*(rOut+3);
+        const x1=GIM.x+pcx*rIn, y1=GIM.y+pcy*rIn, x2=GIM.x+pcx*(rOut-5), y2=GIM.y+pcy*(rOut-5);   /* 9.29: 門柱軸外端 Rout-5（基部の滞留カスプ解消） */
         const abx=x2-x1, aby=y2-y1;
         const tt=Math.max(0,Math.min(1,((b.x-x1)*abx+(b.y-y1)*aby)/((abx*abx+aby*aby)||1)));
         const qx=x1+abx*tt, qy=y1+aby*tt;
@@ -14821,6 +15021,7 @@ boardBase.width = W; boardBase.height = H;
    ベース（boardBase）と動的描画（bx）の双方へ同じ倍率を掛け、
    論理座標 W×H のまま描くため、物理・衝突・入賞判定には触れない */
 let boardScale = 1;
+let boardOX = 0, boardOY = 0;   /* 【9.29追加6】遊技領域の描画オフセット（デバイスpx） */
 let boardMode = null, boardDirty = true;
 const nebImg = new Image();
 nebImg.onload = ()=>{ boardDirty = true; };
@@ -14832,33 +15033,48 @@ metalImg.src = "assets/tex-blue.jpg";
 function renderBoardBase(){
   boardMode = S.mode; boardDirty = false;
   const g = boardBase.getContext("2d");
-  g.setTransform(boardScale, 0, 0, boardScale, 0, 0);
   const st = (S.mode === "st");
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
+  /* 【9.29追加6】枠全面を盤面として描く：まずキャンバス全面（デバイスpx）へ
+     星雲を敷き、遊技領域の外側も暗い空きではなく盤面の続きとして見せる。
+     星雲の細線は 9.29 本編と同様にぼかし＋低不透明度で退かせる */
+  const BWd = boardBase.width, BHd = boardBase.height;
+  g.setTransform(1, 0, 0, 1, 0, 0);
   g.fillStyle = st ? "#4d1030" : "#0d173d";
-  g.fillRect(0, 0, W, H);
-  /* 深宇宙アート（金の軌道環・cover で敷く） */
+  g.fillRect(0, 0, BWd, BHd);
   if(nebImg.complete && nebImg.naturalWidth){
-    const sc = Math.max(W/nebImg.naturalWidth, H/nebImg.naturalHeight);
+    const sc = Math.max(BWd/nebImg.naturalWidth, BHd/nebImg.naturalHeight);
     const dw = nebImg.naturalWidth*sc, dh = nebImg.naturalHeight*sc;
-    g.globalAlpha = st ? 0.5 : 0.6;
-    g.drawImage(nebImg, (W-dw)/2, (H-dh)/2 - 10, dw, dh);
+    g.globalAlpha = st ? 0.26 : 0.32;
+    try{ g.filter = "blur(1.6px)"; }catch(e){}
+    g.drawImage(nebImg, (BWd-dw)/2, (BHd-dh)/2 - 10*boardScale, dw, dh);
+    try{ g.filter = "none"; }catch(e){}
     g.globalAlpha = 1;
-    g.fillStyle = st ? "rgba(150,25,60,.22)" : "rgba(10,18,48,.16)";
-    g.fillRect(0,0,W,H);
+    g.fillStyle = st ? "rgba(150,25,60,.28)" : "rgba(10,18,48,.30)";
+    g.fillRect(0,0,BWd,BHd);
   }
+  /* 遊技領域（論理 W×H）は等倍＋オフセットで描く。領域の面を一段沈めて
+     金の縁で区切り、外側の星雲と「盤面パネル」としてつなげる */
+  g.setTransform(boardScale, 0, 0, boardScale, boardOX, boardOY);
+  g.fillStyle = st ? "rgba(30,4,18,.30)" : "rgba(4,8,24,.32)";
+  g.fillRect(0, 0, W, H);
+  g.strokeStyle = "rgba(230,200,119,.4)"; g.lineWidth = 1.6;
+  g.strokeRect(0.8, 0.8, W - 1.6, H - 1.6);
+  g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 3;
+  g.strokeRect(-1.5, -1.5, W + 3, H + 3);
   /* 星屑の奥行き：決定論的な疑似乱数で星を散らす（静的ベース焼き込み） */
   {
     let seed = 196205;
     const rnd = function(){ seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; };
-    for(let i = 0; i < 170; i++){
-      const sx = rnd() * W, sy = rnd() * H, sr = 0.5 + rnd() * 1.3;
+    /* 【9.29】星屑は数を減らして暗くし、釘の点と混ざらない密度にする */
+    for(let i = 0; i < 90; i++){
+      const sx = rnd() * W, sy = rnd() * H, sr = 0.5 + rnd() * 1.1;
       const tint = rnd();
-      g.fillStyle = tint < 0.18 ? "rgba(127,240,225," + (0.35 + rnd() * 0.5) + ")"
-        : tint < 0.36 ? "rgba(255,233,168," + (0.35 + rnd() * 0.5) + ")"
-        : "rgba(230,238,255," + (0.3 + rnd() * 0.55) + ")";
+      g.fillStyle = tint < 0.18 ? "rgba(127,240,225," + (0.2 + rnd() * 0.3) + ")"
+        : tint < 0.36 ? "rgba(255,233,168," + (0.2 + rnd() * 0.3) + ")"
+        : "rgba(230,238,255," + (0.18 + rnd() * 0.32) + ")";
       g.beginPath(); g.arc(sx, sy, sr, 0, 7); g.fill();
-      if(sr > 1.45){ g.fillStyle = "rgba(255,255,255,.14)"; g.beginPath(); g.arc(sx, sy, sr * 2.6, 0, 7); g.fill(); }
+      if(sr > 1.45){ g.fillStyle = "rgba(255,255,255,.08)"; g.beginPath(); g.arc(sx, sy, sr * 2.6, 0, 7); g.fill(); }
     }
     /* 役物中心のコア発光（タイトルの環コアと同じティール） */
     const coreCol = st ? "255,120,150" : "64,224,208";
@@ -14866,13 +15082,14 @@ function renderBoardBase(){
     cg2.addColorStop(0, "rgba(" + coreCol + ",.16)"); cg2.addColorStop(0.55, "rgba(" + coreCol + ",.06)"); cg2.addColorStop(1, "rgba(" + coreCol + ",0)");
     g.fillStyle = cg2; g.fillRect(86, 95, 220, 220);
   }
-  /* 【9.8】釘フィールドの分離：背景を一段落として釘・軌道を立てる */
+  /* 【9.8】釘フィールドの分離：背景を一段落として釘・軌道を立てる
+     【9.29】分離を強め、金属テクスチャの細かい凹凸も弱める */
   { const dg = g.createRadialGradient(196, 245, 40, 196, 245, 205);
-    dg.addColorStop(0, "rgba(2,4,10,.30)"); dg.addColorStop(0.7, "rgba(2,4,10,.18)"); dg.addColorStop(1, "rgba(2,4,10,0)");
+    dg.addColorStop(0, "rgba(2,4,10,.38)"); dg.addColorStop(0.7, "rgba(2,4,10,.24)"); dg.addColorStop(1, "rgba(2,4,10,0)");
     g.fillStyle = dg; g.fillRect(0, 30, W, 400); }
   /* 金属テクスチャを薄く重ねて盤面に質感を出す */
   if(metalImg.complete && metalImg.naturalWidth){
-    g.globalCompositeOperation = "overlay"; g.globalAlpha = 0.34;
+    g.globalCompositeOperation = "overlay"; g.globalAlpha = 0.16;
     g.drawImage(metalImg, 0, 0, W, H);
     g.globalCompositeOperation = "source-over"; g.globalAlpha = 1;
   }
@@ -15055,7 +15272,7 @@ function renderBoardBase(){
     g.strokeStyle = "rgba(" + ringCol + ",.55)"; g.lineWidth = 1.4;
     g.beginPath(); g.arc(196, 205, 123.5, 0, 7); g.stroke();
     g.beginPath(); g.arc(196, 205, 132.5, 0, 7); g.stroke();
-    g.strokeStyle = "rgba(" + ringCol + ",.30)"; g.lineWidth = 1.1;
+    g.strokeStyle = "rgba(" + ringCol + ",.20)"; g.lineWidth = 1.1;
     for(let a = 0; a < Math.PI * 2; a += Math.PI / 36){
       const long = Math.round(a / (Math.PI / 36)) % 6 === 0;
       g.beginPath();
@@ -15107,7 +15324,7 @@ function renderBoardBase(){
      口の幅＋両肩ぶん（約38px）まで締め、口はより深く暗く掘って、
      小さな穴へ玉が落ち込む造形に寄せる。判定・物理は従来通り */
   function drawPocket(cx, cy, w, h, rimA, rimB, holeCol, activeGlow){
-    const y0 = cy;
+    const y0 = cy - 2;   /* 【9.29】口の描画を2px上げ、下のラベルとの間隔を確保（判定矩形は不変） */
     const mw = Math.min(17, w*0.36);   /* 口の幅：玉（直径10）が落ち込む狭い受け口（枠の締め直し：20→17） */
     const cheek = mw/2 + 7;           /* 頬の広がり：口の両肩までだけ（枠を小さく） */
     /* 誘導の頬：口の両肩から斜めに落ちる短い斜面（玉を中央へ寄せる面） */
@@ -15161,7 +15378,7 @@ function renderBoardBase(){
    第4段：開閉と回転速度をバネ（加速度＋減衰）で駆動し、行き過ぎてから
    収まる「重量感のある加減速」にする。造形は3枚の装甲セグメントが
    ヒンジで開き、内環が逆回転する機械構造に改めた */
-const GIM = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.30, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.25, speedT:0.25, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0, coreLink:0, coreLinkT:0, phase:"stow", phaseT0:0, _stowFrom:null };
+const GIM = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.25, speedT:0.25, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0, coreLink:0, coreLinkT:0, phase:"stow", phaseT0:0, _stowFrom:null };
 /* 【9.28 中央通路】星核の物理半径：状態別の基本値＋open連動（上限+3）。
    変化は1フレーム0.2px以下に制限し、急変で玉を弾かない */
 function gimCoreRTarget928(){
@@ -15326,12 +15543,12 @@ function causeBeam928(){
     if(!mark || !beam) return;
     const mr = mark.getBoundingClientRect();
     let tx = window.innerWidth/2, ty = mr.bottom + 120;
-    if(cv){ const cr = cv.getBoundingClientRect(); tx = cr.left + cr.width*(196/392); ty = cr.top + cr.height*(205/430); }
+    if(cv){ const cr = cv.getBoundingClientRect(); const bf = window.__boardFit; if(bf){ tx = cr.left + bf.ox + 196*bf.s; ty = cr.top + bf.oy + 205*bf.s; } else { tx = cr.left + cr.width*(196/392); ty = cr.top + cr.height*(205/430); } }
     const sx = mr.left + mr.width/2, sy = mr.top + mr.height/2;
     const dx = tx-sx, dy = ty-sy, len = Math.hypot(dx,dy), ang = Math.atan2(dy,dx);
     beam.style.width = len+"px"; beam.style.left = sx+"px"; beam.style.top = sy+"px";
     beam.style.transform = "rotate("+ang+"rad)";
-    beam.classList.remove("on"); void beam.offsetWidth; beam.classList.add("on");
+    beam.classList.add("on"); restartAnim929(beam);
     setTimeout(()=>beam.classList.remove("on"), 520);
   }catch(e){}
 }
@@ -15365,26 +15582,104 @@ window.__onCenterPass928 = function(){
    描画正常とみなさない。失敗時は画面に露出し試行を不合格記録する */
 window.__renderCheckLog928 = [];
 window.__renderFail928 = false;
-function renderIntegrity928(ctx){
-  const fails = [];
-  /* CSSOM完全性：数字描画の要となる規則が存在すること
-     （9.27初版のセレクタ破損 .relic.dnum 化を直接検出する） */
-  try{
-    let hasDnum=false, hasSpecial=false, hasBanner=false;
-    for(const sh of document.styleSheets){
-      let rules; try{ rules=sh.cssRules; }catch(e){ continue; }
-      if(!rules) continue;
-      for(const r of rules){
-        const sel = r.selectorText||"";
-        if(sel.split(",").some(s=>s.trim()===".relic .dnum")) hasDnum=true;
-        if(sel.split(",").some(s=>s.trim()===".relic.special .dnum")) hasSpecial=true;
-        if(/#settleBanner\.show$/.test(sel.trim())) hasBanner=true;
+window.__renderFailEver928 = false;
+/* 【9.29 P0-01誤発火修正】実機iPhone Safariで、筐体フィット倍率0.66の
+   ビューポート（390×740等）で数字の視覚矩形高さ26pxが固定閾値30pxを
+   下回り誤発火した（再現: audit29/readable/p001-repro2-929.json）。
+   修正方針（検出能力は落とさない）:
+   - 大きさ判定は変換の影響を受けないレイアウト寸法（offsetWidth/Height）で
+     行い、視覚矩形は「ゼロでない」ことだけを見る。display:none・潰れ・
+     未構築は従来どおり検出する
+   - boot検査はゲーム開始＋フォント完了＋レイアウト安定後に実施し、
+     タイトル状態・リール非表示時は deferred として記録する（失敗にしない）
+   - 確定検査は上限付きリトライ（600ms以内・最大4回）で遷移中の過渡を吸収し、
+     リトライ後も失敗なら真の失敗として発火する
+   - CSSOM照合はグループ規則への再帰と空白・結合子正規化で頑健化する
+   - 失敗帯は回復時に消え、8秒で自動消去する（再失敗で再表示） */
+function __ricLog929(entry){
+  entry.t = Math.round(performance.now());
+  entry.stage = window.__reachStage || null;
+  entry.result = window.__settleResult || null;
+  window.__renderCheckLog928.push(entry);
+  return entry;
+}
+let __ricBandTimer929 = null;
+function __ricBandOn929(fails, ctx){
+  window.__renderFail928 = true;
+  window.__renderFailEver928 = true;
+  const band = document.getElementById("renderFail928");
+  if(band) band.classList.add("on");
+  if(__ricBandTimer929) clearTimeout(__ricBandTimer929);
+  __ricBandTimer929 = setTimeout(()=>{ const b = document.getElementById("renderFail928"); if(b) b.classList.remove("on"); __ricLog929({ ctx: "band-auto-expire", ok: true, fails: [], note: "band hidden after 8s; failure record kept" }); }, 8000);
+  if(window.__trialFail928) window.__trialFail928("render-integrity:" + fails.join(";"));
+}
+function __ricBandOff929(ctx){
+  if(__ricBandTimer929){ clearTimeout(__ricBandTimer929); __ricBandTimer929 = null; }
+  const band = document.getElementById("renderFail928");
+  const wasOn = band ? band.classList.contains("on") : false;
+  if(band) band.classList.remove("on");
+  if(window.__renderFail928){
+    window.__renderFail928 = false;
+    __ricLog929({ ctx: "recovery", ok: true, fails: [], note: "recovered at " + (ctx || "manual") + (wasOn ? "; band hidden" : "") });
+  }
+}
+function __ricCssomScan929(){
+  /* グループ規則（@media/@supports等）へ再帰し、セレクタを空白・結合子
+     正規化して照合する。Safariのシリアライズ差異に耐える */
+  const norm = sel => sel.replace(/\s+/g, " ").replace(/\s*([>+~])\s*/g, " $1 ").trim();
+  /* 数字の基礎規則は完全一致で判定する（body.st-mode .relic .dnum のような
+     条件付き規則を基礎規則の存在とみなさない。9.27破損の検出を維持する） */
+  const partHas = (part, target) => part === target;
+  let hasDnum = false, hasSpecial = false, hasBanner = false, ruleTotal = 0;
+  const walk = rules => {
+    if(!rules) return;
+    for(const r of rules){
+      ruleTotal++;
+      if(r.cssRules) walk(r.cssRules);
+      const sel = r.selectorText || "";
+      if(!sel) continue;
+      for(const raw of sel.split(",")){
+        const part = norm(raw);
+        if(partHas(part, ".relic .dnum")) hasDnum = true;
+        if(partHas(part, ".relic.special .dnum")) hasSpecial = true;
+        if(/(^|[\s>+~])#settleBanner\.show(?=$|[\s>+~:.\[#])/.test(part)) hasBanner = true;
       }
     }
-    if(!hasDnum) fails.push("cssom:.relic .dnum");
-    if(!hasSpecial) fails.push("cssom:.relic.special .dnum");
-    if(!hasBanner) fails.push("cssom:#settleBanner.show");
+  };
+  let sheetCount = 0;
+  for(const sh of document.styleSheets){ sheetCount++; try{ walk(sh.cssRules); }catch(e){} }
+  return { key: sheetCount + ":" + ruleTotal, hasDnum: hasDnum, hasSpecial: hasSpecial, hasBanner: hasBanner };
+}
+function renderIntegrity928(ctx, opts){
+  opts = opts || {};
+  const fails = [];
+  /* CSSOM完全性：数字描画の要となる規則が存在すること
+     （9.27初版のセレクタ破損 .relic.dnum 化を直接検出する）。
+     規則走査結果はシート構成が変わらない限り再利用する */
+  try{
+    const cache = window.__ricCssom929;
+    let scan = cache;
+    if(!cache || opts.freshCssom){
+      scan = __ricCssomScan929();
+      window.__ricCssom929 = scan;
+    } else {
+      /* 構成変化の検出：シート数と規則総数（再帰数）を数え直す */
+      let sheetCount = 0, ruleTotal = 0;
+      const count = rules => { if(!rules) return; for(const r of rules){ ruleTotal++; if(r.cssRules) count(r.cssRules); } };
+      for(const sh of document.styleSheets){ sheetCount++; try{ count(sh.cssRules); }catch(e){} }
+      if(cache.key !== sheetCount + ":" + ruleTotal){ scan = __ricCssomScan929(); window.__ricCssom929 = scan; }
+    }
+    if(!scan.hasDnum) fails.push("cssom:.relic .dnum");
+    if(!scan.hasSpecial) fails.push("cssom:.relic.special .dnum");
+    if(!scan.hasBanner) fails.push("cssom:#settleBanner.show");
   }catch(e){ fails.push("cssom:exception"); }
+  if(opts.cssomOnly){
+    const ok = fails.length === 0;
+    __ricLog929({ ctx: ctx || "manual", ok: ok, fails: fails, cssomOnly: true });
+    if(!ok && !opts.suppressBand) __ricBandOn929(fails, ctx);
+    if(ok && !opts.suppressBand) __ricBandOff929(ctx);
+    return { ok: ok, fails: fails };
+  }
   /* 確定ラベル（確定時のみ）：表示され、テキストが空でないこと */
   if(ctx==="lockReveal" || ctx==="revive"){
     const b = document.getElementById("settleBanner");
@@ -15397,27 +15692,53 @@ function renderIntegrity928(ctx){
     }
   }
   /* 表示中の3図柄だけを検査する：スクローラー帯には複製図柄が多数あるため、
-     各リールの表示域中心にある .dnum を提示図柄として選ぶ */
-  const presented = [];
+     各リールの表示域中心にある .dnum を提示図柄として選ぶ。
+     .dnum 要素一覧はストリップ再構築（先頭セルの差し替え）を検出して
+     再利用し、矩形は全て読んでから計算済みスタイルを読む（強制レイアウト1回） */
+  const dnumCache = window.__ricDnum929 || (window.__ricDnum929 = [null, null, null]);
+  const reelData = [];
+  let anyReelHidden = false;
   for(let ri=0; ri<3; ri++){
     const reel = document.getElementById("reel"+ri);
-    if(!reel){ fails.push("reel"+ri+":missing"); continue; }
+    if(!reel){ reelData.push(null); continue; }
+    const strip = reel.querySelector(".strip");
+    const firstCell = strip ? strip.firstElementChild : null;
+    let els;
+    if(dnumCache[ri] && dnumCache[ri].firstCell === firstCell && dnumCache[ri].reel === reel) els = dnumCache[ri].els;
+    else{ els = [...reel.querySelectorAll(".relic .dnum")]; dnumCache[ri] = { firstCell: firstCell, reel: reel, els: els }; }
     const rr = reel.getBoundingClientRect();
-    let best = null, bestD = 1e9;
-    reel.querySelectorAll(".relic .dnum").forEach(el=>{
-      const r = el.getBoundingClientRect();
+    if(!(rr.width > 0 && rr.height > 0)) anyReelHidden = true;
+    reelData.push({ rr: rr, rects: els.map(el=>el.getBoundingClientRect()), els: els });
+  }
+  /* リール非表示（タイトル状態等）はbootでは未実施として扱う。
+     確定時点では数字が見えているはずであり、非表示は真の失敗とする */
+  if(anyReelHidden && opts.deferIfHidden){
+    __ricLog929({ ctx: ctx || "manual", ok: true, fails: [], deferred: true, note: "reel not displayed yet" });
+    return { ok: true, fails: [], deferred: true };
+  }
+  const presented = [];
+  const presentedRects = [];
+  for(let ri=0; ri<3; ri++){
+    const rd = reelData[ri];
+    if(!rd){ fails.push("reel"+ri+":missing"); continue; }
+    const rr = rd.rr;
+    if(!(rr.width > 0 && rr.height > 0)){ fails.push("reel"+ri+":not-displayed"); continue; }
+    let best = null, bestRect = null, bestD = 1e9;
+    rd.els.forEach((el, i)=>{
+      const r = rd.rects[i];
       if(!(r.width>0 && r.height>0)) return;
       const cx = r.left + r.width/2, cy = r.top + r.height/2;
       const d = Math.abs(cx-(rr.left+rr.width/2)) + Math.abs(cy-(rr.top+rr.height/2));
-      if(cx>=rr.left-2 && cx<=rr.right+2 && cy>=rr.top-2 && cy<=rr.bottom+2 && d<bestD){ bestD=d; best=el; }
+      if(cx>=rr.left-2 && cx<=rr.right+2 && cy>=rr.top-2 && cy<=rr.bottom+2 && d<bestD){ bestD=d; best=el; bestRect=r; }
     });
     if(!best){ fails.push("reel"+ri+":no-presented-digit"); continue; }
-    presented.push(best);
+    presented.push(best); presentedRects.push(bestRect);
   }
+  const presentedCs = presented.map(el=>getComputedStyle(el));
   presented.forEach((el, i)=>{
     const txt = (el.textContent||"").trim();
     if(!txt) fails.push("d"+i+":empty-text");
-    const cs = getComputedStyle(el);
+    const cs = presentedCs[i];
     if(cs.display==="none") fails.push("d"+i+":display-none");
     if(cs.visibility==="hidden") fails.push("d"+i+":visibility-hidden");
     if(parseFloat(cs.opacity||"1")<=0.05) fails.push("d"+i+":opacity="+cs.opacity);
@@ -15427,65 +15748,133 @@ function renderIntegrity928(ctx){
     const m = col.match(/rgba?\(([^)]+)\)/);
     if(m){ const parts=m[1].split(",").map(s=>parseFloat(s)); if(parts.length===4 && parts[3]<=0.05) fails.push("d"+i+":color-alpha="+col); }
     else if(!col || col==="transparent") fails.push("d"+i+":color="+col);
-    const r = el.getBoundingClientRect();
-    if(!(r.width>=20 && r.height>=30)) fails.push("d"+i+":rect="+Math.round(r.width)+"x"+Math.round(r.height));
+    /* 【9.29】大きさはレイアウト寸法で判定する（筐体フィット倍率に依存しない）。
+       視覚矩形ゼロ（表示されていない）は従来どおり失敗とする */
+    const r = presentedRects[i];
+    const ow = el.offsetWidth || 0, oh = el.offsetHeight || 0;
+    if(!(ow>=20 && oh>=30)) fails.push("d"+i+":layout-size="+ow+"x"+oh);
+    if(!(r.width>0 && r.height>0)) fails.push("d"+i+":rect-zero");
   });
   const ok = fails.length===0;
-  window.__renderCheckLog928.push({ t: Math.round(performance.now()), ctx: ctx||"manual", ok: ok, fails: fails, stage: window.__reachStage||null, result: window.__settleResult||null });
-  if(!ok){
-    window.__renderFail928 = true;
-    const band = document.getElementById("renderFail928");
-    if(band) band.classList.add("on");
-    if(window.__trialFail928) window.__trialFail928("render-integrity:"+fails.join(";"));
+  __ricLog929({ ctx: ctx||"manual", ok: ok, fails: fails, attempt: opts.attempt || 1 });
+  if(!opts.suppressBand){
+    if(!ok) __ricBandOn929(fails, ctx);
+    else __ricBandOff929(ctx);
   }
   return { ok: ok, fails: fails };
 }
+/* 【9.29】確定検査の上限付きリトライ：遷移中の過渡（バナー表示・レイアウト
+   安定前）を吸収し、600ms以内の最終失敗だけを真の失敗として発火する */
+async function renderIntegrityRetry928(ctx){
+  const t0 = performance.now();
+  let last = null;
+  for(let attempt=1; attempt<=4; attempt++){
+    const finalAttempt = attempt===4 || performance.now()-t0 > 450;
+    last = renderIntegrity928(ctx, { attempt: attempt, suppressBand: !finalAttempt });
+    if(last.ok || finalAttempt) break;
+    await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+    if(performance.now()-t0 > 600) break;
+  }
+  if(last && !last.ok && window.__renderFail928 !== true){
+    /* 最終試行が suppressBand のまま終わった場合の保険 */
+    __ricBandOn929(last.fails, ctx);
+  }
+  return last;
+}
 window.__renderIntegrity928 = renderIntegrity928;
 window.__renderIntegrityCheck928 = renderIntegrity928;   /* QA装置の参照名 */
-/* 起動直後（図柄構築後）にも一度実行する */
-setTimeout(()=>{ try{ renderIntegrity928("boot"); }catch(e){} }, 1800);
+window.__renderIntegrityRetry928 = renderIntegrityRetry928;
+/* 【9.29】boot検査：CSSOMは即時、数字検査はゲーム開始＋フォント完了＋
+   レイアウト安定後に実施する。タイトル状態では deferred として記録し、
+   開始後に必ず実施する（上限30秒） */
+(function scheduleBootCheck929(){
+  setTimeout(()=>{ try{ renderIntegrity928("boot-cssom", { cssomOnly: true }); }catch(e){} }, 1800);
+  __ricLog929({ ctx: "boot", ok: true, fails: [], deferred: true, note: "waiting for game start + fonts + layout stability" });
+  const t0 = performance.now();
+  const tryBoot = async () => {
+    try{
+      const splash = document.querySelector(".splash");
+      const started = !splash || splash.classList.contains("hide");
+      const fontsReady = !document.fonts || document.fonts.status === "loaded";
+      const reel = document.getElementById("reel0");
+      const rr = reel ? reel.getBoundingClientRect() : null;
+      const reelShown = !!(rr && rr.width > 0 && rr.height > 0);
+      if(started && fontsReady && reelShown){
+        await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
+        await renderIntegrityRetry928("boot");
+        return;
+      }
+      if(performance.now()-t0 > 30000){
+        __ricLog929({ ctx: "boot", ok: true, fails: [], deferred: true, note: "boot check deferred beyond 30s (title not started)" });
+        /* 開始が遅れても開始後に実施できるよう、監視を続ける */
+        setTimeout(tryBoot, 2000);
+        return;
+      }
+      setTimeout(tryBoot, 500);
+    }catch(e){ setTimeout(tryBoot, 1000); }
+  };
+  setTimeout(tryBoot, 1800);
+})();
 /* 【9.28 P0-02】rAF画素観測フック：毎フレームの時刻と数字状態を記録する。
    有効化は検証ホストまたは ?qa928=1 の時のみ（本番負荷を避ける）。
    画素サンプリング（foreignObject描画→ハッシュ）は検証側が
    __raf928Sample928 を呼んで取得する。欠落は欠落として記録する */
-window.__raf928 = { enabled: (["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname) && new URLSearchParams(location.search).get("qa928")==="1"), frames: [], max: 6000 };
+window.__raf928 = { enabled: (["keso-seikan-test.tealeaforest.workers.dev","127.0.0.1","localhost"].includes(location.hostname) && (new URLSearchParams(location.search).get("qa928")==="1" || new URLSearchParams(location.search).get("qa929")==="1")), frames: [], max: 6000 };
+/* 【9.29】QA用ティックの軽量化：リール矩形と提示図柄をキャッシュし、確定静止中は
+   レイアウト読みゼロで記録する（画素検査が製品rAFを阻害しないためのP0対策）。
+   提示図柄の再計算はストリップ変換が変わった時だけ行う */
+window.__raf929Cache = { reelRects: null, rectAt: 0, rectStage: null, per: [null, null, null], els: [null, null, null] };
+window.addEventListener("resize", ()=>{ window.__raf929Cache.reelRects = null; });
 window.__raf928Tick = function(now){
   const R = window.__raf928; if(!R.enabled) return;
+  const C = window.__raf929Cache;
+  const stage = window.__reachStage || null;
+  if(!C.reelRects || now - C.rectAt > 1000 || C.rectStage !== stage){
+    C.reelRects = [0,1,2].map(ri=>{ const reel = document.getElementById("reel"+ri); return reel ? reel.getBoundingClientRect() : null; });
+    C.rectAt = now; C.rectStage = stage;
+    C.per = [null, null, null];
+  }
   const digits = [];
   for(let ri=0; ri<3; ri++){
+    const rr = C.reelRects[ri];
+    if(!rr){ digits.push(null); continue; }
+    const sc = (typeof scrollers !== "undefined") ? scrollers[ri] : null;
+    const key = sc ? (sc.strip.style.transform + "|" + sc.builtPseudo + "|" + sc.mode) : "nosc";
+    if(C.per[ri] && C.per[ri].key === key){ digits.push(C.per[ri].digit); continue; }
     const reel = document.getElementById("reel"+ri); if(!reel){ digits.push(null); continue; }
-    const rr = reel.getBoundingClientRect(); let best=null, bestD=1e9;
-    reel.querySelectorAll(".relic .dnum").forEach(el=>{ const r=el.getBoundingClientRect(); if(!(r.width>0&&r.height>0)) return; const cx=r.left+r.width/2, cy=r.top+r.height/2; const d=Math.abs(cx-(rr.left+rr.width/2))+Math.abs(cy-(rr.top+rr.height/2)); if(cx>=rr.left-2&&cx<=rr.right+2&&cy>=rr.top-2&&cy<=rr.bottom+2&&d<bestD){ bestD=d; best={el:el,r:r}; } });
-    digits.push(best? { text:(best.el.textContent||"").trim(), x:Math.round(best.r.left), y:Math.round(best.r.top), w:Math.round(best.r.width), h:Math.round(best.r.height) } : null);
+    const strip = reel.querySelector(".strip");
+    const firstCell = strip ? strip.firstElementChild : null;
+    let els;
+    if(C.els[ri] && C.els[ri].firstCell === firstCell) els = C.els[ri].list;
+    else{ els = [...reel.querySelectorAll(".relic .dnum")]; C.els[ri] = { firstCell: firstCell, list: els }; }
+    let best=null, bestD=1e9;
+    for(const el of els){
+      const r = el.getBoundingClientRect(); if(!(r.width>0&&r.height>0)) continue;
+      const cx=r.left+r.width/2, cy=r.top+r.height/2;
+      const d=Math.abs(cx-(rr.left+rr.width/2))+Math.abs(cy-(rr.top+rr.height/2));
+      if(cx>=rr.left-2&&cx<=rr.right+2&&cy>=rr.top-2&&cy<=rr.bottom+2&&d<bestD){ bestD=d; best={el:el,r:r}; }
+    }
+    const digit = best? { text:(best.el.textContent||"").trim(), x:Math.round(best.r.left), y:Math.round(best.r.top), w:Math.round(best.r.width), h:Math.round(best.r.height) } : null;
+    C.per[ri] = { key: key, digit: digit };
+    digits.push(digit);
   }
-  R.frames.push({ t: Math.round(now), settleMs: (window.__settleTimes && window.__settleTimes.resultCommittedAt)? Math.round(now-window.__settleTimes.resultCommittedAt) : null, stage: window.__reachStage||null, digits: digits });
+  R.frames.push({ t: Math.round(now), settleMs: (window.__settleTimes && window.__settleTimes.resultCommittedAt)? Math.round(now-window.__settleTimes.resultCommittedAt) : null, stage: stage, digits: digits });
   if(R.frames.length>R.max) R.frames.splice(0, R.frames.length-R.max);
 };
+/* 【9.29】製品内サンプラは最小限に留める：foreignObject経路は最終合成画素の
+   主証拠にならないため廃止し、画素は返さない（欠落として明示する）。
+   判読証明はCDP captureScreenshot（実画面の最終合成画素）で行う。
+   P0-01実行時自己検査（renderIntegrity928）は維持する */
 window.__raf928Sample928 = async function(){
-  /* 数字領域の実描画画素を foreignObject 経由で取得しハッシュ化する。
-     失敗時は {missing:true} を返し、補完しない */
+  let digits = null;
   try{
-    const reels = document.querySelector(".reels");
-    if(!reels) return { missing:true, reason:"no-reels" };
-    const clone = reels.cloneNode(true);
-    const inline = (src, dst)=>{ const cs=getComputedStyle(src); let s=""; for(const p of ["font-family","font-size","font-weight","color","display","visibility","opacity","background","background-color","border","border-radius","text-shadow","-webkit-text-stroke","width","height","position","left","top","transform","text-align","line-height"]){ s+=p+":"+cs.getPropertyValue(p)+";"; } dst.setAttribute("style", s); const sc=src.children, dc=dst.children; for(let i=0;i<sc.length && i<dc.length;i++) inline(sc[i], dc[i]); };
-    inline(reels, clone);
-    const r = reels.getBoundingClientRect();
-    const W = Math.max(2, Math.round(r.width)), H = Math.max(2, Math.round(r.height));
-    clone.setAttribute("xmlns","http://www.w3.org/1999/xhtml");
-    const svg = "<svg xmlns='http://www.w3.org/2000/svg' width='"+W+"' height='"+H+"'><foreignObject width='100%' height='100%'>"+new XMLSerializer().serializeToString(clone)+"</foreignObject></svg>";
-    const img = new Image();
-    await new Promise((res, rej)=>{ img.onload=res; img.onerror=rej; img.src="data:image/svg+xml;charset=utf-8,"+encodeURIComponent(svg); });
-    const cv = document.createElement("canvas"); cv.width=W; cv.height=H;
-    const cx = cv.getContext("2d", { willReadFrequently:true });
-    cx.drawImage(img, 0, 0, W, H);
-    const data = cx.getImageData(0,0,W,H).data;
-    let h = 0x811c9dc5; const px = [];
-    for(let i=0;i<data.length;i+=4){ h ^= data[i]; h = Math.imul(h, 0x01000193)>>>0; h ^= data[i+1]; h = Math.imul(h, 0x01000193)>>>0; h ^= data[i+2]; h = Math.imul(h, 0x01000193)>>>0; }
-    for(let i=0;i<16;i++){ const idx=((Math.floor(H/2)*W)+Math.floor(W*(i+0.5)/16))*4; px.push([data[idx],data[idx+1],data[idx+2]]); }
-    return { missing:false, hash: h.toString(16), w:W, h:H, px: px };
-  }catch(e){ return { missing:true, reason: String(e && e.message || e) }; }
+    const frames = window.__raf928 && window.__raf928.frames;
+    const f = frames && frames[frames.length-1];
+    if(f) digits = f.digits.map(d=>d ? d.text : null);
+  }catch(e){}
+  return { missing:true, reason:"929-sampler-minimal-final-composite-required", pixel:false, t:Math.round(performance.now()), digits:digits };
 };
+window.__raf929Sample929 = window.__raf928Sample928;
 let gimLast = 0;
 /* 【9.26 P0-04】役物描画の真のレイヤー分離：
    - 静的層：形成済みの装甲（八角装甲帯・核ハウジング・支柱ガイド
@@ -15502,6 +15891,13 @@ const gimStaticCv = document.createElement("canvas"); gimStaticCv.width = 392; g
 const gimStaticX = gimStaticCv.getContext("2d");
 const gimMoveCv = document.createElement("canvas"); gimMoveCv.width = 392; gimMoveCv.height = 430;
 const gimMoveX = gimMoveCv.getContext("2d");
+/* 【9.29】光流（ダッシュ位相だけが90ms毎に変わる）を可動層から分離し、
+   位相更新で可動層全体を描き直さない。上層（門柱・リンク・セグメント・核）も分離する */
+const gimMoveTopCv = document.createElement("canvas"); gimMoveTopCv.width = 392; gimMoveTopCv.height = 430;
+const gimMoveTopX = gimMoveTopCv.getContext("2d");
+const gimFlowCv = document.createElement("canvas"); gimFlowCv.width = 392; gimFlowCv.height = 430;
+const gimFlowX = gimFlowCv.getContext("2d");
+const GIM_CROP_H = 340;   /* 役モノ描画の最大yは八角門下端325px。転送は上部340pxだけ行う */
 const gimCompCv = document.createElement("canvas"); gimCompCv.width = 392; gimCompCv.height = 430;
 const gimCompX = gimCompCv.getContext("2d");
 /* 性能診断フラグ（テスト配置ホスト限定・診断専用。
@@ -15512,7 +15908,7 @@ const gimBaseCv = document.createElement("canvas"); gimBaseCv.width = 392; gimBa
 const gimBaseX = gimBaseCv.getContext("2d");
 let gimBaseKey = "";
 const gimGradCache927 = new Map();
-let gimStaticKey = "", gimMoveKey = "", gimCompKey = "";
+let gimStaticKey = "", gimMoveKey = "", gimFlowKey = "", gimCompKey = "";
 const GIM_PERF = { frames:0, compHit:0, compMiss:0, staticRedraws:0, movingRedraws:0, movingMs:[], drawMs:[], glowDraws:0, glowOverlapMax:0, lastGlowCount:0 };
 window.__gimPerf = GIM_PERF;
 function gimPct(arr, q){ if(!arr.length) return null; const a=[...arr].sort((x,y)=>x-y); return Math.round(a[Math.min(a.length-1, Math.floor(a.length*q))]*100)/100; }
@@ -15652,11 +16048,12 @@ function gimDrawSeg(c, cen, rad, pinFrac, gold, stMode){
   }
 }
 /* 可動層：移動する部品だけを描く */
-function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold){
-  const c = gimMoveX;
-  c.clearRect(0, 0, 392, 430);
+function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold, part){
+  const c = part === "above" ? gimMoveTopX : gimMoveX;
+  c.clearRect(0, 0, 392, GIM_CROP_H);
   c.save();
   const OR = 118, IR = 100;
+  if(part !== "above"){
   /* 八角装甲帯の形成中（oct<1）は可動層で拡大しながら描く */
   if(ps.oct > 0.01 && ps.oct < 1){
     const sc = 0.9 + 0.1*ps.oct;
@@ -15756,18 +16153,20 @@ c.fillRect(GIM.x-22, yTop-7, 44, 14); c.strokeRect(GIM.x-22, yTop-7, 44, 14);
       c.fillRect(GIM.x+8, yNow-2, cw, 10); c.strokeRect(GIM.x+8, yNow-2, cw, 10);
     }
   }
+  }
   /* 【9.28 中央通路】中空シェル：物理の接触面と一致させて描く。
      外縁＝物理外半径+3（玉の縁が休む面）、内縁＝物理内半径-3。
      上部入口（-90°±entryHalf）と下部ゲート（90°±gapHalf）に開口を持つ。
      級2は楕円の歪み、級3は八角門の門柱閉鎖で骨格を変える */
   {
-    const entryHalf = (GIM.entryHalf!=null?GIM.entryHalf:0.30);
+    const entryHalf = (GIM.entryHalf!=null?GIM.entryHalf:0.29);
     const coreR = (GIM.coreR!=null?GIM.coreR:14);
     const grade928 = window.__reachGrade || 0;
     const rOutV = rD + 3, rInV = rD - 10;
     const topA = -Math.PI/2, botA = Math.PI/2;
     const ellipse928 = (grade928===2) ? 0.90 : 1;   /* 級2：歪んだ楕円環 */
     c.save(); c.translate(GIM.x, GIM.y); c.scale(1, ellipse928);
+    if(part !== "above"){
     /* シェル本体（開口を除く2弧） */
     c.fillStyle = gimMetalGrad(c, -rOutV, rOutV, stMode);
     for(const seg of [[topA+entryHalf, botA-gapHalf],[botA+gapHalf, topA-entryHalf+Math.PI*2]]){
@@ -15786,16 +16185,7 @@ c.fillRect(GIM.x-22, yTop-7, 44, 14); c.strokeRect(GIM.x-22, yTop-7, 44, 14);
     for(const seg of [[topA+entryHalf, botA-gapHalf],[botA+gapHalf, topA-entryHalf+Math.PI*2]]){
       c.beginPath(); c.arc(0, 0, rInV+1, seg[0], seg[1]); c.stroke();
     }
-    /* 光流：入口→星核脇→下部ゲート。抽選結果とは無相関の常時案内 */
-    {
-      const flowR = (rInV + coreR) / 2 + 4;
-      const flowA = 0.16 + 0.30 * (ps.flow||0.25);
-      c.strokeStyle = "rgba(255,241,208," + flowA + ")"; c.lineWidth = 2.2;
-      c.setLineDash([7, 9]); c.lineDashOffset = -((performance.now()/90) % 16);
-      c.beginPath(); c.arc(0, 0, flowR, topA+entryHalf*0.4, botA-gapHalf*0.4); c.stroke();
-      c.beginPath(); c.arc(0, 0, flowR, botA+gapHalf*0.4, topA-entryHalf*0.4+Math.PI*2); c.stroke();
-      c.setLineDash([]);
-    }
+    } else {
     /* 門柱：入口両端。級3では八角門として内側へ閉じる（gate） */
     for(const sgn of [-1, 1]){
       const a = topA + sgn*entryHalf;
@@ -15810,8 +16200,10 @@ c.fillRect(GIM.x-22, yTop-7, 44, 14); c.strokeRect(GIM.x-22, yTop-7, 44, 14);
       c.fillStyle = "#fff1d0"; c.beginPath(); c.arc((rInV+rOutV)/2, 0, 2.6, 0, 7); c.fill();
       c.restore();
     }
+    }
     c.restore();
   }
+  if(part === "above"){
   /* 接続リンク（セグメント→核）：伸長（減速）→接触停止→圧着クランプ */
   const housingR = 30;
   for(let i=0;i<4;i++){
@@ -15875,9 +16267,39 @@ c.beginPath(); c.moveTo(-coreR*0.65, 0); c.lineTo(coreR*0.65, 0); c.strokeStyle 
 }
 c.restore();
 }
+  }
+  c.restore();
+}
+/* 【9.29】光流層：入口→星核脇→下部ゲート。抽選結果とは無相関の常時案内。
+   ダッシュ位相だけが90ms毎に変わるため可動層から分離した（描画順・形状は従来どおり：
+   シェルと支柱リンクの上、門柱・接続リンク・セグメント・核の下） */
+function gimDrawFlow(ps, rD, gapHalf){
+  const c = gimFlowX;
+  c.clearRect(0, 0, 392, GIM_CROP_H);
+  const entryHalf = (GIM.entryHalf!=null?GIM.entryHalf:0.29);
+  const coreR = (GIM.coreR!=null?GIM.coreR:14);
+  const grade928 = window.__reachGrade || 0;
+  const rInV = rD - 10;
+  const topA = -Math.PI/2, botA = Math.PI/2;
+  const ellipse928 = (grade928===2) ? 0.90 : 1;
+  c.save(); c.translate(GIM.x, GIM.y); c.scale(1, ellipse928);
+  const flowR = (rInV + coreR) / 2 + 4;
+  const flowA = 0.16 + 0.30 * (ps.flow||0.25);
+  c.strokeStyle = "rgba(255,241,208," + flowA + ")"; c.lineWidth = 2.2;
+  c.setLineDash([7, 9]); c.lineDashOffset = -((performance.now()/90) % 16);
+  c.beginPath(); c.arc(0, 0, flowR, topA+entryHalf*0.4, botA-gapHalf*0.4); c.stroke();
+  c.beginPath(); c.arc(0, 0, flowR, botA+gapHalf*0.4, topA-entryHalf*0.4+Math.PI*2); c.stroke();
+  c.setLineDash([]);
   c.restore();
 }
 /* 発光層：接続完了・起動の瞬間だけ。生成数を数える */
+/* 【9.29】発光グラデーションは量子化キーで再利用する（毎フレーム生成を避ける） */
+const gimGlowGradCache929 = new Map();
+function gimGlowGrad929(c, key, make){
+  let g = gimGlowGradCache929.get(key);
+  if(!g){ if(gimGlowGradCache929.size > 256) gimGlowGradCache929.clear(); g = make(); gimGlowGradCache929.set(key, g); }
+  return g;
+}
 function gimDrawGlow(ps, rD, stMode){
   const c = gimCompX;
   let n = 0;
@@ -15886,17 +16308,25 @@ function gimDrawGlow(ps, rD, stMode){
   const cr = rD * 0.66;
   const alpha = Math.min(0.85, (0.10 + 0.30*maxLink + 0.35*ps.glow + 0.38*GIM.flare) * (1 - GIM.dim*0.5));
   if(alpha > 0.02){
-    const cgr = c.createRadialGradient(GIM.x, GIM.y, 2, GIM.x, GIM.y, cr);
-    cgr.addColorStop(0, "rgba(" + coreCol + "," + alpha + ")");
-    cgr.addColorStop(0.6, "rgba(" + coreCol + "," + (alpha*0.18) + ")");
-    cgr.addColorStop(1, "rgba(" + coreCol + ",0)");
+    const aq = Math.round(alpha*50)/50, crq = Math.round(cr*2)/2;
+    const cgr = gimGlowGrad929(c, "c|" + coreCol + "|" + crq + "|" + aq, ()=>{
+      const g = c.createRadialGradient(GIM.x, GIM.y, 2, GIM.x, GIM.y, crq);
+      g.addColorStop(0, "rgba(" + coreCol + "," + aq + ")");
+      g.addColorStop(0.6, "rgba(" + coreCol + "," + (aq*0.18) + ")");
+      g.addColorStop(1, "rgba(" + coreCol + ",0)");
+      return g;
+    });
     c.fillStyle = cgr; c.beginPath(); c.arc(GIM.x, GIM.y, cr, 0, 7); c.fill();
     n++;
   }
   const glowA = Math.min(0.9, ps.glow*0.8 + GIM.flare*0.5) * (1 - GIM.dim*0.5);
   if(glowA > 0.02){
-    const gg = c.createRadialGradient(GIM.x, GIM.y, 1, GIM.x, GIM.y, 26);
-    gg.addColorStop(0, "rgba(255,241,208," + glowA + ")"); gg.addColorStop(1, "rgba(255,241,208,0)");
+    const gq = Math.round(glowA*50)/50;
+    const gg = gimGlowGrad929(c, "g|" + gq, ()=>{
+      const g = c.createRadialGradient(GIM.x, GIM.y, 1, GIM.x, GIM.y, 26);
+      g.addColorStop(0, "rgba(255,241,208," + gq + ")"); g.addColorStop(1, "rgba(255,241,208,0)");
+      return g;
+    });
     c.fillStyle = gg; c.beginPath(); c.arc(GIM.x, GIM.y, 26, 0, 7); c.fill();
     n++;
   }
@@ -15920,10 +16350,10 @@ function drawGimmick(now){
   /* 【9.28 中央通路】open縮小式：外半径56+open×6（全状態で62px上限。
      現行の+11/FEVER r=67は分水釘近傍で玉が挟まるため不採用）。
      入口半角0.30+open×0.03、下部ゲート半角0.34+open×0.06 */
-  const r = Math.min(62, 56 + openC * 6);
-  GIM.r = r; GIM.rIn = r - 7;
-  GIM.gapHalf = 0.34 + Math.max(0, openC) * 0.06;
-  GIM.entryHalf = 0.30 + Math.max(0, openC) * 0.03;
+  const r = Math.min(60.5, 56 + openC * 6);   /* 9.29候補D: 外半径上限60.5（要GPT承認事項として証拠に明示） */
+  GIM.r = r; GIM.rIn = 49;   /* 9.29: 内半径49固定（測定シミュレータと一致） */
+  GIM.gapHalf = 0.34 + openC * 0.06;
+  GIM.entryHalf = 0.29 + openC * 0.0725;
   { const ct = gimCoreRTarget928(); const cd = ct - GIM.coreR; GIM.coreR += Math.max(-0.2, Math.min(0.2, cd)); }
   const rD = Math.round(r*2)/2;   /* 描画半径だけ量子化（キャッシュ効率） */
   const stMode = (S.mode === "st");
@@ -15940,47 +16370,46 @@ ps.ang.map(v=>qz(v,0.02)).join(","), ps.off.map(v=>qz(v,1)).join(","), ps.pin.ma
     ps.link.map(v=>qz(v,0.05)).join(","), ps.linkPress.map(v=>qz(v,0.05)).join(","),
     qz(ps.core,0.05), qz(ps.linkT,0.05), qz(ps.linkR,0.05), qz(ps.pil,0.02), qz(ps.pilPress,0.05),
     qz(ps.oct,0.02), qz(ps.pilLink,0.05), qz(ps.axisPress,0.05), qz(ps.wing,0.02), qz(ps.wingPress,0.05),
-    qz(ps.gate||0,0.05), qz(ps.flow||0.25,0.05), Math.floor(performance.now()/90)%16].join("|");
+    qz(ps.gate||0,0.05)].join("|");
+ const flowKey = [Math.floor(performance.now()/90)%16, qz(ps.flow||0.25,0.05), qz(rD,0.5), qz(gapHalf,0.01), qz(GIM.entryHalf||0.3,0.01), qz(GIM.coreR||14,0.25), window.__reachGrade||0].join("|");
   const glowKey = [qz(ps.glow,0.04), qz(GIM.flare,0.03), qz(GIM.dim,0.03), qz(Math.max(ps.link[0],ps.link[1],ps.link[2],ps.link[3]),0.05)].join("|");
- const compKey = staticKey + "#" + moveKey + "#" + glowKey;
+ const compKey = staticKey + "#" + moveKey + "#" + flowKey + "#" + glowKey;
 /* 主軸圧着完了後は液晶と盤面を一機構として連動させる */
 const linked927 = ps.axisPress >= 1;
 if(linked927!== drawGimmick._linked927){ drawGimmick._linked927 = linked927; const mEl = document.getElementById("machine"); if(mEl) mEl.classList.toggle("axis-linked927", linked927);}
 if(DIAG927 === "blitonly"){
 /* 診断専用：合成面の転送のみを計測する */
-bx.drawImage(gimCompCv, 0, 0);
+bx.drawImage(gimCompCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
 if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
 return;
 }
 if(compKey === gimCompKey){
 GIM_PERF.compHit++;
-bx.drawImage(gimCompCv, 0, 0);
+bx.drawImage(gimCompCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
 if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
 return;
 }
 GIM_PERF.compMiss++;
-/* 静的+可動の基礎合成を分離キャッシュし、発光だけが
-変わるフレームでは基礎合成を描き直さない。最終合成は基礎画像へ
-発光を直接重ねる（全面転送の回数を減らす） */
-const baseKey = staticKey + "#" + moveKey;
-if(baseKey!== gimBaseKey){
+/* 【9.29】層を静的／可動下層／光流／可動上層／発光に分けて合成する。
+   光流の位相更新では可動層を描き直さず、転送は上部340pxに限る。
+   基礎合成（base）層は廃止し、合成面へ直接重ねる（転送回数を減らす） */
 if(staticKey!== gimStaticKey){ if(DIAG927!== "noarmor") gimDrawStatic(ps, stMode, gold); else gimStaticX.clearRect(0,0,392,430); gimStaticKey = staticKey; GIM_PERF.staticRedraws++;}
 if(moveKey!== gimMoveKey){
 const tM0 = performance.now();
-gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold);
+gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold, "below");
+gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold, "above");
 gimMoveKey = moveKey; GIM_PERF.movingRedraws++;
 if(GIM_PERF.movingMs.length < 4000) GIM_PERF.movingMs.push(performance.now()-tM0);
 }
-gimBaseX.clearRect(0, 0, 392, 430);
-gimBaseX.drawImage(gimStaticCv, 0, 0);
-gimBaseX.drawImage(gimMoveCv, 0, 0);
-gimBaseKey = baseKey;
-}
-gimCompX.clearRect(0, 0, 392, 430);
-gimCompX.drawImage(gimBaseCv, 0, 0);
+if(flowKey!== gimFlowKey){ gimDrawFlow(ps, rD, gapHalf); gimFlowKey = flowKey; }
+gimCompX.clearRect(0, 0, 392, GIM_CROP_H);
+gimCompX.drawImage(gimStaticCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
+gimCompX.drawImage(gimMoveCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
+gimCompX.drawImage(gimFlowCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
+gimCompX.drawImage(gimMoveTopCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
 if(DIAG927!== "noglow") gimDrawGlow(ps, rD, stMode);
 gimCompKey = compKey;
-bx.drawImage(gimCompCv, 0, 0);
+bx.drawImage(gimCompCv, 0, 0, 392, GIM_CROP_H, 0, 0, 392, GIM_CROP_H);
 if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0);
 }
 /* ---------- 第二役物「双翼の門」（第7段） ----------
@@ -15992,6 +16421,64 @@ if(GIM_PERF.drawMs.length < 4000) GIM_PERF.drawMs.push(performance.now()-tDraw0)
    玉の物理には一切関与しない（見た目だけの役物） */
 const GIM2 = { x:196, y:320, open:0, openT:0, openV:0, ang:0 };
 let gim2Last = 0;
+/* 【9.29】第二役物は量子化キーでオフスクリーンへ描画し、転送で済ませる
+   （閉じている間はキー不変で転送のみ。描画内容・回転・発光は従来どおり） */
+const gim2Cv = document.createElement("canvas"); gim2Cv.width = 160; gim2Cv.height = 150;
+const gim2X = gim2Cv.getContext("2d");
+let gim2Key = "";
+function gim2DrawInto(c, op, gold, rotAng){
+  const x = GIM2.x, y = GIM2.y;
+  c.save();
+  /* 台座：閉じている間は盤面の彫金として沈んだ色で収まる */
+  c.fillStyle = "rgba(9,13,26,0.92)";
+  c.strokeStyle = "rgba(" + gold + "," + (0.32 + op*0.6) + ")";
+  c.lineWidth = 1.6;
+  c.beginPath(); c.ellipse(x, y, 47, 30, 0, 0, 7); c.fill(); c.stroke();
+  c.fillStyle = "rgba(5,7,15,0.9)";
+  c.beginPath(); c.ellipse(x, y, 37, 22, 0, 0, 7); c.fill();
+  c.strokeStyle = "rgba(255,246,216," + (0.14 + op*0.3) + ")"; c.lineWidth = 0.8;
+  c.beginPath(); c.ellipse(x, y, 37, 22, 0, 0, 7); c.stroke();
+  /* 翼扉：左右のヒンジから扇状に開く。閉時は中央で合わさり紋章になる */
+  for(const sgn of [-1, 1]){
+    c.save();
+    c.translate(x + sgn*31, y - 13);
+    c.rotate(sgn * op * 1.02);
+    c.fillStyle = "rgba(23,31,56,0.97)";
+    c.strokeStyle = "rgba(" + gold + "," + (0.45 + op*0.55) + ")"; c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(0, 0); c.lineTo(-sgn*31, 5); c.lineTo(-sgn*28, 21); c.lineTo(0, 16);
+    c.closePath(); c.fill(); c.stroke();
+    c.strokeStyle = "rgba(255,246,216," + (0.22 + op*0.5) + ")"; c.lineWidth = 1;
+    for(let k=1;k<=2;k++){
+      c.beginPath(); c.moveTo(-sgn*5, 2.5 + k*4.6); c.lineTo(-sgn*(27 - k*3), 6 + k*4.6); c.stroke();
+    }
+    c.restore();
+    c.fillStyle = "rgba(255,246,216,0.95)";
+    c.beginPath(); c.arc(x + sgn*31, y - 13, 2.4, 0, 7); c.fill();
+  }
+  /* 三日月核：開くほどせり上がって回り、光を帯びる。閉時は紋章の中心 */
+  const cy = y + 3 - op*8;
+  if(op > 0.5){
+    c.globalAlpha = (op - 0.5) * 0.5;
+    const rg = c.createRadialGradient(x, cy, 4, x, cy, 60);
+    rg.addColorStop(0, "rgba(" + gold + ",0.55)"); rg.addColorStop(1, "rgba(" + gold + ",0)");
+    c.fillStyle = rg; c.beginPath(); c.arc(x, cy, 60, 0, 7); c.fill();
+    c.globalAlpha = 1;
+  }
+  c.save();
+  c.translate(x, cy); c.rotate(rotAng);
+  /* 【第2弾】三日月核の shadowBlur（開度連動で最大8.4）も廃止した。
+     発光は上の放射ハロー（op>0.5）が担う。これで盤面の毎フレーム
+     描画から shadowBlur は無くなった（静的ベース側は従来通り） */
+  c.fillStyle = "rgba(" + gold + "," + (0.5 + op*0.5) + ")";
+  c.beginPath(); c.arc(0, 0, 10.5, 0, 7); c.fill();
+  c.fillStyle = "rgba(9,13,26,0.97)";
+  c.beginPath(); c.arc(4.4, -3.6, 8.6, 0, 7); c.fill();
+  c.restore();
+  c.fillStyle = "rgba(255,255,255," + (0.45 + op*0.55) + ")";
+  c.beginPath(); c.arc(x, cy, 1.8, 0, 7); c.fill();
+  c.restore();
+}
 function drawGimmick2(now){
   const dt = gim2Last ? Math.min(0.05,(now-gim2Last)/1000) : 0.016;
   gim2Last = now;
@@ -16000,58 +16487,17 @@ function drawGimmick2(now){
   GIM2.open += GIM2.openV * dt;
   const op = Math.max(0, Math.min(1.12, GIM2.open));
   GIM2.ang += dt * (0.2 + op * 2.6);
-  const x = GIM2.x, y = GIM2.y;
   const gold = (S.mode === "st") ? "255,150,170" : "255,215,110";
-  bx.save();
-  /* 台座：閉じている間は盤面の彫金として沈んだ色で収まる */
-  bx.fillStyle = "rgba(9,13,26,0.92)";
-  bx.strokeStyle = "rgba(" + gold + "," + (0.32 + op*0.6) + ")";
-  bx.lineWidth = 1.6;
-  bx.beginPath(); bx.ellipse(x, y, 47, 30, 0, 0, 7); bx.fill(); bx.stroke();
-  bx.fillStyle = "rgba(5,7,15,0.9)";
-  bx.beginPath(); bx.ellipse(x, y, 37, 22, 0, 0, 7); bx.fill();
-  bx.strokeStyle = "rgba(255,246,216," + (0.14 + op*0.3) + ")"; bx.lineWidth = 0.8;
-  bx.beginPath(); bx.ellipse(x, y, 37, 22, 0, 0, 7); bx.stroke();
-  /* 翼扉：左右のヒンジから扇状に開く。閉時は中央で合わさり紋章になる */
-  for(const sgn of [-1, 1]){
-    bx.save();
-    bx.translate(x + sgn*31, y - 13);
-    bx.rotate(sgn * op * 1.02);
-    bx.fillStyle = "rgba(23,31,56,0.97)";
-    bx.strokeStyle = "rgba(" + gold + "," + (0.45 + op*0.55) + ")"; bx.lineWidth = 1.4;
-    bx.beginPath();
-    bx.moveTo(0, 0); bx.lineTo(-sgn*31, 5); bx.lineTo(-sgn*28, 21); bx.lineTo(0, 16);
-    bx.closePath(); bx.fill(); bx.stroke();
-    bx.strokeStyle = "rgba(255,246,216," + (0.22 + op*0.5) + ")"; bx.lineWidth = 1;
-    for(let k=1;k<=2;k++){
-      bx.beginPath(); bx.moveTo(-sgn*5, 2.5 + k*4.6); bx.lineTo(-sgn*(27 - k*3), 6 + k*4.6); bx.stroke();
-    }
-    bx.restore();
-    bx.fillStyle = "rgba(255,246,216,0.95)";
-    bx.beginPath(); bx.arc(x + sgn*31, y - 13, 2.4, 0, 7); bx.fill();
+  const rotAng = op > 0.03 ? GIM2.ang*0.6 : -0.5;
+  const key = [Math.round(op*100), op > 0.03 ? Math.round(rotAng*50) : "fixed", gold].join("|");
+  if(key !== gim2Key){
+    gim2Key = key;
+    gim2X.clearRect(0, 0, 160, 150);
+    gim2X.save(); gim2X.translate(-116, -248);
+    gim2DrawInto(gim2X, op, gold, rotAng);
+    gim2X.restore();
   }
-  /* 三日月核：開くほどせり上がって回り、光を帯びる。閉時は紋章の中心 */
-  const cy = y + 3 - op*8;
-  if(op > 0.5){
-    bx.globalAlpha = (op - 0.5) * 0.5;
-    const rg = bx.createRadialGradient(x, cy, 4, x, cy, 60);
-    rg.addColorStop(0, "rgba(" + gold + ",0.55)"); rg.addColorStop(1, "rgba(" + gold + ",0)");
-    bx.fillStyle = rg; bx.beginPath(); bx.arc(x, cy, 60, 0, 7); bx.fill();
-    bx.globalAlpha = 1;
-  }
-  bx.save();
-  bx.translate(x, cy); bx.rotate(op > 0.03 ? GIM2.ang*0.6 : -0.5);
-  /* 【第2弾】三日月核の shadowBlur（開度連動で最大8.4）も廃止した。
-     発光は上の放射ハロー（op>0.5）が担う。これで盤面の毎フレーム
-     描画から shadowBlur は無くなった（静的ベース側は従来通り） */
-  bx.fillStyle = "rgba(" + gold + "," + (0.5 + op*0.5) + ")";
-  bx.beginPath(); bx.arc(0, 0, 10.5, 0, 7); bx.fill();
-  bx.fillStyle = "rgba(9,13,26,0.97)";
-  bx.beginPath(); bx.arc(4.4, -3.6, 8.6, 0, 7); bx.fill();
-  bx.restore();
-  bx.fillStyle = "rgba(255,255,255," + (0.45 + op*0.55) + ")";
-  bx.beginPath(); bx.arc(x, cy, 1.8, 0, 7); bx.fill();
-  bx.restore();
+  bx.drawImage(gim2Cv, 116, 248);
 }
 /* ---------- §14 リーチ段階の盤面オーバーレイ ----------
    リーチの主役は盤面側の変化にする：段階（1=予兆／2=発展／3=対決／
@@ -16125,8 +16571,8 @@ function drawReachStage(now){
       bx.beginPath(); bx.arc(cx, cy, 12 + ph*86, 0, 7); bx.stroke();
     }
     if(st>=4){ /* 決着直前：核の光が結晶全体を貫く */
-      const rg = bx.createRadialGradient(cx, cy, 4, cx, cy, 120);
-      rg.addColorStop(0, "rgba(230,213,255,0.5)"); rg.addColorStop(1, "rgba(176,125,255,0)");
+      /* 【9.29】静的グラデーションは再利用する */
+      const rg = drawReachStage._gC929 || (drawReachStage._gC929 = (()=>{ const g=bx.createRadialGradient(cx, cy, 4, cx, cy, 120); g.addColorStop(0, "rgba(230,213,255,0.5)"); g.addColorStop(1, "rgba(176,125,255,0)"); return g; })());
       bx.fillStyle = rg; bx.beginPath(); bx.arc(cx, cy, 120, 0, 7); bx.fill();
     }
   } else if(route === "voyage"){
@@ -16238,9 +16684,9 @@ function drawReachStage(now){
     }
     if(st>=4){ /* 決着直前：環の一点に光が集まる */
       const pu = 0.6 + 0.4*Math.sin(t*7);
-      const rg = bx.createRadialGradient(cx, cy, 2, cx, cy, 66);
-      rg.addColorStop(0, "rgba(255,246,216," + (0.5*pu) + ")"); rg.addColorStop(1, "rgba(255,215,110,0)");
-      bx.fillStyle = rg; bx.beginPath(); bx.arc(cx, cy, 66, 0, 7); bx.fill();
+      /* 【9.29】脈動は全体アルファで表し、グラデーション自体は再利用する */
+      const rg = drawReachStage._gO929 || (drawReachStage._gO929 = (()=>{ const g=bx.createRadialGradient(cx, cy, 2, cx, cy, 66); g.addColorStop(0, "rgba(255,246,216,0.5)"); g.addColorStop(1, "rgba(255,215,110,0)"); return g; })());
+      bx.fillStyle = rg; bx.globalAlpha = RST.alpha*pu; bx.beginPath(); bx.arc(cx, cy, 66, 0, 7); bx.fill(); bx.globalAlpha = RST.alpha;
     }
   }
   bx.restore();
@@ -16333,6 +16779,17 @@ function splashShown(){
   return !!(sp && !sp.classList.contains("hide"));
 }
 let lastDrawAt = 0;
+/* 【9.29】玉影スプライト（楕円を1枚に事前描画し、玉ごとに拡縮転送する） */
+let _ballShadowSprite929 = null;
+function ballShadowSprite929(){
+  if(_ballShadowSprite929) return _ballShadowSprite929;
+  const cv = document.createElement("canvas"); cv.width = 42; cv.height = 18;
+  const cx = cv.getContext("2d");
+  cx.fillStyle = "rgba(0,0,0,.38)";
+  cx.beginPath(); cx.ellipse(21, 9, 20, 8, 0, 0, 7); cx.fill();
+  _ballShadowSprite929 = cv;
+  return cv;
+}
 function drawBoard(now){
   requestAnimationFrame(drawBoard);
   now = now || performance.now();
@@ -16370,8 +16827,14 @@ function drawBoard(now){
     const rbDt = performance.now() - rbT0;
     if(rbDt > 8) perfTransLog("boardbase", Math.round(rbDt) + "ms mode=" + S.mode);
   }
-  bx.clearRect(0, 0, W, H);
-  bx.drawImage(boardBase, 0, 0, W, H);
+  /* 【9.29追加6】静的ベースはキャンバス全面（レターボックス込み）へ等倍で敷き、
+     以降の動的描画は遊技領域の変換（boardScale＋オフセット）で行う */
+  bx.save();
+  bx.setTransform(1, 0, 0, 1, 0, 0);
+  bx.clearRect(0, 0, cv.width, cv.height);
+  bx.drawImage(boardBase, 0, 0);
+  bx.restore();
+  bx.setTransform(boardScale, 0, 0, boardScale, boardOX, boardOY);
   if(C2.active){ drawC2Ring(performance.now()); }
   else if(C21.active){ /* C2.1：構造環は置かず、斜面と窪みは静的ベースに焼き込み済み */ }
   else { drawGimmick(performance.now()); drawGimmick2(performance.now()); }
@@ -16391,8 +16854,8 @@ function drawBoard(now){
      グラデーション＋スペキュラ＋下縁反射そのもの） */
   const spr = getBallSprite(), sprH = 7;   /* 論理半径5＋余白2 */
   for(const b of balls){
-    bx.fillStyle = "rgba(0,0,0,.38)";
-    bx.beginPath(); bx.ellipse(b.x+1.2, b.y+b.r*0.72, b.r*0.92, b.r*0.34, 0, 0, 7); bx.fill();
+    /* 【9.29】影は事前描画スプライトの転送で描く（玉ごとの楕円パス生成を避ける） */
+    bx.drawImage(ballShadowSprite929(), b.x+1.2-b.r*0.92, b.y+b.r*0.72-b.r*0.34, b.r*1.84, b.r*0.68);
     bx.drawImage(spr, b.x - sprH, b.y - sprH, sprH*2, sprH*2);
   }
   /* 入賞の吸い込み：玉が口の中心へ寄りながら深く沈み、縁が一閃する。
@@ -16416,10 +16879,13 @@ function drawBoard(now){
 }
 (function posLabels(){
   function place(){
-    const bw = cv.clientWidth || 358, sx = bw/W, sy = (cv.clientHeight || bw*H/W)/H;
-    const ch = cv.clientHeight || bw*H/W;
-    const l1=$("lblStart"); l1.style.left=Math.max(24, Math.min(START.x*sx, bw-24))+"px"; l1.style.top=Math.min((START.y+21)*sy, ch-20)+"px";
-    const l2=$("lblRight"); l2.style.left=Math.max(24, Math.min(RIGHTP.x*sx, bw-24))+"px"; l2.style.top=Math.min((RIGHTP.y+21)*sy, ch-20)+"px";
+    /* 【9.29追加6/7】レターボックス変換（fitBoard の s/ox/oy）に合わせて置く。
+       ラベルは口の描画下端（y-2+h+7.5=409.5）より下へ置き、アイコンと重ねない。
+       下端の予約帯（fitBoard の reserve）により、ラベル全体が枠内に収まる */
+    const f = window.__boardFit || { s: (cv.clientWidth || 358)/W, ox: 0, oy: 0, aw: cv.clientWidth || 358, ah: cv.clientHeight || 430 };
+    const top = f.oy + (START.y + 25.5) * f.s;
+    const l1=$("lblStart"); l1.style.left=Math.max(24, Math.min(f.ox + START.x*f.s, f.aw-24))+"px"; l1.style.top=Math.min(top, f.ah-13)+"px";
+    const l2=$("lblRight"); l2.style.left=Math.max(24, Math.min(f.ox + RIGHTP.x*f.s, f.aw-24))+"px"; l2.style.top=Math.min(top, f.ah-13)+"px";
   }
   window.__placeBoardLabels = place;
   place(); window.addEventListener("resize", place);
@@ -16437,9 +16903,16 @@ function drawBoard(now){
     const aw = fr.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
     const ah = fr.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
     if(!(aw >= 40) || !(ah >= 40)) return;
-    const s = Math.min(aw / W, ah / H);
-    cv.style.width = Math.floor(W * s) + "px";
-    cv.style.height = Math.floor(H * s) + "px";
+    /* 【9.29追加6】キャンバスは枠全面を覆い、遊技領域は等倍のまま中央へ置く
+       （レターボックス）。余白は静的ベース側で星雲の盤面として描くため、
+       枠と盤面の間の暗い空きが消える。物理座標 W×H は不変で、
+       変換は描画側（boardScale＋オフセット）に閉じる。
+       下端の予約帯は始動口ラベルを枠内に収めるためのもの（追加7） */
+    const reserve = 10;
+    const s = Math.min(aw / W, (ah - reserve) / H);
+    const ox = (aw - W * s) / 2, oy = (ah - reserve - H * s) / 2;
+    cv.style.width = Math.floor(aw) + "px";
+    cv.style.height = Math.floor(ah) + "px";
     /* 【第5次監査・第5弾】描画解像度をデバイスピクセル比へ追随させる。
        上限は2：盤面は毎フレーム再描画（玉・発光・役物）で、解像度は
        面積比で効くため DPR 3 では描画コストが 2 の 2.25 倍になる一方、
@@ -16450,11 +16923,13 @@ function drawBoard(now){
     /* 【第7次監査 §35】上限は性能ガバナーが決める（標準2／中1.5／軽1.25）。
        60fpsが出る環境では従来通り上限2のまま下がらない */
     const dpr = Math.min(window.devicePixelRatio || 1, PerfGov.dprCap || 2);
-    const bw = Math.max(W, Math.round(W * s * dpr)), bh = Math.max(H, Math.round(H * s * dpr));
+    const bw = Math.max(2, Math.round(aw * dpr)), bh = Math.max(2, Math.round(ah * dpr));
     if(cv.width !== bw || cv.height !== bh){ cv.width = bw; cv.height = bh; }
-    bx.setTransform(bw / W, 0, 0, bh / H, 0, 0);
-    const ns = bw / W;
-    if(Math.abs(ns - boardScale) > 0.001){
+    const ns = s * dpr;
+    boardOX = ox * dpr; boardOY = oy * dpr;
+    bx.setTransform(ns, 0, 0, ns, boardOX, boardOY);
+    window.__boardFit = { s: s, ox: ox, oy: oy, aw: aw, ah: ah };
+    if(Math.abs(ns - boardScale) > 0.001 || boardBase.width !== bw || boardBase.height !== bh){
       boardScale = ns;
       boardBase.width = bw; boardBase.height = bh;
       boardDirty = true;   /* 静的ベースを新しい解像度で焼き直す */
@@ -16878,7 +17353,7 @@ fault927("settle"); /* 故障注入点（決着中） */
     await new Promise(r=>requestAnimationFrame(r));
   }
   settleMark("firstVisibleResultAt"); settleMark("readableStartAt"); syncSettleReadable();
-  renderIntegrity928("lockReveal");   /* 【9.28 P0-01】確定時点の描画自己検査 */
+  await renderIntegrityRetry928("lockReveal");   /* 【9.28 P0-01】確定時点の描画自己検査（9.29: 上限付きリトライ） */
   if(window.__seiraCause928) __seiraCause928(resultKind==="hit" ? "open" : "release", window.__reachGrade||0);   /* 【9.28 P0-07】確定後のみ当否で変わる */
   reachMark("T5.reveal");
   if(window.__lockResolve){ const r=window.__lockResolve; window.__lockResolve=null; r(); }
@@ -16933,10 +17408,10 @@ async function finalReel(stopNums, isHit, level, revive, route){
   reachMark("finalReel.start", { level:level, hit:isHit, revive:!!revive, route:route || null });
   setReachStage("final", window.__reachGen, "finalReel"); /* 全格で stage-reel（発光レベル非依存） */
   /* 9.27 P0-06: 決着で使う動画を最終段階で先読みし、決着直後の読込停止を避ける（当落で差を付けない） */
-  try{ ["jackpotS","jackpotA","result"].forEach(k=>{ const src=(typeof LAYER_SRC60!=="undefined"&&LAYER_SRC60[k])||null; if(src){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },20000); } }); }catch(e){}
+  try{ ["jackpotS","jackpotA","result","concludeS","retouchS","holdS"].forEach(k=>{ const src=(typeof LAYER_SRC60!=="undefined"&&LAYER_SRC60[k])||null; if(src){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },20000); } }); }catch(e){}
   const r2 = reelEls[2];
   routeProgHide();
-  if(level>=1 && route==="voyage"){ lcdEl.classList.remove("zoomfx"); void lcdEl.offsetWidth; lcdEl.classList.add("zoomfx"); safeFlash("#7fd4ff"); }
+  if(level>=1 && route==="voyage"){ lcdEl.classList.add("zoomfx"); restartAnim929(lcdEl); safeFlash("#7fd4ff"); }
   if(level>=1 && route==="crystal"){ safeFlash("#b07dff"); }
   const sc = scrollers[2] || scBuild(2);
   const slowMs = level===2 ? 5000 : level===1 ? 4400 : 2900;   /* 固定値（当落で秒数を揃える） */
@@ -17030,7 +17505,7 @@ settleProtectOn();
 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 for(let i926=0;i926<4;i926++){ if(r2.classList.contains("stopped")) break; await new Promise(r=>requestAnimationFrame(r)); }   /* 【9.26 P0-03】復活後も提示フレーム確認後に刻む */
 settleMark("reviveReadableStartAt"); syncSettleReadable();
-renderIntegrity928("revive");   /* 【9.28 P0-01】復活確定時点の描画自己検査 */
+await renderIntegrityRetry928("revive");   /* 【9.28 P0-01】復活確定時点の描画自己検査（9.29: 上限付きリトライ） */
 if(window.__seiraCause928) __seiraCause928("open", window.__reachGrade||0);
 await sleep(1500); /* 【9.26 P0-03】復活後の確定図柄も提示遅延込みで実表示1000ms以上を確保する */
 settleProtectOff();
@@ -17131,7 +17606,7 @@ async function pseudoRen(count, baseNum){
     SE.stop();
     el.className="stepup show s"+Math.min(4,n);
     badge.textContent="継続 ×"+n; cap.textContent = n>=3 ? "なおも続く…！！" : "なお続く…！";
-    badge.style.animation="none"; void badge.offsetWidth; badge.style.animation="";
+    restartAnim929(badge);
     $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),400);
     await sleep(780);
     el.classList.remove("show");
@@ -17676,7 +18151,7 @@ async function feverBurst(projectedTotal, sess){
   ov.classList.add("fever");
   $("machine").classList.add("fever-glow");
   $("ovBig").textContent="星環FEVER";
-  $("ovBig").style.animation="none"; void $("ovBig").offsetWidth; $("ovBig").style.animation="";
+  restartAnim929($("ovBig"));
   $("ovSub").textContent="獲得星玉 ― 総計";
   $("ovSub2").textContent="SEIKAN FEVER";
   $("ovRound").textContent="";
@@ -17784,7 +18259,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
     if(!aliveJ()) return;   /* 初期化後の払い出しは行わない */
     safeFlash(round===2 ? "#ffd76e" : "#ffffff");
     $("ovBig").textContent=(round)+"回目 / 2";
-    $("ovBig").style.animation="none"; void $("ovBig").offsetWidth; $("ovBig").style.animation="";
+    restartAnim929($("ovBig"));
     $("ovSub").textContent= round===2 ? (jvar==="c" ? "艦隊の斉射 ― フィナーレ！" : jvar==="b" ? "結晶、全解放！" : "フィナーレ ― 星玉の奔流") : "星玉、溢れる";
     $("ovSub2").textContent="右打ち →→→";
     SE.step(round+1);
@@ -18246,7 +18721,7 @@ $("shakeBtn").addEventListener("click", function(){
   S.shake=!S.shake;
   document.body.classList.toggle("no-shake", !S.shake);
   this.textContent = S.shake ? "画面振動 ON" : "画面振動 OFF";
-  if(S.shake){ const m=$("machine"); m.classList.remove("shake"); void m.offsetWidth; m.classList.add("shake"); setTimeout(()=>m.classList.remove("shake"),480); }
+  if(S.shake){ const m=$("machine"); m.classList.add("shake"); restartAnim929(m); setTimeout(()=>m.classList.remove("shake"),480); }
 });
 /* 音量スライダー（14章）：SEとBGMは独立。ミュート中でも値だけは保持する */
 $("seVol").addEventListener("input", function(){
@@ -18740,7 +19215,8 @@ refreshStats(); refreshHolds();
 const STAGES = [
   { id:"space", name:"深宇宙航路", sub:"DEEP SPACE ROUTE",
     desc:"星屑の海に、機関の航路標識が瞬く宙域",
-    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 74 A150 62 0 0 1 250 74 Z" fill="#0a1430"/><path d="M-10 74 A150 62 0 0 1 250 74" fill="none" stroke="rgba(127,212,255,.5)" stroke-width="1.6"/><ellipse cx="308" cy="34" rx="26" ry="9" fill="none" stroke="rgba(230,200,119,.85)" stroke-width="2.4" transform="rotate(-14 308 34)"/><circle cx="308" cy="34" r="8" fill="#16265c" stroke="rgba(230,200,119,.7)"/><circle cx="70" cy="20" r="1.8" fill="#dfe8ff"/><circle cx="150" cy="12" r="1.4" fill="#dfe8ff"/><circle cx="352" cy="14" r="1.6" fill="#dfe8ff"/></svg>',
+    /* 【9.29】浮遊物に見えた環付き惑星を撤去し、地平の弧も平たく弱めて待機画面を整理 */
+    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 74 A170 40 0 0 1 262 74 Z" fill="#081026"/><path d="M-10 74 A170 40 0 0 1 262 74" fill="none" stroke="rgba(127,212,255,.30)" stroke-width="1.2"/><circle cx="70" cy="18" r="1.5" fill="#dfe8ff" opacity=".7"/><circle cx="318" cy="16" r="1.3" fill="#dfe8ff" opacity=".6"/><circle cx="356" cy="30" r="1.1" fill="#dfe8ff" opacity=".5"/></svg>',
     events:["星屑の海を、静かに進む","遠くで航路標識が瞬いた","観測窓に、小さな流星が流れた","機関の外殻を、微細な星塵が叩く"] },
   { id:"train", name:"星間列車「環状線」", sub:"STAR TRAIN ― RING LINE",
     desc:"星と星を結ぶ列車。車窓の向こうを、別の星域が流れていく",
@@ -18748,11 +19224,11 @@ const STAGES = [
     events:["車内放送：次は、天測台前――","車窓の外を、貨物船の列が追い越していく","乗客の星獣が、窓の外を見て鳴いた","連結部で車掌が切符を切る音がする","食堂車から、温かい香りが流れてきた"] },
   { id:"obs", name:"軌道観測施設「天測台」", sub:"ORBITAL OBSERVATORY",
     desc:"星の声を聴く施設。観測員たちが静かに空を見上げている",
-    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><path d="M120 74 A72 52 0 0 1 264 74 Z" fill="#140b2c" stroke="rgba(176,125,255,.7)" stroke-width="1.8"/><rect x="238" y="6" width="86" height="11" rx="5" transform="rotate(-24 238 6)" fill="#1c1040" stroke="rgba(176,125,255,.8)"/><circle cx="322" cy="-2" r="9" fill="none" stroke="rgba(176,125,255,.8)" stroke-width="2"/><rect x="30" y="34" width="7" height="40" fill="#140b2c" stroke="rgba(176,125,255,.55)"/><circle cx="33" cy="28" r="4" fill="none" stroke="rgba(176,125,255,.7)"/><g fill="#e6d5ff"><rect x="150" y="52" width="7" height="9"/><rect x="196" y="46" width="7" height="9"/><rect x="228" y="56" width="7" height="9"/></g><circle cx="90" cy="16" r="1.6" fill="#e6d5ff"/><circle cx="300" cy="22" r="1.4" fill="#e6d5ff"/></svg>',
+    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><path d="M120 74 A72 52 0 0 1 264 74 Z" fill="#140b2c" stroke="rgba(176,125,255,.7)" stroke-width="1.8"/><rect x="238" y="6" width="86" height="11" rx="5" transform="rotate(-24 238 6)" fill="#1c1040" stroke="rgba(176,125,255,.8)"/><circle cx="322" cy="10" r="7" fill="none" stroke="rgba(176,125,255,.8)" stroke-width="2"/><rect x="30" y="34" width="7" height="40" fill="#140b2c" stroke="rgba(176,125,255,.55)"/><circle cx="33" cy="28" r="4" fill="none" stroke="rgba(176,125,255,.7)"/><g fill="#e6d5ff"><rect x="150" y="52" width="7" height="9"/><rect x="196" y="46" width="7" height="9"/><rect x="228" y="56" width="7" height="9"/></g><circle cx="90" cy="16" r="1.6" fill="#e6d5ff"/><circle cx="300" cy="22" r="1.4" fill="#e6d5ff"/></svg>',
     events:["観測員が、新しい星の瞬きを記録した","ドームの開閉音が、静かに響く","当直の交代。温かい飲み物が運ばれていく","望遠鏡が、ゆっくりと向きを変えた","星図室で、古い航路図が広げられている"] },
   { id:"city", name:"異文明都市「環都ヴァルナ」", sub:"ALIEN CITY ― VALNA",
     desc:"環を戴く塔の都。星環を信仰する文明の、暮らしの灯り",
-    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><g fill="#08131c" stroke="rgba(255,170,90,.55)" stroke-width="1.3"><path d="M28 74 V30 L40 14 L52 30 V74 Z"/><path d="M86 74 V22 L102 4 L118 22 V74 Z"/><path d="M286 74 V26 L300 10 L314 26 V74 Z"/><path d="M338 74 V36 L348 24 L358 36 V74 Z"/><path d="M150 74 V44 L164 32 L178 44 V74 Z"/><path d="M214 74 V40 L226 30 L238 40 V74 Z"/></g><ellipse cx="102" cy="2" rx="17" ry="5" fill="none" stroke="rgba(255,215,110,.9)" stroke-width="2"/><g fill="#ffd76e"><rect x="96" y="34" width="4" height="5"/><rect x="106" y="48" width="4" height="5"/><rect x="36" y="44" width="4" height="5"/><rect x="296" y="40" width="4" height="5"/><rect x="222" y="52" width="4" height="5"/><rect x="160" y="56" width="4" height="5"/></g><path d="M52 62 Q196 34 338 60" fill="none" stroke="rgba(127,212,255,.55)" stroke-width="1.6"/></svg>',
+    art:'<svg viewBox="0 0 392 74" preserveAspectRatio="none" aria-hidden="true"><g fill="#08131c" stroke="rgba(255,170,90,.55)" stroke-width="1.3"><path d="M28 74 V30 L40 14 L52 30 V74 Z"/><path d="M86 74 V22 L102 4 L118 22 V74 Z"/><path d="M286 74 V26 L300 10 L314 26 V74 Z"/><path d="M338 74 V36 L348 24 L358 36 V74 Z"/><path d="M150 74 V44 L164 32 L178 44 V74 Z"/><path d="M214 74 V40 L226 30 L238 40 V74 Z"/></g><ellipse cx="102" cy="8" rx="17" ry="5" fill="none" stroke="rgba(255,215,110,.9)" stroke-width="2"/><g fill="#ffd76e"><rect x="96" y="34" width="4" height="5"/><rect x="106" y="48" width="4" height="5"/><rect x="36" y="44" width="4" height="5"/><rect x="296" y="40" width="4" height="5"/><rect x="222" y="52" width="4" height="5"/><rect x="160" y="56" width="4" height="5"/></g><path d="M52 62 Q196 34 338 60" fill="none" stroke="rgba(127,212,255,.55)" stroke-width="1.6"/></svg>',
     events:["環塔の鐘が、夕刻を知らせた","市場では星玉細工の露店が並ぶ","空を、荷物を運ぶ小舟が横切った","子供たちが、環の形に凧を揚げている","路地の灯りが、一つずつ灯っていく"] }
 ];
 const VOID_EVENTS = ["虚蝕の気配……右上の裂け目が、わずかに開いた","観測不能の影が、航路の端を掠めた","星の光が一瞬、喰われたように揺れた","虚蝕の兆候を検知。セイラが記録している"];
@@ -19305,7 +19781,7 @@ window.__openHelp=openHelp;
       el.className="stepup show s"+Math.min(4,k+1);
       badge.textContent="継続 ×"+(k+1);
       cap.textContent=k>=2?"なおも続く…！！":"なお続く…！";
-      badge.style.animation="none"; void badge.offsetWidth; badge.style.animation="";
+      restartAnim929(badge);
       $("machine").classList.add("shake"); setTimeout(function(){ $("machine").classList.remove("shake"); },400);
       await sleep(780);
       el.classList.remove("show");
@@ -24460,11 +24936,19 @@ function voidSync(){
         if(row < 3 && x > 150 && x < 242) continue;
         if(row >= 8 && x > 158 && x < 234) continue;
         const gd = Math.hypot(x - 196, y - 205);
-        if(gd < 49) continue;   /* 9.28：星環内部の釘5本を除去（本編と同一） */
-        arr.push({ x:x + (rng() * 2 - 1) * 1.5, y:y + (rng() * 2 - 1) * 1.5, r:2.4 });
+        if(gd > 34 && gd < 90) continue;   /* 9.29：環状帯除外（本編・測定と同一） */
+        const nx = x + (rng() * 2 - 1) * 1.5, ny = y + (rng() * 2 - 1) * 1.5;
+        if(Math.hypot(nx - 196, ny - 205) < 49) continue;   /* 環内部除去 */
+        arr.push({ x:nx, y:ny, r:2.4 });
       }
     }
-    arr.push({x:196,y:136,r:2.4});   /* 9.28 分水釘（本編と同一） */
+    /* 9.29 上流釘シフト（本編と同一） */
+    for(const sh of [{row:0,nominalX:294,dy:-8},{row:0,nominalX:272,dy:-8},{row:0,nominalX:118,dy:8},{row:0,nominalX:74,dy:-8},{row:0,nominalX:96,dy:8},{row:1,nominalX:129,dy:8}]){
+      let best=null, bd=1e9;
+      for(const n of arr){ const d=Math.hypot(n.x-sh.nominalX, n.y-(118+sh.row*26)); if(d<bd){bd=d;best=n;} }
+      if(best && bd<6) best.y += sh.dy;
+    }
+    arr.push({x:196,y:115,r:2.4});   /* 9.29 分水釘（本編と同一） */
     arr.push({x:150,y:352,r:3.2},{x:242,y:352,r:3.2},{x:118,y:313,r:2.6},{x:274,y:313,r:2.6});
     arr.push({x:144,y:334,r:2.6},{x:155,y:354,r:2.6},{x:166,y:374,r:2.6},
              {x:248,y:334,r:2.6},{x:237,y:354,r:2.6},{x:226,y:374,r:2.6});
@@ -24731,7 +25215,7 @@ function voidSync(){
     }
     if(def.gim && b.age < 6){
       /* 【9.28 中央通路】本編 stepBallPhysics と同一の二開口厚殻判定 */
-      const G = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.30, open:0, speed:0.25 };
+      const G = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, speed:0.25 };   /* 9.29: entryHalf 0.29（open0代表状態） */
       const dx = b.x - G.x, dy = b.y - G.y, d = Math.hypot(dx, dy), band = b.r;
       if(d > 0.001){
         const ang = Math.atan2(dy, dx);
@@ -24764,7 +25248,7 @@ function voidSync(){
         for(const sgn of [-1, 1]){
           const pa = -Math.PI / 2 + sgn * G.entryHalf;
           const pcx = Math.cos(pa), pcy = Math.sin(pa);
-          const x1 = G.x + pcx * G.rIn, y1 = G.y + pcy * G.rIn, x2 = G.x + pcx * (G.r + 3), y2 = G.y + pcy * (G.r + 3);
+          const x1 = G.x + pcx * G.rIn, y1 = G.y + pcy * G.rIn, x2 = G.x + pcx * (G.r - 5), y2 = G.y + pcy * (G.r - 5);   /* 9.29: 門柱軸外端 Rout-5 */
           const abx = x2 - x1, aby = y2 - y1;
           const tt = Math.max(0, Math.min(1, ((b.x - x1) * abx + (b.y - y1) * aby) / ((abx * abx + aby * aby) || 1)));
           const qx = x1 + abx * tt, qy = y1 + aby * tt;
