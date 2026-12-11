@@ -244,7 +244,7 @@ jobs:
               }
               const e=finishCoachPerformance(st.evaluation);
               // All evaluation calculations run; retain fields used downstream.
-              st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline};
+              st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline,notes:e.notes};
               delete st.verifiedState;delete st.evaluation;
              }else if(stage===2){
               st.done.performance=finishCoachPerformance(st.reducers.performance);
