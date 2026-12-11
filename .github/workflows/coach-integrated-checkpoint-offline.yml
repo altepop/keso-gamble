@@ -92,7 +92,7 @@ jobs:
            const d=createDecipheriv('aes-256-gcm',k,iv);d.setAAD(aad(ctx,step));d.setAuthTag(tag);
            const packed=Buffer.concat([d.update(body),d.final()]);const plain=inflateRawSync(packed,{maxOutputLength:LIMIT});const s=JSON.parse(plain);assert.equal(s.step,step);return s;
           }
-          function empty(){return {step:0,items:[],trend:[],reducers:Object.fromEntries(names.map(n=>[n,cpCreate[n]()]))};}
+          function empty(){return {step:0,items:[],trend:[],evaluation:createCoachPerformanceCheckpoint(),reducers:Object.fromEntries(names.map(n=>[n,cpCreate[n]()]))};}
           function advance(state,page){
            const s=copy(state);
            assert.ok(page.length>0&&page.length<=18&&s.items.length+page.length<=250);
@@ -101,6 +101,7 @@ jobs:
              const prev=s.items.at(-1);assert.ok(!prev||prev[1]>x.ended_at,'unique decreasing time required');
              assert.ok(!s.items.some(y=>y[0]===x.match_id),'duplicate match');
              for(const n of names)cpMerge[n](s.reducers[n],copy(x[n]));
+               if(s.items.length<50)mergePerformance(s.evaluation,copy(x.performance));
              s.items.push([x.match_id,x.ended_at,x.roundMissing,x.killMissing,x.observation]);
              if(s.trend.length<20)for(const point of x.trend){if(s.trend.length<20)s.trend.push([x.ended_at,point]);}
            }
@@ -111,9 +112,9 @@ jobs:
            const order=stub.map(x=>x.match_id);
            const exact=rows=>assert.deepEqual(rows.map(r=>r.match_id),order,'normal-only subset differs');
            const done=Object.fromEntries(names.map(n=>[n,cpFinish[n](copy(s.reducers[n]))]));
-           let perfCalls=0;
+           const evaluation=finishCoachPerformance(copy(s.evaluation));let perfCalls=0;
            const analysis={
-            performance(rows){exact(rows);perfCalls++;return copy(done.performance);},
+            performance(rows){perfCalls++;const ids=rows.map(r=>r.match_id);if(ids.length===order.length){assert.deepEqual(ids,order);return copy(done.performance);}assert.deepEqual(ids,order.slice(0,50),'unsupported scorable subset');return copy(evaluation);},
             contribution(rows,_a,onVerified){exact(rows);for(let i=0;i<rows.length;i++)onVerified?.(rows[i],copy(s.items[i][4]));return copy(done.contribution);},
             context(rows,_a,verified){exact(rows);assert.equal(verified.size,order.length);return copy(done.context);},
             sequence(rows){exact(rows);return copy(done.sequence);},rounds(rows){exact(rows);return copy(done.rounds);},
@@ -153,12 +154,12 @@ jobs:
               const ctx=identity(dense,digest(wire)),negative=[],measurements=[],initial=seal(empty(),ctx,0);
               negative.push(...probe(initial.token,ctx,0));
               let current=initial.token,step=0,offset=0,failed=null,full=null,projection=null,finalCpuMs=null,perfCalls=null;
-              let committedDigest=digest(current),last=null,duplicateRetries=0;
+              let committedDigest=digest(current),last=null,duplicateRetries=0;const oldest=initial.token;
               for(const take of plan.sizes){
                const page=projected.slice(offset,offset+take),pageDigest=digest(page),prior=current,priorDigest=digest(prior),expectedStep=step;
                // Toy compare-and-swap: trusted head belongs to the harness, not to the client.
                // No durable/distributed replay store is claimed.
-               const attempt=(token,pageArg,seq)=>{
+               const attempt=(token,pageArg,seq,interrupt=false)=>{
                  const id=digest([seq,digest(token),digest(pageArg)]);
                  if(last&&id===last.id)return {token:last.token,retry:true};
                  assert.equal(seq,step,'stale or future sequence');assert.equal(digest(token),committedDigest,'wrong predecessor');
@@ -167,10 +168,13 @@ jobs:
                  const next=advance(s,pageArg),sz=bytes(next);
                  const enc=seal(next,ctx,seq+1);
                  const nextDigest=digest(enc.token);
+                 if(interrupt)throw Error('simulated interruption before commit');
                  last={id,token:enc.token};committedDigest=nextDigest;
                  return {token:enc.token,retry:false,plain:sz,packed:enc.packed,wire:enc.wire};
                };
                if(offset===0){assert.throws(()=>attempt(prior,[...page].reverse(),step));negative.push('page-reordered');assert.equal(committedDigest,priorDigest);assert.throws(()=>attempt(prior,page,step+1));negative.push('future-sequence');}
+               if(offset===0){assert.throws(()=>attempt(prior,page,step,true),/simulated interruption/);assert.equal(committedDigest,priorDigest);negative.push('interrupted-before-commit');}
+               if(step===2){assert.throws(()=>attempt(oldest,page,0));negative.push('old-predecessor-replay');}
                let a;
                try{a=cpu(()=>attempt(prior,page,expectedStep));}catch(e){failed={offset,error:String(e),priorUnchanged:committedDigest===priorDigest,attemptedPlain:bytes(advance(open(prior,ctx,expectedStep),page))};break;}
                current=a.r.token;step++;offset+=take;
@@ -187,7 +191,7 @@ jobs:
                 const actual=await readCoachMemberReport(adapter,'VDK',coverage,verified,undefined,false,true,undefined,t.analysis);
                 full=JSON.stringify(ref)===JSON.stringify(actual);projection=JSON.stringify(oldProject.projectCoachSelfReport(ref))===JSON.stringify(projectCoachSelfReport(actual));
                 perfCalls=t.perfCalls();
-               }catch(e){failed={offset,error:String(e),phase:'finish'};}
+               }catch(e){failed={offset,error:String(e).slice(0,500),phase:'finish'};}
                const dt=process.cpuUsage(start);finalCpuMs=a.ms+(dt.user+dt.system)/1000;
               }
               cases.push({dense,oracleVerified:oracleVerified.length,verifiedCount,usableMatches:ref.usableMatches,scanPlan:plan.sizes.length,completedPages:step,processed:offset,negative,duplicateRetries,measurements,failed,full,projection,perfCalls,finalCpuMs});
