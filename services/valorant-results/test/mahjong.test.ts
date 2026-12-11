@@ -83,7 +83,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
  const allFour=new Set<string>();
  for(const group of groups){
   const authored=pools[group+'4'];
-  assert.equal(authored.length,group==='first'?90:142,group);
+  assert.equal(authored.length,group==='first'?90:162,group);
   for(const lines of authored)for(const [i,line] of lines.entries())if(i!==1){assert.ok(!allFour.has(line),'duplicate dedicated line: '+line);allFour.add(line);}
   const player=group==='first'?10:group==='second'?20:group==='third'?30:40;
   const four=record();if(group==='bust')four.players[3]!.score=-1000;
@@ -99,7 +99,7 @@ test('four-player dedicated pools cover all rank and negative-score cases withou
   assert.equal(mahjongRoast(four,player,first),rotated,group);
   assert.ok(mahjongMessage(four,player,'fixture').length<2000,group);
  }
- assert.equal(allFour.size,2026);
+ assert.equal(allFour.size,2286);
  for(const group of ['first','second','last','bust']){
   const player=group==='first'?10:group==='second'?20:30;
   const three=record({modeId:24,players:record().players.slice(0,3)});
@@ -140,7 +140,7 @@ test('four-player first place celebrates all five score-margin bands without rid
 test('four-player crude score banter increases at lower ranks and never enters first place',()=>{
  const crude=/うんこ|うんち|クソ|ゴミ/;
  const counts=['first4','second4','third4','last4','bust4'].map(group=>pools[group].filter(lines=>lines.some((line,i)=>i!==1&&crude.test(line))).length);
- assert.deepEqual(counts,[0,18,26,31,34]);
+ assert.deepEqual(counts,[0,21,29,36,39]);
  assert.ok(pools.last4.some(lines=>lines.includes('うんこすぎるやろ！！！！！')));
  assert.ok(pools.bust4.some(lines=>lines.includes('マイナスってなんやねん！！！ うんこすぎるやろ！！')));
 });
@@ -154,10 +154,18 @@ test('new four-player lower-rank sets broaden vocabulary without scatological wo
 });
 test('rank-based satire is appended only to lower four-player ranks',()=>{
  for(const group of ['second4','third4','last4','bust4']){
-  const added=pools[group].slice(130);
+  const added=pools[group].slice(130,142);
   assert.equal(added.length,12);
   for(const lines of added)assert.doesNotMatch(lines.join('\n'),/うんこ|うんち|ウンコ|ウンチ|クソ|くそ|ゴミ|ごみ|便所|排泄/,group);
  }
+});
+test('new high-energy four-player score banter keeps first place separate',()=>{
+ for(const group of ['second4','third4','last4','bust4']){
+  const added=pools[group].slice(142);
+  assert.equal(added.length,20);
+  for(const lines of added)assert.ok(lines[0]!.includes('！'),group);
+ }
+ assert.equal(pools.first4.length,90);
 });
 test('two real new sanma games by one user never reuse identical three-line roast even when original hash collides',async()=>{
  const f=fixture();
