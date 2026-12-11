@@ -181,9 +181,22 @@ jobs:
             if(!s.pending)s.pending={at:x.ended_at,count:0,candidate:null,id:null};
             s.pending.count++;
             // A separate verified reducer is needed only from the first excluded row.
-            if(!x.observation&&s.verifiedState===null)s.verifiedState=copy(s.reducers.performance);
-            if(x.observation&&s.verifiedState!==null)mergePerformance(s.verifiedState,copy(x.performance));
+            if(!x.observation&&s.verifiedState===null){
+             s.verifiedState=copy(s.reducers.performance);
+             s.verifiedState.matches=s.verifiedState.matches.map((_,i)=>i);
+            }
+            const before=s.reducers.performance.matches.length;
             for(const n of ['performance','contribution','context'])cpMerge[n](s.reducers[n],copy(x[n]));
+            if(x.observation&&s.verifiedState!==null){
+             const prevLen=s.verifiedState.matches.length;
+             mergePerformance(s.verifiedState,copy(x.performance));
+             const added=s.verifiedState.matches.length-prevLen;
+             assert.equal(added,s.reducers.performance.matches.length-before);
+             for(let j=0;j<added;j++){
+              assert.deepEqual(s.verifiedState.matches[prevLen+j],s.reducers.performance.matches[before+j]);
+              s.verifiedState.matches[prevLen+j]=before+j;
+             }
+            }
             if(x.observation){
              for(const n of ['sequence','rounds'])cpMerge[n](s.reducers[n],copy(x[n]));
              if(s.trend.length<20)for(const point of x.trend){if(s.trend.length<20)s.trend.push([x.ended_at,point]);}
@@ -213,7 +226,7 @@ jobs:
            const z=compact(s);assert.deepEqual(expand(copy(z)),s,'lossless ID sharing');return z;
           }
           function resume2(token,ctx,step){return expand(open(token,ctx,step));}
-          function seal2(s,ctx){const logical=bytes(s),z=reduceShared(s),enc=seal(z,ctx,s.step);return {...enc,logical};}
+          function seal2(s,ctx){const logical=bytes(s);assert.ok(logical<=LIMIT,'expanded logical checkpoint too large');const z=reduceShared(s),enc=seal(z,ctx,s.step);return {...enc,logical};}
           function measureStep(fn){const start=process.cpuUsage(),t=performance.now();return Promise.resolve().then(fn).then(r=>{const d=process.cpuUsage(start);return {...r,hostCpuMs:(d.user+d.system)/1000,wallMs:performance.now()-t};});}
           async function finishStages(token,ctx,step,ref,oldProject){
            const metrics=[];let current=token,actual=null,projection=null,perfCalls=null;
@@ -223,12 +236,20 @@ jobs:
              const st=resume2(current,ctx,step);
              if(stage===1){
               flush(st);st.done={};
-              st.done.performance=finishCoachPerformance(st.reducers.performance);
-              if(st.verifiedState===null)st.done.verifiedTimeline=st.done.performance.timeline;
-              delete st.reducers.performance;
+              if(st.verifiedState!==null){
+               const v=st.verifiedState;
+               assert.ok(v.matches.every(i=>Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length));
+               v.matches=v.matches.map(i=>st.reducers.performance.matches[i]);
+               st.done.verifiedTimeline=finishCoachPerformance(v).timeline;
+              }
+              const e=finishCoachPerformance(st.evaluation);
+              // All evaluation calculations run; retain fields used downstream.
+              st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline};
+              delete st.verifiedState;delete st.evaluation;
              }else if(stage===2){
-              if(st.verifiedState!==null)st.done.verifiedTimeline=finishCoachPerformance(st.verifiedState).timeline;
-              st.done.evaluation=finishCoachPerformance(st.evaluation);delete st.verifiedState;delete st.evaluation;
+              st.done.performance=finishCoachPerformance(st.reducers.performance);
+              if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
+              delete st.reducers.performance;
              }else if(stage===3){
               for(const n of ['contribution','context']){st.done[n]=cpFinish[n](st.reducers[n]);delete st.reducers[n];}
              }else if(stage===4){
