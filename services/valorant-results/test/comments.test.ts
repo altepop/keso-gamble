@@ -9,7 +9,7 @@ const groups = Object.keys(commentTones) as CommentGroup[];
 
 test('all situations keep the original catalogue and separate authored lines from sourced memes', () => {
   // Count distinct wording, not repeated mappings of one quotation to several situations.
-  assert.ok(new Set(Object.values(commentPools).flat()).size >= 1263);
+  assert.ok(new Set(Object.values(commentPools).flat()).size >= 8113);
   assert.deepEqual([...commentToneNames].sort(), ['dry', 'hot', 'meme', 'net', 'normal', 'roast']);
   for (const group of groups) {
     assert.deepEqual(Object.keys(commentTones[group]).sort(), [...commentToneNames].sort());
@@ -22,21 +22,54 @@ test('all situations keep the original catalogue and separate authored lines fro
 
 test('every tone and line can be selected within its eligible situation', () => {
   for (const group of groups) {
-    const seen = new Map<Tone, Set<string>>();
-    for (let n = 0; n < 40000; n++) {
+    // Precompute membership and stop only when every required line has been
+    // observed. The 1% hot/normal pools need more draws than the old cap.
+    const expected = new Map<Tone, Set<string>>();
+    const allowed = new Map<Tone, Set<string>>();
+    let remaining = 0;
+    for (const tone of commentToneNames) {
+      const target = new Set(commentTones[group][tone].map(line => line.replaceAll('{streak}', '7')));
+      expected.set(tone, target);
+      remaining += target.size;
+      const permitted = new Set(target);
+      if (tone === 'normal') for (const line of (legacy as Record<string, string[]>)[group] ?? []) permitted.add(line.replaceAll('{streak}', '7'));
+      allowed.set(tone, permitted);
+    }
+    for (let n = 0; n < 250000 && remaining > 0; n++) {
       const id = 'tone-coverage-' + n, tone = selectedTone(id, 'test-player', group);
       const text = resultComment(id, 'test-player', group, 7).split('\n💬 ')[1];
-      const allowed = [...commentTones[group][tone], ...(tone === 'normal' ? ((legacy as Record<string, string[]>)[group] ?? []) : [])];
-      assert.ok(allowed.some(line => line.replaceAll('{streak}', '7') === text), group + ':' + tone);
-      if (!seen.has(tone)) seen.set(tone, new Set());
-      seen.get(tone)!.add(text);
+      assert.ok(allowed.get(tone)?.has(text), group + ':' + tone);
+      if (expected.get(tone)!.delete(text)) remaining--;
     }
-    for (const tone of commentToneNames) for (const line of commentTones[group][tone]) {
-      assert.ok(seen.get(tone)?.has(line.replaceAll('{streak}', '7')), group + ':' + tone + ':' + line);
-    }
+    for (const [tone, missing] of expected) assert.equal(missing.size, 0, group + ':' + tone + ':' + [...missing].join(' / '));
+    assert.equal(remaining, 0, group);
   }
 });
 
+test('16 result groups each add 404 unique situation-specific authored variants without changing meme pools', () => {
+  assert.equal(groups.length, 16);
+  const addedPerTone = { roast: 184, net: 80, dry: 60, hot: 40, normal: 40 } as const;
+  const added = new Set<string>();
+  const prior = new Set<string>([...Object.values(legacy).flat(), ...memeQuotes.map(quote => quote.text)]);
+  for (const group of groups) for (const [tone, count] of Object.entries(addedPerTone)) {
+    const lines = commentTones[group][tone as Tone];
+    assert.ok(lines.length > count);
+    for (const line of lines.slice(0, -count)) prior.add(line);
+  }
+  for (const group of groups) for (const [tone, count] of Object.entries(addedPerTone)) {
+    for (const line of commentTones[group][tone as Tone].slice(-count)) {
+      assert.ok(!prior.has(line), 'new line duplicates prior wording: ' + line);
+      assert.ok(!added.has(line), 'duplicate expansion line: ' + line);
+      assert.ok(line.length >= 8 && line.length <= 150);
+      assert.doesNotMatch(line, /[\r\n]|@everyone|@here|<@|https?:\/\//);
+      assert.equal(line.includes('{streak}'), group.includes('streak'), group + ':' + line);
+      added.add(line);
+    }
+  }
+  assert.equal(added.size, 6464);
+  assert.equal(prior.size, 1649);
+  assert.equal(new Set(Object.values(commentPools).flat()).size, 8113);
+});
 test('tone and wording remain stable on refetches and authored streaks use actual counts', () => {
   for (const group of ['losing_streak', 'long_losing_streak', 'winning_streak', 'long_winning_streak'] as CommentGroup[]) {
     for (let n = 0; n < 30; n++) {
