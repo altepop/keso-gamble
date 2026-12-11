@@ -28,3 +28,23 @@ test('history order is taken from the dates, so an oldest-first list reads the s
  assert.deepEqual(rankChangeFor(newestFirst,'m3'),{before:15,after:14});assert.deepEqual(rankChangeFor(oldestFirst,'m3'),{before:15,after:14});
  assert.deepEqual(rankChangeFor([{match_id:'a',currenttier:14,date_raw:200},{match_id:'b',currenttier:15,date_raw:100}].reverse(),'a'),{before:15,after:14});
 });
+
+test('all 215 demotion and 206 promotion lines are reachable, distinct per message and stable',()=>{
+ for(const [change,expected,lines] of [
+  [{before:15,after:14},215,5],
+  [{before:14,after:15},206,2],
+ ] as const){
+  const seen=new Set<string>();
+  for(let i=0;i<10000;i++){
+   const key='rank-expansion-'+i;
+   const block=rankChangeBlock(change,key);
+   const parts=block.split('\n').filter(Boolean).slice(1);
+   assert.equal(parts.length,lines);
+   assert.equal(new Set(parts).size,lines);
+   assert.ok(parts.every(line=>!/\{|\}|@everyone|@here|<@/.test(line)));
+   assert.equal(rankChangeBlock(change,key),block);
+   for(const line of parts)seen.add(line);
+  }
+  assert.equal(seen.size,expected);
+ }
+});
