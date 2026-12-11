@@ -1,0 +1,107 @@
+name: Coach B normal combat 250 (offline only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-normal-combat-offline.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pin independent fixed oracle
+        run: git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
+      - name: Synthetic inputs only; no Cloudflare, no secrets, no network during calculation
+        working-directory: services/valorant-results
+        env:
+          ORACLE_ROOT: ${{ runner.temp }}/coach-fixed-oracle
+          EVIDENCE: ${{ runner.temp }}/coach-normal-combat.json
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {writeFileSync} from 'node:fs';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {DatabaseSync} from 'node:sqlite';
+          import {COACH_REPORT_SCHEMA,readCoachIndexedRows} from './src/coach-report-storage.ts';
+          import {readCoachMemberReport} from './src/coach-member-report.ts';
+          import {projectCoachSelfReport} from './src/coach-self-report.ts';
+          import {projectMatch,makeStub,sufficientAnalysis} from './scripts/coach-sufficient-statistics-local.mjs';
+          import {planOrderedPages} from './scripts/coach-input-projection-local-budget.mjs';
+          assert.ok(!process.env.CLOUDFLARE_API_TOKEN&&!process.env.COACH_DEPLOYED_REHEARSAL&&!process.env.COACH_SEED_PHASE);
+          globalThis.fetch=async()=>{throw Error('Network denied in synthetic test');};
+          const fixed=path=>pathToFileURL(resolve(process.env.ORACLE_ROOT,'services/valorant-results/src',path)).href;
+          const old=await import(fixed('coach-member-report.ts'));
+          const oldProject=await import(fixed('coach-self-report.ts'));
+          const oldCombat=await import(fixed('coach-round-contribution.ts'));
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const bytes=x=>Buffer.byteLength(JSON.stringify(x),'utf8');
+          const owner='synthetic-owner',accounts=[{riotId:'Dolly#SDGs',name:'Dolly',tag:'SDGs',puuid:owner}],verified=accounts.map(({riotId,puuid})=>({riotId,puuid})),coverage={people:[],enabled:true};
+          function fixture(i,dense){
+            const time=1700000000000+i*3600000,me=owner;
+            const ps=[{puuid:me,name:'Dolly',tag:'SDGs',team_id:'Blue',agent:'Sage',k:0,d:0,a:0,score:2000,damageDealt:150.125+i,damageReceived:20.25+i,hs:1,bs:3,ls:0,casts:{ultimate:1},castsAt:time},...Array.from({length:9},(_,j)=>({puuid:'p'+j,team_id:j<4?'Blue':'Red',agent:'Sage',k:0,d:0,a:0,score:100+j}))];
+            const rounds=Array.from({length:13},(_,r)=>({r,winner:r<7?'Red':'Blue',attack:r<12?'Blue':'Red',defense:r<12?'Red':'Blue',context:{v:1,e:{at:time,p:ps.map((p,j)=>({u:p.puuid,v:j?5000:800}))},a:{at:time,p:ps.map(p=>({u:p.puuid,ultimate:r===0&&p.puuid===me?1:0}))}}}));
+            const kills=[];
+            const kill=(r,t,killer,victim)=>{kills.push({r,t,killer,victim,assistants:[],w:'Vandal',wAt:time});ps.find(p=>p.puuid===killer).k++;ps.find(p=>p.puuid===victim).d++;};
+            if(dense){
+              for(let r=0;r<13;r++)for(let j=0;j<5;j++){
+                const blue=[me,'p0','p1','p2','p3'],red=['p4','p5','p6','p7','p8'];
+                const [w,l]=r<7?[red,blue]:[blue,red];kill(r,1000+j*1000,w[(j+i)%5],l[j]);
+              }
+            }else{kill(0,1000,me,'p4');kill(0,2000,me,'p5');kill(0,3000,'p6',me);}
+            return {match_id:'synthetic-'+String(i).padStart(4,'0'),ended_at:time,recorded_at:time,events_recorded_at:time,map:['Ascent','Lotus','Haven','Bind'][i%4],act_name:'ACT',players_json:JSON.stringify(ps),teams_json:JSON.stringify([{id:'Blue',rounds:6,won:false},{id:'Red',rounds:7,won:true}]),rounds_json:JSON.stringify(rounds),kills_json:JSON.stringify(kills)};
+          }
+          const cases=[];
+          for(const dense of [false,true]){
+            const db=new DatabaseSync(':memory:');
+            try{
+              db.exec('CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY,ended_at INTEGER,recorded_at INTEGER,map TEXT,act_name TEXT,players_json TEXT,teams_json TEXT); CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,recorded_at INTEGER,rounds_json TEXT,kills_json TEXT)');
+              for(const sql of COACH_REPORT_SCHEMA)db.exec(sql);
+              const roster=db.prepare('INSERT INTO valorant_match_rosters VALUES(?,?,?,?,?,?,?)'),events=db.prepare('INSERT INTO valorant_match_round_events VALUES(?,?,?,?)');
+              db.exec('BEGIN');
+              for(let i=0;i<250;i++){const r=fixture(i,dense);roster.run(r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json);events.run(r.match_id,r.events_recorded_at,r.rounds_json,r.kills_json);}
+              db.exec('COMMIT');
+              const readOnly={prepare(sql){assert.match(sql,/^(SELECT|WITH)\\b/i);return {bind(...p){return {all:async()=>({results:db.prepare(sql).all(...p).map(x=>({...x}))})};}};}};
+              const raw=(await readCoachIndexedRows(readOnly,[owner],250)).results;
+              assert.equal(raw.length,250);
+              const oracleVerified=[];
+              oldCombat.coachRoundContribution(structuredClone(raw),accounts,(r)=>oracleVerified.push(r.match_id));
+              const ref=await old.readCoachMemberReport(readOnly,'VDK',coverage,verified,undefined,false,true);
+              const projected=raw.map(r=>projectMatch(r,accounts));
+              const wire=projected.map((x,i)=>({ended_at:x.ended_at,match_id:x.match_id,body:JSON.stringify(x),input_digest:digest(x),source_digest:digest(raw[i])}));
+              const plan=planOrderedPages(wire.map((r,i)=>Math.max(bytes(r),bytes(projected[i]))),262144,18);
+              const verifiedCount=projected.filter(x=>x.observation!==null).length;
+              const checks=[];
+              for(const batch of [1,8,14,18]){
+                const {analysis,metrics}=sufficientAnalysis(projected,batch);
+                let calls=0;
+                const adapter={prepare(sql){assert.match(sql,/^WITH c0 AS/);return {bind(...p){assert.deepEqual(p,[owner,250,250]);return {all:async()=>{calls++;return {results:projected.map(makeStub)};}};}};}};
+                const actual=await readCoachMemberReport(adapter,'VDK',coverage,verified,undefined,false,true,undefined,analysis);
+                assert.equal(calls,1);
+                const full=JSON.stringify(ref)===JSON.stringify(actual),projection=JSON.stringify(oldProject.projectCoachSelfReport(ref))===JSON.stringify(projectCoachSelfReport(actual));
+                checks.push({batch,full,projection,differenceFields:Object.keys(ref).filter(k=>digest([ref[k]])!==digest([actual[k]])),...metrics});
+              }
+              cases.push({dense,oracleVerified:oracleVerified.length,verifiedCount,usableMatches:ref.usableMatches,fullDigest:digest(ref),projectionDigest:digest(oldProject.projectCoachSelfReport(ref)),maxRow:Math.max(...wire.map(bytes)),maxPage:plan.maxPageBytes,scanPlan:plan.sizes.length,invocationPlan:1+plan.sizes.length+6+2,checks});
+            }finally{db.close();}
+          }
+          const evidence={oracle:'75dc6293501e1fe45605c5fbb921740160d54713',synthetic:true,sqliteOnly:true,cloudMutations:0,remoteReads:0,d1MetadataMeasured:false,archiveRollupMeasured:false,actualWorkerCpuMeasured:false,cases};
+          writeFileSync(process.env.EVIDENCE,JSON.stringify(evidence,null,2)+'\n');
+          console.log('COACH_NORMAL_COMBAT_OFFLINE '+JSON.stringify(evidence));
+          assert.ok(cases.every(x=>x.oracleVerified===250&&x.verifiedCount===250&&x.checks.every(c=>c.full&&c.projection)),'250/250 exact oracle failed');
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coach-normal-combat-offline-evidence
+          path: ${{ runner.temp }}/coach-normal-combat.json
+          if-no-files-found: warn
+          retention-days: 14
