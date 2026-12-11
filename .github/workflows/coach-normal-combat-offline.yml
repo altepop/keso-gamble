@@ -70,7 +70,7 @@ jobs:
               db.exec('BEGIN');
               for(let i=0;i<250;i++){const r=fixture(i,dense);roster.run(r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json);events.run(r.match_id,r.events_recorded_at,r.rounds_json,r.kills_json);}
               db.exec('COMMIT');
-              const readOnly={prepare(sql){assert.match(sql,/^(SELECT|WITH)\\b/i);return {bind(...p){return {all:async()=>({results:db.prepare(sql).all(...p).map(x=>({...x}))})};}};}};
+              const readOnly={prepare(sql){assert.match(sql,/^(SELECT|WITH)\b/i);return {bind(...p){return {all:async()=>({results:db.prepare(sql).all(...p).map(x=>({...x}))})};}};}};
               const raw=(await readCoachIndexedRows(readOnly,[owner],250)).results;
               assert.equal(raw.length,250);
               const oracleVerified=[];
