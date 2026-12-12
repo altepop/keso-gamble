@@ -13,7 +13,7 @@ import {approvedEscalationPress,escaPressActive,escalationPressStatus} from './e
 import {ensureRankCommand,rankRegistrationStatus} from './rank-command-registration.ts';
 import {ESCALATION_SHIELD_VERSION,ESCALATION_RR_VERSION,matchAct,observeEscalationAct,syncEscalationPower} from './escalation-rating.ts';
 import {runSpikeCompensation} from './spike-compensation.ts';
-import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPendingPredictions} from './valo-predictions.ts';
+import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPendingPredictions,predictionCardsDue} from './valo-predictions.ts';
 import {ensurePredictionCommand,predictionRegistrationStatus} from './predict-registration.ts';
 import {ensureGameCommands,gameCommandStatus} from './game-command-registration.ts';
 import {MUSIC_COMMAND_VERSION,MUSIC_COMMAND} from './music-command.ts';
@@ -808,8 +808,16 @@ export default {
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
       ctx.waitUntil(track(env,'prediction_posts',()=>reconcilePredictionPosts(env)));
     // Expire unanswered prediction cards and refund reserved KP without another match API poll.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%30===0)
-      ctx.waitUntil(track(env,'prediction_expiry',()=>expirePredictions(env)));
+    if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
+      ctx.waitUntil(track(env,'prediction_expiry',async()=>{
+        if(!await env.DB.prepare("SELECT 1 FROM monitor_state WHERE key='vp_open' LIMIT 1").first())return;
+        await expirePredictions(env);
+        if(env.VOICE_GATEWAY&&await predictionCardsDue(env.DB)){
+          const stub=env.VOICE_GATEWAY.get(env.VOICE_GATEWAY.idFromName('guild:'+musicDiscord.guildId));
+          const updated=await stub.fetch('https://voice/predict/sync',{method:'POST'});
+          if(!updated.ok)throw Error('Prediction card sync pending');
+        }
+      }));
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%30===0)
       ctx.waitUntil(track(env,'game_recruit_cleanup',()=>pruneGameRecruits(env.DB)));
     // Every five minutes, finish abandoned KP board matches; indexed and skipped until first use.
