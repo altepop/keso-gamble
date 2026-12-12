@@ -1,6 +1,6 @@
 import {isEscalationRanking} from './escalation-rank-command.ts';
 import {SKIRMISH_BUTTON,decideSkirmish,withoutSkirmishButtons} from './skirmish.ts';
-import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement} from './valo-predictions.ts';
+import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement,linkPredictionMessage} from './valo-predictions.ts';
 import {activityLaunchComponents} from './activity-link.ts';
 import {MUSIC_BUTTON,runMusicDetails,musicPanel} from './music-command.ts';
 import {queueMusicRecovery} from './music-session.ts';
@@ -204,6 +204,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
       allowed_mentions?: {parse:[];users?:string[]} }, notice: string | undefined;
     let recruitToLink: string|null=null;
     let predictionAnnouncementUser: string|null=null;
+    let predictionToLink=false;
     try {
       if(musicButton||interaction.data?.name==='music'){
         const origin=new URL(request.url).origin;
@@ -258,6 +259,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
         const mode=options.find(o=>o.name==='mode')?.value??'competitive';
         const payload=await openPrediction(env,interaction.id,config.guildId,riot,mode,configuredPlayers);
         result=payload;
+        predictionToLink=true;
       } else if(skirmishButton){
         if(!await initializeKp(env))throw Error('KP unavailable');
         const user=interaction.member!.user!.id,decided=await decideSkirmish(env,config.guildId,user,interaction.data!.custom_id!);
@@ -336,6 +338,11 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
           });
           if(!posted.ok)console.warn('prediction_bet_announcement_pending',{status:posted.status});
         }catch{console.warn('prediction_bet_announcement_pending');}
+      }
+      else if(predictionToLink){
+        const posted=await response.json() as {id?:string;channel_id?:string};
+        if(!posted.id||!posted.channel_id||!await linkPredictionMessage(env.DB,interaction.id,config.guildId,posted.channel_id,posted.id))
+          console.warn('prediction_card_link_pending');
       }
       else if(recruitToLink){
         const posted=await response.json() as {id?:string;channel_id?:string};
