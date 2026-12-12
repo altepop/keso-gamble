@@ -581,7 +581,7 @@ export function nativeRelicLoss(
  *   cap ("数倍"). A normal loss keeps its base reward with no bonus. A NEGATIVE result (最下位・ラス・大勝負の負け) grows by the same
  *   relic strength: the extra loss is taken even beyond the balance, as 借KP (borrowShortfall), like the base penalty.
  * - SAFE modes (スパイクラッシュ〔基礎だけ〕・TDM・スイフト・レプリケーション・ユナイト・通話・QUIZ): ordinarily at most the base reward; Spike Rush up to 10x base, voice up to 400x base only on verified 20-minute receipts.
- *   Unite exception (2026-12-12): verified positive win rewards receive the full relic bonus without the 100% ceiling; no extra loss or thrill-only foil multiplier.
+ *   Unite exception (2026-12-12): first eligible win each JST Monday-based week receives the full relic bonus; later wins cap at nine times the base (ten times total). No extra loss or thrill-only foil multiplier.
  * - ONE-OFF rewards: LOOP up to 20,000 per receipt; Steam up to 20,000 per receipt and 30,000 per day.
  * - アンレの特別抽選 is computed apart: the bonus is on the match reward without the lottery prize.
  * Special effects (they multiply the relic part only): 竜騎士4点 win ×1.25 / extra loss ×0.5; 色違い (thrill wins) ×1.5;
@@ -661,13 +661,43 @@ export async function ensureRelicEffectLog(db:D1Database):Promise<void>{
   details TEXT NOT NULL,at INTEGER NOT NULL)`).run();
  relicEffectLogReady.add(db);
 }
+// An empty weekly table at rollout intentionally ignores all earlier match receipts.
+const uniteWeeklyReady=new WeakSet<object>();
+const WEEK_MS=7*86400000;
+export function uniteRelicWeek(at:number):number{
+ // 1970-01-05 Monday 00:00 JST, then exact seven-day intervals.
+ const monday=Date.UTC(1970,0,4,15);
+ return monday+Math.floor((at-monday)/WEEK_MS)*WEEK_MS;
+}
+async function ensureUniteWeeklyRelic(db:D1Database){
+ if(uniteWeeklyReady.has(db))return;
+ await db.prepare(`CREATE TABLE IF NOT EXISTS unite_relic_weekly(
+  guild TEXT NOT NULL,user TEXT NOT NULL,week INTEGER NOT NULL,receipt TEXT NOT NULL,
+  PRIMARY KEY(guild,user,week))`).run();
+ uniteWeeklyReady.add(db);
+}
+async function creditUniteWeeklyRelic(db:D1Database,guild:string,user:string,id:string,amount:number,bonus:number,at:number):Promise<number>{
+ await ensureUniteWeeklyRelic(db);
+ const week=uniteRelicWeek(at),capped=Math.min(bonus,amount*9);
+ // D1 batch is atomic: claim and ledger either both commit or both roll back.
+ // Duplicate ledger receipts cannot consume a new week, even if retried across Monday.
+ const [claim,saved]=await db.batch([
+  db.prepare(`INSERT OR IGNORE INTO unite_relic_weekly(guild,user,week,receipt)
+   SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?)`).bind(guild,user,week,id,id),
+  db.prepare(`INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at)
+   SELECT ?,?,?,CASE WHEN EXISTS(SELECT 1 FROM unite_relic_weekly
+    WHERE guild=? AND user=? AND week=? AND receipt=?) THEN ? ELSE ? END,'relic',?`)
+   .bind(id,guild,user,guild,user,week,id,bonus,capped,at)
+ ]);
+ return saved!.meta.changes?(claim!.meta.changes?bonus:capped):0;
+}
 export async function creditVerifiedRelicBonus(
  env:{DB:D1Database},guild:string,user:string,receipt:string,mode:string,amount:number,win:boolean,at=Date.now(),lottery=0,
 ):Promise<number> {
  if(!Number.isSafeInteger(amount)||amount<=0||!receipt||receipt.length>350)return 0;
  const kind=relicModeClass(mode);
  // Thrill modes: only a win is boosted; a normal loss keeps its plain reward.
- if(kind==='thrill'&&!win)return 0;
+ if((kind==='thrill'||mode==='unite')&&!win)return 0;
  const row=await env.DB.prepare('SELECT data FROM kp_state WHERE guild=? AND user=?')
   .bind(guild,user).first<{data:string}>();
  if(!row)return 0;
@@ -709,8 +739,13 @@ export async function creditVerifiedRelicBonus(
  }
  if(!Number.isSafeInteger(bonus)||bonus<=0)return 0;
  const id='relic:'+receipt;
- const saved=await env.DB.prepare('INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at) VALUES(?,?,?,?,?,?)')
-  .bind(id,guild,user,bonus,'relic',at).run();
+ const paid=mode==='unite'?await creditUniteWeeklyRelic(env.DB,guild,user,id,amount,bonus,at):
+  (await env.DB.prepare('INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at) VALUES(?,?,?,?,?,?)')
+  .bind(id,guild,user,bonus,'relic',at).run()).meta.changes?bonus:0;
+ if(mode==='unite'){
+  if(!paid)return 0;
+  bonus=paid;
+ }
  // Log only real credited receipts; write is independently idempotent on retries.
  try{
   await ensureRelicEffectLog(env.DB);
@@ -718,7 +753,7 @@ export async function creditVerifiedRelicBonus(
    'INSERT OR IGNORE INTO relic_effect_logs(id,guild,user,mode,base,bonus,details,at) SELECT ?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_ledger WHERE id=? AND guild=? AND user=?)'
   ).bind(id,guild,user,mode,amount,bonus,JSON.stringify({lines:detail.lines,sets:detail.sets,resonance:detail.resonance,curseReversed:detail.curseReversed,spikeOpening:detail.spikeOpening,kind}),at,id,guild,user).run();
  }catch{console.warn('relic_effect_log_pending');}
- return saved.meta.changes?bonus:0;
+ return paid;
 }
 /** Thrill modes: a NEGATIVE result (最下位・ラス・大勝負の負け) grows by the equipped relics' strength. Taken beyond the
  * balance as 借KP, like the base penalty, so keeping KP elsewhere does not dodge it. Once per receipt. */

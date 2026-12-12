@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 // @ts-expect-error Shared browser quote arithmetic.
 import {stockOrderQuote,STOCK_PRICE_SCALE} from '../../../js/stock-order.js';
 import {verifiedStockProfit,verifiedBetProfit,verifiedBetStake,verifiedBetLoss,verifiedStockLoss,verifiedCasinoNet,verifiedCasinoLossStake} from '../src/relic-profit.ts';
-import {creditVerifiedRelicLoss,nativeRelicBonus,nativeRelicLoss,snapshotLoadout,rememberLoadout,RELIC_LOSS_MEMORY_MS,nativeRelicAllowance,evaluateRelicBonus,creditVerifiedRelicBonus,type RelicCollection,type RelicItem} from '../src/relics.ts';
+import {creditVerifiedRelicLoss,nativeRelicBonus,nativeRelicLoss,snapshotLoadout,rememberLoadout,RELIC_LOSS_MEMORY_MS,nativeRelicAllowance,evaluateRelicBonus,creditVerifiedRelicBonus,uniteRelicWeek,type RelicCollection,type RelicItem} from '../src/relics.ts';
 
 function strong(){
  const relics:RelicCollection={totalSummons:0,items:{},equipped:[]};
@@ -145,9 +145,9 @@ async function db(relics:RelicCollection,balance=1000){
  sql.prepare('INSERT INTO kp_state VALUES(?,?,?)').run('g','u',JSON.stringify({relics}));
  sql.prepare('INSERT INTO kp_wallets VALUES(?,?,?)').run('g','u',balance);
  class Q{t:string;v:unknown[];constructor(t:string,v:unknown[]=[]){this.t=t;this.v=v;}bind(...v:unknown[]){return new Q(this.t,v);}
-  async first(){return sql.prepare(this.t).get(...this.v as never[])??null;}async run(){const r=sql.prepare(this.t).run(...this.v as never[]);return {meta:{changes:Number(r.changes)}};}
+  async first(){return sql.prepare(this.t).get(...this.v as never[])??null;}run(){const r=sql.prepare(this.t).run(...this.v as never[]);return {meta:{changes:Number(r.changes)}};}
   async all(){return {results:sql.prepare(this.t).all(...this.v as never[])};}}
- return {sql,env:{DB:{prepare:(t:string)=>new Q(t)}} as never,balance:()=>Number((sql.prepare("SELECT balance FROM kp_wallets").get() as {balance:number}).balance),
+ return {sql,env:{DB:{prepare:(t:string)=>new Q(t),batch:async(queries:Q[])=>{sql.exec('BEGIN');try{const out=queries.map(q=>q.run());sql.exec('COMMIT');return out;}catch(e){sql.exec('ROLLBACK');throw e;}}}} as never,balance:()=>Number((sql.prepare("SELECT balance FROM kp_wallets").get() as {balance:number}).balance),
   debt:()=>Number((sql.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM kp_debt_events").get() as {n:number}).n)};
 }
 
@@ -269,21 +269,62 @@ test('Spike Rush: final bonus caps at 400/200 including opening blessing; missin
 });
 
 
-test('Unite: full verified win bonus without 100% ceiling, safe loss rules and other mode caps unchanged',async()=>{
- const s=strong(),f=await db(s.relics);
- for(const amount of [4000,5000,8000,13800]){
-  const raw=evaluateRelicBonus(s.relics,'unite',{amount,win:true}).bonus;
-  assert.ok(raw>amount);
-  const id='unite:uncapped:'+amount;
-  assert.equal(await creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,now),raw);
-  assert.equal(await creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,now),0);
+test('Unite: first eligible win per JST week is uncapped, subsequent wins cap at ten times total',async()=>{
+ const s=strong(),id='normal.pact.eclipse',crown='normal.abyss.crown';
+ for(const key of [id,crown]){
+  const {NORMAL_RELIC_BY_ID}=await import('../src/relic-catalog.ts');
+  const def=NORMAL_RELIC_BY_ID.get(key)!;
+  s.relics.items[key]={...def,origin:'normal',count:1};s.relics.equipped.push(key);
  }
- assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:defeat','unite',-100,false,now),0);
- assert.equal(await creditVerifiedRelicLoss(f.env,'g','u','unite:defeat','unite',100,now),0);
- assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','match:tdm','teamdeathmatch',4000,true,now),4000);
- s.relics.loadoutChangedAt=now-10*60_000;
- s.relics.recentLoadouts=[{items:[],until:now+RELIC_LOSS_MEMORY_MS}];
+ const f=await db(s.relics),monday=Date.parse('2026-12-14T00:00:00+09:00');
+ assert.equal(uniteRelicWeek(monday-1),monday-7*86400000);
+ assert.equal(uniteRelicWeek(monday),monday);
+ // Historical wins and unrelated modes do not consume the newly introduced allowance.
+ f.sql.prepare('INSERT INTO kp_ledger VALUES(?,?,?,?,?,?)').run('relic:old-unite','g','u',100000,'relic',monday-60000);
+ const at=monday-1000,amount=8000,raw=Math.floor(evaluateRelicBonus(s.relics,'unite',{amount,win:true}).bonus*1.5);
+ assert.ok(raw>amount*9);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:defeat','unite',4000,false,at),0);
+ assert.equal(await creditVerifiedRelicLoss(f.env,'g','u','unite:defeat','unite',100,at),0);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','match:tdm','teamdeathmatch',4000,true,at),4000);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:first','unite',amount,true,at),raw);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:second','unite',amount,true,at),amount*9);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:first','unite',amount,true,monday),0,'retry across week cannot consume new allowance');
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:next','unite',amount,true,monday),raw);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:next2','unite',amount,true,monday),amount*9);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,2);
+ assert.equal(f.sql.prepare("SELECT bonus FROM relic_effect_logs WHERE id='relic:unite:second'").get()!.bonus,amount*9);
+ // Rollback on payout failure must preserve the unused weekly allowance.
+ const later=monday+7*86400000;
+ f.sql.exec("CREATE TRIGGER fail_unite BEFORE INSERT ON kp_ledger WHEN NEW.id='relic:unite:fail' BEGIN SELECT RAISE(ABORT,'test fail'); END");
+ await assert.rejects(creditVerifiedRelicBonus(f.env,'g','u','unite:fail','unite',amount,true,later));
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,2);
+ f.sql.exec('DROP TRIGGER fail_unite');
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:fail','unite',amount,true,later),raw);
+});
+test('Unite: weak loadout is not topped up, no effective bonus does not consume allowance, and separate players are independent',async()=>{
+ const s=strong(),f=await db(s.relics),at=Date.parse('2026-12-14T00:00:00+09:00');
+ s.relics.loadoutChangedAt=at-10*60_000;
+ s.relics.recentLoadouts=[{items:[],until:at+RELIC_LOSS_MEMORY_MS}];
  const g=await db(s.relics);
- assert.equal(await creditVerifiedRelicBonus(g.env,'g','u','unite:early','unite',4000,true,now),0);
- assert.ok(await creditVerifiedRelicBonus(g.env,'g','u','unite:ready','unite',4000,true,now+2*3600_000)>4000);
+ assert.equal(await creditVerifiedRelicBonus(g.env,'g','u','unite:early','unite',4000,true,at),0);
+ const raw=evaluateRelicBonus(s.relics,'unite',{amount:4000,win:true}).bonus;
+ assert.equal(await creditVerifiedRelicBonus(g.env,'g','u','unite:ready','unite',4000,true,at+2*3600_000),raw);
+ assert.equal(await creditVerifiedRelicBonus(g.env,'g','u','unite:ready2','unite',4000,true,at+2*3600_000),raw,'below cap: no guaranteed 10x subsidy');
+ f.sql.prepare('INSERT INTO kp_state VALUES(?,?,?)').run('g','other',JSON.stringify({relics:strong().relics}));
+ f.sql.prepare('INSERT INTO kp_wallets VALUES(?,?,?)').run('g','other',1000);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:a','unite',4000,true,at),raw);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','other','unite:b','unite',4000,true,at),raw);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,2);
+});
+
+test('Unite: concurrent verified wins share exactly one weekly uncapped slot',async()=>{
+ const {NORMAL_RELIC_BY_ID}=await import('../src/relic-catalog.ts');
+ const ids=['normal.abyss.crown','normal.pact.eclipse','normal.pact.chain','normal.unite.transcendent'];
+ const relics:RelicCollection={totalSummons:0,equipped:ids,items:Object.fromEntries(ids.map(id=>[id,{...NORMAL_RELIC_BY_ID.get(id)!,origin:'normal',count:1}]))};
+ const f=await db(relics),at=Date.parse('2026-12-14T00:00:00+09:00'),amount=8000;
+ const raw=Math.floor(evaluateRelicBonus(relics,'unite',{amount,win:true}).bonus*1.5);
+ const paid=await Promise.all(['unite:parallel-a','unite:parallel-b','unite:parallel-c'].map(id=>creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,at)));
+ assert.deepEqual(paid.sort((a,b)=>a-b),[amount*9,amount*9,raw]);
+ assert.equal(f.balance(),1000+raw+amount*18);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,1);
 });
