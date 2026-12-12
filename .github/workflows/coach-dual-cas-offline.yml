@@ -59,8 +59,8 @@ jobs:
           db.prepare('INSERT INTO kp_sessions VALUES(?,?,?,?)').run(otherHash,mapping.guildId,'other',-1);
           db.prepare('INSERT INTO kp_sessions VALUES(?,?,?,?)').run(newHash,mapping.guildId,'owner',-1);
           const scope=JSON.stringify(['synthetic-alt','synthetic-owner']);
-          db.prepare('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?)').run('job',0,'root',0,'owner','subject',scope,hash,1,'gen1','rev1');
-          db.prepare('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?)').run('other-job',0,'root',0,'other','subject-other',JSON.stringify(['synthetic-other']),otherHash,1,'gen1','rev1');
+          db.prepare('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('job',0,'root',0,'owner','subject',scope,hash,1,'gen1','rev1');
+          db.prepare('INSERT INTO jobs VALUES(?,?,?,?,?,?,?,?,?,?,?)').run('other-job',0,'root',0,'other','subject-other',JSON.stringify(['synthetic-other']),otherHash,1,'gen1','rev1');
           const identityURL=pathToFileURL(resolve('src/coach-identity.ts')).href;
           const hashURL=pathToFileURL(resolve('src/kp-session-hash.ts')).href;
           const workerSource=`
