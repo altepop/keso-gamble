@@ -1,3 +1,4 @@
+import { resolveCronRoute } from './cron-routing.ts';
 import {refundDueDirectives} from './kp-directive-lifecycle.ts';
 import {syncCoachProfiles} from './coach-identity.ts';
 import {provisionConfirmedCoachRosterConsents} from './coach-team-default-consents.ts';
@@ -692,6 +693,7 @@ export default {
     return new URL(request.url).pathname.startsWith('/api/kp/') ? kpApi(request, env, undefined, job=>ctx.waitUntil(job)) : discordInteractions(request, env, ctx);
   },
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    if(resolveCronRoute(_event.cron)!=='legacy'){console.warn('unknown_cron_rejected');return;}
     if(escaPressActive(Date.now()))ctx.waitUntil(approvedEscalationPress(env).catch(()=>console.warn('approved_escalation_press_unknown')));
     if(env.KESO_COACH_WEBHOOK_URL)ctx.waitUntil(vdkRescuePress(env).catch(()=>console.warn('vdk_rescue_press_unknown')));
     // Separate, idempotent identity provisioning from trusted KP links. Never
