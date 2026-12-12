@@ -839,6 +839,7 @@
 </header>
 <p id="coach-ui-message" role="status" aria-live="polite">データを確認しています。</p>
 <div id="coach-retry-panel" hidden style="padding:10px 20px 20px">
+<button type="button" id="coach-position-only">位置データだけ確認する</button><div id="coach-position-only-result" aria-live="polite"></div>
  <button id="coach-retry" type="button" style="min-height:48px;width:100%;font:inherit;font-weight:700">コーチの分析を再読み込み</button>
  <p class="muted">KESO PLAYのKP残高は変更されません。接続コードの再入力は不要です。</p>
 </div>
@@ -2151,7 +2152,7 @@ const performancePanel=(p,section)=>{
  '<p>K/Dは合計キル数を合計デス数で割った値です。ACSはスコア合計を検証済みラウンド数で割った値です。KPR・DPR・APRは、それぞれの有効データで計算します。</p><h4>勝利・敗北での差</h4>'+table(p.outcomes,[['結果','value'],['試合','matches'],['K/D','kd'],['KPR','kpr'],['DPR','dpr'],['ACS（試合R）','acs']]);
  const peerTable=(p.rolePeers||[]).flatMap(group=>['kpr','dpr','apr'].map(key=>{const x=group[key];return {value:group.value,metric:key.toUpperCase(),matches:x.matches,excluded:x.excluded,peerGames:x.peerPlayerGames,own:x.ownRate,peers:x.peerRate,ownRounds:x.rounds,peerRounds:x.peerRounds};}));
  if(section==='time'){
-  const games=p.timeline.slice().reverse(),values=games.map(g=>g.kd),valid=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
+  const games=(p.timeline??[]).slice().reverse(),values=games.map(g=>g.kd),valid=values.filter(v=>typeof v==='number'&&Number.isFinite(v));
   let chart='<p class="coach-empty">グラフはデータ不足。</p>';
   if(valid.length){const max=Math.max(1,...valid);const x=i=>20+i*560/Math.max(1,games.length-1),y=v=>175-v/max*150;let segments=[],run=[];
    values.forEach((v,i)=>{if(typeof v==='number'&&Number.isFinite(v))run.push(x(i)+','+y(v));else{if(run.length)segments.push(run);run=[];}});if(run.length)segments.push(run);
@@ -2406,7 +2407,7 @@ const renderMemberDiagnosis=d=>{
   const coverageRows=Array.isArray(coverage?.pool)?coverage.pool:[];
   if(!rows.length)return '<p class="member-small">マップ別位置データの照合結果はまだ取得できません。未取得はミスではありません。</p>';
   return '<details class="member-detail"><summary>マップ別の位置データ取得・照合状況（本人限定）</summary>'+
-   '<p class="member-small">位置データの取得状況と、独立したキル時系列との整合性を別々に示します。取得率や一致率は位置取りの良し悪し・本人のミス率ではありません。</p>'+
+   '<p class="member-small">保存済みアーカイブの全期間を対象に、座標の取得状況と、保存時のキル時系列との整合性を示します。取得率や一致率は位置取りの良し悪し・本人のミス率ではありません。</p>'+
    '<div class="member-coverage">'+rows.map(row=>{
     const total=safeNumber(row.sampleMatches),available=safeNumber(row.comparableMatches),
      same=safeNumber(row.consistentMatches),different=safeNumber(row.mismatchedMatches),
@@ -2420,7 +2421,7 @@ const renderMemberDiagnosis=d=>{
      '<p>保存 '+int(total)+'試合 ／ 照合可能 '+int(available)+'試合</p>'+position+
      '<p>イベント一致 '+int(same)+'試合 · 不一致 '+int(different)+'試合 · 比較不能 '+int(missing)+'試合</p></article>';
    }).join('')+'</div>'+
-   '<p class="member-small">現行7マップ以外 '+int(report.historicalMatches)+'試合・マップ不明 '+int(report.unknownMapMatches)+'試合は上記7マップに含めていません。欠損・比較不能を不一致に含めず、座標や試合IDは表示しません。</p></details>';
+   '<p class="member-small">現行7マップ以外 '+int(report.historicalMatches)+'試合・マップ不明 '+int(report.unknownMapMatches)+'試合は上記7マップに含めていません。欠損・比較不能を不一致に含めず、座標や試合IDは表示しません。</p>'+(report.sampleMatches>0?'<div data-position-page><button type="button" data-position-next>試合ごとの内訳を見る</button><div data-position-list aria-live="polite"></div></div>':'')+'</details>';
  };
  const strategy='<h3>攻撃と防衛の先制動向</h3>'+
   '<div class="coach-side-grid">'+coachSideBlock('攻撃',own?.attack)+coachSideBlock('防衛',own?.defense)+'</div>'+
@@ -2435,11 +2436,16 @@ const renderMemberDiagnosis=d=>{
  </details>`).join('')||'<p class="coach-empty">判断に使える指標はまだありません。</p>';
  const tabs=[['overview','今日の課題を確認する'],['guns','撃ち合いを見直す'],['improve','ラウンドの動きを見直す'],['strategy','マップごとの違いを見る'],['time','前回からの変化を見る'],['team','味方との連携を確認する'],['metrics','数字の読み方を確認する']];
  const selectedPlan=globalThis.KesoCoachPractice.choose(d,{...(practiceProfiles.get(d.person)||defaultPracticePreferences()),exclude:practiceExcluded.get(d.person)||[]},benchmarkReference);
+ const sectionControls=d.sectionRevision?'<div class="coach-existing actions" data-saved-sections aria-label="保存済み診断の内訳">'+
+  (d.loadedSections?.rounds?'':'<button type="button" data-saved-section="rounds">ラウンドの診断を読む</button>')+
+  (d.loadedSections?.rounds&&!d.loadedSections?.['round-detail']?'<button type="button" data-saved-section="round-detail">ラウンド診断の根拠を読む</button>':'')+
+  (d.loadedSections?.details?'':'<button type="button" data-saved-section="details">直近の試合の内訳を読む</button>')+
+  '<p role="status" data-saved-section-status></p></div>':'';
  $('member-result').innerHTML=`<div class="coach-dashboard-tabs" role="tablist" aria-label="${escape(d.person)}の分析画面">`+
   tabs.map(([id,title],i)=>`<button type="button" role="tab" data-coach-view="${id}"
     id="coach-tab-${id}" aria-controls="coach-view-${id}" aria-selected="${i===0}" tabindex="${i===0?0:-1}">${title}</button>`).join('')+
   '</div>'+
-  `<div class="coach-dashboard-view" id="coach-view-overview" role="tabpanel" aria-labelledby="coach-tab-overview">${globalThis.KesoCoachQuickStart.render(d,selectedPlan)}<details class="coach-full-guide" data-full-coach><summary>長い練習コースとタイマーを見る</summary>${globalThis.KesoCoachPrototype.render(d,{plan:selectedPlan,copy:CoachPresentation,reader:CoachReader,fill:globalThis.KesoCoachPractice.fill})}</details><details class="coach-disclosure" data-other-practice><summary>ほかの課題や練習条件を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${practicePanel(d)}</div></details><details class="coach-disclosure" data-analysis-details><summary>診断の根拠と試合別の解説を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${readerBoard(d)}${personalPanel(d)}${readerGuide('overview')}${overview}${readerGlossary('overview')}</div></details></div>`+
+  `<div class="coach-dashboard-view" id="coach-view-overview" role="tabpanel" aria-labelledby="coach-tab-overview">${globalThis.KesoCoachQuickStart.render(d,selectedPlan)}${sectionControls}<details class="coach-full-guide" data-full-coach><summary>長い練習コースとタイマーを見る</summary>${globalThis.KesoCoachPrototype.render(d,{plan:selectedPlan,copy:CoachPresentation,reader:CoachReader,fill:globalThis.KesoCoachPractice.fill})}</details><details class="coach-disclosure" data-other-practice><summary>ほかの課題や練習条件を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${practicePanel(d)}</div></details><details class="coach-disclosure" data-analysis-details><summary>診断の根拠と試合別の解説を確認します <span class="chev" aria-hidden="true">⌄</span></summary><div class="detail-body coach-existing">${readerBoard(d)}${personalPanel(d)}${readerGuide('overview')}${overview}${readerGlossary('overview')}</div></details></div>`+
   `<div class="coach-dashboard-view" id="coach-view-guns" role="tabpanel" aria-labelledby="coach-tab-guns" hidden>${readerGuide('guns')}${readerStats(d,'guns')}${benchmarkPanel(d)}${readerGlossary('guns')}${readerAdvanced(performancePanel(d.performance,'guns')+contextPanel(d.roundContext,'weapons'))}</div>`+
   `<div class="coach-dashboard-view" id="coach-view-time" role="tabpanel" aria-labelledby="coach-tab-time" hidden>${readerGuide('time')}${readerStats(d,'time')}${readerGlossary('time')}${readerAdvanced(performancePanel(d.performance,'time'))}</div>`+
   `<div class="coach-dashboard-view" id="coach-view-team" role="tabpanel" aria-labelledby="coach-tab-team" hidden>${readerGuide('team')}${readerStats(d,'team')}${readerGlossary('team')}${readerAdvanced(performancePanel(d.performance,'team')+contextPanel(d.roundContext,'utility')+'<p>同時交戦と位置上のトレード機会は、継続的な位置・視界の記録がないため未取得。</p>'+rateCharts)}</div>`+
@@ -2457,7 +2463,65 @@ const renderMemberDiagnosis=d=>{
  for(const step of document.querySelectorAll('[data-pdca-step]')){if(step.dataset.pdcaStep==='task')step.setAttribute('aria-current','step');else step.removeAttribute('aria-current');}
 
 };
+async function loadPositionPage(button){
+ const t=token(),generation=authGeneration,person=activeMember;
+ if(!t||button.disabled)return;
+ const output=button.closest('[data-position-page]').querySelector('[data-position-list]');
+ button.disabled=true;
+ try{
+  const current=()=>button.isConnected&&token()===t&&generation===authGeneration&&activeMember===person;
+  const readPart=before=>{
+   const params=new URLSearchParams({limit:'5'});
+   if(person)params.set('person',person);
+   if(before)params.set('before',before);
+   return request('/api/kp/coach/positions/matches?'+params,{headers:{Authorization:'Bearer '+t}});
+  };
+  const first=await readPart(button.positionCursor);
+  if(!current())return;
+  const second=first.nextCursor?await readPart(first.nextCursor):null;
+  if(!current())return;
+  const validItems=part=>Array.isArray(part?.items)?part.items.slice(0,5):[];
+  const items=[...validItems(first),...validItems(second)];
+  output.innerHTML=items.length?'<ul>'+items.map(item=>'<li>'+escape(item.endedAt?new Date(item.endedAt).toLocaleDateString('ja-JP',{timeZone:'Asia/Tokyo'}):'試合日時は不明です')+
+   ' · '+escape(item.map??'マップ表示なし')+' · 座標 '+int(item.locations?.observed)+' / '+int(item.locations?.slots)+'件 · '+(item.parity?.comparableMatches?item.parity.consistentMatches?'保存時の照合で一致しました。':'保存時の照合で不一致がありました。':'照合に必要なデータがありません。')+'</li>').join('')+'</ul>':'<p>表示できる試合はありません。</p>';
+  button.positionCursor=second?.nextCursor??null;
+  button.hidden=!button.positionCursor;
+  if(button.positionCursor)button.textContent='次の10試合を見る';
+ }catch{
+  if(button.isConnected&&token()===t&&generation===authGeneration&&activeMember===person)output.textContent='内訳を読み込めませんでした。時間を置いてお試しください。';
+ }finally{if(button.isConnected)button.disabled=false;}
+}
+async function loadSavedSection(button){
+ const target=button.dataset.savedSection,initial=latestMemberReport;
+ const t=token(),generation=authGeneration,person=activeMember,revision=initial?.sectionRevision;
+ if(!t||!revision||button.disabled||initial.loadedSections?.[target])return;
+ button.disabled=true;
+ const status=button.closest('[data-saved-sections]').querySelector('[data-saved-section-status]');
+ status.textContent='保存済みの診断を読み込んでいます。';
+ const current=()=>token()===t&&generation===authGeneration&&person===activeMember&&latestMemberReport?.sectionRevision===revision;
+ try{
+  const params=new URLSearchParams({section:target,revision});if(person)params.set('person',person);
+  const result=await request('/api/kp/coach/report/section?'+params,{headers:{Authorization:'Bearer '+t}});
+  if(!current()||result.section!==target||result.revision!==revision||!result.data)return;
+  const {performanceTimeline,...added}=result.data;
+  const next={...latestMemberReport,...added,loadedSections:{...latestMemberReport.loadedSections,[target]:true}};
+  if(Array.isArray(performanceTimeline))next.performance={...next.performance,timeline:performanceTimeline};
+  latestMemberReport=next;latestReport=next;
+  renderMemberDiagnosis(next);
+  const view=target==='details'?'time':'improve';
+  const root=$('member-result');const navigation=root.querySelector('[data-analysis-navigation]');
+  if(navigation)navigation.open=true;
+  const tab=root.querySelector('[data-coach-view="'+view+'"]');
+  if(tab){tab.click();tab.focus();}
+ }catch(error){
+  if(current()&&status.isConnected)status.textContent=error.status===409?'診断が更新されました。概要を読み込み直してください。':'診断の内訳を読み込めませんでした。時間を置いてお試しください。';
+ }finally{if(button.isConnected)button.disabled=false;}
+}
 $('member-result').addEventListener('click',e=>{
+ const savedSection=e.target.closest('[data-saved-section]');
+ if(savedSection){void loadSavedSection(savedSection);return;}
+ const positionNext=e.target.closest('[data-position-next]');
+ if(positionNext){void loadPositionPage(positionNext);return;}
  if(e.target.closest('[data-practice-reset]')){if(!latestMemberReport)return;practiceExcluded.delete(latestMemberReport.person);renderMemberDiagnosis(latestMemberReport);return;}
  if(e.target.closest('[data-practice-skip]')){
   if(!latestMemberReport)return;const id=e.target.closest('[data-practice-skip]').dataset.practiceSkip;
@@ -2526,7 +2590,7 @@ async function loadMember(person){
  try{
   const data=await fetchMember(person);
   if(activeMember===person&&generation===authGeneration&&token()===t){latestReport=data;latestMemberReport=data;renderMemberDiagnosis(data);$('return-self').disabled=person===selfIdentity?.defaultProfile;
-   $('share').textContent=person+'の全診断をコピー';}
+   $('share').textContent=person+(data.sectionRevision?'の表示内容をコピー':'の全診断をコピー');}
  }catch(e){
   if(generation===authGeneration){$('member-result').textContent='診断を読み込めません：'+(e.message||'取得エラー');if(e.status===401){clearCoachView();$('connection').style.display='block';}}
  }finally{if(generation===authGeneration){memberPending=false;$('share').disabled=!latestMemberReport;}}
@@ -2566,11 +2630,68 @@ $('pause-member-archive').addEventListener('click',async()=>{
  finally{btn.disabled=false;}
 });
 
-async function request(path,opts={}){
+const privateReadBodies=new Map();
+const repeatableCoachReads=new Set(['/api/kp/coach/me','/api/kp/coach/member','/api/kp/coach/members/status',
+ '/api/kp/coach/report/section','/api/kp/coach/positions','/api/kp/coach/positions/matches']);
+const cachedCoachReads=new Set(['/api/kp/coach/report/section','/api/kp/coach/positions','/api/kp/coach/positions/matches']);
+const coachReadLifetime=120000;
+function transientCoachRead(error){
+ return [500,502,503,504].includes(error.status)||error.name==='TimeoutError'||error instanceof TypeError;
+}
+async function fetchCoachResponse(path,opts){
  const r=await fetch(ROOT+path,{...opts,cache:'no-store',signal:AbortSignal.timeout(15000)});
- let data={};try{data=await r.json()}catch{}
- if(!r.ok){const err=new Error(data.error||'通信エラー ('+r.status+')');err.status=r.status;throw err}
- return data;
+ let data;try{data=await r.json()}catch(error){if(r.ok&&opts.strictCoachRead)throw new TypeError('応答を確認できませんでした。');}
+ if(!r.ok){const err=new Error(data?.error||'通信エラー ('+r.status+')');err.status=r.status;throw err}
+ if(opts.strictCoachRead&&(!data||typeof data!=='object'||Array.isArray(data)))throw new TypeError('応答を確認できませんでした。');
+ opts.coachReceipt?.(r.headers.get('X-Coach-Read-Scope'));
+ return data??{};
+}
+async function request(path,opts={}){
+ const route=path.split('?')[0],method=(opts.method??'GET').toUpperCase(),t=token();
+ const bearer=new Headers(opts.headers).get('Authorization');
+ if(method!=='GET'||!t||bearer!=='Bearer '+t||!repeatableCoachReads.has(route))return fetchCoachResponse(path,opts);
+ const generation=authGeneration,active=activeMember,remember=cachedCoachReads.has(route);
+ const current=()=>generation===authGeneration&&active===activeMember&&t===token();
+ const assertCurrent=()=>{if(!current())throw Error('接続または表示が変更されました。');};
+ let failure;
+ for(let attempt=0;attempt<2;attempt++){
+  assertCurrent();
+  try{
+   let receipt=null;
+   const data=await fetchCoachResponse(path,{...opts,strictCoachRead:true,coachReceipt:value=>{receipt=value;}});
+   assertCurrent();
+   if(remember&&receipt){
+    privateReadBodies.delete(path);
+    privateReadBodies.set(path,{data,generation,token:t,receipt,until:Date.now()+coachReadLifetime});
+    if(privateReadBodies.size>24)privateReadBodies.delete(privateReadBodies.keys().next().value);
+   }
+   return data;
+  }catch(error){
+   if(!current()||!transientCoachRead(error)){
+    if([401,403,404,409,429].includes(error.status))privateReadBodies.delete(path);
+    throw error;
+   }
+   failure=error;
+  }
+  if(attempt===0)await new Promise(resolve=>setTimeout(resolve,120));
+ }
+ const saved=remember?privateReadBodies.get(path):null;
+ if(!saved||saved.generation!==generation||saved.token!==t||saved.until<=Date.now())throw failure;
+ const params=new URLSearchParams({route});const person=new URLSearchParams(path.split('?')[1]).get('person');
+ if(person!==null)params.set('person',person);
+ let authorization;
+ try{authorization=await fetchCoachResponse('/api/kp/coach/read-access?'+params,{headers:{Authorization:bearer},strictCoachRead:true});}
+ catch(error){privateReadBodies.delete(path);throw error;}
+ assertCurrent();
+ if(authorization?.authorized!==true||authorization.scope!==saved.receipt||saved.until<=Date.now()||privateReadBodies.get(path)!==saved){
+  if(privateReadBodies.get(path)===saved)privateReadBodies.delete(path);
+  throw failure;
+ }
+ const note='直近に読み込んだ保存済みの内容を表示しています。';
+ setStatus(note);
+ $('coach-ui-message').textContent=note;
+ $('coach-ui-message').hidden=false;
+ return saved.data;
 }
 const authenticatedCoachRequest=async(path,opts={})=>{
  if(credentials()!==credentialState){clearCoachView();throw Error('接続が変更されました。もう一度ログインしてください。');}
@@ -2586,7 +2707,7 @@ coachLoop=globalThis.KesoCoachLoop.create({records:coachRecords});
 $('coach-loop-host').append(coachLoop.element);
 $('coach-records-host').append(coachRecords.element);
 const coachSharing=globalThis.KesoCoachSharing.create({request:authenticatedCoachRequest,onSelf:()=>void load(),onView:()=>{
- authGeneration++;activeMember=null;latestReport=null;latestMemberReport=null;memberPending=false;
+ privateReadBodies.clear();authGeneration++;activeMember=null;latestReport=null;latestMemberReport=null;memberPending=false;
  memberCache.clear();practiceProfiles.clear();practiceExcluded.clear();coachGoals.clear();coachRecords.clear();coachTeam.clear();coachNotifications.clear();
  globalThis.KesoCoachPrototype.stop();globalThis.KesoCoachMuseView?.stop();$('member-result').replaceChildren();$('member-coaching-panel').hidden=true;$('coach-operations').hidden=true;
  $('share-fallback').value='';$('share-fallback').hidden=true;$('share').disabled=true;
@@ -2598,6 +2719,8 @@ const coachNotifications=globalThis.KesoCoachNotifications.create({request:authe
 $('coach-notify-host').append(coachNotifications.element);
 function placeCoachGoals(){const quick=$('member-result').querySelector('[data-quick-start]');if(quick)quick.after(coachGoals.element);}
 function clearCoachView(){
+ privateReadBodies.clear();
+ $('coach-position-only-result').replaceChildren();
  coachRecords.clear();coachSharing.clear();coachTeam.clear();coachNotifications.clear();$('coach-operations').hidden=false;coachGoals.clear();authGeneration++;latestReport=null;latestMemberReport=null;selfIdentity=null;activeMember=null;memberNames=[];
  memberCache.clear();practiceProfiles.clear();practiceExcluded.clear();
  globalThis.KesoCoachPrototype.stop();globalThis.KesoCoachMuseView?.stop();$('member-result').replaceChildren();$('member-selector').replaceChildren();
@@ -2746,6 +2869,20 @@ $('resume-backfill').addEventListener('click',async()=>{
 });
 $('reload').addEventListener('click',()=>activeMember?refreshMember():load());
 $('coach-retry').addEventListener('click',()=>load());
+$('coach-position-only').addEventListener('click',async()=>{
+ const t=token(),generation=authGeneration,button=$('coach-position-only'),output=$('coach-position-only-result');
+ if(!t||button.disabled)return;
+ button.disabled=true;
+ try{
+  const data=await request('/api/kp/coach/positions',{headers:{Authorization:'Bearer '+t}});
+  if(generation!==authGeneration||token()!==t)return;
+  const maps=data.mapPositionCoverage?.pool??[],total=data.positionCoverage;
+  output.innerHTML=total?.sampleMatches?'<p>保存済み '+int(total.sampleMatches)+'試合の位置データです。</p><ul>'+maps.filter(map=>map.sampleMatches>0)
+   .map(map=>'<li>'+escape(map.map)+' · 取得 '+int(map.verifiedPositionMatches)+' / '+int(map.sampleMatches)+'試合</li>').join('')+'</ul>':'<p>表示できる位置データはありません。</p>';
+ }catch{if(generation===authGeneration&&token()===t)output.textContent='位置データを確認できませんでした。時間を置いてお試しください。';}
+ finally{button.disabled=false;}
+});
+
 $('connect-form').addEventListener('submit',async event=>{
  event.preventDefault();
  const code=$('code').value.trim();

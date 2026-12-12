@@ -3,7 +3,8 @@
 // This is coverage, NOT a map-specific position/tactical quality verdict.
 import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6,COACH_COMPETITIVE_MAP_POOL_VERSION} from './coach-competitive-map-pool.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
-type Row={map:string|null;players_json:string;positions_json?:string|null};
+import type {PositionSummaryRow} from './coach-position-summary-types.ts';
+type Row=Omit<PositionSummaryRow,'match_id'> & {map:string|null;players_json:string;positions_json?:string|null};
 type Account={puuid:string|null};
 export function coachMapPositionCoverage(rows:readonly Row[],accounts:readonly Account[]){
  if(!Array.isArray(rows)||rows.length>250)throw Error('Invalid map sample');

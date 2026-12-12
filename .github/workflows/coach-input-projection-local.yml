@@ -1,0 +1,44 @@
+name: Coach input projection local cost and parity (read-only source)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths:
+      - '.github/workflows/coach-input-projection-local.yml'
+      - 'services/valorant-results/scripts/coach-input-projection-local*.mjs'
+permissions:
+  contents: read
+jobs:
+  local-projection:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pin fixed oracle and original readers
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
+          git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
+      - run: npm ci
+        working-directory: services/valorant-results
+      - name: Read verified source and create projection exclusively in ephemeral D1
+        working-directory: services/valorant-results
+        env:
+          COACH_PROJECTION_LOCAL_ONLY: '1'
+          COACH_PROJECTION_OUTPUT: ${{ runner.temp }}/coach-input-projection-local.json
+          COACH_FIXED_ORACLE_ROOT: ${{ runner.temp }}/coach-fixed-oracle
+          COACH_MAIN_SOURCE: ${{ runner.temp }}/coach-main
+          COACH_POSITION_LEGACY_SOURCE: ${{ runner.temp }}/coach-legacy
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node --experimental-strip-types scripts/coach-input-projection-local-run.mjs
+      - uses: actions/upload-artifact@v7
+        with:
+          name: coach-input-projection-local-evidence
+          path: ${{ runner.temp }}/coach-input-projection-local.json
+          if-no-files-found: error
+          retention-days: 14

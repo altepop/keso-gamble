@@ -4,13 +4,22 @@ type Account={name:string;tag:string;puuid:string|null};
 const parse=(v:string|null):any=>{try{return v?JSON.parse(v):null}catch{return null}};
 const n=(x:unknown,max=10000)=>Number.isSafeInteger(x)&&Number(x)>=0&&Number(x)<=max;
 export type CoachCombatObservation={rounds:number;enemyKills:number;totalDeaths:number;enemyKnownKillerDeaths:number;teammateRetaliations5s:number;tradeKills5s:number;diedAfterKill5s:number};
-export function coachRoundContribution<T extends Row>(rows:readonly T[],accounts:readonly Account[],onVerified?:(row:T,observation:CoachCombatObservation)=>void){
- const seen=new Set<string>(),excluded:Record<string,number>={};
- const stamps:number[]=[];
- const histogram=[0,0,0,0,0,0,0];let matches=0,rounds=0,noDeath=0,multiWins=0,multiKnown=0;
- const assistQuality={validMatches:0,rounds:0,assistRounds:0,killOrAssistRounds:0,excluded:{} as Record<string,number>};
- const combatFollowup={enemyKills:0,totalDeaths:0,enemyKnownKillerDeaths:0,teammateRetaliations5s:0,tradeKills5s:0,diedAfterKill5s:0};
- const sides={attack:{rounds:0,kills:0,deaths:0},defense:{rounds:0,kills:0,deaths:0}};
+// Internal checkpoint only: never expose match IDs or this state to a client.
+// The legacy full report and incremental reducer use exactly the same algorithm.
+export const COACH_CONTRIBUTION_CHECKPOINT_VERSION=1;
+export function createCoachContributionCheckpoint(){
+ return {version:COACH_CONTRIBUTION_CHECKPOINT_VERSION,processed:0,seen:[] as string[],excluded:{} as Record<string,number>,stamps:[] as number[],
+  histogram:[0,0,0,0,0,0,0],matches:0,rounds:0,noDeath:0,multiWins:0,multiKnown:0,
+  assistQuality:{validMatches:0,rounds:0,assistRounds:0,killOrAssistRounds:0,excluded:{} as Record<string,number>},
+  combatFollowup:{enemyKills:0,totalDeaths:0,enemyKnownKillerDeaths:0,teammateRetaliations5s:0,tradeKills5s:0,diedAfterKill5s:0},
+  sides:{attack:{rounds:0,kills:0,deaths:0},defense:{rounds:0,kills:0,deaths:0}}};
+}
+export type CoachContributionCheckpoint=ReturnType<typeof createCoachContributionCheckpoint>;
+function advanceContribution<T extends Row>(state:CoachContributionCheckpoint,rows:readonly T[],accounts:readonly Account[],onVerified?:(row:T,observation:CoachCombatObservation)=>void){
+ if(state.version!==COACH_CONTRIBUTION_CHECKPOINT_VERSION)throw Error('Contribution checkpoint version mismatch');
+ const seen=new Set(state.seen);
+ const {excluded,stamps,histogram,assistQuality,combatFollowup,sides}=state;
+ let {matches,rounds,noDeath,multiWins,multiKnown}=state;
  const reject=(reason:string)=>{excluded[reason]=(excluded[reason]??0)+1;};
  for(const row of rows){
   if(seen.has(row.match_id)){reject('duplicate-match');continue;}seen.add(row.match_id);
@@ -83,8 +92,29 @@ export function coachRoundContribution<T extends Row>(rows:readonly T[],accounts
   }
   onVerified?.(row,{rounds:rs.length,...Object.fromEntries(Object.entries(combatFollowup).map(([key,value])=>[key,value-before[key as keyof typeof before]]))} as CoachCombatObservation);
  }
- return {quality:{recordedAt:stamps.length?{oldest:Math.min(...stamps),newest:Math.max(...stamps)}:null,missingTimestamps:matches-stamps.length,source:'rounds/kills verified against all ten roster K/D totals',candidateMatches:rows.length,validMatches:matches,excluded},
+ state.seen=[...seen];state.processed+=rows.length;
+ Object.assign(state,{matches,rounds,noDeath,multiWins,multiKnown});
+ return state;
+}
+/** One match per step. The caller must pin owner, source revision, and cursor;
+ * this internal reducer does not authenticate an external checkpoint.
+ * The character ceiling rejects oversized input, never drops it from analysis.
+ * This is a work bound, NOT proof of the Cloudflare 10ms CPU limit.
+ */
+export function advanceCoachContribution<T extends Row>(state:CoachContributionCheckpoint,row:T,accounts:readonly Account[],onVerified?:(row:T,observation:CoachCombatObservation)=>void){
+ if(state.processed>=250)throw Error('Contribution checkpoint window exceeded');
+ const chars=[row.players_json,row.teams_json,row.rounds_json,row.kills_json].reduce((n,v)=>n+(v?.length??0),0);
+ if(chars>262144)throw Error('Contribution row requires finer-grained processing');
+ return advanceContribution(state,[row],accounts,onVerified);
+}
+export function finishCoachContribution(state:CoachContributionCheckpoint){
+ const {excluded,stamps,histogram,assistQuality,combatFollowup,sides,matches,rounds,noDeath,multiWins,multiKnown}=state;
+ return {quality:{recordedAt:stamps.length?{oldest:Math.min(...stamps),newest:Math.max(...stamps)}:null,missingTimestamps:matches-stamps.length,source:'rounds/kills verified against all ten roster K/D totals',candidateMatches:state.processed,validMatches:matches,excluded},
   assistQuality,combatFollowup,rounds,killHistogram:histogram.map((count,kills)=>({kills:kills===6?'6+':String(kills),count,denominator:rounds})),
   noDeathRounds:noDeath,multiKillRounds:histogram.slice(2).reduce((a,b)=>a+b,0),multiKillWins:multiWins,multiKillKnownOutcomes:multiKnown,sides,
   limitations:['5秒の追随は全キル/デスの時系列観測。同時刻は順序不明として数えない。位置上のトレード機会や公式トレード率ではなく、復活・意図・射線は未確認。','無死亡ラウンドは復活後を含む終了時生存率ではない。','KAST・終了時生存・位置上のトレード機会・クラッチは未算出。','マルチキル後の勝率は関連の観察であり、個人の因果的な勝利貢献率ではない。']};
+}
+
+export function coachRoundContribution<T extends Row>(rows:readonly T[],accounts:readonly Account[],onVerified?:(row:T,observation:CoachCombatObservation)=>void){
+ return finishCoachContribution(advanceContribution(createCoachContributionCheckpoint(),rows,accounts,onVerified));
 }

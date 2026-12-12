@@ -1,0 +1,86 @@
+name: Coach background read lower-bound (read-only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-background-read-bound.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  read-bound:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Attest exact seed and failed bridge, measure existing SELECT row costs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/bound/seed" "$RUNNER_TEMP/bound/failed"
+          gh run download 48442597957 --name coach-950-encrypted-state --dir "$RUNNER_TEMP/bound/seed"
+          gh run download 48455322949 --name coach-950-encrypted-state --dir "$RUNNER_TEMP/bound/failed"
+          gh run download 48455322949 --name coach-950-trial-evidence --dir "$RUNNER_TEMP/bound/failed"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/bound/seed/state.sealed" "$RUNNER_TEMP/bound/seed/state.json"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/bound/failed/state.sealed" "$RUNNER_TEMP/bound/failed/state.json"
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {attestFailedRepInventory} from './services/valorant-results/scripts/coach-failed-rep-recovery.mjs';
+          import {readCoachIndexedRows,beginCoachReportScan,readCoachReportScanPage} from './services/valorant-results/src/coach-report-storage.ts';
+          import {gqlQuery,dailyAnalyticsCoverage,sumDailyRows,sumDailyWrittenRows} from './scripts/d1-daily-guard.mjs';
+          const dir=process.env.RUNNER_TEMP+'/bound',seed=JSON.parse(readFileSync(dir+'/seed/state.json','utf8')),failed=JSON.parse(readFileSync(dir+'/failed/state.json','utf8'));
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          assert.equal(seed.account,account);assert.equal(failed.account,account);
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'},base='https://api.cloudflare.com/client/v4/accounts/'+account;
+          async function get(path,body){
+           const r=await fetch(base+path,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(25000)});
+           assert.ok(r.ok,'Read-only API HTTP '+r.status);const j=await r.json();assert.equal(j.success,true);return j;
+          }
+          const [d,w]=await Promise.all([get('/d1/database?per_page=100'),get('/workers/scripts')]);
+          assert.ok(d.result.length<100&&w.result.length<100&&(d.result_info?.total_pages??1)===1&&(w.result_info?.total_pages??1)===1);
+          const settings={};for(const x of w.result){assert.match(x.id,/^[a-zA-Z0-9_-]+$/);settings[x.id]=(await get('/workers/scripts/'+x.id+'/settings')).result;}
+          attestFailedRepInventory(seed,failed,d.result,settings);
+          const day=new Date().toISOString().slice(0,10);
+          const rr=await fetch('https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers,body:JSON.stringify({query:gqlQuery,variables:{accountTag:account,day}}),redirect:'error',signal:AbortSignal.timeout(25000)});
+          const j=await rr.json(),ad=j.data?.viewer?.accounts?.[0];assert.ok(rr.ok&&!j.errors?.length&&dailyAnalyticsCoverage(ad,day).complete);
+          const initialReads=sumDailyRows(ad,day),initialWrites=sumDailyWrittenRows(ad,day);
+          assert.ok(initialReads+20000<=2300000&&initialWrites<=95000,'Read-only diagnostic budget gate');
+          let readTotal=0,reads=[];
+          const db={prepare(sql){
+           assert.ok(/^(SELECT|WITH)\b/.test(sql)&&!/[;]|\b(INSERT|UPDATE|DELETE|DROP|ALTER|CREATE|REPLACE)\b/i.test(sql),'Only single read query allowed');
+           const adjusted=sql.replaceAll('valorant_match_rosters','bench_full_rosters').replaceAll('valorant_match_round_events','bench_full_rounds');
+           return {bind(...params){return {all:async()=>{
+            assert.ok(readTotal<19000,'Diagnostic read reservation');
+            const out=(await get('/d1/database/'+seed.ids.PRIMARY+'/query',{sql:adjusted,params})).result;
+            assert.ok(out.length===1&&out[0].success===true&&out[0].meta.rows_written===0);
+            const n=out[0].meta.rows_read;assert.ok(Number.isSafeInteger(n)&&n>=0);readTotal+=n;assert.ok(readTotal<=20000);reads.push(n);
+            return out[0];
+           }};}};
+          }};
+          const records=readFileSync(dir+'/failed/trials.jsonl','utf8').trim().split('\n').map(JSON.parse);
+          const attempts=new Map(records.filter(x=>x.type==='attempt').map(x=>[x.id,x])),invocations=records.filter(x=>x.type==='invocation'&&attempts.get(x.id)?.role==='load');
+          const old=invocations.filter(x=>Array.isArray(x.d1)&&x.d1.length>0&&x.d1.every(q=>Number.isSafeInteger(q.rowsRead)&&q.rowsRead>=0&&q.rowsWritten===0)).map(x=>x.d1.reduce((n,q)=>n+q.rowsRead,0)).sort((a,b)=>a-b);
+          const cpu=invocations.map(x=>x.cpuMs).filter(Number.isFinite).sort((a,b)=>a-b);
+          const cases=[];
+          for(const size of [250,520]){
+           const id='cpu-owner-'+size;
+           reads=[];const full=(await readCoachIndexedRows(db,[id])).results;
+           const fullRead=reads.reduce((n,x)=>n+x,0);assert.equal(full.length,250);
+           const eventRows=full.filter(x=>x.events_recorded_at!==null).length;
+           reads=[];let scan=await beginCoachReportScan(db,[id]),pages=0,rows=[];
+           while(!scan.done){
+            const page=await readCoachReportScanPage(db,[id],scan,8);rows.push(...page.rows);scan=page.next;pages++;
+           }
+           assert.equal(JSON.stringify(rows),JSON.stringify(full),'Keyset report mismatch');
+           cases.push({size,window:full.length,eventRows,fullRead,keysetReads:reads.reduce((n,x)=>n+x,0),pages,sourceReadFloor:full.length+eventRows,limitRequests:27,limitReads:419});
+          }
+          console.log('COACH_BACKGROUND_READ_BOUND '+JSON.stringify({day,initialReads,initialWrites,cases,diagnosticReads:readTotal,oldBackgroundD1Captured:old.length,oldBackgroundD1Min:old[0]??null,oldBackgroundD1P95:old[Math.ceil(old.length*.95)-1]??null,oldCpuMin:cpu[0]??null,oldCpuP50:cpu[Math.ceil(cpu.length*.5)-1]??null,oldCpuP95:cpu[Math.ceil(cpu.length*.95)-1]??null,oldCpuMax:cpu.at(-1)??null,mutations:0}));
+          NODE
+      - name: Remove temporary state
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/bound"

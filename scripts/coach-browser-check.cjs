@@ -764,11 +764,10 @@ async function openPrimaryMission(page){
   {
    const retryContext=await browser.newContext({viewport:{width:375,height:812}});
    await retryContext.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
-   let firstReport=true;
+   let reportAttempts=0;
    await retryContext.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
     const url=new URL(route.request().url());
-    if(url.pathname==='/api/kp/coach/me'&&firstReport){
-     firstReport=false;
+    if(url.pathname==='/api/kp/coach/me'&&++reportAttempts<=2){
      return route.fulfill({status:503,json:{error:'コーチングの分析情報を読み込めませんでした。診断コード：COACH_REPORT',code:'COACH_REPORT'}});
     }
     return route.fulfill({json:{...state,report:projectCoachSelfReport(makeMember('神戸'))}});
@@ -779,11 +778,129 @@ async function openPrimaryMission(page){
    assert.equal(await page.locator('#connection').isVisible(),false,'do not ask the linked user to type a 48-digit code');
    assert.equal(await page.locator('#code').isVisible(),false);
    assert.match(await page.locator('#coach-ui-message').innerText(),/COACH_REPORT/);
+   assert.equal(reportAttempts,2,'automatic retry is bounded before manual recovery');
    await page.locator('#coach-retry').click();
    await openPrimaryMission(page);
+   assert.equal(reportAttempts,3,'manual recovery is one new read');
    assert.equal(await page.locator('#coach-retry-panel').isVisible(),false);
    assert.equal(await page.locator('#connection').isVisible(),false);
    await retryContext.close();
+  }
+  {
+   const ctx=await browser.newContext({viewport:{width:375,height:812}});
+   await ctx.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
+   await ctx.route('http://127.0.0.1:18784/coach.html',async route=>{
+    const response=await route.fetch(),page=await response.text();
+    const seam='const coachGoals=globalThis.KesoCoachGoals.create';
+    assert.ok(page.includes(seam));
+    await route.fulfill({response,body:page.replace(seam,'window.__coachRecoveryTest={request,clearCoachView};\n'+seam)});
+   });
+   const requested=[],positionRequests=[];
+   let readStatus=200,readAttempts=0,readAccessCalls=0,revalidate=200,verifiedScope='scope-a',noteWrites=0;
+   const whole=projectCoachSelfReport(makeMember('神戸'));
+   const {roundContribution,roundContext,roundSequence,fullDiagnosis,matchTrend,matchFeedback,...summary}=whole;
+   const {timeline,...performance}=summary.performance;
+   const revision='[17,21]';
+   await ctx.route('https://valorant-results.tealeaforest.workers.dev/**',async route=>{
+    const request=route.request();const url=new URL(request.url());
+    if(url.pathname==='/api/kp/coach/notes'&&request.method()==='POST'){
+     noteWrites++;
+     return route.fulfill({status:503,json:{error:'一時エラー'}});
+    }
+    if(url.pathname==='/api/kp/coach/read-access'){
+     readAccessCalls++;
+     assert.equal(request.method(),'GET');
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     assert.equal(url.searchParams.get('route'),'/api/kp/coach/positions');
+     assert.equal(url.searchParams.get('person'),'VDK');
+     return route.fulfill({status:revalidate,json:revalidate===200?{authorized:true,scope:verifiedScope}:{error:'この表示は利用できません。'}});
+    }
+    if(url.pathname==='/api/kp/coach/positions'&&url.searchParams.get('person')==='VDK'){
+     readAttempts++;
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     const status=readStatus==='once'?(readAttempts===1?503:200):readStatus;
+     return route.fulfill({status,headers:{'X-Coach-Read-Scope':'scope-a','Access-Control-Expose-Headers':'X-Coach-Read-Scope'},
+      json:status===200?{positionCoverage:{sampleMatches:5}}:{error:'通信エラー'}});
+    }
+    if(url.pathname==='/api/kp/coach/positions/matches'){
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     assert.equal(url.searchParams.get('limit'),'5');
+     const before=url.searchParams.get('before');
+     positionRequests.push(before);
+     const items=Array.from({length:5},()=>({map:before?'Split':'Ascent',locations:{observed:3,slots:5}}));
+     return route.fulfill({json:{items,nextCursor:before?'next-page':'second-half'}});
+    }
+    if(url.pathname==='/api/kp/coach/report/section'){
+     const section=url.searchParams.get('section');
+     assert.equal(request.headers().authorization,'Bearer '+token);
+     assert.equal(url.searchParams.get('revision'),revision);
+     requested.push(section);
+     return route.fulfill({json:{section,revision,data:section==='rounds'?{roundContribution,roundSequence}:section==='round-detail'?{roundContext,fullDiagnosis}:{matchTrend,matchFeedback,performanceTimeline:timeline}}});
+    }
+    return route.fulfill({json:{...state,report:{...summary,performance,sectionRevision:revision}}});
+   });
+   const staged=await ctx.newPage(),errors=[];
+   staged.on('pageerror',error=>errors.push(error.message));
+   await staged.goto('http://127.0.0.1:18784/coach.html');
+   const rounds=staged.getByRole('button',{name:'ラウンドの診断を読む'});
+   await staged.waitForFunction(()=>document.querySelector('[data-saved-section="rounds"]')||
+    document.querySelector('#coach-ui-message[role="alert"]:not([hidden])'));
+   assert.equal(await rounds.isVisible(),true,await staged.locator('#coach-ui-message').textContent());
+   assert.deepEqual(requested,[],'overview must not load either deferred section');
+   await rounds.click();
+   await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds']);
+   await staged.locator('#coach-tab-overview').click();
+   await staged.getByRole('button',{name:'ラウンド診断の根拠を読む'}).click();
+   await staged.locator('#coach-tab-improve[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds','round-detail']);
+   await staged.locator('#coach-tab-overview').click();
+   await staged.getByRole('button',{name:'直近の試合の内訳を読む'}).click();
+   await staged.locator('#coach-tab-time[aria-selected="true"]').waitFor();
+   assert.deepEqual(requested,['rounds','round-detail','details']);
+   await staged.locator('#member-result').evaluate(el=>el.insertAdjacentHTML('beforeend',
+    '<div data-position-page><button type="button" data-position-next>試合ごとの内訳を見る</button><div data-position-list></div></div>'));
+   const positionButton=staged.getByRole('button',{name:'試合ごとの内訳を見る'});
+   await positionButton.click();
+   await staged.getByRole('button',{name:'次の10試合を見る'}).waitFor();
+   const displayed=await staged.locator('[data-position-list] li').allTextContents();
+   assert.equal(displayed.length,10);
+   assert.ok(displayed.slice(0,5).every(text=>text.includes('Ascent'))&&displayed.slice(5).every(text=>text.includes('Split')));
+   assert.deepEqual(positionRequests,[null,'second-half']);
+   const doRead=()=>staged.evaluate(async t=>{
+    try{return await window.__coachRecoveryTest.request('/api/kp/coach/positions?person=VDK',{headers:{Authorization:'Bearer '+t}});}
+    catch(e){return {failed:true,status:e.status};}
+   },token);
+   readStatus='once';readAttempts=0;
+   assert.deepEqual(await doRead(),{positionCoverage:{sampleMatches:5}});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,0);
+   readStatus=503;readAttempts=0;
+   assert.deepEqual(await doRead(),{positionCoverage:{sampleMatches:5}});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,1);
+   assert.match(await staged.locator('#coach-ui-message').textContent(),/直近に読み込んだ保存済みの内容/);
+   revalidate=403;readAttempts=0;
+   assert.deepEqual(await doRead(),{failed:true,status:403});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,2);
+   readStatus=200;await doRead();
+   revalidate=200;verifiedScope='scope-b';readStatus=503;readAttempts=0;
+   assert.deepEqual(await doRead(),{failed:true,status:503});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
+   readStatus=401;readAttempts=0;
+   assert.deepEqual(await doRead(),{failed:true,status:401});
+   assert.equal(readAttempts,1);assert.equal(readAccessCalls,3);
+   readStatus=200;await doRead();
+   await staged.evaluate(()=>window.__coachRecoveryTest.clearCoachView());
+   readStatus=503;readAttempts=0;
+   assert.deepEqual(await doRead(),{failed:true,status:503});
+   assert.equal(readAttempts,2);assert.equal(readAccessCalls,3);
+   const writeStatus=await staged.evaluate(async t=>{
+    try{await window.__coachRecoveryTest.request('/api/kp/coach/notes',{method:'POST',headers:{Authorization:'Bearer '+t}});}
+    catch(e){return e.status;}
+   },token);
+   assert.equal(writeStatus,503);assert.equal(noteWrites,1);
+   assert.deepEqual(errors,[]);
+   assert.equal(await staged.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+   await ctx.close();
   }
   console.log('KESO COACH self-first, private sessions, v6/practice regression and 320/375/1440 layout: OK');
  }finally{await browser.close();server.kill();}

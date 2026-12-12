@@ -1,3 +1,4 @@
+import {kpHash} from './kp-session-hash.ts';
 import {ensureDirectiveLifecycle,completeDirectiveMatch} from './kp-directive-lifecycle.ts';
 import type {EscalationPowerProof} from './escalation-rating.ts';
 import {ensureEscalationRating,escalationPowerProof,escalationPowerStatement,syncEscalationPower,invalidateEscalationBoard,ESCALATION_RATING_POLICY} from './escalation-rating.ts';
@@ -21,7 +22,7 @@ import discord from '../discord-config.json' with { type: 'json' };
 import { assessRewardReadiness } from './reward-readiness.ts';
 import { borrowShortfall, borrowedBy, debtNote, ensureDebt } from './kp-debt.ts';
 import type { Match } from './results.ts';
-export interface KpEnv { KP_PACHINKO_MODE?:string; KP_PACHINKO_CONFIG?:string; STEAM_WEB_API_KEY?:string; KP_STEAM_CONFIG?:string; KP_LOOP_REWARDS_CONFIG?:string; KP_PRIVATE_CASINO_CONFIG?:string; RACE_BROADCAST?:DurableObjectNamespace; VOICE_GATEWAY?:DurableObjectNamespace; DB:D1Database; DISCORD_CLIENT_SECRET?:string; KP_BOOTSTRAP_PRIVATE_KEY?:string; KP_BOOTSTRAP_PUBLIC_KEY?:string; HENRIK_API_KEY?:string }
+export interface KpEnv { COACH_REPORT_INDEX_READY?:string; COACH_POSITION_ARCHIVE?:D1Database; COACH_POSITION_ARCHIVE_READY?:string; KP_PACHINKO_MODE?:string; KP_PACHINKO_CONFIG?:string; STEAM_WEB_API_KEY?:string; KP_STEAM_CONFIG?:string; KP_LOOP_REWARDS_CONFIG?:string; KP_PRIVATE_CASINO_CONFIG?:string; RACE_BROADCAST?:DurableObjectNamespace; VOICE_GATEWAY?:DurableObjectNamespace; DB:D1Database; DISCORD_CLIENT_SECRET?:string; KP_BOOTSTRAP_PRIVATE_KEY?:string; KP_BOOTSTRAP_PUBLIC_KEY?:string; HENRIK_API_KEY?:string }
 export interface KpMapping { guildId:string; accounts:Array<{riotId:string;discordUserId:string}> }
 export const kpSchema=[
  `CREATE TABLE IF NOT EXISTS kp_settings(key TEXT PRIMARY KEY,value TEXT NOT NULL)`,
@@ -62,7 +63,7 @@ export async function ensureKpMatchRewardIndex(env:KpEnv):Promise<void>{
 }
 export function newKpState(){return {cash:0,serverWallet:true,holdings:{keso:0,riso:0,yuya:0,yano:0},prices:{keso:1200,riso:780,yuya:420,yano:1860},history:{keso:[1200],riso:[780],yuya:[420],yano:[1860]},owned:[],trades:[],spins:[],salaryClaims:0,lastSalaryAt:0,ticks:0,lastMarketAt:Date.now(),seed:7331,claims:[],directives:[],progressSeq:0,version:1};}
 const b64=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-export const kpHash=async(s:string)=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s))),x=>x.toString(16).padStart(2,'0')).join('');
+export {kpHash} from './kp-session-hash.ts';
 export const kpRandom=()=>Array.from(crypto.getRandomValues(new Uint8Array(24)),n=>n.toString(16).padStart(2,'0')).join('');
 export async function decryptKpMapping(privateKey:string,envelope=sealed):Promise<KpMapping>{
  const raw=b64(privateKey.replace(/-----[^-]+-----|\s/g,''));
