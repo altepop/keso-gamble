@@ -439,7 +439,16 @@ jobs:
           for(const c of cases)for(const f of c.finishes)for(const m of f.metrics){m.gcOverlap=gc.filter(g=>g.start<m.endMs&&g.start+g.duration>m.startMs);}
           const evidence={gcEvents:gc.length,threadCpuMeasured:true,oracle:'75dc6293501e1fe45605c5fbb921740160d54713',synthetic:true,sqliteOnly:true,cloudMutations:0,remoteReads:0,d1MetadataMeasured:false,archiveRollupMeasured:false,actualWorkerCpuMeasured:false,checkpointPrototype:true,durableReplayStore:false,hostCpuOnly:true,cases};
           writeFileSync(process.env.EVIDENCE,JSON.stringify(evidence,null,2)+'\n');
-          console.log('COACH_FINISH_DIVERSITY_OFFLINE '+JSON.stringify(evidence));
+          for(const c of cases){
+           const summaries=['baseline','split'].map(mode=>{
+            const fs=c.finishes.filter(f=>f.mode===mode);
+            return {mode,runs:fs.length,exact:fs.filter(f=>f.full&&f.projection).length,failures:fs.filter(f=>f.failed||!f.full||!f.projection).map(f=>({iteration:f.iteration,failed:f.failed,differences:f.differences})),
+             stages:[1,2,3,4,5,6].map(stage=>{const ms=fs.flatMap(f=>f.metrics.filter(m=>m.stage===stage));const vals=k=>ms.map(m=>m[k]).sort((a,b)=>a-b);return {stage,n:ms.length,hostMax:vals('hostCpuMs').at(-1),threadMax:vals('threadCpuMs').at(-1),wallMax:vals('wallMs').at(-1),logicalMax:vals('logical').at(-1),wireMax:vals('wire').filter(Number.isFinite).at(-1),over10Host:ms.filter(m=>m.hostCpuMs>10).length,over10Thread:ms.filter(m=>m.threadCpuMs>10).length};}),
+             outliers:fs.flatMap(f=>f.metrics.filter(m=>[1,4].includes(m.stage)&&m.hostCpuMs>10).map(m=>({iteration:f.iteration,stage:m.stage,host:m.hostCpuMs,thread:m.threadCpuMs,wall:m.wallMs,gc:m.gcOverlap,slices:m.slices.map(s=>({name:s.name,ms:s.ms,threadMs:s.threadMs}))})))};
+           });
+           console.log('COACH_DIVERSITY_CASE '+JSON.stringify({variant:c.variant,sourceCount:c.sourceCount,overlap:c.overlap,oracleVerified:c.oracleVerified,verifiedCount:c.verifiedCount,processed:c.processed,scanPlan:c.scanPlan,failed:c.failed,summaries}));
+          }
+          console.log('COACH_DIVERSITY_META '+JSON.stringify({gcEvents:gc.length,remoteReads:0,cloudMutations:0,threadCpuMeasured:true}));
           assert.ok(cases.every(x=>x.oracleVerified===x.verifiedCount&&!x.failed&&x.finishes.length===(x.variant.startsWith('dual')?4:10)&&x.finishes.every(f=>!f.failed&&f.full&&f.projection&&f.metrics.length===6)),'Staged finish or bound failed');
           NODE
       - uses: actions/upload-artifact@v7
