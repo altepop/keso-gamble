@@ -5,7 +5,7 @@ import {murageNotice,resultMessage,notificationContent,MURAGE_STREAK_SQL} from '
 import type {Match,Notice} from '../src/results.ts';
 
 function game(first:string,second:string,offset=0,mode='competitive'):Match {
-  const prefix=first.padEnd(12,'W')+second.padEnd(3,'W');
+  const prefix=first.padEnd(12,'WL')+second.padEnd(3,'W');
   // A valid 13-X fixture with the first 15 outcomes specified.
   const sequence=prefix+'W'.repeat(13-[...prefix].filter(x=>x==='W').length);
   const wins=[...sequence].filter(x=>x==='W').length;
