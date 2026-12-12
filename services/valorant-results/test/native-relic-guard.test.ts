@@ -145,9 +145,9 @@ async function db(relics:RelicCollection,balance=1000){
  sql.prepare('INSERT INTO kp_state VALUES(?,?,?)').run('g','u',JSON.stringify({relics}));
  sql.prepare('INSERT INTO kp_wallets VALUES(?,?,?)').run('g','u',balance);
  class Q{t:string;v:unknown[];constructor(t:string,v:unknown[]=[]){this.t=t;this.v=v;}bind(...v:unknown[]){return new Q(this.t,v);}
-  async first(){return sql.prepare(this.t).get(...this.v as never[])??null;}async run(){const r=sql.prepare(this.t).run(...this.v as never[]);return {meta:{changes:Number(r.changes)}};}
+  async first(){return sql.prepare(this.t).get(...this.v as never[])??null;}run(){const r=sql.prepare(this.t).run(...this.v as never[]);return {meta:{changes:Number(r.changes)}};}
   async all(){return {results:sql.prepare(this.t).all(...this.v as never[])};}}
- return {sql,env:{DB:{prepare:(t:string)=>new Q(t),batch:async(queries:Q[])=>{sql.exec('BEGIN');try{const out=[];for(const q of queries)out.push(await q.run());sql.exec('COMMIT');return out;}catch(e){sql.exec('ROLLBACK');throw e;}}}} as never,balance:()=>Number((sql.prepare("SELECT balance FROM kp_wallets").get() as {balance:number}).balance),
+ return {sql,env:{DB:{prepare:(t:string)=>new Q(t),batch:async(queries:Q[])=>{sql.exec('BEGIN');try{const out=queries.map(q=>q.run());sql.exec('COMMIT');return out;}catch(e){sql.exec('ROLLBACK');throw e;}}}} as never,balance:()=>Number((sql.prepare("SELECT balance FROM kp_wallets").get() as {balance:number}).balance),
   debt:()=>Number((sql.prepare("SELECT COALESCE(SUM(amount),0) AS n FROM kp_debt_events").get() as {n:number}).n)};
 }
 
@@ -315,4 +315,16 @@ test('Unite: weak loadout is not topped up, no effective bonus does not consume 
  assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:a','unite',4000,true,at),raw);
  assert.equal(await creditVerifiedRelicBonus(f.env,'g','other','unite:b','unite',4000,true,at),raw);
  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,2);
+});
+
+test('Unite: concurrent verified wins share exactly one weekly uncapped slot',async()=>{
+ const {NORMAL_RELIC_BY_ID}=await import('../src/relic-catalog.ts');
+ const ids=['normal.abyss.crown','normal.pact.eclipse','normal.pact.chain','normal.unite.transcendent'];
+ const relics:RelicCollection={totalSummons:0,equipped:ids,items:Object.fromEntries(ids.map(id=>[id,{...NORMAL_RELIC_BY_ID.get(id)!,origin:'normal',count:1}]))};
+ const f=await db(relics),at=Date.parse('2026-12-14T00:00:00+09:00'),amount=8000;
+ const raw=Math.floor(evaluateRelicBonus(relics,'unite',{amount,win:true}).bonus*1.5);
+ const paid=await Promise.all(['unite:parallel-a','unite:parallel-b','unite:parallel-c'].map(id=>creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,at)));
+ assert.deepEqual(paid.sort((a,b)=>a-b),[amount*9,amount*9,raw]);
+ assert.equal(f.balance(),1000+raw+amount*18);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,1);
 });
