@@ -234,7 +234,7 @@ jobs:
           function seal2(s,ctx){const logical=bytes(s);assert.ok(logical<=LIMIT,'expanded logical checkpoint too large');const z=reduceShared(s),enc=seal(z,ctx,s.step);return {...enc,logical};}
           function measureStep(fn){const start=process.cpuUsage(),t=performance.now();return Promise.resolve().then(fn).then(r=>{const d=process.cpuUsage(start);return {...r,hostCpuMs:(d.user+d.system)/1000,wallMs:performance.now()-t};});}
           async function finishStages(token,ctx,step,ref,oldProject,mode){
-           const metrics=[];let current=token,actual=null,projection=null,perfCalls=null;
+           const metrics=[];let current=token,actual=null,projection=null,perfCalls=null,attemptedBytes=null;
            for(let stage=1;stage<=6;stage++){
             let result;
             try{result=await measureStep(async()=>{
@@ -246,23 +246,24 @@ jobs:
                const v=st.verifiedState;
                assert.ok(v.matches.every(i=>Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length));
                v.matches=v.matches.map(i=>st.reducers.performance.matches[i]);
-               st.done.verifiedTimeline=part('verified-performance',()=>(mode==='split'?candidateFinish(v):finishCoachPerformance(v))).timeline;
+               st.done.verifiedTimeline=part('verified-performance',()=>(mode!=='baseline'?candidateFinish(v):finishCoachPerformance(v))).timeline;
               }
               delete st.verifiedState;
              }else if(stage===2){
-              st.done.performance=part('all-performance',()=>mode==='split'?candidateFinish(st.reducers.performance,false,true):finishCoachPerformance(st.reducers.performance));
+              st.done.performance=part('all-performance',()=>mode!=='baseline'?candidateFinish(st.reducers.performance,false,mode==='split'):finishCoachPerformance(st.reducers.performance));
               if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
-              if(mode!=='split')delete st.reducers.performance;
+              if(mode==='split')st.groupInputs=part('group-inputs',()=>groupInputs(st.reducers.performance));
+              delete st.reducers.performance;
              }else if(stage===3){
-              const e=part('evaluation-performance',()=>mode==='split'?candidateFinish(st.evaluation):finishCoachPerformance(st.evaluation));
+              const e=part('evaluation-performance',()=>mode!=='baseline'?candidateFinish(st.evaluation):finishCoachPerformance(st.evaluation));
               st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline,notes:e.notes};
               delete st.evaluation;
               for(const n of ['contribution','context']){st.done[n]=part(n,()=>cpFinish[n](st.reducers[n]));delete st.reducers[n];}
              }else if(stage===4){
               if(mode==='split'){
-               const groups=part('all-performance-groups',()=>candidateFinish(st.reducers.performance,true));
+               const groups=part('all-performance-groups',()=>candidateFinish(groupRowsState(st.groupInputs),true));
                for(const [key,value] of Object.entries(groups)){assert.equal(st.done.performance[key],null);st.done.performance[key]=value;}
-               delete st.reducers.performance;
+               delete st.groupInputs;
               }
               for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>cpFinish[n](st.reducers[n]));delete st.reducers[n];}
              }else if(stage===5){
@@ -283,8 +284,8 @@ jobs:
               projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
               return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:bytes(compact(st)),logical:bytes(st),evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
              }
-             st.step++;const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
-            });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500)},full:null,projection:null};}
+             st.step++;attemptedBytes=bytes(st);const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
+            });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500),attemptedBytes},full:null,projection:null};}
             const {token:next,...m}=result;metrics.push({stage,...m});
             if(stage<6){current=next;step++;}
            }
@@ -341,7 +342,14 @@ jobs:
           const groupLine=perfSource.slice(overallStart,overallEnd);
           const groupFn=groupLine.replace(' const overall=summary(matches),groups=',' const groups=');
           perfSource=perfSource.slice(0,overallStart)+' const overall=summary(matches);'+perfSource.slice(overallEnd);
-          perfSource=perfSource.slice(0,groupStart)+groupFn+'\n if(groupsOnly){'+groupExpr+'}\n'+perfSource.slice(groupStart);
+          perfSource=perfSource.slice(0,groupStart)+groupFn+'\n'+perfSource.slice(groupStart);
+          const beforeChrono=perfSource.indexOf(' const chronological=');
+          assert.ok(beforeChrono>0);
+          // Execute only the deferred group phase, without redoing unrelated fields.
+          const groupRowsStart=perfSource.indexOf(' const groupRows='),groupRowsEnd=perfSource.indexOf('\n const groups=',groupRowsStart);
+          assert.ok(groupRowsStart>0&&groupRowsEnd>groupRowsStart);
+          const groupOnlyBlock=perfSource.slice(groupRowsStart,groupRowsEnd)+groupFn+'\n'+groupExpr;
+          perfSource=perfSource.slice(0,beforeChrono)+' if(groupsOnly){'+groupOnlyBlock+'}\n'+perfSource.slice(beforeChrono);
           // Use a separate early entry for groups; metricCoverage before branch remains
           // actual redundant work and is counted, not hidden.
           for(const [key,name] of Object.entries({acts:'act',timeBuckets:'timeBucket',maps:'map',agents:'agent',outcomes:'outcome',mapAgents:'mapAgent',compositions:'composition',roles:'role',parties:'partySize'})){
@@ -353,6 +361,9 @@ jobs:
           writeFileSync(perfPath,perfSource,{flag:'wx'});
           let candidateFinish;
           try{candidateFinish=(await import(pathToFileURL(perfPath).href)).finishCoachPerformance;}finally{rmSync(perfPath);}
+          const groupFields=['k','d','a','score','rounds','hs','bs','ls','damageDealt','damageReceived','outcome','act','timeBucket','map','agent','mapAgent','composition','role','partySize'];
+          function groupInputs(state){return state.matches.map(m=>groupFields.map(k=>{assert.ok(Object.hasOwn(m,k));return m[k];}));}
+          function groupRowsState(inputs){return {seen:[],peerGroups:[],matches:inputs.map(row=>{assert.equal(row.length,groupFields.length);return Object.fromEntries(groupFields.map((k,i)=>[k,row[i]]));})};}
                     const cases=[];
           for(const variant of ['sparse','dense','mixed']){
             const dense=variant!=='sparse';
@@ -392,7 +403,7 @@ jobs:
                }catch(e){const attempted=advance2(resume2(current,ctx,step),page);failed={offset,phase:'scan',error:String(e).slice(0,500),logical:bytes(attempted),compact:bytes(compact(attempted))};break;}
               }
               const finishes=[];
-              if(!failed)for(let iteration=0;iteration<3;iteration++)for(const mode of iteration%2?['split','baseline']:['baseline','split']){
+              if(!failed)for(let iteration=0;iteration<3;iteration++)for(const mode of iteration%2?['split','one-pass','baseline']:['baseline','one-pass','split']){
                const result=await finishStages(current,ctx,step,ref,oldProject,mode);finishes.push({iteration,mode,...result});
               }
               cases.push({variant,oracleVerified:oracleVerified.length,verifiedCount,scanPlan:plan.sizes.length,completedPages:step,processed:offset,negative,measurements,failed,finishes});
@@ -401,7 +412,7 @@ jobs:
           const evidence={oracle:'75dc6293501e1fe45605c5fbb921740160d54713',synthetic:true,sqliteOnly:true,cloudMutations:0,remoteReads:0,d1MetadataMeasured:false,archiveRollupMeasured:false,actualWorkerCpuMeasured:false,checkpointPrototype:true,durableReplayStore:false,hostCpuOnly:true,cases};
           writeFileSync(process.env.EVIDENCE,JSON.stringify(evidence,null,2)+'\n');
           console.log('COACH_FINISH_SPLIT_PERFORMANCE_OFFLINE '+JSON.stringify(evidence));
-          assert.ok(cases.every(x=>x.oracleVerified===x.verifiedCount&&!x.failed&&x.finishes.length===6&&x.finishes.every(f=>!f.failed&&f.full&&f.projection&&f.metrics.length===6)),'Staged finish or bound failed');
+          assert.ok(cases.every(x=>x.oracleVerified===x.verifiedCount&&!x.failed&&x.finishes.length===9&&x.finishes.every(f=>!f.failed&&f.full&&f.projection&&f.metrics.length===6)),'Staged finish or bound failed');
           NODE
       - uses: actions/upload-artifact@v7
         if: always()
