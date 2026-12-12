@@ -581,7 +581,7 @@ export function nativeRelicLoss(
  *   cap ("数倍"). A normal loss keeps its base reward with no bonus. A NEGATIVE result (最下位・ラス・大勝負の負け) grows by the same
  *   relic strength: the extra loss is taken even beyond the balance, as 借KP (borrowShortfall), like the base penalty.
  * - SAFE modes (スパイクラッシュ〔基礎だけ〕・TDM・スイフト・レプリケーション・ユナイト・通話・QUIZ): ordinarily at most the base reward; Spike Rush up to 10x base, voice up to 400x base only on verified 20-minute receipts.
- *   Unite exception (2026-12-12): first eligible win each JST Monday-based week receives the full relic bonus; later wins cap at nine times the base (ten times total). No extra loss or thrill-only foil multiplier.
+ *   Unite exception (2026-12-12): first eligible win each JST Monday-based week receives the full relic bonus; later wins cap at the base (twice the total). No extra loss or thrill-only foil multiplier.
  * - ONE-OFF rewards: LOOP up to 20,000 per receipt; Steam up to 20,000 per receipt and 30,000 per day.
  * - アンレの特別抽選 is computed apart: the bonus is on the match reward without the lottery prize.
  * Special effects (they multiply the relic part only): 竜騎士4点 win ×1.25 / extra loss ×0.5; 色違い (thrill wins) ×1.5;
@@ -678,7 +678,7 @@ async function ensureUniteWeeklyRelic(db:D1Database){
 }
 async function creditUniteWeeklyRelic(db:D1Database,guild:string,user:string,id:string,amount:number,bonus:number,at:number):Promise<number>{
  await ensureUniteWeeklyRelic(db);
- const week=uniteRelicWeek(at),capped=Math.min(bonus,amount*9);
+ const week=uniteRelicWeek(at),capped=Math.min(bonus,amount);
  // D1 batch is atomic: claim and ledger either both commit or both roll back.
  // Duplicate ledger receipts cannot consume a new week, even if retried across Monday.
  const [claim,saved]=await db.batch([
