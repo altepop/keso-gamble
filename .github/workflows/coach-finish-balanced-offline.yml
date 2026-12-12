@@ -1,0 +1,338 @@
+name: Coach B balanced six-stage finish (offline only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-finish-balanced-offline.yml']
+permissions:
+  contents: read
+jobs:
+  synthetic-oracle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pin independent fixed oracle
+        run: git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
+      - name: Synthetic inputs only; no Cloudflare, no secrets, no network during calculation
+        working-directory: services/valorant-results
+        env:
+          ORACLE_ROOT: ${{ runner.temp }}/coach-fixed-oracle
+          EVIDENCE: ${{ runner.temp }}/coach-finish-balanced.json
+        run: |
+          node --experimental-strip-types --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {createHash} from 'node:crypto';
+          import {writeFileSync,readFileSync,mkdtempSync,rmSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {resolve} from 'node:path';
+          import {pathToFileURL} from 'node:url';
+          import {DatabaseSync} from 'node:sqlite';
+          import {COACH_REPORT_SCHEMA,readCoachIndexedRows} from './src/coach-report-storage.ts';
+          import {readCoachMemberReport} from './src/coach-member-report.ts';
+          import {projectCoachSelfReport} from './src/coach-self-report.ts';
+          import {projectMatch,makeStub,sufficientAnalysis} from './scripts/coach-sufficient-statistics-local.mjs';
+          import {planOrderedPages} from './scripts/coach-input-projection-local-budget.mjs';
+          assert.ok(!process.env.CLOUDFLARE_API_TOKEN&&!process.env.COACH_DEPLOYED_REHEARSAL&&!process.env.COACH_SEED_PHASE);
+          globalThis.fetch=async()=>{throw Error('Network denied in synthetic test');};
+          const fixed=path=>pathToFileURL(resolve(process.env.ORACLE_ROOT,'services/valorant-results/src',path)).href;
+          const old=await import(fixed('coach-member-report.ts'));
+          const oldProject=await import(fixed('coach-self-report.ts'));
+          const oldCombat=await import(fixed('coach-round-contribution.ts'));
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const bytes=x=>Buffer.byteLength(JSON.stringify(x),'utf8');
+          const owner='synthetic-owner',accounts=[{riotId:'Dolly#SDGs',name:'Dolly',tag:'SDGs',puuid:owner}],verified=accounts.map(({riotId,puuid})=>({riotId,puuid})),coverage={people:[],enabled:true};
+          function fixture(i,dense){
+            const time=1700000000000+i*3600000,me=owner;
+            const ps=[{puuid:me,name:'Dolly',tag:'SDGs',team_id:'Blue',agent:'Sage',k:0,d:0,a:0,score:2000,damageDealt:150.125+i,damageReceived:20.25+i,hs:1,bs:3,ls:0,casts:{ultimate:1},castsAt:time},...Array.from({length:9},(_,j)=>({puuid:'p'+j,team_id:j<4?'Blue':'Red',agent:'Sage',k:0,d:0,a:0,score:100+j}))];
+            const rounds=Array.from({length:13},(_,r)=>({r,winner:r<7?'Red':'Blue',attack:r<12?'Blue':'Red',defense:r<12?'Red':'Blue',context:{v:1,e:{at:time,p:ps.map((p,j)=>({u:p.puuid,v:j?5000:800}))},a:{at:time,p:ps.map(p=>({u:p.puuid,ultimate:r===0&&p.puuid===me?1:0}))}}}));
+            const kills=[];
+            const kill=(r,t,killer,victim)=>{kills.push({r,t,killer,victim,assistants:[],w:'Vandal',wAt:time});ps.find(p=>p.puuid===killer).k++;ps.find(p=>p.puuid===victim).d++;};
+            if(dense){
+              for(let r=0;r<13;r++)for(let j=0;j<5;j++){
+                const blue=[me,'p0','p1','p2','p3'],red=['p4','p5','p6','p7','p8'];
+                const [w,l]=r<7?[red,blue]:[blue,red];kill(r,1000+j*1000,w[(j+i)%5],l[j]);
+              }
+            }else{kill(0,1000,me,'p4');kill(0,2000,me,'p5');kill(0,3000,'p6',me);}
+            return {match_id:'synthetic-'+String(i).padStart(4,'0'),ended_at:time,recorded_at:time,events_recorded_at:time,map:['Ascent','Lotus','Haven','Bind'][i%4],act_name:'ACT',players_json:JSON.stringify(ps),teams_json:JSON.stringify([{id:'Blue',rounds:6,won:false},{id:'Red',rounds:7,won:true}]),rounds_json:JSON.stringify(rounds),kills_json:JSON.stringify(kills)};
+          }
+          import {randomBytes,createCipheriv,createDecipheriv} from 'node:crypto';
+          import {deflateRawSync,inflateRawSync} from 'node:zlib';
+          import {mergePerformance,mergeContribution,mergeContext,mergeSequence,mergeRounds} from './scripts/coach-sufficient-statistics-local.mjs';
+          import {createCoachPerformanceCheckpoint,finishCoachPerformance} from './src/coach-performance.ts';
+          import {createCoachContributionCheckpoint,finishCoachContribution} from './src/coach-round-contribution.ts';
+          import {createCoachContextCheckpoint,finishCoachContext} from './src/coach-round-context.ts';
+          import {createCoachSequenceCheckpoint,finishCoachSequence} from './src/coach-round-sequence.ts';
+          import {createCoachRoundsCheckpoint,finishCoachRounds} from './src/coach-round-analysis.ts';
+          const LIMIT=262144, key=randomBytes(32);
+          const cpCreate={performance:createCoachPerformanceCheckpoint,contribution:createCoachContributionCheckpoint,context:createCoachContextCheckpoint,sequence:createCoachSequenceCheckpoint,rounds:createCoachRoundsCheckpoint};
+          const cpMerge={performance:mergePerformance,contribution:mergeContribution,context:mergeContext,sequence:mergeSequence,rounds:mergeRounds};
+          const cpFinish={performance:finishCoachPerformance,contribution:finishCoachContribution,context:finishCoachContext,sequence:finishCoachSequence,rounds:finishCoachRounds};
+          const names=Object.keys(cpCreate),copy=x=>JSON.parse(JSON.stringify(x));
+          const now=1700000000000;
+          function identity(dense,manifest){return {v:1,job:dense?'dense':'sparse',guild:'test-guild',owner,subject:'test-subject',session:'test-session',policy:'self-only-v1',generation:'synthetic-v1',manifest,revision:'[1]',archive:'absent-in-synthetic',expires:now+60000};}
+          const aad=(ctx,step)=>Buffer.from(JSON.stringify({ctx,step}));
+          function seal(s,ctx,step,k=key){
+           const plain=Buffer.from(JSON.stringify(s));assert.ok(plain.length<=LIMIT,'decoded checkpoint too large');
+           const packed=deflateRawSync(plain,{level:1});const iv=randomBytes(12),c=createCipheriv('aes-256-gcm',k,iv);c.setAAD(aad(ctx,step));
+           const body=Buffer.concat([c.update(packed),c.final()]),tag=c.getAuthTag();
+           const token=JSON.stringify({v:1,iv:iv.toString('base64'),tag:tag.toString('base64'),body:body.toString('base64')});
+           assert.ok(Buffer.byteLength(token)<=LIMIT,'wire checkpoint too large');
+           return {token,plain:plain.length,packed:packed.length,wire:Buffer.byteLength(token)};
+          }
+          function open(token,ctx,step,time=now,k=key){
+           assert.ok(time<=ctx.expires&&Buffer.byteLength(token)<=LIMIT,'expired or oversize checkpoint');
+           const x=JSON.parse(token);assert.deepEqual(Object.keys(x),['v','iv','tag','body']);assert.equal(x.v,1);
+           const decode=s=>{assert.equal(typeof s,'string');const b=Buffer.from(s,'base64');assert.equal(b.toString('base64'),s);return b;};
+           const iv=decode(x.iv),tag=decode(x.tag),body=decode(x.body);assert.equal(iv.length,12);assert.equal(tag.length,16);
+           const d=createDecipheriv('aes-256-gcm',k,iv);d.setAAD(aad(ctx,step));d.setAuthTag(tag);
+           const packed=Buffer.concat([d.update(body),d.final()]);const plain=inflateRawSync(packed,{maxOutputLength:LIMIT});const s=JSON.parse(plain);assert.equal(s.step,step);return s;
+          }
+          function empty(){return {step:0,items:[],trend:[],evaluation:createCoachPerformanceCheckpoint(),reducers:Object.fromEntries(names.map(n=>[n,cpCreate[n]()]))};}
+          function advance(state,page){
+           const s=copy(state);
+           assert.ok(page.length>0&&page.length<=18&&s.items.length+page.length<=250);
+           for(const x of page){
+             assert.ok(x.observation&&x.sequence&&x.rounds,'normal combat only');
+             const prev=s.items.at(-1);assert.ok(!prev||prev[1]>x.ended_at,'unique decreasing time required');
+             assert.ok(!s.items.some(y=>y[0]===x.match_id),'duplicate match');
+             for(const n of names)cpMerge[n](s.reducers[n],copy(x[n]));
+               if(s.items.length<50)mergePerformance(s.evaluation,copy(x.performance));
+             s.items.push([x.match_id,x.ended_at,x.roundMissing,x.killMissing,x.observation]);
+             if(s.trend.length<20)for(const point of x.trend){if(s.trend.length<20)s.trend.push([x.ended_at,point]);}
+           }
+           s.step++;return s;
+          }
+          function finishAdapter(s){
+           const stub=s.items.map(([match_id,ended_at,roundMissing,killMissing])=>makeStub({match_id,ended_at,roundMissing,killMissing}));
+           const order=stub.map(x=>x.match_id);
+           const exact=rows=>assert.deepEqual(rows.map(r=>r.match_id),order,'normal-only subset differs');
+           const done=Object.fromEntries(names.map(n=>[n,cpFinish[n](copy(s.reducers[n]))]));
+           const evaluation=finishCoachPerformance(copy(s.evaluation));let perfCalls=0;
+           const analysis={
+            performance(rows){perfCalls++;const ids=rows.map(r=>r.match_id);if(ids.length===order.length){assert.deepEqual(ids,order);return copy(done.performance);}assert.deepEqual(ids,order.slice(0,50),'unsupported scorable subset');return copy(evaluation);},
+            contribution(rows,_a,onVerified){exact(rows);for(let i=0;i<rows.length;i++)onVerified?.(rows[i],copy(s.items[i][4]));return copy(done.contribution);},
+            context(rows,_a,verified){exact(rows);assert.equal(verified.size,order.length);return copy(done.context);},
+            sequence(rows){exact(rows);return copy(done.sequence);},rounds(rows){exact(rows);return copy(done.rounds);},
+            trend(rows,_a,max=20){exact(rows);return s.trend.slice(0,max).map(([ms,point])=>({date:new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'}).format(ms),...point}));}
+           };
+           return {stub,analysis,perfCalls:()=>perfCalls};
+          }
+          function probe(token,ctx,step){
+           const rejected=[];const reject=(name,fn)=>{assert.throws(fn);rejected.push(name);};
+           for(const name of ['job','guild','owner','subject','session','policy','generation','manifest','revision','archive','expires'])reject('wrong-'+name,()=>open(token,{...ctx,[name]:String(ctx[name])+'-bad'},step));
+           reject('wrong-step',()=>open(token,ctx,step+1));reject('expired',()=>open(token,ctx,step,ctx.expires+1));reject('wrong-key',()=>open(token,ctx,step,now,randomBytes(32)));
+           for(const name of ['iv','tag','body']){const x=JSON.parse(token),b=Buffer.from(x[name],'base64');b[0]^=1;x[name]=b.toString('base64');reject('tamper-'+name,()=>open(JSON.stringify(x),ctx,step));}
+           reject('truncated',()=>open(token.slice(0,-1),ctx,step));reject('oversize-wire',()=>open('x'.repeat(LIMIT+1),ctx,step));reject('oversize-decoded',()=>seal({step,pad:'x'.repeat(LIMIT)},ctx,step));
+           return rejected;
+          }
+          const cpu=fn=>{const a=process.cpuUsage(),r=fn(),b=process.cpuUsage(a);return {r,ms:(b.user+b.system)/1000};};
+          // Offline-only adapter: execute the original report assembly with the actual
+          // diagnostics computed in stage 5; no product source modification or cached report.
+          import {comprehensiveCoachDiagnosis} from './src/coach-comprehensive.ts';
+          import {coachNotes,detectCoachSignals} from './src/coach-review.ts';
+          import {coachMatchFeedback} from './src/coach-match-feedback.ts';
+          import {coachNextMatch} from './src/coach-next-match.ts';
+          const source=readFileSync('src/coach-member-report.ts','utf8');
+          let assembly=source;
+          function anchor(a,b){assert.equal(assembly.split(a).length,2,'assembly anchor');assembly=assembly.replace(a,b);}
+          anchor('localSufficientParity?:ReturnType<typeof stagedCoachAnalysis>)','localSufficientParity?:ReturnType<typeof stagedCoachAnalysis>,offlineDiagnostics?:any)');
+          anchor('const diagnosis=comprehensiveCoachDiagnosis(onlySelf);','const diagnosis=offlineDiagnostics.fullDiagnosis;');
+          anchor('coachingNotes:coachNotes(onlySelf)','coachingNotes:offlineDiagnostics.coachingNotes');
+          anchor('coachSignals:detectCoachSignals(onlySelf)','coachSignals:offlineDiagnostics.coachSignals');
+          anchor('const basicFeedback=coachMatchFeedback(evaluationPerformance,combatByTime);','const basicFeedback=offlineDiagnostics.basicFeedback;');
+          anchor('const nextMatch=coachNextMatch(evaluationPerformance,scorable[0]?.date??null);','const nextMatch=offlineDiagnostics.nextMatch;');
+          const assemblyPath=resolve('src/.coach-staged-assembly-'+randomBytes(8).toString('hex')+'.ts');
+          writeFileSync(assemblyPath,assembly,{flag:'wx'});
+          let stagedReport;
+          try{stagedReport=(await import(pathToFileURL(assemblyPath).href)).readCoachMemberReport;}finally{rmSync(assemblyPath);}
+          const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+          function compact(s){
+           const z=copy(s),ids=z.items.map(x=>x[0]);
+           // Rebuild only exact identical ordered ID lists. No probabilistic dedup.
+           if(z.reducers)for(const n of ['performance','contribution','context']){
+            if(z.reducers[n]&&eq(z.reducers[n].seen,ids))z.reducers[n].seen=null;
+           }
+           return z;
+          }
+          function expand(s){
+           if(s.reducers)for(const n of ['performance','contribution','context']){
+            if(s.reducers[n]&&s.reducers[n].seen===null)s.reducers[n].seen=s.items.map(x=>x[0]);
+           }
+           return s;
+          }
+          function empty2(){return {step:0,items:[],trend:[],evaluation:createCoachPerformanceCheckpoint(),evalIds:[],timelineSlots:0,pending:null,verifiedState:null,reducers:Object.fromEntries(names.map(n=>[n,cpCreate[n]()]))};}
+          function flush(s){
+           if(s.pending?.count===1&&s.pending.candidate){
+             const p=s.pending.candidate,m=p.matches[0];
+             if(m.map!=='不明'&&m.agent!=='不明'&&['win','loss','draw'].includes(m.outcome)&&[m.k,m.d,m.a,m.score].every(v=>typeof v==='number'&&Number.isFinite(v)&&v>=0)&&Number.isSafeInteger(m.rounds)&&m.rounds>0){
+              mergePerformance(s.evaluation,copy(p));s.evalIds.push(s.pending.id);
+             }
+           }
+           s.pending=null;
+          }
+          function advance2(state,page){
+           const s=copy(state);assert.ok(page.length>0&&page.length<=18&&s.items.length+page.length<=250);
+           for(const x of page){
+            const prev=s.items.at(-1);assert.ok(!prev||prev[1]>x.ended_at||(prev[1]===x.ended_at&&prev[0]>x.match_id),'keyset order');
+            assert.ok(!s.items.some(y=>y[0]===x.match_id),'duplicate match');
+            if(s.pending&&s.pending.at!==x.ended_at)flush(s);
+            if(!s.pending)s.pending={at:x.ended_at,count:0,candidate:null,id:null};
+            s.pending.count++;
+            // A separate verified reducer is needed only from the first excluded row.
+            if(!x.observation&&s.verifiedState===null){
+             s.verifiedState=copy(s.reducers.performance);
+             s.verifiedState.matches=s.verifiedState.matches.map((_,i)=>i);
+            }
+            const before=s.reducers.performance.matches.length;
+            for(const n of ['performance','contribution','context'])cpMerge[n](s.reducers[n],copy(x[n]));
+            if(x.observation&&s.verifiedState!==null){
+             const prevLen=s.verifiedState.matches.length;
+             mergePerformance(s.verifiedState,copy(x.performance));
+             const added=s.verifiedState.matches.length-prevLen;
+             assert.equal(added,s.reducers.performance.matches.length-before);
+             for(let j=0;j<added;j++){
+              assert.deepEqual(s.verifiedState.matches[prevLen+j],s.reducers.performance.matches[before+j]);
+              s.verifiedState.matches[prevLen+j]=before+j;
+             }
+            }
+            if(x.observation){
+             for(const n of ['sequence','rounds'])cpMerge[n](s.reducers[n],copy(x[n]));
+             if(s.trend.length<20)for(const point of x.trend){if(s.trend.length<20)s.trend.push([x.ended_at,point]);}
+             if(x.performance.matches.length===1&&x.ended_at>0&&x.ended_at<=8640000000000000&&s.timelineSlots<50){
+              s.timelineSlots++;if(s.pending.count===1){s.pending.candidate=copy(x.performance);s.pending.id=x.match_id;}
+             }
+            }
+            if(s.pending.count>1){s.pending.candidate=null;s.pending.id=null;}
+            s.items.push([x.match_id,x.ended_at,x.roundMissing,x.killMissing,x.observation]);
+           }
+           s.step++;return s;
+          }
+          function stagedAnalysis(s){
+           const stub=s.items.map(([match_id,ended_at,roundMissing,killMissing])=>makeStub({match_id,ended_at,roundMissing,killMissing}));
+           const all=stub.map(x=>x.match_id),valid=s.items.filter(x=>x[4]).map(x=>x[0]),obs=new Map(s.items.map(x=>[x[0],x[4]]));
+           const exact=(rows,ids)=>assert.deepEqual(rows.map(r=>r.match_id),ids);
+           let perfCalls=0;
+           return {stub,analysis:{
+            performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return [s.done.performance,{timeline:s.done.verifiedTimeline},s.done.evaluation][n];},
+            contribution(rows,_a,onVerified){exact(rows,all);for(const r of rows){const o=obs.get(r.match_id);if(o)onVerified?.(r,o);}return s.done.contribution;},
+            context(rows,_a,v){exact(rows,all);assert.deepEqual([...v],valid);return s.done.context;},
+            sequence(rows){exact(rows,valid);return s.done.sequence;},rounds(rows){exact(rows,valid);return s.done.rounds;},
+            trend(rows,_a,max=20){exact(rows,valid);return s.trend.slice(0,max).map(([ms,point])=>({date:new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'}).format(ms),...point}));}
+           },perfCalls:()=>perfCalls};
+          }
+          function reduceShared(s){
+           const z=compact(s);assert.deepEqual(expand(copy(z)),s,'lossless ID sharing');return z;
+          }
+          function resume2(token,ctx,step){return expand(open(token,ctx,step));}
+          function seal2(s,ctx){const logical=bytes(s);assert.ok(logical<=LIMIT,'expanded logical checkpoint too large');const z=reduceShared(s),enc=seal(z,ctx,s.step);return {...enc,logical};}
+          function measureStep(fn){const start=process.cpuUsage(),t=performance.now();return Promise.resolve().then(fn).then(r=>{const d=process.cpuUsage(start);return {...r,hostCpuMs:(d.user+d.system)/1000,wallMs:performance.now()-t};});}
+          async function finishStages(token,ctx,step,ref,oldProject){
+           const metrics=[];let current=token,actual=null,projection=null,perfCalls=null;
+           for(let stage=1;stage<=6;stage++){
+            let result;
+            try{result=await measureStep(async()=>{
+             const slices=[];const part=(name,fn)=>{const c=process.cpuUsage(),r=fn(),d=process.cpuUsage(c);slices.push({name,ms:(d.user+d.system)/1000});return r;};
+             const st=part('decode',()=>resume2(current,ctx,step));
+             if(stage===1){
+              flush(st);st.done={};
+              if(st.verifiedState!==null){
+               const v=st.verifiedState;
+               assert.ok(v.matches.every(i=>Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length));
+               v.matches=v.matches.map(i=>st.reducers.performance.matches[i]);
+               st.done.verifiedTimeline=part('verified-performance',()=>finishCoachPerformance(v)).timeline;
+              }
+              delete st.verifiedState;
+             }else if(stage===2){
+              st.done.performance=part('all-performance',()=>finishCoachPerformance(st.reducers.performance));
+              if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
+              delete st.reducers.performance;
+             }else if(stage===3){
+              const e=part('evaluation-performance',()=>finishCoachPerformance(st.evaluation));
+              st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline,notes:e.notes};
+              delete st.evaluation;
+              for(const n of ['contribution','context']){st.done[n]=part(n,()=>cpFinish[n](st.reducers[n]));delete st.reducers[n];}
+             }else if(stage===4){
+              for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>cpFinish[n](st.reducers[n]));delete st.reducers[n];}
+             }else if(stage===5){
+              const report=st.done.rounds,onlySelf={...report,individual:report.individual.filter(x=>x.player==='VDK'),individualMapAgent:report.individualMapAgent.filter(x=>x.player==='VDK')};
+              st.diagnostics=part('diagnosis',()=>({fullDiagnosis:comprehensiveCoachDiagnosis(onlySelf),coachingNotes:coachNotes(onlySelf),coachSignals:detectCoachSignals(onlySelf)}));
+              const counts=new Map(),combat=new Map();for(const x of st.items){counts.set(x[1],(counts.get(x[1])??0)+1);if(x[4])combat.set(x[1],combat.has(x[1])?null:x[4]);}
+              const timeline=st.done.verifiedTimeline.filter(g=>{const t=Date.parse(g.date??'');return Number.isFinite(t)&&counts.get(t)===1&&combat.get(t)!=null&&g.map!=='不明'&&g.agent!=='不明'&&['win','loss','draw'].includes(g.outcome)&&[g.kills,g.deaths,g.assists,g.acs].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)&&Number.isSafeInteger(g.rounds)&&g.rounds>0;});
+              assert.deepEqual(timeline.map(g=>Date.parse(g.date)),st.items.filter(x=>st.evalIds.includes(x[0])).map(x=>x[1]));
+              const e={...st.done.evaluation,timeline};
+              st.diagnostics.basicFeedback=part('match-feedback',()=>coachMatchFeedback(e,combat));
+              st.diagnostics.nextMatch=part('next-match',()=>coachNextMatch(e,timeline[0]?.date??null));
+             }else{
+              const t=stagedAnalysis(st);
+              const adapter={prepare(sql){assert.match(sql,/^WITH c0 AS/);return {bind(...p){assert.deepEqual(p,[owner,250,250]);return {all:async()=>({results:t.stub.map(x=>({...x}))})};}};}};
+              const c=process.cpuUsage();actual=await stagedReport(adapter,'VDK',coverage,verified,undefined,false,true,undefined,t.analysis,st.diagnostics);const d=process.cpuUsage(c);slices.push({name:'assembly',ms:(d.user+d.system)/1000});
+              projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
+              return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:bytes(compact(st)),logical:bytes(st),evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
+             }
+             st.step++;const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
+            });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500)},full:null,projection:null};}
+            const {token:next,...m}=result;metrics.push({stage,...m});
+            if(stage<6){current=next;step++;}
+           }
+           return {metrics,failed:null,full:eq(actual,ref),projection:eq(projection,oldProject.projectCoachSelfReport(ref)),perfCalls,differences:Object.keys(ref).filter(k=>!eq(ref[k],actual[k]))};
+          }
+          const cases=[];
+          for(const variant of ['sparse','dense','mixed']){
+            const dense=variant!=='sparse';
+            const db=new DatabaseSync(':memory:');
+            try{
+              db.exec('CREATE TABLE valorant_match_rosters(match_id TEXT PRIMARY KEY,ended_at INTEGER,recorded_at INTEGER,map TEXT,act_name TEXT,players_json TEXT,teams_json TEXT); CREATE TABLE valorant_match_round_events(match_id TEXT PRIMARY KEY,recorded_at INTEGER,rounds_json TEXT,kills_json TEXT)');
+              for(const sql of COACH_REPORT_SCHEMA)db.exec(sql);
+              const roster=db.prepare('INSERT INTO valorant_match_rosters VALUES(?,?,?,?,?,?,?)'),events=db.prepare('INSERT INTO valorant_match_round_events VALUES(?,?,?,?)');
+              db.exec('BEGIN');
+              for(let i=0;i<250;i++){const r=fixture(i,dense);
+                if(variant==='mixed'){
+                 if(i%11===0)r.kills_json='[]';
+                 if(i%13===0){const ps=JSON.parse(r.players_json);ps[0].score=null;r.players_json=JSON.stringify(ps);}
+                 if(i%17===0)r.ended_at-=3600000;
+                 if(i%19===0)r.map=null;
+                }
+                roster.run(r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json);events.run(r.match_id,r.events_recorded_at,r.rounds_json,r.kills_json);}
+              db.exec('COMMIT');
+              const readOnly={prepare(sql){assert.match(sql,/^(SELECT|WITH)\b/i);return {bind(...p){return {all:async()=>({results:db.prepare(sql).all(...p).map(x=>({...x}))})};}};}};
+              const raw=(await readCoachIndexedRows(readOnly,[owner],250)).results;
+              assert.equal(raw.length,250);
+              const oracleVerified=[];
+              oldCombat.coachRoundContribution(structuredClone(raw),accounts,(r)=>oracleVerified.push(r.match_id));
+              const ref=await old.readCoachMemberReport(readOnly,'VDK',coverage,verified,undefined,false,true);
+              const projected=raw.map(r=>projectMatch(r,accounts));
+              const wire=projected.map((x,i)=>({ended_at:x.ended_at,match_id:x.match_id,body:JSON.stringify(x),input_digest:digest(x),source_digest:digest(raw[i])}));
+              const plan=planOrderedPages(wire.map((r,i)=>Math.max(bytes(r),bytes(projected[i]))),262144,18);
+              const verifiedCount=projected.filter(x=>x.observation!==null).length;
+              const ctx={...identity(dense,digest(wire)),job:variant},negative=[],measurements=[],initial=seal2(empty2(),ctx);
+              negative.push(...probe(initial.token,ctx,0));
+              let current=initial.token,step=0,offset=0,failed=null;
+              for(const take of plan.sizes){
+               const page=projected.slice(offset,offset+take);
+               try{
+                const m=await measureStep(()=>seal2(advance2(resume2(current,ctx,step),page),ctx));
+                const {token,...stats}=m;current=token;step++;offset+=take;measurements.push({step,offset,...stats});
+               }catch(e){const attempted=advance2(resume2(current,ctx,step),page);failed={offset,phase:'scan',error:String(e).slice(0,500),logical:bytes(attempted),compact:bytes(compact(attempted))};break;}
+              }
+              const finish=failed?null:await finishStages(current,ctx,step,ref,oldProject);
+              cases.push({variant,oracleVerified:oracleVerified.length,verifiedCount,scanPlan:plan.sizes.length,completedPages:step,processed:offset,negative,measurements,failed,finish});
+            }finally{db.close();}
+          }
+          const evidence={oracle:'75dc6293501e1fe45605c5fbb921740160d54713',synthetic:true,sqliteOnly:true,cloudMutations:0,remoteReads:0,d1MetadataMeasured:false,archiveRollupMeasured:false,actualWorkerCpuMeasured:false,checkpointPrototype:true,durableReplayStore:false,hostCpuOnly:true,cases};
+          writeFileSync(process.env.EVIDENCE,JSON.stringify(evidence,null,2)+'\n');
+          console.log('COACH_FINISH_BALANCED_OFFLINE '+JSON.stringify(evidence));
+          assert.ok(cases.every(x=>x.oracleVerified===x.verifiedCount&&!x.failed&&x.finish&&!x.finish.failed&&x.finish.full&&x.finish.projection&&x.finish.metrics.length===6),'Staged finish or bound failed');
+          NODE
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: coach-finish-balanced-offline-evidence
+          path: ${{ runner.temp }}/coach-finish-balanced.json
+          if-no-files-found: warn
+          retention-days: 14
