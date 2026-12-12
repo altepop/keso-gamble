@@ -1456,3 +1456,10 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 @media(prefers-reduced-motion:reduce){
  .duel-pve-premium .duel-c4-new-chip i{animation:none!important}
 }
+
+/* Mahjong practice table: compact on phones, visible focus and no horizontal overflow. */
+.mahjong-lobby{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.mahjong-table{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) minmax(0,1fr);grid-template-areas:". north ." "west center east" ". south .";gap:5px;background:#174d3e;border:3px solid #987b42;border-radius:12px;padding:7px;color:#fff;min-width:0}
+.mahjong-seat{min-width:0;font-size:11px;overflow-wrap:anywhere}.mahjong-seat.seat-0{grid-area:south}.mahjong-seat.seat-1{grid-area:east}.mahjong-seat.seat-2{grid-area:north}.mahjong-seat.seat-3{grid-area:west}
+.mahjong-center{grid-area:center;display:grid;align-content:center;text-align:center;background:#102d26;border:1px solid #bda56d;border-radius:6px;padding:4px;gap:4px;min-width:0;overflow-wrap:anywhere}
+.mahjong-river,.mahjong-hand{display:flex;flex-wrap:wrap;gap:3px;margin:5px 0}.mahjong-tile{display:inline-flex;justify-content:center;align-items:center;background:#f8f4e4;color:#202c29;box-shadow:0 2px #a99d7c;border-radius:3px;padding:3px;min-width:22px;font-size:11px;font-weight:700;white-space:nowrap}.mahjong-hand .mahjong-tile{font-size:14px;min-height:33px;min-width:28px}

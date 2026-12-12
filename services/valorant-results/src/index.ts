@@ -19,6 +19,7 @@ import {ensureGameCommands,gameCommandStatus} from './game-command-registration.
 import {MUSIC_COMMAND_VERSION,MUSIC_COMMAND} from './music-command.ts';
 import {ensureMusicCommand,musicCommandStatus} from './music-command-registration.ts';
 import {musicKeepalive,musicStateApi} from './music-session.ts';
+export {MahjongEastMatch} from './mahjong-east-match.js';
 export {MusicSession} from './music-session.ts';
 import musicDiscord from '../discord-config.json' with {type:'json'};
 import {pruneGameRecruits} from './game-recruit.ts';
@@ -91,6 +92,11 @@ export interface Env {
   VOICE_GATEWAY?:DurableObjectNamespace;
   RACE_BROADCAST?:DurableObjectNamespace;
   MUSIC_SESSION?:DurableObjectNamespace;
+  KP_MAHJONG_EAST_MODE?:string;
+  MAHJONG_EAST_C3?:Fetcher;
+  MAHJONG_C3_ORIGIN?:string;
+  MAHJONG_C3_SERVICE_TOKEN?:string;
+  MAHJONG_EAST_MATCH?:DurableObjectNamespace;
   DISCORD_CLIENT_SECRET?: string;
   MUSIC_VOICE_URL?: string;
   MUSIC_BRIDGE_TOKEN?: string;

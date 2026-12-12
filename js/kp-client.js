@@ -64,6 +64,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   // Whether anything changed since the last full state (a short string; compare for equality).
   pulse:async()=>(await api('pulse')).pulse,
   health:()=>api('health'),
+  mahjongEastState:()=>api('mahjong-east'),mahjongEastOperation:body=>api('mahjong-east',body),
   pachinkoSpec:()=>api('pachinko/spec'),pachinkoState:()=>api('pachinko'),
   pachinkoHistory:()=>api('pachinko/history?limit=5'),pachinkoOperation:body=>api('pachinko',body),
   feed:revision=>api('feed'+(Number.isSafeInteger(revision)&&revision>=0?'?revision='+revision:'')),
