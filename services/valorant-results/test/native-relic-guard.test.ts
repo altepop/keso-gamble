@@ -267,3 +267,23 @@ test('Spike Rush: final bonus caps at 400/200 including opening blessing; missin
   assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','voice:cap','voice',30,true,now),Math.min(evaluateRelicBonus(relics,'voice',{amount:30,win:true}).bonus,30*400),'voice uses its own limit without changing Spike Rush');
  }
 });
+
+
+test('Unite: full verified win bonus without 100% ceiling, safe loss rules and other mode caps unchanged',async()=>{
+ const s=strong(),f=await db(s.relics);
+ for(const amount of [4000,5000,8000,13800]){
+  const raw=evaluateRelicBonus(s.relics,'unite',{amount,win:true}).bonus;
+  assert.ok(raw>amount);
+  const id='unite:uncapped:'+amount;
+  assert.equal(await creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,now),raw);
+  assert.equal(await creditVerifiedRelicBonus(f.env,'g','u',id,'unite',amount,true,now),0);
+ }
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','unite:defeat','unite',-100,false,now),0);
+ assert.equal(await creditVerifiedRelicLoss(f.env,'g','u','unite:defeat','unite',100,now),0);
+ assert.equal(await creditVerifiedRelicBonus(f.env,'g','u','match:tdm','teamdeathmatch',4000,true,now),4000);
+ s.relics.loadoutChangedAt=now-10*60_000;
+ s.relics.recentLoadouts=[{items:[],until:now+RELIC_LOSS_MEMORY_MS}];
+ const g=await db(s.relics);
+ assert.equal(await creditVerifiedRelicBonus(g.env,'g','u','unite:early','unite',4000,true,now),0);
+ assert.ok(await creditVerifiedRelicBonus(g.env,'g','u','unite:ready','unite',4000,true,now+2*3600_000)>4000);
+});
