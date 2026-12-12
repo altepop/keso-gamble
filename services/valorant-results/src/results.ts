@@ -41,6 +41,66 @@ interface Result {
   actId: string | null; actName: string | null; teamId: string;
 }
 
+
+// These are team events, not claims that the named player caused the loss.
+// Accept either numbering convention only when the entire round ledger reconciles.
+const MURAGE_MARKER = '\n🌀 **【ムラゲ';
+export function murageNotice(raw: Match, teamId: string): string {
+  if (!['competitive','unrated'].includes(raw.metadata?.queue?.id) || raw.metadata.is_completed !== true) return '';
+  const teams = raw.teams, rounds = raw.rounds;
+  if (!Array.isArray(teams) || teams.length !== 2 || !Array.isArray(rounds) || rounds.length < 13 || rounds.length > 128) return '';
+  const own = teams.find(t => t.team_id === teamId), other = teams.find(t => t.team_id !== teamId);
+  if (!own || !other || !teamId || !other.team_id || !Number.isInteger(own.rounds?.won) || !Number.isInteger(other.rounds?.won)
+    || own.rounds!.won < 0 || other.rounds!.won < 0 || own.rounds!.won + other.rounds!.won !== rounds.length) return '';
+  const zero = rounds.some(r => r?.id === 0), offset = zero ? 0 : 1;
+  const wins: boolean[] = new Array(rounds.length);
+  let count = 0;
+  for (const r of rounds) {
+    if (!r || !Number.isInteger(r.id) || r.id < offset || r.id >= rounds.length + offset
+      || wins[r.id - offset] !== undefined || (r.winning_team !== teamId && r.winning_team !== other.team_id)) return '';
+    const won = r.winning_team === teamId;
+    wins[r.id - offset] = won;
+    if (won) count++;
+  }
+  if (count !== own.rounds!.won) return '';
+  const front = wins[0] === true && wins[1] === false;
+  const back = wins[12] === true && wins[13] === false;
+  const reverseFront = wins[0] === false && wins[1] === true;
+  const reverseBack = wins[12] === false && wins[13] === true;
+  const lines: string[] = [];
+  if (front && back && wins[2] === false && wins[14] === false)
+    lines.push('🌀 **【ムラゲ：完全ムラゲ】** R1・R13勝利から両半とも2連敗。経済優位、前半も後半も返品完了。');
+  else if (front && back)
+    lines.push('🌀 **【ムラゲ：ダブルムラゲ】** R1・R13勝利 → R2・R14敗北。前半の反省を後半で再現するな。');
+  else if (front)
+    lines.push('🌀 **【ムラゲ：前半】** R1勝利 → R2敗北。ピストルで手に入れた優位を即日返却。');
+  else if (back)
+    lines.push('🌀 **【ムラゲ：裏ムラゲ】** R13勝利 → R14敗北。後半開始早々、経済政策が破綻。');
+  if (reverseFront || reverseBack)
+    lines.push('🔄 **【ムラゲ返し】** ' + (reverseFront && reverseBack ? 'R2・R14' : reverseFront ? 'R2' : 'R14') + 'でピストル敗北を取り返した。相手の経済優位を回収！');
+  return lines.length ? '\n' + lines.join('\n') : '';
+}
+const hasMurage = (message: string) => message.includes(MURAGE_MARKER + '：');
+// Query only when the current game has a real occurrence, never for ordinary games.
+// Existing ACT index supports this ordered range; missing/old markers break the streak.
+export const MURAGE_STREAK_SQL = `SELECT message FROM notifications
+    WHERE riot_id=? AND mode=? AND act_id=?
+    AND (ended_at<? OR (ended_at=? AND match_id<=?)) AND ended_at<=?4
+    ORDER BY ended_at DESC,match_id DESC LIMIT 3`;
+async function murageStreak(db: D1Database, notice: Notice): Promise<string> {
+  if (!notice.act_id || !hasMurage(notice.message)) return '';
+  try {
+    const rows = await db.prepare(MURAGE_STREAK_SQL)
+      .bind(notice.riot_id, notice.mode, notice.act_id, notice.ended_at, notice.ended_at, notice.match_id)
+      .all<{message:string}>();
+    return rows.results.length === 3 && rows.results.every(row => hasMurage(row.message))
+      ? '\n🔥 **【ムラゲの意志】** 同ACT・同モードの記録で3試合連続ムラゲ。もはや伝統芸能。' : '';
+  } catch {
+    // A novelty must never block the existing notification delivery.
+    return '';
+  }
+}
+
 export function resultMessage(raw: Match, puuid: string, label: string, deathUnrated = false, previousLastDeath?: boolean): Result | null {
   const mode = raw.metadata?.queue?.id;
   if (typeof mode !== 'string' || !/^[a-z0-9_-]{1,64}$/.test(mode) || raw.metadata.is_completed !== true) return null;
@@ -103,7 +163,7 @@ export function resultMessage(raw: Match, puuid: string, label: string, deathUnr
       : mode === 'competitive' && hasScore && ownScore! - enemyScore! >= 8 ? 'blowout_win' : 'win';
   } else if (outcome === 'draw') tauntGroup = 'draw';
   return {
-    message: `${outcome === 'win' ? '🎉' : '📢'} ${name}は${score}${result}（${modeName}）${hasScore ? '' : ' ※スコア未取得'}` + performance + award + (outcome ? resultComment(raw.metadata.match_id, puuid, tauntGroup) : resultComment(raw.metadata.match_id, puuid, 'completed')),
+    message: `${outcome === 'win' ? '🎉' : '📢'} ${name}は${score}${result}（${modeName}）${hasScore ? '' : ' ※スコア未取得'}` + performance + award + (outcome ? murageNotice(raw, player.team_id) : '') + (outcome ? resultComment(raw.metadata.match_id, puuid, tauntGroup) : resultComment(raw.metadata.match_id, puuid, 'completed')),
     endedAt: start + duration, mode: storedMode(mode), outcome,
     actId: raw.metadata.season?.id || null, actName: raw.metadata.season?.short || null, teamId: player.team_id || '',
   };
@@ -178,7 +238,7 @@ export async function notificationContent(db: D1Database, notice: Notice): Promi
   if (notice.outcome === 'win' && summary.streak >= 3) {
     comment = resultComment(notice.match_id, notice.riot_id, summary.streak >= 5 ? 'long_winning_streak' : 'winning_streak', summary.streak);
   }
-  return base + summary.text + comment;
+  return base + summary.text + await murageStreak(db, notice) + comment;
 }
 
 async function pairSummaries(db: D1Database, notices: Notice[], labels: ReadonlyMap<string, string>): Promise<string[]> {
