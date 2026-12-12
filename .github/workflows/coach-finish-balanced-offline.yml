@@ -147,22 +147,23 @@ jobs:
           anchor('coachSignals:detectCoachSignals(onlySelf)','coachSignals:offlineDiagnostics.coachSignals');
           anchor('const basicFeedback=coachMatchFeedback(evaluationPerformance,combatByTime);','const basicFeedback=offlineDiagnostics.basicFeedback;');
           anchor('const nextMatch=coachNextMatch(evaluationPerformance,scorable[0]?.date??null);','const nextMatch=offlineDiagnostics.nextMatch;');
+          anchor('const measured=analysis.performance(completeEvaluationRows,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);\n const evaluationPerformance={...measured,timeline:scorable};','offlineDiagnostics.verifyEvaluation(completeEvaluationRows);');
           const assemblyPath=resolve('src/.coach-staged-assembly-'+randomBytes(8).toString('hex')+'.ts');
           writeFileSync(assemblyPath,assembly,{flag:'wx'});
           let stagedReport;
           try{stagedReport=(await import(pathToFileURL(assemblyPath).href)).readCoachMemberReport;}finally{rmSync(assemblyPath);}
           const eq=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
           function compact(s){
-           const z=copy(s),ids=z.items.map(x=>x[0]);
+           const z={...s,reducers:s.reducers?{...s.reducers}:s.reducers},ids=z.items.map(x=>x[0]);
            // Rebuild only exact identical ordered ID lists. No probabilistic dedup.
            if(z.reducers)for(const n of ['performance','contribution','context']){
-            if(z.reducers[n]&&eq(z.reducers[n].seen,ids))z.reducers[n].seen=null;
+            if(z.reducers[n]&&eq(z.reducers[n].seen,ids))z.reducers[n]={...z.reducers[n],seen:null};
            }
            return z;
           }
           function expand(s){
            if(s.reducers)for(const n of ['performance','contribution','context']){
-            if(s.reducers[n]&&s.reducers[n].seen===null)s.reducers[n].seen=s.items.map(x=>x[0]);
+            if(s.reducers[n]&&s.reducers[n].seen===null)s.reducers[n]={...s.reducers[n],seen:s.items.map(x=>x[0])};
            }
            return s;
           }
@@ -219,7 +220,7 @@ jobs:
            const exact=(rows,ids)=>assert.deepEqual(rows.map(r=>r.match_id),ids);
            let perfCalls=0;
            return {stub,analysis:{
-            performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return [s.done.performance,{timeline:s.done.verifiedTimeline},s.done.evaluation][n];},
+            performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return [s.done.performance,{timeline:s.done.verifiedTimeline}][n];},
             contribution(rows,_a,onVerified){exact(rows,all);for(const r of rows){const o=obs.get(r.match_id);if(o)onVerified?.(r,o);}return s.done.contribution;},
             context(rows,_a,v){exact(rows,all);assert.deepEqual([...v],valid);return s.done.context;},
             sequence(rows){exact(rows,valid);return s.done.sequence;},rounds(rows){exact(rows,valid);return s.done.rounds;},
@@ -227,7 +228,7 @@ jobs:
            },perfCalls:()=>perfCalls};
           }
           function reduceShared(s){
-           const z=compact(s);assert.deepEqual(expand(copy(z)),s,'lossless ID sharing');return z;
+           const z=compact(s),restored=expand({...z,reducers:{...z.reducers}});assert.equal(JSON.stringify(restored),JSON.stringify(s),'lossless ID sharing');return z;
           }
           function resume2(token,ctx,step){return expand(open(token,ctx,step));}
           function seal2(s,ctx){const logical=bytes(s);assert.ok(logical<=LIMIT,'expanded logical checkpoint too large');const z=reduceShared(s),enc=seal(z,ctx,s.step);return {...enc,logical};}
@@ -268,10 +269,12 @@ jobs:
               const e={...st.done.evaluation,timeline};
               st.diagnostics.basicFeedback=part('match-feedback',()=>coachMatchFeedback(e,combat));
               st.diagnostics.nextMatch=part('next-match',()=>coachNextMatch(e,timeline[0]?.date??null));
+              // Consumed in F5, no duplicate retention into F6. Original evaluation ID check still runs in F6.
+              delete st.done.evaluation;
              }else{
               const t=stagedAnalysis(st);
               const adapter={prepare(sql){assert.match(sql,/^WITH c0 AS/);return {bind(...p){assert.deepEqual(p,[owner,250,250]);return {all:async()=>({results:t.stub.map(x=>({...x}))})};}};}};
-              const c=process.cpuUsage();actual=await stagedReport(adapter,'VDK',coverage,verified,undefined,false,true,undefined,t.analysis,st.diagnostics);const d=process.cpuUsage(c);slices.push({name:'assembly',ms:(d.user+d.system)/1000});
+              const c=process.cpuUsage();actual=await stagedReport(adapter,'VDK',coverage,verified,undefined,false,true,undefined,t.analysis,{...st.diagnostics,verifyEvaluation:rows=>assert.deepEqual(rows.map(r=>r.match_id),st.evalIds)});const d=process.cpuUsage(c);slices.push({name:'assembly',ms:(d.user+d.system)/1000});
               projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
               return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:bytes(compact(st)),logical:bytes(st),evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
              }
