@@ -1,18 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {recover} from '../scripts/recover-mahjong-rescue.mjs';
+import {recover,FOLLOWUP_BODY} from '../scripts/recover-mahjong-rescue.mjs';
 import {LINKED_REPORT_USER} from '../src/mahjong-daily.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
 const now=Date.parse('2026-12-13T12:30:00+09:00');
-function fixture({existing=null,linked=true,explicit=false,claim=true,wrongChannel=false,failPost=false}={}){
+function fixture({existing=null,linked=true,explicit=false,claim=true,wrongChannel=false,failPost=false,followup=false,initialPosted=true}={}){
  let receipt=existing,posts=0,writes=0;
- const env={CLOUDFLARE_API_TOKEN:'fake-cf',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),DISCORD_BOT_TOKEN:'fake-bot'};
+ const env={CLOUDFLARE_API_TOKEN:'fake-cf',CLOUDFLARE_ACCOUNT_ID:'a'.repeat(32),DISCORD_BOT_TOKEN:'fake-bot',...(followup?{MAHJONG_RESCUE_FOLLOWUP:'true'}:{})};
  const request=async(url,init)=>{
   if(url.endsWith('/settings'))return Response.json({success:true,result:{bindings:[{type:'d1',name:'DB',id:'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'},...(explicit?[{name:'MAHJONG_DAILY_OPT_IN',type:'secret_text'}]:[])]}});
   if(url.endsWith('/query')){
    const {sql,params}=JSON.parse(init.body);
    let results=[],changes=0;
-   if(sql.startsWith('SELECT value'))results=receipt?[{value:JSON.stringify(receipt)}]:[];
+   if(sql.startsWith('SELECT value'))results=followup&&!params[0].endsWith(':editorial-v1')?(initialPosted?[{value:JSON.stringify({state:'posted'})}]:[]):receipt?[{value:JSON.stringify(receipt)}]:[];
    else if(sql.startsWith('SELECT account')){assert.equal(params[1],LINKED_REPORT_USER);results=linked?[{account:12345}]:[];}
    else if(sql.startsWith('INSERT')){writes++;if(claim&&!receipt){receipt=JSON.parse(params[1]);changes=1;}}
    else if(sql.startsWith('UPDATE')){writes++;receipt=JSON.parse(params[0]);changes=1;}
@@ -21,8 +21,8 @@ function fixture({existing=null,linked=true,explicit=false,claim=true,wrongChann
   }
   if(url.endsWith('/messages')){
    posts++;const p=JSON.parse(init.body);
-   assert.deepEqual(p.allowed_mentions,{parse:[],users:[LINKED_REPORT_USER]});
-   assert.ok(p.content.startsWith('<@'+LINKED_REPORT_USER+'>'));
+   assert.deepEqual(p.allowed_mentions,followup?{parse:[]}:{parse:[],users:[LINKED_REPORT_USER]});
+   if(followup)assert.equal(p.content,FOLLOWUP_BODY);else assert.ok(p.content.startsWith('<@'+LINKED_REPORT_USER+'>'));
    if(failPost)throw Error('simulated ambiguous delivery');
    return Response.json({channel_id:VDK_RESCUE_CHANNEL,id:'123456789012345678',content:p.content});
   }
@@ -51,4 +51,14 @@ test('ambiguous delivery is recorded and never automatically retried',async()=>{
  assert.equal(await recover(f.env,f.request,now),'unknown');
  assert.equal(await recover(f.env,f.request,now),'existing_unknown');
  assert.equal(f.posts(),1);
+});
+
+test('editorial follow-up requires verified initial receipt and sends at most once without another mention',async()=>{
+ const f=fixture({followup:true});
+ assert.equal(await recover(f.env,f.request,now),'posted');
+ assert.equal(await recover(f.env,f.request,now),'existing_posted');
+ assert.equal(f.posts(),1);
+ const missing=fixture({followup:true,initialPosted:false});
+ assert.equal(await recover(missing.env,missing.request,now),'initial_unconfirmed');
+ assert.equal(missing.posts(),0);
 });
