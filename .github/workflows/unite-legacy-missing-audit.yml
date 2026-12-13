@@ -1,0 +1,40 @@
+name: Read-only historical Unite missing payout audit
+on:
+  push:
+    branches: [ops/unite-8200-receipt-audit-20261213]
+    paths: [.github/workflows/unite-legacy-missing-audit.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'altepop/keso-gamble' && github.actor == 'altepop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Audit recent wins and paid bonuses, no personal data
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import {D1_PRODUCTION_ID} from './scripts/duel-d1-backup.mjs';
+          import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor} from './services/valorant-results/src/relics.ts';
+          const url='https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/d1/database/'+D1_PRODUCTION_ID+'/query';
+          const from=Date.parse('2026-12-12T19:22:15+09:00'),to=Date.parse('2026-12-13T21:03:49+09:00');
+          async function read(sql,params){const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql,params})});const p=await r.json();if(!r.ok||!p.success||!p.result?.[0]?.success)throw Error('Audit query failed');return p.result[0].results;}
+          const rows=await read("SELECT r.at,r.net,r.user,r.guild,b.delta AS bonus FROM unite_rewards r LEFT JOIN kp_ledger b ON b.id='relic:'||r.id AND b.guild=r.guild AND b.user=r.user WHERE r.win=1 AND r.at>=? AND r.at<? ORDER BY r.at LIMIT 500",[from,to]);
+          const states=new Map(),candidates=[];
+          for(const r of rows.filter(x=>x.bonus===null)){
+           const k=r.guild+':'+r.user;
+           if(!states.has(k)){const s=await read('SELECT data FROM kp_state WHERE guild=? AND user=?',[r.guild,r.user]);states.set(k,s[0]?JSON.parse(s[0].data).relics:null);}
+           const c=states.get(k);if(!c?.equipped?.length)continue;
+           const loadout=winLoadout(c,'unite',r.net,r.at),b=evaluateRelicBonus(loadout,'unite',{amount:r.net,win:true});
+           const estimate=Math.floor(b.bonus*relicWinFactor(relicFlags(loadout),false));
+           if(estimate>0)candidates.push({at:new Date(r.at).toISOString(),base:r.net,estimate,loadoutChangedBefore:Number(c.loadoutChangedAt??0)<=r.at-90*60000});
+          }
+          console.log(JSON.stringify({wins:rows.length,paid:rows.filter(r=>r.bonus!==null).length,noRelicLedger:rows.filter(r=>r.bonus===null).length,currentEquipmentCandidates:candidates,limited:rows.length===500}));
+          JS
