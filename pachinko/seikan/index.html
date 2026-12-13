@@ -4765,6 +4765,13 @@ body .machine[data-stage="develop"] .devstill.on,body .machine[data-stage="mid"]
 body .machine[data-stage="develop"] .cruisefb,body .machine[data-stage="mid"] .cruisefb{opacity:0 !important;visibility:hidden !important;}
 body .machine[data-stage="develop"] .lcdvid.seira{opacity:0 !important;visibility:hidden !important;}
 body .machine.grade-1[data-stage="mid"] .lcdvid.seira{opacity:0 !important;visibility:hidden !important;}
+/* 【9.32 S3-01】因果クリップ再生中はセイラ層を必ず提示する。develop/格1mid/
+   final/settle の非表示規則のままでは接触・伝達・締結が画面に出ず、
+   イベントだけが進む(提示≠完了)。拘束/締結到達で所有が閉じれば
+   クラスが外れ、決着構図は従来どおり図柄主役へ戻る。静止画との
+   二重表示は避ける */
+body .machine.c932-cause-on[data-stage] .lcdvid.seira.on{opacity:1 !important;visibility:visible !important;transition:none !important;}
+body .machine.c932-cause-on .devstill{opacity:0 !important;visibility:hidden !important;}
 body .machine[data-stage="develop"] .lcdvid.cruise,body .machine[data-stage="mid"] .lcdvid.cruise{opacity:0 !important;visibility:hidden !important;}
 /* 図柄の不透明化：主役図柄が薄く見える状態（旧格別 opacity）を全段階で廃止 */
 body .machine[data-stage] .reel{opacity:1 !important;}
@@ -5498,7 +5505,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     </div>
 
     <div class="zenkai-scene" id="zenkaiScene">
-      <video class="zk-vid" id="vidZenkai" muted playsinline preload="none" poster="assets/video-poster-zenkai.webp"></video>
+      <video class="zk-vid" id="vidZenkai" muted playsinline preload="none" poster="assets/video-poster-seira-success-932.webp"></video>
       <div class="zk-ring" id="zkRing"></div>
       <div class="zk-center"><img src="assets/char-awaken.webp" alt="覚醒したセイラ"></div>
       <div class="zk-txt"><div class="zk-big">星輪斉一</div><div class="zk-sub">九つの星、ひとつの環へ</div></div>
@@ -8215,7 +8222,7 @@ function playSeFileRaw(key, vol, rate, onFail){
 const seForceSynth = {};   /* key → 再生失敗時に合成音へ戻すための一時フラグ */
 /* 【第9次§35】重要な操作音は入場時に優先的に事前準備し、初回操作から
    専用音源で鳴るようにする（全音源の一斉読み込みはしない） */
-const SE_PRELOAD_KEYS = ["pocket","tick","stop","pay","fanfare","upgrade","cutin","draw","machineStart","titleLogo"];
+const SE_PRELOAD_KEYS = ["pocket","tick","stop","pay","fanfare","upgrade","cutin","draw","machineStart","titleLogo","heartbeat","thud","result","premium","orchHit","riser","revival","symbolStop","restart","staffCharge","staffDischarge","staffImpact","symbolAction","symbolCrisis","orbitFailure","crystalFailure","voyageFailure","crystalBreak","awaken1","awaken2","awaken3","chargeTap","button","mechanismDeploy","reachTitle","zenkai","stageTransition","challengeStart","challengeEnd","echoStart","storyCard","fullscreenTransition","spaceCollapse","orbitGravity","crystalForm","voyageWarp","chainFanfare","stEntry"]; /* 9.32 settle是正: 確定窓で初回play()の読込/デコード初期化を払わないようリーチ/決着系SEも入場時に先読み（音・タイミング不変） */
 let sePreloaded = false;
 function preloadCriticalSe(){
   if(sePreloaded) return; sePreloaded = true;
@@ -9725,6 +9732,12 @@ window.__perfRefitState = function(){ return { pending:perfRefitPending, sceneKe
 const backdropYieldState = { yielded:false, bgTime:0, fgTime:0, bg:null, fg:null };
 function backdropYieldTick(){
   try{
+    /* 9.32 settle是正: 決着保護中は vidReach の所有者は settleProtectOn/Off。
+       不可視(.lcdvid.fx opacity0)のまま backdropYield が再開すると
+       デコード+合成が確定窓へ戻るため、保護中は一切触らない。
+       yielded状態は保持し、保護解除後のtickで従来どおり再開する */
+    const __m932 = document.getElementById("machine");
+    if(__m932 && __m932.classList.contains("settle-protect")) return;
     const fg = (typeof vidSeira !== "undefined" && vidSeira && vidSeira.classList.contains("on") && !vidSeira.paused) ? vidSeira : null;
     const bg = (typeof vidReach !== "undefined" && vidReach && vidReach.classList.contains("on")) ? vidReach : null;
     const pressure = (typeof PerfGov !== "undefined" && PerfGov.level >= 1);
@@ -9744,6 +9757,24 @@ function backdropYieldTick(){
   }catch(e){}
 }
 setInterval(backdropYieldTick, 700);
+/* 9.32 settle是正(re4): perf-mid/perf-lite のクラス切替は次フレーム境界で
+   適用する。段階・DPR上限・粒子倍率は即時適用（挙動不変）だが、クラス
+   切替によるスタイル無効化を同フレーム後段の読み（__raf928Tick等の矩形読み）
+   が強制再計算として引き受けるのを避け、描画ライフサイクル側で処理させる。
+   見た目の切替は1フレーム遅れるだけ。連続切替は最新段階へ合体する */
+let __perfGovClassLv932 = null;
+function __perfGovScheduleClass932(lv){
+  __perfGovClassLv932 = lv;
+  if(__perfGovScheduleClass932.pending) return;
+  __perfGovScheduleClass932.pending = true;
+  requestAnimationFrame(function perfGovTick(){
+    __perfGovScheduleClass932.pending = false;
+    const l = __perfGovClassLv932; __perfGovClassLv932 = null;
+    if(l == null) return;
+    document.body.classList.toggle("perf-mid", l>=1);
+    document.body.classList.toggle("perf-lite", l>=2);
+  });
+}
 function perfGovApply(){
   const lv = PerfGov.level;
   perfEvent("gov", { level:lv });
@@ -9757,8 +9788,7 @@ function perfGovApply(){
   PerfGov.particleMul = lv===0 ? 1 : lv===1 ? 0.6 : 0.35;
   /* タッチ端末では段階が戻っても上限を上げない（実機軽量化） */
   if(PerfCoarse){ PerfGov.dprCap = Math.min(PerfGov.dprCap, 1.25); PerfGov.particleMul = Math.min(PerfGov.particleMul, 0.5); }
-  document.body.classList.toggle("perf-mid", lv>=1);
-  document.body.classList.toggle("perf-lite", lv>=2);
+  __perfGovScheduleClass932(lv); /* re4: クラスはフレーム境界で適用（上記） */
   perfTransLog("gov.switch", "level=" + lv);
   perfScheduleRefit();   /* refit は同期実行しない（上の分離方針） */
 }
@@ -9771,9 +9801,11 @@ function perfGovTick(dtMs){
      30ms超が1.5秒以内に3回出たら即座に一段下げる */
   if(dtMs > 30){
     const nowB = performance.now();
-    PerfGov.burst = (PerfGov.burst || []).filter(function(t){ return nowB - t < 1500; });
-    PerfGov.burst.push(nowB);
-    if(PerfGov.burst.length >= 3 && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
+    /* re4: filter割当をやめ同一配列を圧縮する（判定・保持期間は同一） */
+    const bArr = PerfGov.burst || (PerfGov.burst = []);
+    let bw = 0; for(let bi = 0; bi < bArr.length; bi++){ if(nowB - bArr[bi] < 1500) bArr[bw++] = bArr[bi]; }
+    bArr.length = bw; bArr.push(nowB);
+    if(bArr.length >= 3 && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
   }
   PerfGov.emaMs = PerfGov.emaMs*0.85 + Math.min(dtMs,100)*0.15;
   if(PerfGov.emaMs > 19.5){ PerfGov.hotMs += dtMs; PerfGov.coolMs = 0; }
@@ -10036,7 +10068,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.26",   /* 【9.26 TD-30】ログ内部の batch 表記を現行バッチへ正す */
+    batch: "9.32",   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
     screen: { w: screen.width, h: screen.height, dpr: window.devicePixelRatio, innerW: window.innerWidth, innerH: window.innerHeight },
@@ -10173,10 +10205,10 @@ const CLIPS2 = {
   concludeS:"assets/video60s/seira-g3-conclude-928.mp4",
   retouchS: "assets/video60s/seira-revive-touch-928.mp4",
    holdS: "assets/video60s/seira-fever-hold-928.mp4",
-lock931:"assets/video60s/seira-g3-lock-931.mp4", recover931:"assets/video60s/seira-g2-recover-931.mp4",
-adjust931:"assets/video60s/seira-g1-adjust-931.mp4", fail931:"assets/video60s/seira-fail-931.mp4",
-revive931:"assets/video60s/seira-revive-931.mp4", stsearch931:"assets/video60s/seira-st-search-931.mp4",
-success931:"assets/video60s/seira-zenkai-v2.mp4", fever931:"assets/video60s/seira-fever-hold-928.mp4"
+lock931:"assets/video60s/seira-g3-lock-932.mp4", recover931:"assets/video60s/seira-g2-recover-932.mp4",
+adjust931:"assets/video60s/seira-g1-adjust-932.mp4", fail931:"assets/video60s/seira-fail-931.mp4",
+revive931:"assets/video60s/seira-revive-932.mp4", stsearch931:"assets/video60s/seira-st-search-932.mp4",
+success931:"assets/video60s/seira-success-932.mp4", fever931:"assets/video60s/seira-fever-hold-932.mp4"
 };
 const POSTERS2 = {
   orbitS:  "assets/video-poster-reach-orbit.webp",
@@ -10206,10 +10238,10 @@ const POSTERS2 = {
   concludeS:"assets/video-poster-seira-g3-conclude-928.webp",
   retouchS: "assets/video-poster-seira-revive-touch-928.webp",
    holdS: "assets/video-poster-seira-fever-hold-928.webp",
-lock931:"assets/video-poster-seira-g3-lock-931.webp", recover931:"assets/video-poster-seira-g2-recover-931.webp",
-adjust931:"assets/video-poster-seira-g1-adjust-931.webp", fail931:"assets/video-poster-seira-fail-931.webp",
-revive931:"assets/video-poster-seira-revive-931.webp", stsearch931:"assets/video-poster-seira-st-search-931.webp",
-success931:"assets/video-poster-seira-zenkai-v2.webp", fever931:"assets/video-poster-seira-fever-hold-928.webp"
+lock931:"assets/video-poster-seira-g3-lock-932.webp", recover931:"assets/video-poster-seira-g2-recover-932.webp",
+adjust931:"assets/video-poster-seira-g1-adjust-932.webp", fail931:"assets/video-poster-seira-fail-931.webp",
+revive931:"assets/video-poster-seira-revive-932.webp", stsearch931:"assets/video-poster-seira-st-search-932.webp",
+success931:"assets/video-poster-seira-success-932.webp", fever931:"assets/video-poster-seira-fever-hold-932.webp"
 };
 /* ---------- 映像の画質段階（第7次監査・第6弾 §14） ----------
    標準画質（assets/video2／960×540級）と高画質（assets/video2-hq／
@@ -10304,14 +10336,14 @@ const CLIP_REGISTRY = {
   retouchS:{ sd:{src:"assets/video60s/seira-revive-touch-928.mp4",sha256:"f56405b947117d187a83a9df34df6b2d4562007abcba35b0a481b7a76a82b634",w:704,h:768,aspect:"11:12",fps:60.0,dur:0.55,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-touch-928.mp4",sha256:"e09c24750efec40729da9862f58444e03e11b4860df5bbb4d9fb0ac9fe91cc00",w:880,h:960,aspect:"11:12",fps:60.0,dur:0.55,codec:"h264"} },
   holdS:{ sd:{src:"assets/video60s/seira-fever-hold-928.mp4",sha256:"f0c82f6cdddb6992eeb6d754db6ce051a79fe143380468a2cdc947656a4a27eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-fever-hold-928.mp4",sha256:"5affa3b669fe5c2cd24eb4955e613bba8c4d8e6aceae861fc6177d37d80ee3ed",w:880,h:960,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}},
 /* 因果クリップ C31-01/02/03/04/05(再生成)/07。mobile=video60m同名 */
-lock931:{ sd:{src:"assets/video60s/seira-g3-lock-931.mp4",sha256:"55e26ce1d03e414f76fc912be11e4ca5b648e582df619a0c57a481e796f04979",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.483,codec:"h264"}, hq:{src:"assets/video60-full/seira-g3-lock-931.mp4",sha256:"66eed6bdb369e4627f79b693011e44f378162945ec3f7a02494cd9d5df5cd936",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.483,codec:"h264"}},
-recover931:{ sd:{src:"assets/video60s/seira-g2-recover-931.mp4",sha256:"ec3001561ffac98c8bdb5b16e7f08155765a64c47a84abe0daf35764147a1ec0",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.8,codec:"h264"}, hq:{src:"assets/video60-full/seira-g2-recover-931.mp4",sha256:"20654910f61faa088f56b786da734e86fb376da8b56dde1b6865caf2783fcfe4",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.8,codec:"h264"}},
-adjust931:{ sd:{src:"assets/video60s/seira-g1-adjust-931.mp4",sha256:"05d28d26525c6641c9d25bdb26f36bb74e78e46d2ad9c8f66590c7e562dab4d5",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.883,codec:"h264"}, hq:{src:"assets/video60-full/seira-g1-adjust-931.mp4",sha256:"4185aa83a9fdfa65bbac4166b86c243006b5939a77e60e99e9f8ae3cec442dd8",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.883,codec:"h264"}},
+lock931:{ sd:{src:"assets/video60s/seira-g3-lock-932.mp4",sha256:"16ddc0b2961dac7d339c2e125f6e28a13c06420017c94e8d98606fe334003b5d",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.633,codec:"h264"}, hq:{src:"assets/video60-full/seira-g3-lock-932.mp4",sha256:"017267b841fe277adc746f094ad6035bf0cb078f3ccb67310944e4efdfef59a3",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.633,codec:"h264"}},
+recover931:{ sd:{src:"assets/video60s/seira-g2-recover-932.mp4",sha256:"c76dfa67d574a5e0da54f96dd337caa0391106ec89f00a27a65b2fbfd8fa00a5",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}, hq:{src:"assets/video60-full/seira-g2-recover-932.mp4",sha256:"66637a195690120964dbc30d2648098e176168f16a2e1b33cfdcbd739bb325f7",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}},
+adjust931:{ sd:{src:"assets/video60s/seira-g1-adjust-932.mp4",sha256:"74f69829a829b70844b2e23cf84dba224d1cbf7f8c154733c9affd382690ac84",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}, hq:{src:"assets/video60-full/seira-g1-adjust-932.mp4",sha256:"f73266fd5e3a3c77be1094d612a5b2de033eb1d07fe8eaf2281e3af0c2b2d34a",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}},
 fail931:{ sd:{src:"assets/video60s/seira-fail-931.mp4",sha256:"f47f08d8efce8248f874b02d34199a47fb2e20fb06b02fb17181372a7bb3ab60",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}, hq:{src:"assets/video60-full/seira-fail-931.mp4",sha256:"3d36b7d69bfb0f934886ad8dbbb2c945206642602c29c823aa3d838dbb824cd9",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}},
-revive931:{ sd:{src:"assets/video60s/seira-revive-931.mp4",sha256:"761878fff50a58b8431a71d0dfe23ac8c39c5873e579a920873714482b70f1be",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-931.mp4",sha256:"e70f7737aece408864c4efe4409aac3aedecdca4ba6eafab2514fc2b5801582c",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}},
-stsearch931:{ sd:{src:"assets/video60s/seira-st-search-931.mp4",sha256:"8c0d7386231f46e489674787601bf8a8dc654c8f94153b189e2685883a8b5522",w:704,h:768,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-search-931.mp4",sha256:"e1b75c0377fbd3a1f944db4a925a90e5bacc73bec1cdaa39dcbbbeafa311844b",w:880,h:960,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}},
-  success931:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-fever931:{ sd:{src:"assets/video60s/seira-fever-hold-928.mp4",sha256:"f0c82f6cdddb6992eeb6d754db6ce051a79fe143380468a2cdc947656a4a27eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-fever-hold-928.mp4",sha256:"5affa3b669fe5c2cd24eb4955e613bba8c4d8e6aceae861fc6177d37d80ee3ed",w:880,h:960,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}},
+revive931:{ sd:{src:"assets/video60s/seira-revive-932.mp4",sha256:"761878fff50a58b8431a71d0dfe23ac8c39c5873e579a920873714482b70f1be",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-932.mp4",sha256:"e70f7737aece408864c4efe4409aac3aedecdca4ba6eafab2514fc2b5801582c",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}},
+stsearch931:{ sd:{src:"assets/video60s/seira-st-search-932.mp4",sha256:"f7a9e45a99e2b3816c09eaa29e977bd437e8c9ec695483874cfe0d0b17dc13bd",w:704,h:768,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-search-932.mp4",sha256:"f0707247b1ee22d7cb063e15464db58c904d00d6665726e5f7079316547e79d9",w:880,h:960,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}},
+success931:{ sd:{src:"assets/video60s/seira-success-932.mp4",sha256:"af03a9bd165e228eebfe6ea1f7851f0fd4b714c63dc2505e50f9640e0ddb1ded",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.767,codec:"h264"}, hq:{src:"assets/video60-full/seira-success-932.mp4",sha256:"f21cab3d94c84ba5e64ecccd8bc8021ca95f217d6812393d36209a36668bdb29",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.767,codec:"h264"}},
+fever931:{ sd:{src:"assets/video60s/seira-fever-hold-932.mp4",sha256:"f0c82f6cdddb6992eeb6d754db6ce051a79fe143380468a2cdc947656a4a27eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-fever-hold-932.mp4",sha256:"5affa3b669fe5c2cd24eb4955e613bba8c4d8e6aceae861fc6177d37d80ee3ed",w:880,h:960,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}},
 };
 window.__clipRegistry = CLIP_REGISTRY;
 /* 互換ビュー：場面側の再生コードは CLIPS2／CLIPS2_SD／CLIPS2_HQ を
@@ -10969,9 +11001,12 @@ function resumeBackgroundMovies(){
    「光 軽減」設定と OS の prefers-reduced-motion は、フラッシュだけでなく
    動画・粒子・画面振動を含む全エフェクトに効く。判定はここに一元化し、
    動画の再生可否・粒子の生成量・画面振動（CSS側）の全てがこれに従う */
+/* 9.32 settle是正: MediaQueryListは保持して .matches を読む（OS設定変更も
+   ライブに反映される。毎フレーム matchMedia() を作り直さない） */
+const __fxReducedMql932 = (window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null);
 function fxReduced(){
   return document.body.classList.contains("reduce-flash") ||
-    !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    !!(__fxReducedMql932 && __fxReducedMql932.matches);
 }
 function tryPlay(v, onFail, vidKey){
   /* 戻り値では再生成功を保証しない：実際に鳴り始めたかどうかは 'playing'
@@ -11308,6 +11343,9 @@ vidSeira.addEventListener("timeupdate", ()=>{ const seg=FACE_SEGMENTS[(vidSeira.
    （特にハイパーは覚醒映像の後が一番の山場）。環境音は 'playing'
    イベント側が動画の再生位置へ再同期する（§43） */
 function resumeReachMovie(){
+/* 9.32 settle是正: 決着保護中は再開しない（解除時に settleProtectOff /
+   backdropYieldTick が再開する。不可視動画のデコードを確定窓へ戻さない） */
+try{ const __m932=document.getElementById("machine"); if(__m932 && __m932.classList.contains("settle-protect")) return; }catch(e){}
 if(reachAmbKey && vidReach.classList.contains("on") && vidReach.paused &&!vidReach.ended){
 perfTransLog("movie.resume", "vidReach:" + reachAmbKey);
 tryPlay(vidReach, ()=>{ stopReachMovie();}, reachAmbKey);
@@ -14285,7 +14323,7 @@ async function zenkaiScene(targetNum){
      再生できない環境では従来のCSSシーンのまま */
   try{
     if(!fxReduced() && vidZenkai){
-      if(vidZenkai.getAttribute("src")!==CLIPS2.zenkai) vidZenkai.src=CLIPS2.zenkai;
+      if(vidZenkai.getAttribute("src")!==CLIPS2.success931) vidZenkai.src=CLIPS2.success931; /* 9.32: 成功素材(顔あり)へ差し替え、cueと素材を一致させる */
       try{ vidZenkai.currentTime=0; }catch(e){}
        vidZenkai.classList.add("on"); vidZenkai._hk="zenkai";
 tryPlay(vidZenkai, ()=>vidZenkai.classList.remove("on"), "zenkai");
@@ -14878,7 +14916,7 @@ function stepBallPhysics(b, dt){
       const nx=dx/d, ny=dy/d;
       /* 【9.31 TD-47】処理順序は測定器と統一: 厚殻 → 門柱 → 星核 */
       /* 厚殻：外壁・内壁の両面判定。開口部（上部入口・下部ゲート）では判定しない。
-         外壁反発1.42／内壁反発1.05（9.28物理測定で確定）。接線流は外壁のみ */
+         外壁反発1.42／内壁反発1.05（9.28物理測定で確定）。接線流は外壁＋門柱 */
       if(!inOpening && d > rIn-band && d < rOut+band){
         const mid=(rIn+rOut)/2;
         const target = d>=mid ? rOut+band : rIn-band;
@@ -14914,6 +14952,9 @@ function stepBallPhysics(b, dt){
             const vt = (b.vx*tx + b.vy*ty) * 0.985 + b.spin*5;
             b.vx = pnx*(-vn*rest) + tx*vt;
             b.vy = pny*(-vn*rest) + ty*vt;
+            /* 9.32: 接線流は門柱接触にも作用（環表面の抗力。門柱先端バランス滞留の是正） */
+            b.vx += -ny * GIM.speed * 22;
+            b.vy +=  nx * GIM.speed * 22;
             if(Math.random()<0.22) SE.nail();
           }
         }
@@ -15489,7 +15530,7 @@ function renderBoardBase(){
    第4段：開閉と回転速度をバネ（加速度＋減衰）で駆動し、行き過ぎてから
    収まる「重量感のある加減速」にする。造形は3枚の装甲セグメントが
    ヒンジで開き、内環が逆回転する機械構造に改めた */
-const GIM = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.25, speedT:0.25, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0, coreLink:0, coreLinkT:0, phase:"stow", phaseT0:0, _stowFrom:null };
+const GIM = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, openT:0, openV:0, ang:0, ang2:0, speed:0.65, speedT:0.65, speedV:0, visAlign:0, visAlignT:0, flare:0, flareT:0, dim:0, dimT:0, coreLink:0, coreLinkT:0, phase:"stow", phaseT0:0, _stowFrom:null };
 /* 【9.28 中央通路】星核の物理半径：状態別の基本値＋open連動（上限+3）。
    変化は1フレーム0.2px以下に制限し、急変で玉を弾かない */
 function gimCoreRTarget928(){
@@ -15623,7 +15664,7 @@ else if(stage==="final"){ if(GIM.phase!=="deploy3" && GIM.phase!=="deploy2") GIM
 };
 window.__gimmickSet = function(mode){
   /* 物理シェル（open 目標）は従来どおり。回転は廃止し、FEVER のみ緩やかに回す */
-  const T = { normal:[0,0.25], omen:[0.16,0.25], reach:[0.45,0.25], hyper:[0.85,0.25], fever:[1,0.5], st:[0.3,0.25] }[mode] || [0,0.25];   /* 9.28：接線流 speed 0.25（FEVER 0.5）を物理測定で確定 */
+  const T = { normal:[0,0.65], omen:[0.16,0.65], reach:[0.45,0.65], hyper:[0.85,0.65], fever:[1,0.65], st:[0.3,0.65] }[mode] || [0,0.65];   /* 9.32：接線流 speed 全状態0.65に統一＋門柱接触にも作用（左帯滞留の臨界減速・門柱バランス是正。形状・確率定数は不変） */
   if(T[0]>0 && GIM.openT===0 && window.__sexPlay) window.__sexPlay("mechanismDeploy");   /* SE-20：役物が閉→開へ転じる瞬間だけ鳴らす */
   GIM.openT = T[0]; GIM.speedT = T[1];
   if(mode==="fever"){ GIM.phase="fever"; GIM.phaseT0=performance.now(); }
@@ -15699,30 +15740,28 @@ rVFCのmediaTimeがキュー時刻を越えた時だけ発火し、動画停止�
 級3締結開始は左右両接触必須。決着前経路には当否を渡さない:
 本モジュールの入力は級/系統/クリップのみで当否引数を持たない。 */
 window.__c931Log=[];
-const C931_ORDER=["INTENT_VISIBLE","CONTACT_L_VISIBLE","CONTACT_R_VISIBLE","CONTACT_VISIBLE","TRANSFER_START","CONSTRAINT_START","LOCK_COMPLETE","RESULT_REVEAL","REACTION_VISIBLE"];
-/* 【9.31F修正 D10】接触→伝達は全系統120ms(受入80-160ms帯の中央寄り)。
-   級2はINTENT(認知・構え0s)とCONTACT(把持・圧着開始0.38s)を分離し、
-   伝達0.50s(パネル変形開始)とした。復活は170ms→120msへ是正。
+const C931_ORDER=["INTENT_VISIBLE","CONTACT_L_VISIBLE","CONTACT_R_VISIBLE","CONTACT_VISIBLE","TRANSFER_START","CONSTRAINT_START","LOCK_COMPLETE","RESULT_REVEAL","REACTION_VISIBLE","STATE_JOY"];
+/* 【9.32】接触→伝達は全系統120ms(受入80-160ms帯中央、frame-cue-map-932.json正本)。コード担当の90ms案は素材cue表(接触+120ms)と矛盾するため統合時に120msへ統一し、接触提示+90ms未満では伝達を発火しない下限保証のみ維持した。級2はINTENT(0s)とCONTACT(0.38s)を分離し伝達0.50s。級3は両手離散接触(左1.25s/右1.29s、discrete:true)。
    接触座標は接触フレーム実測(素材正規化)。伝達ビーム起点はこの座標を
    表示矩形+object-fit:cover切り抜きで写像して配置する(D6) */
 const C931_CUES={
 lock931:{grade:3,role:"主機関制御者・完全締結",cues:[
 {e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！"},
-{e:"CONTACT_L_VISIBLE",t:1.25,discrete:false,contactL:[.36,.62],note:"離散的接触瞬間なし(素材未達)。収束開始を接触と定義"},
-{e:"CONTACT_R_VISIBLE",t:1.25,discrete:false,contactR:[.64,.62],line:"両側の制御を確保！"},
-{e:"TRANSFER_START",t:1.37,contactL:[.36,.62],contactR:[.64,.62]},
-{e:"CONSTRAINT_START",t:3.0,line:"全軌道、締結！"},
-{e:"LOCK_COMPLETE",t:3.5,line:"あとは……！",holdMs:983}]},
+{e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.30,.62],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
+{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.70,.62],line:"両側の制御を確保！",note:"左右差40ms"},
+{e:"TRANSFER_START",t:1.41,contactL:[.30,.62],contactR:[.70,.62]},
+{e:"CONSTRAINT_START",t:2.4,line:"全軌道、締結！"},
+{e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",holdMs:1633}]},
 recover931:{grade:2,role:"復旧操縦者・八角門化禁止",cues:[
 {e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:.38,contact:[.78,.42],note:"把持・圧着開始(閉眼・力み開始フレーム)"},
-{e:"TRANSFER_START",t:.50,contact:[.78,.42]},
-{e:"CONSTRAINT_START",t:1.5}]},
+{e:"CONTACT_VISIBLE",t:.38,contact:[.20,.22],note:"9.32素材: 上方の手の圧着・力み開始(把持は開始時点で成立、条件付き成立)"},
+{e:"TRANSFER_START",t:.50,contact:[.20,.22]},
+{e:"CONSTRAINT_START",t:1.9}]},
 adjust931:{grade:1,role:"調整者・片手微調整",cues:[
 {e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:2.08,contact:[.68,.45]},
-{e:"TRANSFER_START",t:2.20,contact:[.68,.45]},
-{e:"CONSTRAINT_START",t:2.42}]},
+{e:"CONTACT_VISIBLE",t:.88,contact:[.72,.42],note:"9.32素材: 人差し指が小ダイヤルへ接触"},
+{e:"TRANSFER_START",t:1.0,contact:[.72,.42]},
+{e:"CONSTRAINT_START",t:1.8}]},
 fail931:{grade:0,role:"失敗反応(開示後のみ)",cues:[{e:"REACTION_VISIBLE",t:0}]},
 revive931:{grade:0,role:"復活・再起動(開示後のみ)",cues:[
 {e:"INTENT_VISIBLE",t:0},
@@ -15731,15 +15770,13 @@ revive931:{grade:0,role:"復活・再起動(開示後のみ)",cues:[
 {e:"CONSTRAINT_START",t:3.2}]},
 stsearch931:{grade:0,role:"ST共鳴探索",cues:[
 {e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:3.8,contact:[.28,.38],note:"突入オーバーレイ退場後に指先が星屑へ触れる区間"},
-{e:"TRANSFER_START",t:3.92,contact:[.28,.38]},
+{e:"CONTACT_VISIBLE",t:3.8,contact:[.72,.38],note:"9.32 hflip是正素材: 接触x座標0.28→0.72へ反転"},
+{e:"TRANSFER_START",t:3.92,contact:[.72,.38]},
 {e:"CONSTRAINT_START",t:5.6}]},
-success931:{grade:0,role:"成功・全回転収束(開示後)",cues:[
-{e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:1.2,contact:[.50,.42]},
-{e:"TRANSFER_START",t:1.32,contact:[.50,.42]},
-{e:"CONSTRAINT_START",t:2.3},
-{e:"REACTION_VISIBLE",t:2.42}]},
+success931:{grade:0,role:"成功・安堵→歓喜(開示後のみ、接触対象なし)",cues:[
+{e:"INTENT_VISIBLE",t:0,note:"9.32素材: 緊張した安堵、両手は胸前で組む"},
+{e:"REACTION_VISIBLE",t:0.9,note:"目を閉じて安堵の息"},
+{e:"STATE_JOY",t:1.9,note:"歓喜、両手を顔脇へ上げ保持"}]},
 fever931:{grade:0,role:"FEVER出力維持",cues:[
 {e:"INTENT_VISIBLE",t:0},
 {e:"CONTACT_VISIBLE",t:.12,contact:[.50,.68]},
@@ -15791,6 +15828,8 @@ function c931Prereq(st,ev){
     case "REACTION_VISIBLE":
       if(st.grade>=1) return st.emitted.RESULT_REVEAL?null:"prerequisite-required";
       return null;
+    case "STATE_JOY":
+      return st.emitted.REACTION_VISIBLE?null:"prerequisite-required";
   }
   return null;
 }
@@ -15809,8 +15848,13 @@ function c931Emit(st,cue,mediaTime){
   if(cue.e==="CONTACT_R_VISIBLE"){ st.contactR=true; if(cue.contactR) st.contactPts.R=cue.contactR; }
   if(cue.e==="CONTACT_VISIBLE"){ st.contactL=st.contactR=true; if(cue.contact) st.contactPts.C=cue.contact; }
   const entry={seq:st.seq,key:st.key,grade:st.grade,ev:cue.e,cueT:cue.t,
-    mediaT:+mediaTime.toFixed(3),wallT:Math.round(performance.now()),gen:st.gen,
-    discrete:cue.discrete!==false};
+  mediaT:+mediaTime.toFixed(3),wallT:Math.round(performance.now()),gen:st.gen,
+  discrete:cue.discrete!==false,
+  /* 提示フレーム経由でのみ発火したことを記録する。
+  RESULT_REVEALは映像キューでなく開示点イベントのため presented=null */
+  presented:cue.e==="RESULT_REVEAL"?null:true,
+  presentedVia:cue.e==="RESULT_REVEAL"?null:(st._emitVia||null),
+  presentedFrames:st.presentedFrames||0};
   try{
     const mark=document.getElementById("starMark928");
     /* 【D7】星印・光流・役物展開は接触以降だけが駆動する */
@@ -15840,7 +15884,11 @@ function c931Emit(st,cue,mediaTime){
     if(cue.e==="REACTION_VISIBLE"){
       if(mark){ mark.className=""; mark.classList.add(st.key==="fail931"?"release":st.key==="fever931"?"hold":"open"); }
       if(st.key==="fail931") window.__causeFlow928=.25;
-      if(st.key==="success931") window.__causeFlow928=1;
+      if(st.key==="success931") window.__causeFlow928=.85;
+    }
+    if(cue.e==="STATE_JOY"){
+      if(mark){ mark.className=""; mark.classList.add("open"); }
+      if(st.key==="success931"){ window.__causeFlow928=1; GIM.phase="hold"; }
     }
     if(cue.line && typeof guideSay==="function"){
       const lineSeq=(st._lineSeq=(st._lineSeq||0)+1);
@@ -15929,24 +15977,57 @@ window.__c931Play=function(key,opts){
   if(prev && !prev.clipDone) prev._finish("SUPERSEDED");
   const el=opts.el||vidSeira;
   const st={seq:++c931Seq,key:key,grade:def.grade,gen:gen,lastIdx:-1,emitted:{},
-    contactL:false,contactR:false,contactPts:{},free:!!opts.free,persist:!!opts.persist,
-    loop:!!opts.loop,attach:!!opts.attach,el:el,hk:opts.attach?(el._hk||key):key,
-    clipDone:false,revealed:false,stalls:0,_waiters:[],
-    lastMedia:-1,lastAdvanceWall:performance.now(),lastAdvanceMedia:0};
+  contactL:false,contactR:false,contactPts:{},free:!!opts.free,persist:!!opts.persist,
+  loop:!!opts.loop,attach:!!opts.attach,el:el,hk:opts.attach?(el._hk||key):key,
+  clipDone:false,revealed:false,stalls:0,_waiters:[],
+  lastMedia:-1,lastAdvanceWall:performance.now(),lastAdvanceMedia:0,
+  /* 提示確認状態。presentedMaxMediaはrVFC(またはrAF代理)で
+  実際に提示を確認できた最大媒体時刻。未提示キューはunpresentedへ記録し
+  因果不成立として扱う(endedでの補完発火は廃止) */
+  presentedMaxMedia:-1,presentedFrames:0,unpresented:[],causalityFailed:false,
+  discreteContact:def.cues.filter(c=>c.e.indexOf("CONTACT")===0).every(c=>c.discrete!==false),
+  _emitVia:null,_endedPending:false,_visAt:0,_visible:true,hiddenFrames:0};
   window.__c931Cur=st;
   window.__c931Active=st;
   if(!opts.free && def.grade>=1){ window.__c931GradeSt=st; c931GradeByGen[gen+":"+key]=st; }
+  if(el===vidSeira){ const m=document.getElementById("machine"); if(m) m.classList.add("c932-cause-on");
+    el.style.removeProperty("opacity"); el.style.removeProperty("visibility"); el.style.removeProperty("transition"); }
   let resolveP;
   st.promise=new Promise(r=>{ resolveP=r; });
   let next=0, watchdog=null;
+  /* 未提示キューの確定: 提示フレームで発火しなかったキューは
+  発火させず UNPRESENTED として記録する。1件でもあれば因果不成立 */
+  const markUnpresented=(reason)=>{
+  while(next<def.cues.length){
+  const cue=def.cues[next]; next++;
+  if(st.emitted[cue.e]) continue;
+  st.unpresented.push(cue.e); st.causalityFailed=true;
+  c931Push({seq:st.seq,key:key,ev:"UNPRESENTED",cue:cue.e,cueT:cue.t,
+  reject:"unpresented",reason:reason,gen:st.gen,
+  presentedMaxMedia:+st.presentedMaxMedia.toFixed(3),
+  presentedFrames:st.presentedFrames,wallT:Math.round(performance.now())});
+  }
+  };
+  st._markUnpresented=markUnpresented;
   const finish=(how)=>{
-    if(st.clipDone) return;
-    st.clipDone=true;
-    try{ el.removeEventListener("ended",onEnded); }catch(e){}
-    if(watchdog){ clearInterval(watchdog); watchdog=null; }
-    if(window.__c931Active===st) window.__c931Active=null;
-    c931Push({seq:st.seq,key:key,ev:"CLIP_"+how,
-      mediaT:+(el.currentTime||0).toFixed(3),stalls:st.stalls,gen:st.gen});
+  if(st.clipDone) return;
+  /* REVEALED終了は開示点で所有を閉じる正常系。残キューがあれば未提示として
+  記録するが、開示前提(拘束/締結)到達済みなら因果自体は成立している。
+  それ以外の終了では残キュー=未提示=因果不成立 */
+  if(next<def.cues.length) markUnpresented(how);
+  if(how==="ENDED" && st.unpresented.length) how="ENDED_UNPRESENTED";
+  st.clipDone=true;
+  try{ el.removeEventListener("ended",onEnded);}catch(e){}
+  if(watchdog){ clearInterval(watchdog); watchdog=null;}
+  if(window.__c931Active===st) window.__c931Active=null;
+  if(el===vidSeira && !(window.__c931Active && window.__c931Active.el===vidSeira && !window.__c931Active.clipDone)){
+    const m=document.getElementById("machine"); if(m) m.classList.remove("c932-cause-on");
+  }
+  c931Push({seq:st.seq,key:key,ev:"CLIP_"+how,
+  mediaT:+(el.currentTime||0).toFixed(3),stalls:st.stalls,gen:st.gen,
+  presentedMaxMedia:+st.presentedMaxMedia.toFixed(3),
+  presentedFrames:st.presentedFrames,unpresented:st.unpresented.slice(),
+  discreteContact:st.discreteContact,hiddenFrames:st.hiddenFrames});
     /* 級クリップ終了後は環境セイラ層へ戻し、顔不在のままにしない */
     if(how==="ENDED" && !st.free && st.grade>=1 && el===vidSeira &&
        (window.__reachPhase==="develop"||window.__reachPhase==="mid") &&
@@ -15955,54 +16036,130 @@ window.__c931Play=function(key,opts){
       try{ playSeiraLayer(reachAmbKey); }catch(e){}
     }
     c931Notify(st);
-    resolveP({ok:how==="ENDED",how:how,st:st});
-  };
+    resolveP({ok:how==="ENDED"&&st.unpresented.length===0,how:how,st:st,
+    unpresented:st.unpresented.slice(),discreteContact:st.discreteContact});
+    };
   st._finish=finish;
   const onEnded=()=>{
-    if(st.clipDone) return;
-    if(el._hk!==st.hk || !el.ended) return; /* 旧再生のendedは無作用 */
-    /* 提示フレーム欠落で未発火のキューは、メディア終端到達をもって
-       時刻順に確定させる(前提ゲートは通常どおり適用) */
-    const dur=el.duration||0;
-    while(next<def.cues.length && def.cues[next].t<=dur+0.001){
-      c931Emit(st,def.cues[next],dur); next++;
-    }
-    finish("ENDED");
+  if(st.clipDone) return;
+  if(el._hk!==st.hk ||!el.ended) return; /* 旧再生のendedは無作用 */
+  /* endedでのキュー補完発火を廃止。イベント完了≠提示完了。
+  最終フレームのrVFCがendedより僅かに遅れる競合だけを150ms猶予で吸収し、
+  その間に提示確認できなかったキューは未提示として因果不成立にする */
+  if(next>=def.cues.length){ finish("ENDED"); return;}
+  if(st._endedPending) return;
+  st._endedPending=true;
+  setTimeout(()=>{ if(!st.clipDone) finish("ENDED");},150);
   };
   el.addEventListener("ended",onEnded);
+  const step=(now,meta)=>{
+  if(st.clipDone) return;
+  if(st.gen!==window.__reachGen &&!st.persist){ finish("STALE_GEN"); return;}
+  if(el._hk!==st.hk){
+    if(st._starting){ /* 再生開始前に登録したrVFC: 旧クリップのフレームでは発火しない */
+      if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
+      else requestAnimationFrame(()=>step(performance.now(),null));
+      return;
+    }
+    finish("SUPERSEDED"); return;}
+  const viaRvfc=!!(meta&&typeof meta.mediaTime==="number");
+  const mt=viaRvfc?meta.mediaTime:el.currentTime;
+  if(!st.attach && typeof CLIPS2!=="undefined" && CLIPS2[key] &&
+     el.getAttribute("src")!==CLIPS2[key]){
+    if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
+    else requestAnimationFrame(()=>step(performance.now(),null));
+    return;
+  }
+  /* 提示確認: rVFCは提示フレームでのみ発火する。rVFC非対応時は
+  rAF+媒体時刻の実進行+再生中を代理条件とし、進行していないフレームでは
+  発火しない。要素が非表示(visibility/display/クラスoff)のフレームも
+  提示として数えない */
+  let presented=viaRvfc;
+  if(!viaRvfc) presented=!el.paused && el.readyState>=2 && mt>st.lastMedia+0.001;
+  if(presented && performance.now()-st._visAt>200){
+  st._visAt=performance.now();
+  try{
+  const cs=getComputedStyle(el);
+  st._visible=cs.display!=="none" && cs.visibility!=="hidden" &&
+  !(el.classList.contains("lcdvid") &&!el.classList.contains("on"));
+  }catch(e){ st._visible=true;}
+  }
+  if(presented &&!st._visible){ presented=false; st.hiddenFrames++;}
+  if(st.loop && mt+0.5<st.lastMedia){
+  c931Push({seq:st.seq,key:key,ev:"CLIP_LOOP",mediaT:+mt.toFixed(3),gen:st.gen});
+  st.lastAdvanceWall=performance.now(); st.lastAdvanceMedia=mt;
+  st.presentedMaxMedia=mt;
+  } else if(mt>st.lastAdvanceMedia+0.001){
+  st.lastAdvanceWall=performance.now(); st.lastAdvanceMedia=mt;
+  } else if(mt<=st.lastMedia+0.001 &&!el.paused){ st.stalls++;}
+  if(presented){
+  /* 提示フレーム間の媒体時刻跳躍(シーク/区間欠落)が0.60sを超えた場合、
+  跳躍区間のキューは提示されていない。補完発火せず未提示として記録し、
+  後続キューは前提ゲートで自然に拒否される */
+  if(st.presentedMaxMedia>=0 && mt-st.presentedMaxMedia>0.60){
+  while(next<def.cues.length && def.cues[next].t<mt-0.001 &&
+        def.cues[next].t>st.presentedMaxMedia+0.001){
+  const cue=def.cues[next]; next++;
+  if(st.emitted[cue.e]) continue;
+  st.unpresented.push(cue.e); st.causalityFailed=true;
+  c931Push({seq:st.seq,key:key,ev:"UNPRESENTED",cue:cue.e,cueT:cue.t,
+  reject:"unpresented",reason:"presented-gap",gen:st.gen,
+  presentedMaxMedia:+st.presentedMaxMedia.toFixed(3),
+  gapFrom:+st.presentedMaxMedia.toFixed(3),gapTo:+mt.toFixed(3),
+  presentedFrames:st.presentedFrames,wallT:Math.round(performance.now())});
+  }
+  }
+  st.presentedMaxMedia=Math.max(st.presentedMaxMedia,mt);
+  st.presentedFrames=(meta&&typeof meta.presentedFrames==="number")?meta.presentedFrames:st.presentedFrames+1;
+  st._emitVia=viaRvfc?"rvfc":"raf-proxy";
+  /* 接触→伝達の提示媒体時刻差を80ms以上に保つ: 接触フレーム提示が
+      キュー時刻より遅れた場合、伝達は接触提示+90msのフレームまで待つ
+      (受入帯80-160msの下限割れ防止) */
+      const dueCue=def.cues[next];
+      const minMt=(dueCue && dueCue.e==="TRANSFER_START" && st._contactEmitMediaT!=null)
+        ? Math.max(dueCue.t, st._contactEmitMediaT+0.09) : (dueCue?dueCue.t:Infinity);
+      if(next<def.cues.length && mt>=minMt){
+        const dueT=def.cues[next].t;
+        while(next<def.cues.length && def.cues[next].t===dueT && mt>=def.cues[next].t){
+          if(def.cues[next].e.indexOf("CONTACT")===0) st._contactEmitMediaT=mt;
+          const __ev932=def.cues[next].e;
+          c931Emit(st,def.cues[next],mt); next++;
+          /* 【9.32】級クリップは拘束/締結(req)提示で因果が閉じる。以後の
+             尾部再生は決着窓へ持ち込まない: 提示保証クラスを外し即時
+             非表示+一時停止する(フェード残像が図柄遮蔽検査を誤発火させ、
+             合成負荷がsettle窓を圧迫するため)。開示判定は提示済み
+             キュー記録で行うので尾部停止は因果に影響しない */
+          if(!st.free && st.grade>=1 && __ev932===(st.grade>=3?"LOCK_COMPLETE":"CONSTRAINT_START") && el===vidSeira){
+            const m=document.getElementById("machine"); if(m) m.classList.remove("c932-cause-on");
+            /* 一時停止はしない: クリップpromise/endedの完了意味論を保ち、
+               非表示化だけで合成負荷と遮蔽誤検出を断つ(開示点で停止) */
+            el.style.setProperty("transition","none","important");
+            el.style.setProperty("opacity","0","important");
+            el.style.setProperty("visibility","hidden","important");
+            st._reqClosed932=true;
+          }
+        }
+      }
+  if(st._endedPending && next>=def.cues.length){ st.lastMedia=mt; finish("ENDED"); return;}
+  }
+  st.lastMedia=mt;
+  if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
+  else requestAnimationFrame(()=>step(performance.now(),null));
+  };
+  st._starting=true;
+  if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
+  else requestAnimationFrame(()=>step(performance.now(),null));
   if(!opts.attach){
     const ok=playSeiraCause928(key,!!opts.loop);
+    st._starting=false;
     if(!ok){ finish("PLAY_FAILED"); return st.promise; }
-  }
+  } else st._starting=false;
   if(opts.stallMs){
     watchdog=setInterval(()=>{
       if(st.clipDone){ clearInterval(watchdog); return; }
       if(performance.now()-st.lastAdvanceWall>opts.stallMs) finish("STALL");
     },400);
   }
-  const step=(now,meta)=>{
-    if(st.clipDone) return;
-    if(st.gen!==window.__reachGen && !st.persist){ finish("STALE_GEN"); return; }
-    if(el._hk!==st.hk){ finish("SUPERSEDED"); return; }
-    const mt=(meta&&typeof meta.mediaTime==="number")?meta.mediaTime:el.currentTime;
-    if(st.loop && mt+0.5<st.lastMedia){
-      c931Push({seq:st.seq,key:key,ev:"CLIP_LOOP",mediaT:+mt.toFixed(3),gen:st.gen});
-      st.lastAdvanceWall=performance.now(); st.lastAdvanceMedia=mt;
-    } else if(mt>st.lastAdvanceMedia+0.001){
-      st.lastAdvanceWall=performance.now(); st.lastAdvanceMedia=mt;
-    } else if(mt<=st.lastMedia+0.001 && !el.paused){ st.stalls++; }
-    st.lastMedia=mt;
-    if(next<def.cues.length && mt>=def.cues[next].t){
-      const dueT=def.cues[next].t;
-      while(next<def.cues.length && def.cues[next].t===dueT && mt>=def.cues[next].t){
-        c931Emit(st,def.cues[next],mt); next++;
-      }
-    }
-    if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
-    else requestAnimationFrame(()=>step(performance.now(),null));
-  };
-  if(el.requestVideoFrameCallback) el.requestVideoFrameCallback(step);
-  else requestAnimationFrame(()=>step(performance.now(),null));
   return st.promise;
 };
 window.__c931Attach=function(key,el){
@@ -16010,18 +16167,23 @@ window.__c931Attach=function(key,el){
 };
 /* 開示は級クリップの拘束/締結完了後に一度だけ(D3/D4)。
    未完了の開示は拒否して記録し、完了したことにはしない */
+window.__c932RevealResult=null;
 window.__c931Reveal=function(){
-  const st=window.__c931GradeSt;
-  if(!st || st.gen!==window.__reachGen){
-    c931Push({key:"-",ev:"RESULT_REVEAL",reject:"no-grade-clip",gen:window.__reachGen});
-    return false;
-  }
-  if(st.revealed){
-    c931Push({seq:st.seq,key:st.key,ev:"RESULT_REVEAL",reject:"duplicate"});
-    return false;
-  }
+const st=window.__c931GradeSt;
+if(!st || st.gen!==window.__reachGen){
+c931Push({key:"-",ev:"RESULT_REVEAL",reject:"no-grade-clip",gen:window.__reachGen});
+window.__c932RevealResult={ok:false,reason:"no-grade-clip"};
+return false;
+}
+if(st.revealed){
+c931Push({seq:st.seq,key:st.key,ev:"RESULT_REVEAL",reject:"duplicate"});
+window.__c932RevealResult={ok:false,reason:"duplicate"};
+return false;
+}
   const mt=st.el?(st.el.currentTime||0):0;
   const ok=c931Emit(st,{e:"RESULT_REVEAL",t:mt},mt);
+  window.__c932RevealResult={ok:ok,reason:ok?null:"prerequisite-required",
+  discreteContact:st.discreteContact,unpresented:st.unpresented.slice()};
   if(ok){
     st.revealed=true;
     /* 開示点で因果クリップの所有を閉じ、図柄主役の決着構図へ渡す */
@@ -16038,21 +16200,69 @@ window.__c931Reveal=function(){
    通常経路では完了済みで待ち時間0。メディアが進行する限り待ち、
    4秒無進行の停滞だけを未完了として記録して進む(当否は封緘のまま) */
 window.__c931AwaitGrade=async function(){
-  const st=window.__c931GradeSt;
-  if(!st || st.gen!==window.__reachGen) return {ok:false,reason:"no-grade-clip"};
-  const req=st.grade>=3?"LOCK_COMPLETE":"CONSTRAINT_START";
-  while(!st.emitted[req]){
-    if(st.clipDone) return {ok:false,reason:"clip-done-before-"+req};
-    if(performance.now()-st.lastAdvanceWall>4000){
-      c931Push({seq:st.seq,key:st.key,ev:"NOT_COMPLETED",how:"STALL_BEFORE_REVEAL",gen:st.gen});
-      return {ok:false,reason:"stall"};
-    }
-    await Promise.race([
-      new Promise(r=>{ st._waiters.push(r); }),
-      new Promise(r=>setTimeout(r,250))
-    ]);
-  }
-  return {ok:true};
+const st=window.__c931GradeSt;
+if(!st || st.gen!==window.__reachGen) return {ok:false,reason:"no-grade-clip"};
+const req=st.grade>=3?"LOCK_COMPLETE":"CONSTRAINT_START";
+const detail=()=>({discreteContact:st.discreteContact,
+unpresented:st.unpresented.slice(),
+presentedMaxMedia:+st.presentedMaxMedia.toFixed(3),
+presentedFrames:st.presentedFrames});
+while(!st.emitted[req]){
+if(st.unpresented.length)
+return Object.assign({ok:false,reason:"unpresented:"+st.unpresented.join(",")},detail());
+if(st.clipDone) return Object.assign({ok:false,reason:"clip-done-before-"+req},detail());
+if(performance.now()-st.lastAdvanceWall>4000){
+c931Push({seq:st.seq,key:st.key,ev:"NOT_COMPLETED",how:"STALL_BEFORE_REVEAL",gen:st.gen});
+return Object.assign({ok:false,reason:"stall"},detail());
+}
+await Promise.race([
+new Promise(r=>{ st._waiters.push(r);}),
+new Promise(r=>setTimeout(r,250))
+]);
+}
+/* discreteContact=false(級3素材の離散接触なし)は素材未達として開示する。
+提示因果連鎖自体は成立しているため開示は止めないが、素材ゲートの
+合格とは扱わない(判定側が discreteContact を参照する) */
+return Object.assign({ok:true,reason:null},detail());
+};
+/* 因果失敗時の代替決済演出。当否封緘のまま・当否非依存の
+中立演出を固定1400ms行い、その後に通常の図柄開示(lockReveal)へ進む。
+当落・停止図柄・払い出しは変えず、結果の先行開示もしない。
+失敗理由は記録するが画面文言には出さない(当否示唆・テレグラフ回避) */
+window.__c932FallbackLog=[];
+window.__c932LastFallback=null;
+window.__c932FallbackSettle=async function(reason,level){
+const t0=performance.now();
+const entry={ev:"FALLBACK_SETTLE",reason:String(reason||"unknown"),
+level:level==null?null:level,gen:window.__reachGen,
+wallT:Math.round(t0),durMs:null};
+window.__c932FallbackLog.push(entry);
+if(window.__c932FallbackLog.length>40) window.__c932FallbackLog.shift();
+window.__c932LastFallback=entry;
+c931Push({key:"-",ev:"FALLBACK_SETTLE",reason:entry.reason,gen:entry.gen,wallT:entry.wallT});
+try{
+const st=window.__c931GradeSt;
+if(st &&!st.clipDone) st._finish("CAUSALITY_FAILED");
+if(typeof vidSeira!=="undefined" && vidSeira){
+vidSeira.pause(); vidSeira.classList.remove("on"); vidSeira._playTok=null;
+}
+const mark=document.getElementById("starMark928");
+if(mark) mark.className="release";
+window.__causeFlow928=0.25;
+if(typeof GIM!=="undefined"){ GIM.phase="unlock"; GIM.phaseT0=performance.now();}
+if(typeof setMsg==="function") setMsg("星環、整え直して決着へ…");
+if(typeof guideSay==="function") guideSay("serious","機関を整え直す。決着はこのまま受ける。",1400);
+}catch(e){ entry.overlayErr=String(e&&e.message||e);}
+const deadline=t0+1400;
+while(true){
+const rem=deadline-performance.now();
+if(rem<=0) break;
+await new Promise(r=>setTimeout(r,Math.min(rem,50)));
+}
+entry.durMs=Math.round(performance.now()-t0);
+c931Push({key:"-",ev:"FALLBACK_SETTLE_END",reason:entry.reason,gen:entry.gen,
+wallT:Math.round(performance.now()),durMs:entry.durMs});
+return entry;
 };
 window.__c931AwaitEvent=async function(key,ev,stallMs){
   const st=(window.__c931Active&&window.__c931Active.key===key)?window.__c931Active:
@@ -16164,7 +16374,7 @@ window.__renderFailState931 = { status: "ok", fails: [], since: null, gen: gen |
 }
 return true;
 }
-function __ricCssomScan929(){
+function* __ricCssomGen932(){ /* re4c: 分割可能化（判定同一） */
 /* グループ規則（@media/@supports等）へ再帰し、セレクタを空白・結合子
 正規化して照合する。Safariのシリアライズ差異に耐える。
 キャッシュしない: 規則数を維持したままセレクタだけが
@@ -16172,12 +16382,13 @@ function __ricCssomScan929(){
 const norm = sel => sel.replace(/\s+/g, " ").replace(/\s*([>+~])\s*/g, " $1 ").trim();
 const partHas = (part, target) => part === target;
 let hasDnum = false, hasSpecial = false, hasBanner = false, ruleTotal = 0;
-const walk = rules => {
+const walk = function* (rules) {
 if(!rules) return;
 for(const r of rules){
 if(hasDnum && hasSpecial && hasBanner) return; /* 9.31D: 存在証明完了で走査終了（判定同一） */
 ruleTotal++;
-if(r.cssRules) walk(r.cssRules);
+if((ruleTotal & 255) === 0) yield; /* re4c: スライス点 */
+if(r.cssRules) yield* walk(r.cssRules);
 const sel = r.selectorText || "";
 if(!sel || (sel.indexOf("dnum") < 0 && sel.indexOf("settleBanner") < 0)) continue;
 for(const raw of sel.split(",")){
@@ -16189,8 +16400,13 @@ if(/(^|[\s>+~])#settleBanner\.show(?=$|[\s>+~:.\[#])/.test(part)) hasBanner = tr
 }
 };
 let sheetCount = 0;
-for(const sh of document.styleSheets){ sheetCount++; try{ walk(sh.cssRules);}catch(e){}}
+for(const sh of document.styleSheets){ sheetCount++; try{ yield* walk(sh.cssRules);}catch(e){}}
 return { key: sheetCount + ":" + ruleTotal, hasDnum: hasDnum, hasSpecial: hasSpecial, hasBanner: hasBanner};
+}
+function __ricCssomScan929(){
+const g = __ricCssomGen932();
+let st = g.next(); while(!st.done) st = g.next();
+return st.value;
 }
 function __ricAlpha931(col){
 if(!col || col === "transparent") return 0;
@@ -16199,18 +16415,156 @@ if(!m) return 1;
 const parts = m[1].split(",").map(s=>parseFloat(s));
 return parts.length === 4? parts[3]: 1;
 }
-function __ricOccludedBatch931(list){
-/* 数字中心＋四隅寄り4点で、数字より前面にある不透明要素を調べる。
-pointer-events:none の遮蔽も拾うため一時的に全要素へ
-pointer-events:auto を強制し、同期的に戻す（描画・イベントなし）。
-スタイル強制は3図柄まとめて1回だけ行う（再計算コスト対策） */
-const st = document.createElement("style");
-st.textContent = "*{pointer-events:auto!important}";
-document.head.appendChild(st);
-const out = {};
-const csCache931 = new Map(); /* 9.31D: 同一要素の計算済みスタイル再利用（判定同一） */
+/* 9.32 settle是正(re4): 遮蔽検査をジェネレータ化し、retry経路では
+   2.5msスライス＋フレーム境界yieldで分割実行する。判定集合・述語・
+   検査点・不透明度閾値は従来と同一。直接呼び出し（NC F5/F6・p001 C3）は
+   同期ドライバで従来どおり一括実行する。yield点は走査中（書込みなし）と
+   図柄ごとの強制→elementsFromPoint→復元の完了後だけに置き、
+   pointer-events強制状態のままフレームをまたがない */
+/* 9.32 settle是正(re4d): 非同期経路の候補生成を IntersectionObserver の
+   近傍集合へ置き換える。root=リール群矩形+26px。候補述語（矩形±24pxが
+   検査点を含む）を満たす要素は必ずrootと交差するため候補集合は従来の
+   部分集合にならない（述語自体は不変）。IO未準備・DOM要素数変化・
+   レイアウト変化時は従来の全走査へ戻る。同期直接呼び出しは全走査のまま。
+   IOコールバックは renderIntegrity928 名で帰属カテゴリを維持する */
+let __ricNear932 = null;
+function __ricNearEnsure932(scan, scanKey){
 try{
+const r0 = document.getElementById("reel0"), r2 = document.getElementById("reel2");
+if(!r0 || !r2 || typeof IntersectionObserver === "undefined") return null;
+const a = r0.getBoundingClientRect(), b = r2.getBoundingClientRect();
+if(!(a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0)) return null;
+const rootKey = [a.left, a.top, b.right, b.bottom].map(v=>Math.round(v)).join(":");
+/* re4e: DOM追加/削除はMutationObserverで追随し、要素数変化では作り直さない
+   （確定窓でのIO再構築・全要素observeを避ける）。root変化時のみ再構築 */
+if(__ricNear932 && __ricNear932.rootKey === rootKey) return __ricNear932;
+if(__ricNear932 && __ricNear932.io) __ricNear932.io.disconnect();
+if(__ricNear932 && __ricNear932.mo) __ricNear932.mo.disconnect();
+const root = { left: Math.min(a.left, b.left) - 26, top: Math.min(a.top, b.top) - 26,
+right: Math.max(a.right, b.right) + 26, bottom: Math.max(a.bottom, b.bottom) + 26 };
+const state = { set: new Set(), ready: false, scanKey: scanKey, rootKey: rootKey, io: null };
+state.io = new IntersectionObserver(function renderIntegrity928(entries){
+for(const e of entries){ if(e.isIntersecting) state.set.add(e.target); else state.set.delete(e.target); }
+state.ready = true;
+}, { root: null, threshold: 0,
+rootMargin: (-root.top) + "px " + (-(window.innerWidth - root.right)) + "px " +
+(-(window.innerHeight - root.bottom)) + "px " + (-root.left) + "px" });
+for(const el of scan) state.io.observe(el);
+try{
+state.mo = new MutationObserver(function renderIntegrity928(records){
+for(const rec of records){
+for(const n of rec.addedNodes){ if(n.nodeType !== 1) continue;
+state.io.observe(n); n.querySelectorAll("*").forEach(function(x){ state.io.observe(x); }); }
+for(const n of rec.removedNodes){ if(n.nodeType !== 1) continue;
+state.set.delete(n); state.io.unobserve(n);
+n.querySelectorAll("*").forEach(function(x){ state.set.delete(x); state.io.unobserve(x); }); }
+}
+});
+state.mo.observe(document.body, { childList: true, subtree: true });
+}catch(e){}
+__ricNear932 = state;
+return state;
+}catch(e){ return null; }
+}
+function* __ricOccludedGen932(list, useNear932){
+/* 数字中心＋四隅寄り4点で、数字より前面にある不透明要素を調べる。
+pointer-events:none の遮蔽も拾うため、検査点と重なる不透明候補だけを
+個別に pointer-events:auto へ強制し、同期的に戻す（描画・イベントなし）。
+従来の全要素(*)強制、次いで範囲限定(body>*+.machine *)強制でも
+スタイル再計算が確定窓の selfLog 予算(0.5ms/per60)を超えたため、
+幾何走査で候補を絞ってから個別強制する方式へ変更した。
+判定は従来どおり elementsFromPoint の前面スタック＋不透明度で行う。
+候補抽出は矩形が検査点(余白24px)を含む不透明要素に限るため、
+矩形外へ24px超はみ出す疑似要素だけの遮蔽は拾えない（残存限界） */
+const out = {};
+const csCache931 = new Map(); /* 同一要素の計算済みスタイル再利用（判定同一） */
+const __force932 = []; /* 強制候補（書込みは図柄ごとの判定直前に行う） */
+const __digitForce932 = [];
+try{
+const __pts932 = [];
+for(const item of list){ const r = item.rect;
+for(const [fx,fy] of [[0,0],[-0.3,-0.3],[0.3,-0.3],[-0.3,0.3],[0.3,0.3]])
+__pts932.push([r.left + r.width*(0.5+fx), r.top + r.height*(0.5+fy)]);}
+/* 9.32 settle是正(re2): 検査点群のbboxで先行棄却する。点が矩形±24pxに
+   入る要素は必ずbbox±24pxとも重なるため、候補集合は従来と同一 */
+let __bb932 = null;
+for(const [x,y] of __pts932){ if(!__bb932) __bb932 = [x,y,x,y];
+else { if(x<__bb932[0])__bb932[0]=x; if(y<__bb932[1])__bb932[1]=y;
+if(x>__bb932[2])__bb932[2]=x; if(y>__bb932[3])__bb932[3]=y; } }
+const __mach932 = document.getElementById("machine");
+/* 走査対象リストはDOM要素数でキャッシュ検証する。遮蔽要素の追加/削除は
+要素数を変えるため再走査になる。表示切替だけの変化は候補判定側の
+計算済みスタイルで毎回見るので、リスト再利用でも判定は変わらない */
+const __scanKey932 = document.body.children.length + ":" +
+document.getElementsByTagName("*").length;
+let __scan932 = window.__ricScanCache932;
+if(!window.__ricScanCache932 || window.__ricScanKey932 !== __scanKey932){
+__scan932=[];
+if(__mach932) __scan932.push(...__mach932.querySelectorAll("*"));
+for(const __root932 of document.body.children){
+if(__mach932 && (__root932===__mach932 || __root932.contains(__mach932))) continue;
+__scan932.push(__root932, ...__root932.querySelectorAll("*"));
+}
+window.__ricScanCache932 = __scan932;
+window.__ricScanKey932 = __scanKey932;
+}
+/* 9.32 settle是正: 幾何先行へ並べ替え（判定集合は従来と同一）。
+   全要素へ getComputedStyle する前に矩形で検査点近傍へ絞る。
+   図柄自身・祖先・子孫は前面判定側で除外されるため強制対象から外す
+   （強制しても判定は変わらない）。renderFail帯も判定側で除外済み */
+const __digitEls932 = list.map(item=>item.el);
+/* 図柄自身が pointer-events:none の場合、スタック内位置(di)を確定させる
+   ため従来どおり強制する（下層要素を遮蔽と誤判定しない） */
+for(const d of __digitEls932){
+let cs = csCache931.get(d); if(!cs){ cs = getComputedStyle(d); csCache931.set(d, cs);}
+if(cs.pointerEvents === "none") __digitForce932.push(d);
+}
+yield; /* re4: 走査開始前のスライス点 */
+let __scanIter932 = __scan932;
+if(useNear932){
+const __near932 = __ricNearEnsure932(__scan932, __scanKey932);
+if(__near932 && __near932.ready){
+try{ for(const e of __near932.io.takeRecords()){
+if(e.isIntersecting) __near932.set.add(e.target); else __near932.set.delete(e.target); } }catch(e){}
+__scanIter932 = [...__near932.set]; /* re4d: 近傍集合のみ走査（述語不変） */
+}
+}
+let __scanIdx932 = 0;
+for(const el of __scanIter932){
+if((++__scanIdx932 & 31) === 0) yield; /* re4: 走査中のスライス点（書込みなし） */
+if(el.id === "renderFail928") continue;
+const r = el.getBoundingClientRect();
+if(!(r.width>0 && r.height>0)) continue;
+if(__bb932 && (r.right+24<__bb932[0] || r.left-24>__bb932[2] ||
+r.bottom+24<__bb932[1] || r.top-24>__bb932[3])) continue;
+let __near932 = false;
+for(const [x,y] of __pts932){ if(r.left-24<=x && x<=r.right+24 &&
+r.top-24<=y && y<=r.bottom+24){ __near932 = true; break; } }
+if(!__near932) continue;
+let rel932 = false;
+for(const d of __digitEls932){ if(el === d || el.contains(d) || d.contains(el)){ rel932 = true; break; } }
+if(rel932) continue;
+let cs = csCache931.get(el); if(!cs){ cs = getComputedStyle(el); csCache931.set(el, cs);}
+if(cs.pointerEvents !== "none") continue;
+if(cs.display === "none" || cs.visibility === "hidden") continue;
+let alpha = __ricAlpha931(cs.backgroundColor);
+if(alpha < 0.85 && /^(IMG|VIDEO|CANVAS|SVG)$/.test(el.tagName)) alpha = 1;
+if(alpha < 0.85 && cs.backgroundImage && cs.backgroundImage!== "none") alpha = 1;
+alpha *= parseFloat(cs.opacity || "1");
+if(alpha < 0.85) continue;
+__force932.push(el);
+}
+}catch(e){}
 for(const item of list){
+/* re4: 強制→前面スタック判定→復元を図柄ごとに完結させる。強制集合は
+   従来（図柄＋近傍不透明候補の全件）と同一で、復元後にyieldする */
+const __ricSavedPE932 = [];
+try{
+for(const fe of __digitForce932.concat(__force932)){
+__ricSavedPE932.push([fe, fe.style.getPropertyValue("pointer-events"),
+fe.style.getPropertyPriority("pointer-events")]);
+fe.style.setProperty("pointer-events","auto","important");
+}
 const el = item.el, r = item.rect;
 const pts = [[0,0],[-0.3,-0.3],[0.3,-0.3],[-0.3,0.3],[0.3,0.3]].map(([fx,fy]) =>
 [r.left + r.width*(0.5+fx), r.top + r.height*(0.5+fy)]);
@@ -16238,11 +16592,21 @@ break;
 }
 });
 if(centerOccluded || occludedPts >= 3) out[item.i] = by || "unknown";
+} finally {
+for(const [fe,v,p] of __ricSavedPE932){
+if(v) fe.style.setProperty("pointer-events",v,p);
+else fe.style.removeProperty("pointer-events");
+}}
+yield; /* re4: 復元完了後のスライス点 */
 }
-} finally { st.remove();}
 return out;
 }
-function renderIntegrity928(ctx, opts){
+function __ricOccludedBatch931(list){
+const g = __ricOccludedGen932(list);
+let st = g.next(); while(!st.done) st = g.next();
+return st.value;
+}
+function* __ricGen932(ctx, opts){
 opts = opts || {};
 const gen = opts.gen!= null? opts.gen: ++window.__ricGen931;
 const __ricT0 = performance.now();
@@ -16251,12 +16615,13 @@ const fails = [];
 （9.27初版のセレクタ破損.relic.dnum 化を直接検出する）。
 毎回全走査（TD-51） */
 try{
-const scan = __ricCssomScan929();
+const scan = yield* __ricCssomGen932(); /* re4c */
 window.__ricCssom929 = scan;
 if(!scan.hasDnum) fails.push("cssom:.relic .dnum");
 if(!scan.hasSpecial) fails.push("cssom:.relic.special .dnum");
 if(!scan.hasBanner) fails.push("cssom:#settleBanner.show");
 }catch(e){ fails.push("cssom:exception");}
+yield; /* re4: スライス点 */
 if(opts.cssomOnly){
 const ok = fails.length === 0;
 __ricLog929({ ctx: ctx || "manual", ok: ok, fails: fails, cssomOnly: true, gen: gen});
@@ -16275,6 +16640,7 @@ const cs=getComputedStyle(b);
 if(cs.display==="none" || parseFloat(cs.opacity||"1")<=0.05) fails.push("settleBanner:invisible");
 }
 }
+yield; /* re4: スライス点 */
 /* 表示中の3図柄だけを検査する：スクローラー帯には複製図柄が多数あるため、
 各リールの表示域中心にある.dnum を提示図柄として選ぶ */
 const dnumCache = window.__ricDnum929 || (window.__ricDnum929 = [null, null, null]);
@@ -16287,10 +16653,15 @@ const strip = reel.querySelector(".strip");
 const firstCell = strip? strip.firstElementChild: null;
 let els;
 if(dnumCache[ri] && dnumCache[ri].firstCell === firstCell && dnumCache[ri].reel === reel) els = dnumCache[ri].els;
-else{ els = [...reel.querySelectorAll(".relic .dnum")]; dnumCache[ri] = { firstCell: firstCell, reel: reel, els: els};}
+else{ /* 提示図柄は本ストリップのみ。ゴースト帯の複製図柄は提示図柄ではなく、
+遮蔽する場合は遮蔽検査側で拾う。矩形読みを半減させる */
+els = [...reel.querySelectorAll(".strip .relic .dnum")];
+if(!els.length) els = [...reel.querySelectorAll(".relic .dnum")];
+dnumCache[ri] = { firstCell: firstCell, reel: reel, els: els};}
 const rr = reel.getBoundingClientRect();
 if(!(rr.width > 0 && rr.height > 0)) anyReelHidden = true;
 reelData.push({ rr: rr, rects: els.map(el=>el.getBoundingClientRect()), els: els});
+yield; /* re4: スライス点 */
 }
 if(anyReelHidden && opts.deferIfHidden){
 __ricLog929({ ctx: ctx || "manual", ok: false, fails: [], deferred: true, gen: gen, note: "reel not displayed yet"});
@@ -16314,8 +16685,15 @@ if(!best){ fails.push("reel"+ri+":no-presented-digit"); continue;}
 presented[ri] = { el: best, rect: bestRect};
 }
 const occTargets = [];
-presented.forEach((p, i)=>{
-if(!p) return;
+const __ricCsCache932 = new Map(); /* 9.32: 3図柄で共有する祖先の計算済みスタイル再利用 */
+const __ricRectCache932 = new Map();
+const __ricCs932 = node=>{ let v=__ricCsCache932.get(node);
+if(!v){ v=getComputedStyle(node); __ricCsCache932.set(node,v);} return v;};
+const __ricRect932 = node=>{ let v=__ricRectCache932.get(node);
+if(!v){ v=node.getBoundingClientRect(); __ricRectCache932.set(node,v);} return v;};
+for(let i = 0; i < presented.length; i++){
+const p = presented[i];
+if(!p) continue;
 const el = p.el, r = p.rect;
 const txt = (el.textContent||"").trim();
 if(!txt) fails.push("d"+i+":empty-text");
@@ -16332,7 +16710,7 @@ const expected = String(((Math.round(sc.pos) % 9) + 9) % 9 + 1);
 if(txt && txt!== expected) fails.push("d"+i+":digit-mismatch text="+txt+" scroller="+expected);
 }
 }catch(e){}
-const cs = getComputedStyle(el);
+const cs = __ricCs932(el);
 if(cs.display==="none") fails.push("d"+i+":display-none");
 if(cs.visibility==="hidden") fails.push("d"+i+":visibility-hidden");
 if(parseFloat(cs.opacity||"1")<=0.05) fails.push("d"+i+":opacity="+cs.opacity);
@@ -16348,7 +16726,7 @@ vis.left = Math.max(vis.left, 0); vis.top = Math.max(vis.top, 0);
 vis.right = Math.min(vis.right, window.innerWidth); vis.bottom = Math.min(vis.bottom, window.innerHeight);
 let node = el, insideLcd = true;
 while(node && node!== document.body){
-const ncs = node === el? cs: getComputedStyle(node);
+const ncs = node === el? cs: __ricCs932(node);
 effOpacity *= parseFloat(ncs.opacity || "1");
 if(ncs.contentVisibility === "hidden") fails.push("d"+i+":content-visibility-hidden");
 if(node.classList && node.classList.contains("lcd")) insideLcd = false;
@@ -16357,7 +16735,7 @@ const clip = ncs.clipPath || "none";
 if(clip!== "none"){
 const im = clip.match(/^inset\(([^)]+)\)/);
 if(im){
-const nr = node.getBoundingClientRect();
+const nr = __ricRect932(node);
 const raw = im[1].split(/\s+/).slice(0, 4);
 const conv = (v, base) => v.endsWith("%")? parseFloat(v)/100*base: parseFloat(v);
 const t = conv(raw[0]||"0", nr.height), rr2 = conv(raw[1]!=null?raw[1]:raw[0]||"0", nr.width);
@@ -16372,7 +16750,7 @@ const mask = ncs.maskImage || ncs.webkitMaskImage || "none";
 if(mask!== "none") fails.push("d"+i+":mask-image");
 }
 if(ncs.overflowX!== "visible" || ncs.overflowY!== "visible"){
-const nr = node.getBoundingClientRect();
+const nr = __ricRect932(node);
 if(ncs.overflowX!== "visible"){ vis.left = Math.max(vis.left, nr.left); vis.right = Math.min(vis.right, nr.right);}
 if(ncs.overflowY!== "visible"){ vis.top = Math.max(vis.top, nr.top); vis.bottom = Math.min(vis.bottom, nr.bottom);}
 }
@@ -16393,10 +16771,11 @@ if(ratioH < 0.4 || ratioW < 0.4 || r.height < 16)
 fails.push("d"+i+":visual-scale="+Math.round(ratioW*1000)/1000+"x"+Math.round(ratioH*1000)/1000+" h="+Math.round(r.height*10)/10);
 }
 occTargets.push({ i: i, el: el, rect: r});
-});
+yield; /* re4: スライス点 */
+}
 /* 前面の不透明レイヤーによる遮蔽（計算済みスタイル読みの後に一括） */
 try{
-const occ = __ricOccludedBatch931(occTargets);
+const occ = yield* __ricOccludedGen932(occTargets, !!opts.async932); /* re4d */
 for(const i of Object.keys(occ)) fails.push("d"+i+":occluded-by="+occ[i]);
 }catch(e){ fails.push("occlusion-check-exception");}
 const ok = fails.length===0;
@@ -16405,6 +16784,55 @@ let applied = false;
 if(!opts.suppressBand) applied = ok? __ricBandOff929(ctx, gen): __ricBandOn929(fails, ctx, gen);
 return { ok: ok, fails: fails, gen: gen, applied: applied};
 }
+/* 直接呼び出しは従来どおり同期一括実行（判定・順序・帯適用は不変） */
+function renderIntegrity928(ctx, opts){
+const g = __ricGen932(ctx, opts);
+let st = g.next(); while(!st.done) st = g.next();
+return st.value;
+}
+/* re4: retry経路専用の分割ドライバ。1スライス2.5msを超えたら次フレーム
+   提示後まで譲り、強制スタイル/レイアウト再計算を描画ライフサイクル側で
+   済ませてから読む。合計作業・判定集合は同期版と同一で、プロファイラ
+   帰属も renderIntegrity928 名を維持する（計測カテゴリを変えない）。
+   yield期限（ctl.yieldUntil）超過後とrAF停止検知後は譲らず同期完走し、
+   600ms上限・世代・帯適用の期限を守る */
+const __ricAsync932 = async function renderIntegrity928(ctx, opts, ctl){
+const g = __ricGen932(ctx, Object.assign({}, opts, { async932: true })); /* re4d */
+const stats = window.__ricSliceStats932 ||
+(window.__ricSliceStats932 = { slices: 0, maxSliceMs: 0, frameYields: 0, lastSlices: 0, lastDurationMs: 0 });
+const tStart = performance.now();
+let sliceStart = tStart, slices = 1, frameYields = 0;
+let frameOk = !(ctl && ctl.noFrameYield);
+for(;;){
+const st = g.next();
+const now = performance.now();
+if(st.done){
+stats.slices += slices; stats.lastSlices = slices;
+stats.maxSliceMs = Math.max(stats.maxSliceMs, Math.round((now - sliceStart) * 10) / 10);
+stats.lastDurationMs = Math.round(now - tStart);
+return st.value;
+}
+if(now - sliceStart < 2) continue; /* re4d: 2msスライス予算 */
+stats.maxSliceMs = Math.max(stats.maxSliceMs, Math.round((now - sliceStart) * 10) / 10);
+if(ctl && now > ctl.yieldUntil){ slices++; sliceStart = performance.now(); continue; }
+if(!frameOk || frameYields >= 6){ /* re4d */
+/* フレームyield上限後はタスクyieldのみ（スライス分離は維持、遅延最小） */
+await new Promise(r=>setTimeout(r, 0));
+} else {
+const waited = await Promise.race([
+new Promise(r=>requestAnimationFrame(()=>setTimeout(()=>r("frame"), 0))),
+new Promise(r=>setTimeout(()=>r("timeout"), 60))
+]);
+if(waited === "timeout"){ frameOk = false; if(ctl) ctl.noFrameYield = true; }
+else { stats.frameYields++; frameYields++; }
+}
+slices++; sliceStart = performance.now();
+if(ctl && ctl.gen != null && ctl.gen < window.__ricAppliedGen931){
+try{ g.return(); }catch(e){}
+return { ok: false, stale: true, fails: [], gen: ctl.gen, applied: false };
+}
+}
+};
 /* 確定検査の上限付きリトライ: 遷移中の過渡を吸収し、600ms以内の
 最終失敗だけを真の失敗として発火する。rAF待機は setTimeout と競合させ、
 rAF停止時も上限内に必ず解決して raf-cap-exceeded を記録する（TD-53）。
@@ -16412,14 +16840,25 @@ rAF停止時も上限内に必ず解決して raf-cap-exceeded を記録する�
 async function renderIntegrityRetry928(ctx){
 const gen = ++window.__ricGen931;
 const t0 = performance.now();
+/* 9.32 settle是正: 自己検査は提示フレームの描画後に実行する。
+   rAF直後のマイクロタスクで読むと、そのフレームのスタイル/レイアウト
+   再計算を検査が強制同期実行して確定窓を圧迫する。2rAF+次タスクまで
+   遅らせ、描画ライフサイクル側で済ませてから読む（帯の適用は1フレーム
+   程度遅れるが、600ms上限・判読窓の内側。rAF停止時は150msで打ち切る） */
+await Promise.race([
+new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,0)))),
+new Promise(r=>setTimeout(r,150))
+]);
 let last = null, rafCapExceeded = false, overrun = false, attempt = 0;
+const __ricCtl932 = { gen: gen, yieldUntil: t0 + 350, noFrameYield: false }; /* re4: 分割はattempt1のみ。attempt2以降はyield期限切れとして同期完走し600ms上限を守る */
 for(attempt=1; attempt<=4; attempt++){
 if(gen < window.__ricAppliedGen931){
 __ricLog929({ ctx: "stale-ignored", ok: false, fails: last? last.fails: [], gen: gen, appliedGen: window.__ricAppliedGen931, note: "stale retry aborted at " + ctx});
 return { ok: false, stale: true, fails: last? last.fails: [], gen: gen, rafCapExceeded: rafCapExceeded, capExceeded: rafCapExceeded || overrun, durationMs: Math.round(performance.now()-t0)};
 }
 const finalAttempt = attempt===4 || performance.now()-t0 > 450;
-last = renderIntegrity928(ctx, { attempt: attempt, suppressBand:!finalAttempt, gen: gen});
+if(attempt > 1) __ricCtl932.yieldUntil = 0;
+last = await __ricAsync932(ctx, { attempt: attempt, suppressBand:!finalAttempt, gen: gen}, __ricCtl932); /* re4: 分割実行 */
 if(last.ok || finalAttempt) break;
 const remain = 600 - (performance.now()-t0);
 if(remain <= 0){ overrun = true; break;}
@@ -16434,7 +16873,7 @@ __ricLog929({ ctx: "stale-ignored", ok: false, fails: last? last.fails: [], gen:
 return { ok: false, stale: true, fails: last? last.fails: [], gen: gen, rafCapExceeded: rafCapExceeded, capExceeded: rafCapExceeded || overrun, durationMs: Math.round(performance.now()-t0)};
 }
 if(last &&!last.ok &&!last.applied){
-last = renderIntegrity928(ctx, { attempt: attempt, suppressBand: false, gen: gen});
+last = await __ricAsync932(ctx, { attempt: attempt, suppressBand: false, gen: gen}, __ricCtl932); /* re4 */
 }
 const durationMs = Math.round(performance.now()-t0);
 if(rafCapExceeded || overrun){
@@ -16527,19 +16966,84 @@ window.__raf928Tick = function(now){
     const sc = (typeof scrollers !== "undefined") ? scrollers[ri] : null;
     const key = sc ? (sc.strip.style.transform + "|" + sc.builtPseudo + "|" + sc.mode) : "nosc";
     if(C.per[ri] && C.per[ri].key === key){ digits.push(C.per[ri].digit); continue; }
-    const reel = document.getElementById("reel"+ri); if(!reel){ digits.push(null); continue; }
-    const strip = reel.querySelector(".strip");
-    const firstCell = strip ? strip.firstElementChild : null;
+    /* 9.32 settle是正: strip要素の同一性でキャッシュ検証し、毎フレームの
+       querySelector を避ける（scBuildでstripが替われば再取得） */
     let els;
-    if(C.els[ri] && C.els[ri].firstCell === firstCell) els = C.els[ri].list;
-    else{ els = [...reel.querySelectorAll(".relic .dnum")]; C.els[ri] = { firstCell: firstCell, list: els }; }
-    let best=null, bestD=1e9;
-    for(const el of els){
-      const r = el.getBoundingClientRect(); if(!(r.width>0&&r.height>0)) continue;
-      const cx=r.left+r.width/2, cy=r.top+r.height/2;
-      const d=Math.abs(cx-(rr.left+rr.width/2))+Math.abs(cy-(rr.top+rr.height/2));
-      if(cx>=rr.left-2&&cx<=rr.right+2&&cy>=rr.top-2&&cy<=rr.bottom+2&&d<bestD){ bestD=d; best={el:el,r:r}; }
+    if(sc && C.els[ri] && C.els[ri].strip === sc.strip) els = C.els[ri].list;
+    else{
+      const reel = document.getElementById("reel"+ri); if(!reel){ digits.push(null); continue; }
+      const strip = reel.querySelector(".strip");
+      const firstCell = strip ? strip.firstElementChild : null;
+      if(C.els[ri] && C.els[ri].firstCell === firstCell) els = C.els[ri].list;
+      else{ els = [...reel.querySelectorAll(".relic .dnum")]; }
+      C.els[ri] = { firstCell: firstCell, strip: strip, list: els };
     }
+    let best=null, bestD=1e9;
+    /* 9.32 settle是正: 提示図柄は sc.pos から決まる中心セル近傍にしか
+       存在しない（セルk中心は k=round(posmod)+1）。本帯+ゴースト帯の
+       近傍3セルだけ矩形を読み、選択基準・同点処理は従来と同一。
+       候補で決まらない場合（構成変化等）は従来の全走査へ戻る */
+    let candEls = els;
+    if(sc && els.length === 24){
+      const posmod = ((sc.pos % 9) + 9) % 9;
+      const k0 = Math.round(posmod) + 1;
+      /* 本帯の最近傍は中心セルk0のみ。ゴースト帯は下方向オフセット
+         (10..32px)のため k0-1 / k0 のどちらか。計3セルで従来と同一選択 */
+      candEls = [els[k0], els[12 + k0 - 1], els[12 + k0]].filter(Boolean);
+    }
+    /* 9.32 settle是正(re2): 候補矩形のシフトキャッシュ。strip/ghost の
+       transform は translate3d(0,Ypx,0) のみ（scRender）のため、候補矩形は
+       基準矩形＋Y差分で厳密に得られる。毎フレームの getBoundingClientRect
+       （強制レイアウトの引き受け）を避ける。文脈（els/リール矩形/pseudo/
+       mode）が変われば破棄し、60回に1回は実測と照合して不一致なら無効化 */
+    const __parseY932 = tf => { const m = /translate3d\(\s*0(?:px)?\s*,\s*(-?[\d.]+)px/.exec(tf || ""); return m ? parseFloat(m[1]) : null; };
+    const __stripY932 = sc ? __parseY932(sc.strip.style.transform) : null;
+    const __ghostOff932 = !!(sc && sc.ghost && sc.ghost.style.display === "none");
+    const __ghostY932 = (sc && sc.ghost && sc.gstrip) ?
+      ((__parseY932(sc.ghost.style.transform) ?? 0) + (__parseY932(sc.gstrip.style.transform) ?? 0)) : null;
+    if(!C.rectCache932) C.rectCache932 = [null, null, null];
+    let __rc932 = C.rectCache932[ri];
+    if(!__rc932 || __rc932.els !== els || __rc932.rr !== rr ||
+       __rc932.pseudo !== (sc ? sc.builtPseudo : null) ||
+       __rc932.mode !== (sc ? sc.mode : null)){
+      __rc932 = { els: els, rr: rr, pseudo: sc ? sc.builtPseudo : null,
+        mode: sc ? sc.mode : null, base: new Map(), n: 0, off: false };
+      C.rectCache932[ri] = __rc932;
+    }
+    __rc932.n++;
+    const __validate932 = (__rc932.n % 60 === 0);
+    const __rectOf932 = el => {
+      const idx = els.indexOf(el);
+      const ghost = idx >= 12;
+      if(ghost && __ghostOff932) return { left:0, top:0, right:0, bottom:0, width:0, height:0 };
+      const curY = ghost ? __ghostY932 : __stripY932;
+      const base = __rc932.base.get(el);
+      if(base && !__rc932.off && curY !== null && base.y !== null && !__validate932){
+        const dy = curY - base.y;
+        return { left: base.left, top: base.top + dy, right: base.right,
+          bottom: base.bottom + dy, width: base.width, height: base.height };
+      }
+      const r = el.getBoundingClientRect();
+      if(base && __validate932 && curY !== null && base.y !== null &&
+         (Math.abs(r.top - (base.top + (curY - base.y))) > 1 ||
+          Math.abs(r.left - base.left) > 1 ||
+          Math.abs(r.width - base.width) > 1 ||
+          Math.abs(r.height - base.height) > 1)) __rc932.off = true;
+      if(r.width > 0 && r.height > 0 && curY !== null)
+        __rc932.base.set(el, { left:r.left, top:r.top, right:r.right,
+          bottom:r.bottom, width:r.width, height:r.height, y:curY });
+      return r;
+    };
+    const pickFrom = list => {
+      for(const el of list){
+        const r = __rectOf932(el); if(!(r.width>0&&r.height>0)) continue;
+        const cx=r.left+r.width/2, cy=r.top+r.height/2;
+        const d=Math.abs(cx-(rr.left+rr.width/2))+Math.abs(cy-(rr.top+rr.height/2));
+        if(cx>=rr.left-2&&cx<=rr.right+2&&cy>=rr.top-2&&cy<=rr.bottom+2&&d<bestD){ bestD=d; best={el:el,r:r}; }
+      }
+    };
+    pickFrom(candEls);
+    if(!best && candEls !== els){ bestD = 1e9; pickFrom(els); }
     const digit = best? { text:(best.el.textContent||"").trim(), x:Math.round(best.r.left), y:Math.round(best.r.top), w:Math.round(best.r.width), h:Math.round(best.r.height) } : null;
     C.per[ri] = { key: key, digit: digit };
     digits.push(digit);
@@ -16597,13 +17101,30 @@ const gimGradCache927 = new Map();
 let gimStaticKey = "", gimMoveKey = "", gimFlowKey = "", gimCompKey = "";
 const GIM_PERF = { frames:0, compHit:0, compMiss:0, staticRedraws:0, movingRedraws:0, movingMs:[], drawMs:[], glowDraws:0, glowOverlapMax:0, lastGlowCount:0 };
 window.__gimPerf = GIM_PERF;
-function gimPct(arr, q){ if(!arr.length) return null; const a=[...arr].sort((x,y)=>x-y); return Math.round(a[Math.min(a.length-1, Math.floor(a.length*q))]*100)/100; }
+function gimPct(arr, q){ if(!arr.length) return null;
+  /* 9.32 settle是正: ネイティブ数値ソート。さらに同一配列・同一件数の
+     p50/p95/p99 連続呼び出しではソート済みコピーを再利用する
+     （追記のみ・上限凍結の前提は snapshot キャッシュと同一。値は不変） */
+  const _gc = window.__gimSortedCache932 || (window.__gimSortedCache932 = new WeakMap());
+  let _ge = _gc.get(arr);
+  if(!_ge || _ge.len !== arr.length){ _ge = { len: arr.length, sorted: Float64Array.from(arr).sort() }; _gc.set(arr, _ge); }
+  const a = _ge.sorted;
+  return Math.round(a[Math.min(a.length-1, Math.floor(a.length*q))]*100)/100; }
 window.__gimPerfSnapshot = function(){
+  /* 9.32 settle是正: movingMs/drawMs は追記のみ（上限4000で凍結）のため、
+     件数が同じ間は百分位も同一。件数キーでキャッシュし再ソートを避ける */
+  const ck = GIM_PERF.movingMs.length + ":" + GIM_PERF.drawMs.length;
+  let pct = window.__gimPctCache932;
+  if(!pct || pct.key !== ck){
+    pct = { key: ck,
+      movingMs:{ p50:gimPct(GIM_PERF.movingMs,0.5), p95:gimPct(GIM_PERF.movingMs,0.95), p99:gimPct(GIM_PERF.movingMs,0.99), n:GIM_PERF.movingMs.length },
+      drawMs:{ p50:gimPct(GIM_PERF.drawMs,0.5), p95:gimPct(GIM_PERF.drawMs,0.95), p99:gimPct(GIM_PERF.drawMs,0.99), n:GIM_PERF.drawMs.length } };
+    window.__gimPctCache932 = pct;
+  }
   return { frames:GIM_PERF.frames, compHit:GIM_PERF.compHit, compMiss:GIM_PERF.compMiss,
     compHitRate: GIM_PERF.frames? Math.round(GIM_PERF.compHit/GIM_PERF.frames*1000)/1000 : null,
     staticRedraws:GIM_PERF.staticRedraws, movingRedraws:GIM_PERF.movingRedraws,
-    movingMs:{ p50:gimPct(GIM_PERF.movingMs,0.5), p95:gimPct(GIM_PERF.movingMs,0.95), p99:gimPct(GIM_PERF.movingMs,0.99), n:GIM_PERF.movingMs.length },
-    drawMs:{ p50:gimPct(GIM_PERF.drawMs,0.5), p95:gimPct(GIM_PERF.drawMs,0.95), p99:gimPct(GIM_PERF.drawMs,0.99), n:GIM_PERF.drawMs.length },
+    movingMs:pct.movingMs, drawMs:pct.drawMs,
     glowDraws:GIM_PERF.glowDraws, glowOverlapMax:GIM_PERF.glowOverlapMax };
 };
 window.__gimPerfReset = function(){ GIM_PERF.frames=0; GIM_PERF.compHit=0; GIM_PERF.compMiss=0; GIM_PERF.staticRedraws=0; GIM_PERF.movingRedraws=0; GIM_PERF.movingMs=[]; GIM_PERF.drawMs=[]; GIM_PERF.glowDraws=0; GIM_PERF.glowOverlapMax=0; };
@@ -18009,12 +18530,21 @@ function settleProtectOn(){ const m=$("machine"); if(m) m.classList.add("settle-
 }
 function settleProtectOff(){ const m=$("machine"); if(m) m.classList.remove("settle-protect");
   try{ const y=window.__fxYield931; window.__fxYield931=null;
-    if(y){ const v=document.getElementById("vidReach");
-      if(v && v.classList.contains("on")){
+    const v=document.getElementById("vidReach");
+    if(y){ if(v && v.classList.contains("on")){
         const el=Math.max(0,(performance.now()-y.at)/1000), dur=v.duration||0;
         try{ v.currentTime = dur>0 ? (y.t+el)%dur : y.t+el; }catch(e){}
         const p=v.play(); if(p&&p.catch) p.catch(()=>{});
-      } } }catch(e){}
+      } }
+    else if(v && v.classList.contains("on") && v.paused && !v.ended &&
+      !(typeof backdropYieldState!=="undefined" && backdropYieldState.yielded)){
+      /* 9.32 settle是正: 保護開始前から止まっていた場合（前景演出の
+         pauseVideosExcept等）も、前景動画が再生中でなければここで再開する。
+         backdropYield所有時はそのtickの再開（時計前進付き）に委ねる */
+      let fgPlaying=false;
+      document.querySelectorAll("video").forEach(function(o){ if(o!==v && o.classList.contains("on") && !o.paused && !o.ended) fgPlaying=true; });
+      if(!fgPlaying){ const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }
+    } }catch(e){}
 }
 /* 遮蔽→確定→表示：共通の光学的遮蔽（エネルギー干渉ロック）の下で停止位置を
 確定し、遮蔽解除と同時に静止図柄を表示する。ここが最初の当落分岐点 */
@@ -18092,10 +18622,19 @@ function reachMark(name, extra){
   }catch(e){}
 }
 function reachTimingFinish(result){
-  try{
-    const c = window.__reachClock; if(!c) return;
-    const now = performance.now();
-    reachTimingLog.push({ level:(c.level != null ? c.level : null), hit:(c.hit != null ? c.hit : null), revive:!!c.revive, route:c.route || null, result:result, pushWaitTotal: Math.round(c.pushWait), pushSegs:c.pushSegs.slice(), totalMs: Math.round(now - c.t0), systemMs: Math.round(now - c.t0 - c.pushWait), marks:c.marks.slice() });
+try{
+const c = window.__reachClock; if(!c) return;
+const now = performance.now();
+/* hit/reviveは決着前は封緘のため null のままにし、
+終了時に確定結果から導出して必ず記録する。定義:
+hit = 最終当選(復活経由を含む)、revive = 復活経由で当選。
+clockHit/clockReviveは開示後に封緘から記録した生値(照合用) */
+const hit932 = (result==="hit" || result==="revive");
+const revive932 = (result==="revive");
+reachTimingLog.push({ level:(c.level!= null? c.level: null), hit:hit932, revive:revive932,
+clockHit:(c.hit!= null? c.hit: null), clockRevive:(c.revive!= null? c.revive: null),
+causality932:c.causality932 || null, gen:(c.gen!= null? c.gen: null),
+route:c.route || null, result:result, pushWaitTotal: Math.round(c.pushWait), pushSegs:c.pushSegs.slice(), totalMs: Math.round(now - c.t0), systemMs: Math.round(now - c.t0 - c.pushWait), marks:c.marks.slice()});
     if(reachTimingLog.length > 40) reachTimingLog.shift();
   }catch(e){}
 }
@@ -18111,7 +18650,7 @@ function preloadSettleVideos931(){
     ["jackpotS","jackpotA","result","concludeS","retouchS","holdS","lock931","recover931","adjust931","fail931","revive931","stsearch931","success931","fever931"].forEach(k=>{ const src=(typeof CLIPS2!=="undefined"&&CLIPS2[k])||null; if(src){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },60000); } });
   }catch(e){}
 }
-function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0, marks: [], pushSegs: [], gen: window.__reachGen }; reachMark("T1.reachStart"); preloadSettleVideos931(); try{ const lcd=$("lcd"); if(lcd) lcd.style.setProperty("--lcdH", lcd.offsetHeight+"px"); }catch(e){} setReachStage("develop", window.__reachGen, "reachClockStart"); }
+function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0, marks: [], pushSegs: [], gen: window.__reachGen, level: null, route: null, hit: null, revive: null, causality932: null}; reachMark("T1.reachStart"); preloadSettleVideos931(); try{ const lcd=$("lcd"); if(lcd) lcd.style.setProperty("--lcdH", lcd.offsetHeight+"px"); }catch(e){} setReachStage("develop", window.__reachGen, "reachClockStart"); }
 async function reachPushWait(fn){ const t0 = performance.now(); reachMark("pushWait.start"); const r = await fn(); const d = performance.now() - t0; if(window.__reachClock){ window.__reachClock.pushWait += d; window.__reachClock.pushSegs.push(Math.round(d)); } reachMark("pushWait.end", { dur: Math.round(d) }); return r; }
 async function reachPad(level){
   const c = window.__reachClock; if(!c) return;
@@ -18182,10 +18721,30 @@ reachMark("finalReel.start", { level:level, route:route || null});
     }
   }
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
-   if(window.__c931AwaitGrade) await __c931AwaitGrade(); /* 【9.31F修正】拘束/締結の開示前到達を保証(封緘のまま・当外共通) */
+   /* 因果完了の戻り値を必ず検査する。失敗時は開示を止め、
+   封緘のまま代替決済演出へ切り替える。当落自体は変えず、結果の
+   先行開示をしない。成功/失敗とも当否非依存の経路で記録する */
+   let c932Await={ok:false,reason:"no-await-grade"};
+   if(window.__c931AwaitGrade) c932Await=await __c931AwaitGrade();
+   let c932RevealOk=false;
+   if(window.__c931Reveal) c932RevealOk=!!__c931Reveal();
+   const c932CausalityOk=!!(c932Await && c932Await.ok && c932RevealOk);
+   const c932Reason=c932CausalityOk?null:
+   (!c932Await||!c932Await.ok? ("await:"+(c932Await&&c932Await.reason||"unknown"))
+   : "reveal:"+((window.__c932RevealResult&&window.__c932RevealResult.reason)||"rejected"));
+   reachMark("causality932", { ok:c932CausalityOk, fallback:!c932CausalityOk, reason:c932Reason,
+   discreteContact:(c932Await&&c932Await.discreteContact!=null)?c932Await.discreteContact:null});
+   try{ if(window.__reachClock) window.__reachClock.causality932={
+   ok:c932CausalityOk, awaitOk:!!(c932Await&&c932Await.ok), revealOk:c932RevealOk,
+   fallback:!c932CausalityOk, reason:c932Reason,
+   discreteContact:(c932Await&&c932Await.discreteContact!=null)?c932Await.discreteContact:null,
+   unpresented:(c932Await&&c932Await.unpresented)||[]};}catch(e){}
+   if(!c932CausalityOk && window.__c932FallbackSettle)
+   await __c932FallbackSettle(c932Reason, level);
    isHit=sealed931.isHit; revive=sealed931.revive; firstStop=sealed931.stop2;
-if(revive){ const off = Math.random()<0.5? 1: 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1;}
-if(window.__c931Reveal) __c931Reveal();
+   /* 開示後にのみ計測時計へ当否を記録する(決着前マークへ漏らさない) */
+   try{ if(window.__reachClock){ window.__reachClock.hit=!!isHit; window.__reachClock.revive=!!revive;}}catch(e){}
+   if(revive){ const off = Math.random()<0.5? 1: 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1;}
 await lockReveal(firstStop, level, firstStop===stopNums[0]? "hit": "miss"); if(isHit &&!revive){
 settleMark("resultEffectAt");
 r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一致…！！");
@@ -25644,7 +26203,7 @@ function voidSync(){
    で、全盤面を同一の式・同一シード群で測る。本編との差は明示する：
    - 音響呼び出し（SE.nail 等）は含まない（物理には無関係）
    - 現行盤面の星環ギミックは通常巡航の代表状態（open=0／
-     speed=0.25・玉の age<6 のみ衝突）に固定する。本編では演出に
+     speed=0.65・玉の age<6 のみ衝突）に固定する。本編では演出に
      応じて open／speed が変わるため、現行盤面の絶対値は代表値
    - 右始動口の有効化は本編の effSide() 判定と等価な「その玉の
      打ち方が右のときだけ有効」でモデル化する（右打ち測定では
@@ -25956,7 +26515,7 @@ function voidSync(){
     }
     if(def.gim && b.age < 6){
       /* 【9.28 中央通路】本編 stepBallPhysics と同一の二開口厚殻判定 */
-      const G = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, speed:0.25 };   /* 9.29: entryHalf 0.29（open0代表状態） */
+      const G = { x:196, y:205, r:56, rIn:49, coreR:14, gapHalf:0.34, entryHalf:0.29, open:0, speed:0.65 };   /* 9.29: entryHalf 0.29（open0代表状態） */
       const dx = b.x - G.x, dy = b.y - G.y, d = Math.hypot(dx, dy), band = b.r;
       if(d > 0.001){
         const ang = Math.atan2(dy, dx);
@@ -25983,7 +26542,7 @@ function voidSync(){
           if((d >= mid && dot < 0) || (d < mid && dot > 0)){
             const rf = d >= mid ? 1.42 : 1.05;   /* 外壁1.42／内壁1.05（9.28最終） */
             b.vx -= rf * dot * nx; b.vy -= rf * dot * ny;
-            if(d >= mid){ b.vx += -ny * G.speed * 22; b.vy += nx * G.speed * 22; }   /* 接線流は外壁のみ */
+            if(d >= mid){ b.vx += -ny * G.speed * 22; b.vy += nx * G.speed * 22; }   /* 接線流は外壁＋門柱 */
           }
         }
         for(const sgn of [-1, 1]){
@@ -26005,6 +26564,8 @@ function voidSync(){
               const vt = (b.vx * tx + b.vy * ty) * 0.985 + b.spin * 5;
               b.vx = pnx * (-vn * rest) + tx * vt;
               b.vy = pny * (-vn * rest) + ty * vt;
+              b.vx += -ny * G.speed * 22;   /* 9.32: 門柱接触にも接線流（本編と同一） */
+              b.vy +=  nx * G.speed * 22;
             }
           }
         }
