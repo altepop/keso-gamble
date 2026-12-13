@@ -195,3 +195,49 @@ async function sendNotice(env:DailyEnv,account:number,key:string,cache:string,co
  await env.DB.prepare('UPDATE monitor_state SET value=? WHERE key=?').bind(JSON.stringify(receipt),key).run();
  return receipt.state==='posted';
 }
+
+// Operator-approved KESOTOWN reporting campaign, effective from this JST date.
+// Resolve the account from the existing guild-scoped link, not a nickname.
+export const LINKED_REPORT_USER='1237302193938370576';
+const LINKED_REPORT_START=Date.parse('2026-12-13T00:00:00+09:00');
+const LINKED_LAUNCH_KEY='mahjong-rescue-launch:v1:2026-12-13:'+LINKED_REPORT_USER;
+const LINKED_LAUNCH_EXPIRY=LINKED_REPORT_START+7*DAY;
+const linkedDone=new Set<string>();
+export const LINKED_LAUNCH_BODY=[
+ '🗞️ **【特別報道｜雀魂復帰プロジェクト】**',
+ '**ねこ睡魔：雀聖★1 → 雀豪★3とみられる段位変動**',
+ '12月13日の四麻牌譜では雀聖★1、ゲーム画面では雀豪★3（1,800／3,600pt）の表示を確認。',
+ '同日の四麻牌譜2戦は4着・4着。これからは日付別に戦績を集計し、順位の推移を報告する。',
+ '-# 画像確認時点の表示。段位の変動時点・牌譜側の更新時点は未確定。自動昇降段検知は行わない。'
+].join('\n');
+export async function sendLinkedReports(env:DailyEnv,guild:string,now=Date.now(),request:typeof fetch=fetch){
+ // Explicit configuration takes precedence, including an operator disable value.
+ if(env.MAHJONG_DAILY_OPT_IN!==undefined)return sendSavedDaily(env,now,request);
+ if(!env.KESO_COACH_WEBHOOK_URL||!/^\d{15,22}$/.test(guild)||now<LINKED_REPORT_START)return false;
+ const w=dailyWindow(now);
+ const launch=now<LINKED_LAUNCH_EXPIRY&&!linkedDone.has(LINKED_LAUNCH_KEY);
+ const dayCache=w&&w.start>=LINKED_REPORT_START?'linked:'+guild+':'+w.day:null;
+ const daily=dayCache!==null&&!linkedDone.has(dayCache);
+ if(!launch&&!daily)return false;
+ // The launch receipt also prevents a cold isolate from re-querying the account.
+ if(!ready.has(env.DB)){await env.DB.prepare('CREATE TABLE IF NOT EXISTS monitor_state(key TEXT PRIMARY KEY,value TEXT NOT NULL)').run();ready.add(env.DB);}
+ let launchPending=launch;
+ if(launch&&await env.DB.prepare('SELECT key FROM monitor_state WHERE key=?').bind(LINKED_LAUNCH_KEY).first()){
+  linkedDone.add(LINKED_LAUNCH_KEY);launchPending=false;
+ }
+ if(!launchPending&&!daily)return false;
+ const link=await env.DB.prepare('SELECT account FROM kp_mahjong_links WHERE guild=? AND user=?').bind(guild,LINKED_REPORT_USER).first<{account:number}>();
+ if(!link||!Number.isSafeInteger(link.account)||link.account<=0)return false;
+ let posted=false;
+ if(launchPending){
+  posted=await sendNotice(env,link.account,LINKED_LAUNCH_KEY,LINKED_LAUNCH_KEY,LINKED_LAUNCH_BODY,LINKED_REPORT_USER,request,now);
+  if(done.has(LINKED_LAUNCH_KEY))linkedDone.add(LINKED_LAUNCH_KEY);
+ }
+ if(daily&&w&&dayCache){
+  const configured={...env,MAHJONG_DAILY_OPT_IN:JSON.stringify({account:link.account,consentedAt:LINKED_REPORT_START,discordUser:LINKED_REPORT_USER,mentionDaily:true})};
+  const result=await sendSavedDaily(configured,now,request);
+  if(done.has(link.account+':'+w.day))linkedDone.add(dayCache);
+  posted=result||posted;
+ }
+ return posted;
+}

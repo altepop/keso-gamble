@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice,dailyCandidate,parseSavedPost,summarizeSaved,SAVED_REPORT_INDEX,SAVED_REPORT_QUERY,sendSavedDaily} from '../src/mahjong-daily.ts';
+import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice,dailyCandidate,parseSavedPost,summarizeSaved,SAVED_REPORT_INDEX,SAVED_REPORT_QUERY,sendSavedDaily,sendLinkedReports,LINKED_REPORT_USER} from '../src/mahjong-daily.ts';
 import type {MahjongRecord} from '../src/mahjong.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
 
@@ -161,4 +161,41 @@ test('stored daily report is disabled without explicit opt-in',async()=>{
  const env={DB:{prepare(){calls++;throw Error('unexpected D1 access');}} as unknown as D1Database,KESO_COACH_WEBHOOK_URL:'https://discord.com/api/webhooks/123456789012345678/abc'};
  assert.equal(await sendSavedDaily(env,NOW,async()=>{calls++;throw Error('unexpected request');}),false);
  assert.equal(calls,0);
+});
+
+test('operator-approved linked reports need no new secret, require exact guild link and post once',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const sql=new DatabaseSync(':memory:'),guild='123456789012345670',other='123456789012345671';
+ try{
+  sql.exec('CREATE TABLE kp_mahjong_links(guild TEXT,user TEXT,account INTEGER,PRIMARY KEY(guild,user));CREATE TABLE mahjong_watch_posts(id TEXT PRIMARY KEY,body TEXT NOT NULL,at INTEGER NOT NULL,sent INTEGER NOT NULL)');
+  sql.prepare('INSERT INTO kp_mahjong_links VALUES(?,?,?)').run(other,LINKED_REPORT_USER,999);
+  const db={prepare(query:string){
+   return {run:async()=>({meta:{changes:Number(sql.prepare(query).run().changes)}}),bind(...args:any[]){
+    const st=sql.prepare(query);
+    return {first:async()=>st.get(...args)??null,all:async()=>({results:st.all(...args)}),run:async()=>({meta:{changes:Number(st.run(...args).changes)}})};
+   }};
+  }} as unknown as D1Database;
+  const env={DB:db,KESO_COACH_WEBHOOK_URL:'https://discord.com/api/webhooks/123456789012345678/abc'};
+  const posts:string[]=[];
+  const request=async(_url:unknown,init?:RequestInit)=>{
+   if(init?.method!=='POST')return Response.json({id:'123456789012345678',channel_id:VDK_RESCUE_CHANNEL});
+   const p=JSON.parse(String(init.body));posts.push(p.content);
+   assert.deepEqual(p.allowed_mentions,{parse:[],users:[LINKED_REPORT_USER]});
+   return Response.json({id:'123456789012345679',channel_id:VDK_RESCUE_CHANNEL,content:p.content});
+  };
+  const time=Date.parse('2026-12-13T12:00:00+09:00');
+  assert.equal(await sendLinkedReports(env,guild,time,request as typeof fetch),false);
+  assert.equal(posts.length,0);
+  sql.prepare('INSERT INTO kp_mahjong_links VALUES(?,?,?)').run(guild,LINKED_REPORT_USER,111);
+  assert.equal(await sendLinkedReports({...env,MAHJONG_DAILY_OPT_IN:'disabled'},guild,time,request as typeof fetch),false);
+  assert.equal(await sendLinkedReports(env,guild,time,request as typeof fetch),true);
+  assert.equal(await sendLinkedReports(env,guild,time+60000,request as typeof fetch),false);
+  assert.equal(posts.length,1);
+  assert.match(posts[0]!,/雀豪★3とみられる/);
+  sql.prepare('INSERT INTO mahjong_watch_posts VALUES(?,?,?,?)').run('mahjong:111:test',JSON.stringify({content:'🀄 **ねこ睡魔｜4着／4人**\n四麻・玉の間 半荘｜-8,800点｜12/13 9:22 終了'}),time,1);
+  assert.equal(await sendLinkedReports(env,guild,NOW,request as typeof fetch),true);
+  assert.equal(await sendLinkedReports(env,guild,NOW+60000,request as typeof fetch),false);
+  assert.equal(posts.length,2);
+  assert.match(posts[1]!,/4着 1回/);
+ }finally{sql.close();}
 });
