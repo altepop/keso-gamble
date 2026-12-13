@@ -66,6 +66,7 @@ export async function healthReport(env:KpEnv,guild:string,now=Date.now()){
   alertPosts:await count(env,'SELECT COUNT(*) AS n FROM mahjong_watch_posts WHERE sent=0'),
   kpInbox:await count(env,'SELECT COUNT(*) AS n FROM kp_inbox'),
   uniteErrors:await count(env,'SELECT COUNT(*) AS n FROM unite_links WHERE guild=? AND error IS NOT NULL',guild),
+  unitePending:await count(env,'SELECT COUNT(*) AS n FROM unite_pending_receipts WHERE guild=?',guild),
  };
  return {at:now,features,backlog};
 }
