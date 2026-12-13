@@ -72,21 +72,69 @@ export function summarize(records:MahjongRecord[],account:number,w:DailyWindow,s
   topRate:n?counts[0]!/n:null,lastRate:n?counts[seats-1]!/n:null};
 }
 function safeName(name:string){return name.replace(/[@`*_~<>|\r\n]/g,'').slice(0,50);}
-export function dailyBody(name:string,w:DailyWindow,account:number,four:DailySlice,three:DailySlice){
+type Stats=ReturnType<typeof summarize>;
+function renderDaily(name:string,w:DailyWindow,a:Stats,b:Stats,source:string,emptyLabel:string){
  const line=(label:string,s:ReturnType<typeof summarize>)=>[
   '**'+label+'｜'+s.n+'戦**',
   s.counts.map((v,i)=>(i+1)+'着 '+v+'回').join(' / '),
-  s.n?'平均順位 '+s.average!.toFixed(2)+'｜トップ率 '+(s.topRate!*100).toFixed(1)+'%｜ラス率 '+(s.lastRate!*100).toFixed(1)+'%':'対局なし（取得範囲内）',
+  s.n?'平均順位 '+s.average!.toFixed(2)+'｜トップ率 '+(s.topRate!*100).toFixed(1)+'%｜ラス率 '+(s.lastRate!*100).toFixed(1)+'%':emptyLabel,
   '最終持ち点合計 '+s.points.toLocaleString('ja-JP')+'点｜マイナス終了 '+s.busts+'回'
  ].join('\n');
- const a=summarize(four.records,account,w,4),b=summarize(three.records,account,w,3);
  const tops=a.counts[0]!+b.counts[0]!;
  return ['🗞️ **【雀魂復帰プロジェクト｜日次報道】'+safeName(name)+'**',
   '**'+w.day+'（JST）**',line('四麻',a),line('三麻',b),
   '段位・段位pt：未検証のため掲載なし。',
-  a.n+b.n===0?'本日は休養日。次回も自分のペースで。':tops?'復興対策本部にトップ獲得の吉報。お見事！':'復興対策本部は次の一歩を応援する。休息も大切に。',
-  '-# 牌譜屋の監視対象段位戦・対局終了日で集計。取得時点の記録。遅延掲載は未反映の場合あり。'
+  a.n+b.n===0?'本日の集計対象記録は0件。':tops?'復興対策本部にトップ獲得の吉報。お見事！':'復興対策本部は次の一歩を応援する。休息も大切に。',
+  source
  ].join('\n\n');
+}
+export function dailyBody(name:string,w:DailyWindow,account:number,four:DailySlice,three:DailySlice){
+ return renderDaily(name,w,summarize(four.records,account,w,4),summarize(three.records,account,w,3),
+  '-# 牌譜屋の監視対象段位戦・対局終了日で集計。取得時点の記録。遅延掲載は未反映の場合あり。','対局なし（取得範囲内）');
+}
+
+export type SavedPost={id:string;body:string;at:number};
+export type SavedResult={name:string;seats:3|4;rank:number;score:number;at:number};
+export function parseSavedPost(row:SavedPost,account:number,w:DailyWindow):SavedResult|null{
+ const prefix='mahjong:'+account+':';
+ if(!row.id.startsWith(prefix)||!/^[-a-zA-Z0-9_]{1,160}$/.test(row.id.slice(prefix.length))||
+  !Number.isSafeInteger(row.at)||row.at<w.start||row.at>=w.end)return null;
+ try{
+  const p=JSON.parse(row.body);if(typeof p.content!=='string')return null;
+  const [title,detail]=p.content.split('\n');
+  const h=/^🀄 \*\*(.*?)｜([1-4])着／([34])人\*\*$/.exec(title??'');
+  const d=/^(四麻|三麻)・(?:金|玉|王座)の間 (?:東風|半荘)｜(-?(?:\d{1,3}(?:,\d{3})+|\d+))点｜.+ 終了$/.exec(detail??'');
+  if(!h||!d)return null;
+  const seats=Number(h[3]) as 3|4,rank=Number(h[2]),score=Number(d[2]!.replace(/,/g,''));
+  if(rank>seats||((d[1]==='四麻')!==(seats===4))||!Number.isSafeInteger(score)||score< -100000||score>500000)return null;
+  return {name:safeName(h[1]??''),seats,rank,score,at:row.at};
+ }catch{return null;}
+}
+export function summarizeSaved(rows:SavedResult[],seats:3|4):Stats{
+ const counts=Array<number>(seats).fill(0);
+ let points=0,busts=0,n=0;
+ for(const r of rows){if(r.seats!==seats)continue;counts[r.rank-1]!++;points+=r.score;if(r.score<0)busts++;n++;}
+ return {n,counts,points,busts,average:n?counts.reduce((s,x,i)=>s+x*(i+1),0)/n:null,topRate:n?counts[0]!/n:null,lastRate:n?counts[seats-1]!/n:null};
+}
+export const SAVED_REPORT_INDEX="CREATE INDEX IF NOT EXISTS mahjong_watch_report_at ON mahjong_watch_posts(at,id) WHERE sent=1 AND id GLOB 'mahjong:*'";
+export const SAVED_REPORT_QUERY="SELECT id,body,at FROM mahjong_watch_posts INDEXED BY mahjong_watch_report_at WHERE sent=1 AND id GLOB 'mahjong:*' AND at>=? AND at<? AND id>=? AND id<? ORDER BY at,id LIMIT 513";
+const indexed=new WeakSet<object>();
+export async function sendSavedDaily(env:DailyEnv,now=Date.now(),request:typeof fetch=fetch){
+ const c=dailyConsent(env.MAHJONG_DAILY_OPT_IN);if(!c)return false;
+ const w=dailyCandidate(env,c.account,now);if(!w)return false;
+ const key='mahjong-daily:v1:'+c.account+':'+w.day,cache=c.account+':'+w.day;
+ // Only one day of already delivered normal posts. No provider query or rank lookup.
+ if(!ready.has(env.DB)){await env.DB.prepare('CREATE TABLE IF NOT EXISTS monitor_state(key TEXT PRIMARY KEY,value TEXT NOT NULL)').run();ready.add(env.DB);}
+ if(await env.DB.prepare('SELECT key FROM monitor_state WHERE key=?').bind(key).first()){done.add(cache);return false;}
+ if(!indexed.has(env.DB)){await env.DB.prepare(SAVED_REPORT_INDEX).run();indexed.add(env.DB);}
+ const prefix='mahjong:'+c.account+':';
+ const saved=(await env.DB.prepare(SAVED_REPORT_QUERY).bind(w.start,w.end,prefix,prefix+'~').all<SavedPost>()).results;
+ if(saved.length>512)throw Error('mahjong_daily_saved_limit');
+ const rows:SavedResult[]=[];
+ for(const row of saved){const p=parseSavedPost(row,c.account,w);if(!p)throw Error('mahjong_daily_saved_format');rows.push(p);}
+ const body=renderDaily(rows.at(-1)?.name||'参加者',w,summarizeSaved(rows,4),summarizeSaved(rows,3),
+ '-# 通常速報の送信済み記録を対局終了日（JST）で集計。未投稿・遅延掲載の対局は含まない。','速報記録0件');
+ return sendNotice(env,c.account,key,cache,body,c.mentionDaily?c.discordUser:undefined,request,now);
 }
 export function dailyCandidate(env:DailyEnv,account:number,now:number){
  if(!env.KESO_COACH_WEBHOOK_URL)return null;
