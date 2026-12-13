@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice,dailyCandidate} from '../src/mahjong-daily.ts';
+import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice,dailyCandidate,parseSavedPost,summarizeSaved,SAVED_REPORT_INDEX,SAVED_REPORT_QUERY,sendSavedDaily} from '../src/mahjong-daily.ts';
 import type {MahjongRecord} from '../src/mahjong.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
 
@@ -127,5 +127,38 @@ test('disabled feature performs no D1 reads or network operations',async()=>{
  assert.equal(rankNoticeCandidate(env,110,NOW),null);
  assert.equal(await sendDaily(env,110,'P',w,slice(),slice(),request as typeof fetch,NOW),false);
  assert.equal(await sendRankNotice(env,110,'P',request as typeof fetch,NOW),false);
+ assert.equal(calls,0);
+});
+
+test('saved daily report selects only delivered posts for one account and JST end date',async()=>{
+ const {DatabaseSync}=await import('node:sqlite');
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec('CREATE TABLE mahjong_watch_posts(id TEXT PRIMARY KEY,body TEXT NOT NULL,at INTEGER NOT NULL,sent INTEGER NOT NULL)');
+  db.exec(SAVED_REPORT_INDEX);
+  const body=(seats:3|4,rank:number,score:string)=>JSON.stringify({content:'🀄 **Player｜'+rank+'着／'+seats+'人**\n'+(seats===4?'四麻':'三麻')+'・玉の間 半荘｜'+score+'点｜12/13 12:00 終了\nコメント'});
+  const put=db.prepare('INSERT INTO mahjong_watch_posts VALUES(?,?,?,?)');
+  put.run('mahjong:110:a',body(4,1,'40,000'),w.start,1);
+  put.run('mahjong:110:b',body(4,4,'-1,000'),w.end-1,1);
+  put.run('mahjong:110:c',body(3,2,'28,000'),w.start+1000,1);
+  put.run('mahjong:110:pending',body(4,2,'30,000'),w.start,0);
+  put.run('mahjong:110:next',body(4,2,'30,000'),w.end,1);
+  put.run('mahjong:110:old',body(4,2,'30,000'),w.start-1,1);
+  put.run('mahjong:1100:other',body(4,2,'30,000'),w.start,1);
+  put.run('unite:110:other',body(4,2,'30,000'),w.start,1);
+  const args=[w.start,w.end,'mahjong:110:','mahjong:110:~'] as const;
+  const plan=db.prepare('EXPLAIN QUERY PLAN '+SAVED_REPORT_QUERY).all(...args).map(x=>String(x.detail)).join(' ');
+  assert.match(plan,/SEARCH mahjong_watch_posts USING INDEX mahjong_watch_report_at/);
+  const rows=db.prepare(SAVED_REPORT_QUERY).all(...args).map(x=>parseSavedPost(x as unknown as Parameters<typeof parseSavedPost>[0],110,w)!);
+  assert.equal(rows.length,3);
+  assert.deepEqual(summarizeSaved(rows,4),{n:2,counts:[1,0,0,1],points:39000,busts:1,average:2.5,topRate:0.5,lastRate:0.5});
+  assert.equal(summarizeSaved(rows,3).n,1);
+  assert.equal(parseSavedPost({id:'mahjong:110:bad',at:w.start,body:'{}'},110,w),null);
+ }finally{db.close();}
+});
+test('stored daily report is disabled without explicit opt-in',async()=>{
+ let calls=0;
+ const env={DB:{prepare(){calls++;throw Error('unexpected D1 access');}} as unknown as D1Database,KESO_COACH_WEBHOOK_URL:'https://discord.com/api/webhooks/123456789012345678/abc'};
+ assert.equal(await sendSavedDaily(env,NOW,async()=>{calls++;throw Error('unexpected request');}),false);
  assert.equal(calls,0);
 });
