@@ -64,7 +64,7 @@ export function uniteQuote(win:boolean,wins:number,losses:number,seed:string,res
 export async function ensureUniteRewards(env:KpEnv){
  // Normal production deployment provisions the schema before switching code.
  // Local/older environments can recover missing additive tables on initialization.
- const ready=await env.DB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1')").first<{n:number}>();
+ const ready=await env.DB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1','unite_pending_receipts','unite_pending_member')").first<{n:number}>();
  if(ready?.n!==UNITE_REWARD_SCHEMA.length)await env.DB.batch(UNITE_REWARD_SCHEMA.map(sql=>env.DB.prepare(sql)));
 }
 interface UniteSettlement {note:string;delta:number;relicBonus:number}
@@ -78,7 +78,7 @@ async function readUniteSettlement(env:KpEnv,id:string,guild:string,user:string)
  if(row.rawBonus!==null&&row.rawBonus>0&&row.relicBonus<=0)throw Error('Unite atomic receipt invariant violated');
  return {note:row.note,delta:row.delta,relicBonus:row.relicBonus};
 }
-export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:string;user:string;fingerprint:string;win:boolean;now:number;seed:string;reset?:boolean;performance?:UnitePerformance}):Promise<UniteSettlement>{
+export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:string;user:string;fingerprint:string;win:boolean;now:number;seed:string;reset?:boolean;performance?:UnitePerformance;observedRelics?:RelicCollection|null}):Promise<UniteSettlement>{
  for(let n=0;n<5;n++){
   const existing=await readUniteSettlement(env,input.id,input.guild,input.user);
   if(existing)return existing; // Legacy receipts are immutable; do not invent a historical loadout.
@@ -89,7 +89,7 @@ export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:st
   const q=uniteQuote(input.win,p.wins,p.losses,input.seed,input.reset,input.performance);
   let raw=0,details='{}';
   if(input.win&&q.net>0){
-   const c=(JSON.parse(p.data) as {relics?:RelicCollection}).relics;
+   const c=input.observedRelics===undefined?(JSON.parse(p.data) as {relics?:RelicCollection}).relics:input.observedRelics;
    if(c?.equipped?.length){
     const loadout=winLoadout(c,'unite',q.net,input.now),detail=evaluateRelicBonus(loadout,'unite',{amount:q.net,win:true});
     raw=Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),false));
