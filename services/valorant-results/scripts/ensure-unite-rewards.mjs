@@ -12,7 +12,7 @@ export async function ensureUniteSchema(directory,env=process.env,request=fetch)
   return p.result;
  };
  await query({batch:UNITE_REWARD_SCHEMA.map(sql=>({sql}))});
- const objects=(await query({sql:"SELECT name,sql FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1')"}))[0].results;
+ const objects=(await query({sql:"SELECT name,sql FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1','unite_pending_receipts','unite_pending_member')"}))[0].results;
  if(objects.length!==UNITE_REWARD_SCHEMA.length)throw Error('Unite schema incomplete');
  const normalize=s=>s.replace(/IF NOT EXISTS\s+/gi,'').replace(/\s+/g,' ').trim().replace(/;$/,'');
  for(const name of ['unite_reward_apply','unite_atomic_apply_v1']){
@@ -21,6 +21,8 @@ export async function ensureUniteSchema(directory,env=process.env,request=fetch)
  }
  const columns=(await query({sql:"PRAGMA table_info('unite_atomic_receipts')"}))[0].results;
  if(columns.map(c=>c.name).join(',')!=='id,guild,uid,user,fingerprint,win,base,net,wins,losses,note,expected_version,state_version,at,week,raw_bonus,details')throw Error('Unite receipt columns incompatible');
+ const pending=(await query({sql:"PRAGMA table_info('unite_pending_receipts')"}))[0].results;
+ if(pending.map(c=>c.name).join(',')!=='id,guild,user,uid,fingerprint,name,match_json,relic_json,at,ordinal')throw Error('Unite pending columns incompatible');
  console.log('UNITE_ATOMIC_SCHEMA_READY objects='+objects.length);
 }
 export async function auditUniteSchema(directory,env=process.env,request=fetch,now=Date.now()){
@@ -35,5 +37,11 @@ export async function auditUniteSchema(directory,env=process.env,request=fetch,n
  if(!p.success||!p.result?.[0]?.success||!row||!Number.isSafeInteger(row.anomalies))throw Error('Unite audit failed');
  console.log('UNITE_ATOMIC_AUDIT receipts='+row.receipts+' anomalies='+row.anomalies);
  if(row.anomalies!==0)throw Error('Unite atomic payout anomalies detected');
+ const pending=await request('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/d1/database/'+db.database_id+'/query',{method:'POST',headers:{Authorization:'Bearer '+env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql:"SELECT COUNT(*) AS n FROM unite_pending_receipts WHERE at<?",params:[now-15*60000]}),signal:AbortSignal.timeout(30000)});
+ if(!pending.ok)throw Error('Unite pending audit HTTP '+pending.status);
+ const p2=await pending.json(),n=p2.result?.[0]?.results?.[0]?.n;
+ if(!p2.success||!p2.result?.[0]?.success||!Number.isSafeInteger(n))throw Error('Unite pending audit failed');
+ console.log('UNITE_PENDING_OVER_15MIN '+n);
+ if(n!==0)throw Error('Unite pending receipts need recovery');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(resolve(process.argv[1])).href)(process.argv.includes('--audit')?auditUniteSchema:ensureUniteSchema)(process.cwd()).catch(e=>{console.error(e.message);process.exitCode=1;});
