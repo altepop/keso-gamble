@@ -24,7 +24,7 @@ export async function cleanupExpiredCredentials(env:KpEnv,now=Date.now()){
  const cutoff=now-RETAIN_EXPIRED_DAYS*DAY;
  const results=await env.DB.batch([
   env.DB.prepare(`DELETE FROM kp_codes WHERE hash IN (SELECT hash FROM kp_codes WHERE expires<? ORDER BY expires,hash LIMIT ${MAX_DELETE_PER_TABLE})`).bind(cutoff),
-  env.DB.prepare(`DELETE FROM kp_sessions WHERE hash IN (SELECT hash FROM kp_sessions WHERE expires<? ORDER BY expires,hash LIMIT ${MAX_DELETE_PER_TABLE})`).bind(cutoff),
+  env.DB.prepare(`DELETE FROM kp_sessions WHERE hash IN (SELECT hash FROM kp_sessions WHERE expires>=0 AND expires<? ORDER BY expires,hash LIMIT ${MAX_DELETE_PER_TABLE})`).bind(cutoff),
  ]);
  return {codes:results[0].meta.changes,sessions:results[1].meta.changes};
 }
