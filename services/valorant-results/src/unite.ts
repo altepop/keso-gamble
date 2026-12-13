@@ -171,8 +171,8 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
   for(let i=0;i<fresh.length;i++){
    const m=fresh[i]!,fingerprint=matchKey(m),id='unite-v3:'+await kpHash(link.guild+':'+link.uid+':'+fingerprint);
    inserts.push(env.DB.prepare(`INSERT INTO unite_pending_receipts(id,guild,user,uid,fingerprint,name,match_json,relic_json,at,ordinal)
-    SELECT ?,?,?,?,?,?,?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM unite_rewards WHERE id=?)
-    ON CONFLICT(id) DO NOTHING`).bind(id,link.guild,link.user,link.uid,fingerprint,page.name,JSON.stringify(m),relicJson,now,i,id));
+    VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO NOTHING`).bind(id,link.guild,link.user,link.uid,fingerprint,page.name,JSON.stringify(m),relicJson,now,i));
   }
   await env.DB.batch(inserts);
   await drainUnitePending(env,link.guild,link.user,now);
