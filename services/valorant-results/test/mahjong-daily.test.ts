@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily} from '../src/mahjong-daily.ts';
+import type {MahjongRecord} from '../src/mahjong.ts';
+import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
+
+const NOW=Date.parse('2026-12-14T00:15:00+09:00'),w=dailyWindow(NOW)!;
+function game(id:string,end:number,scores:number[]):MahjongRecord{
+ return {_id:id,modeId:scores.length===4?12:24,startTime:end/1000-1800,endTime:end/1000,
+ players:scores.map((score,i)=>({accountId:i+1,nickname:'P'+i,score}))};
+}
+const slice=(records:MahjongRecord[]=[])=>({records,rawCount:records.length,since:w.start-86_400_000});
+test('JST date boundary and bounded schedule',()=>{
+ assert.equal(w.day,'2026-12-13');
+ assert.equal(w.start,Date.parse('2026-12-13T00:00:00+09:00'));
+ assert.equal(w.end,Date.parse('2026-12-14T00:00:00+09:00'));
+ assert.equal(dailyWindow(w.end+9*60_000),null);
+ assert.equal(dailyWindow(w.end+2*3600_000),null);
+});
+test('no inferred opt-in; explicit private configuration required',()=>{
+ assert.equal(dailyConsent(),null);
+ assert.equal(dailyConsent('{"account":1}'),null);
+ assert.equal(dailyConsent('{"account":1,"consentedAt":0}'),null);
+ assert.deepEqual(dailyConsent(JSON.stringify({account:1,consentedAt:w.start})),{account:1,consentedAt:w.start});
+});
+test('deduplicates, filters by end date and separates four and three players',()=>{
+ const a=game('a',w.start,[40000,20000,20000,20000]),b=game('b',w.end-1000,[-1000,41000,30000,30000]);
+ const rows=[a,a,b,game('next',w.end,[40000,20000,20000,20000]),game('old',w.start-1000,[40000,20000,20000,20000]),game('three',w.start,[40000,30000,30000])];
+ assert.deepEqual(summarize(rows,1,w,4),{n:2,counts:[1,0,0,1],points:39000,busts:1,average:2.5,topRate:0.5,lastRate:0.5});
+ assert.equal(summarize(rows,1,w,3).n,1);
+});
+test('incomplete query must never be reported as no games',()=>{
+ assert.equal(completeSlice({...slice(),since:w.start},w),false);
+ assert.equal(completeSlice({...slice(),rawCount:100},w),false);
+ assert.equal(completeSlice({...slice([game('old',w.start-1000,[25000,25000,25000,25000])]),rawCount:100},w),true);
+ assert.match(dailyBody('@everyone',w,1,slice(),slice()),/対局なし/);
+ assert.doesNotMatch(dailyBody('@everyone',w,1,slice(),slice()),/@everyone/);
+});
+function fixture(account:number){
+ const values=new Map<string,string>();let posts=0,checks=0;
+ const db={prepare(sql:string){return {run:async()=>({meta:{changes:0}}),bind(...args:string[]){return {
+ first:async()=>values.has(args[0]!)?{key:args[0]}:null,
+ run:async()=>{
+ if(sql.startsWith('INSERT')){if(values.has(args[0]!))return {meta:{changes:0}};values.set(args[0]!,args[1]!);return {meta:{changes:1}};}
+ if(sql.startsWith('UPDATE'))values.set(args[1]!,args[0]!);
+ return {meta:{changes:1}};
+ }
+ };}};}};
+ const env={DB:db as unknown as D1Database,KESO_COACH_WEBHOOK_URL:'https://discord.com/api/webhooks/123456789012345678/abc',MAHJONG_DAILY_OPT_IN:JSON.stringify({account,consentedAt:w.start})};
+ const fetcher=async(_url:unknown,init?:RequestInit)=>{
+ if(init?.method==='POST'){posts++;const p=JSON.parse(String(init.body));assert.deepEqual(p.allowed_mentions,{parse:[]});return Response.json({id:'123456789012345679',channel_id:VDK_RESCUE_CHANNEL,content:p.content});}
+ checks++;return Response.json({id:'123456789012345678',channel_id:VDK_RESCUE_CHANNEL});
+ };
+ return {env,values,fetcher:fetcher as typeof fetch,posts:()=>posts,checks:()=>checks};
+}
+test('one post per account and JST day; validated receipt',async()=>{
+ const f=fixture(101);
+ assert.equal(await sendDaily(f.env,101,'P',w,slice(),slice(),f.fetcher,NOW),true);
+ assert.equal(await sendDaily(f.env,101,'P',w,slice(),slice(),f.fetcher,NOW),false);
+ assert.equal(f.posts(),1);assert.equal(f.checks(),1);
+ assert.equal(JSON.parse([...f.values.values()][0]!).state,'posted');
+});
+test('wrong channel and no consent never post',async()=>{
+ const f=fixture(102);let calls=0;
+ const wrong=async()=>{calls++;return Response.json({id:'123456789012345678',channel_id:'wrong'});};
+ assert.equal(await sendDaily(f.env,102,'P',w,slice(),slice(),wrong as typeof fetch,NOW),false);
+ assert.equal(calls,1);assert.equal(f.values.size,0);
+ assert.equal(await sendDaily({...f.env,MAHJONG_DAILY_OPT_IN:undefined},102,'P',w,slice(),slice(),wrong as typeof fetch,NOW),false);
+ assert.equal(calls,1);
+});
+test('ambiguous delivery is not automatically repeated',async()=>{
+ const f=fixture(103);let posts=0;
+ const lost=async(url:unknown,init?:RequestInit)=>{if(init?.method==='POST'){posts++;throw Error('lost');}return f.fetcher(url as string,init);};
+ assert.equal(await sendDaily(f.env,103,'P',w,slice(),slice(),lost as typeof fetch,NOW),false);
+ assert.equal(await sendDaily(f.env,103,'P',w,slice(),slice(),lost as typeof fetch,NOW),false);
+ assert.equal(posts,1);assert.equal(JSON.parse([...f.values.values()][0]!).state,'unknown');
+});
