@@ -132,10 +132,17 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  ]);
  for(let i=0;i<fresh.length;i++){
   const m=fresh[i],fingerprint=matchKey(m),seed=link.uid+':'+fingerprint,id='unite-v3:'+await kpHash(link.guild+':'+seed);
-  const settled=await settleUnite(env,{id,guild:link.guild,user:link.user,uid:link.uid,fingerprint,seed,win:m.win,now,performance:{pokemon:m.pokemon,rockBuild:m.rockBuild===true,ko:m.ko,ast:m.ast,int:m.int,ours:m.ours,theirs:m.theirs,dmg:m.dmg,heal:m.heal,tkn:m.tkn,surrendered:m.surrendered}});
-  const kp=settled.delta,note=settled.note+debtNote(await borrowedBy(env,id));
+  const settled=await settleUnite(env,{id,guild:link.guild,user:link.user,uid:link.uid,fingerprint,seed,win:m.win,now,performance:{pokemon:m.pokemon,rockBuild:m.rockBuild===true,ko:m.ko,ast:m.ast,int:m.int,ours:m.ours,theirs:m.theirs,dmg:m.dmg,heal:m.heal,tkn:m.tkn,surrendered:m.surrendered}}).catch(async(error:unknown)=>{
+   // Preserve the old cursor. Health surfaces the failure; the next poll retries.
+   console.warn('unite_atomic_settlement_failed',{reason:error instanceof Error?error.message.slice(0,160):'unknown'});
+   await env.DB.prepare("UPDATE unite_links SET error='settlement_failed' WHERE guild=? AND user=?").bind(link.guild,link.user).run();
+   throw error;
+  });
+  const kp=settled.delta+settled.relicBonus;
+  const rewardNote=settled.note+(settled.relicBonus>0?`（遺物 +${settled.relicBonus.toLocaleString('ja-JP')} KP・合計${(kp/settled.delta).toFixed(2)}倍）`:'');
+  const note=rewardNote+debtNote(await borrowedBy(env,id));
   await env.DB.prepare('INSERT OR IGNORE INTO mahjong_watch_posts(id,body,at) VALUES(?,?,?)').bind(id,JSON.stringify({content:unitePost(page.name,link.uid,m,kp,note),allowed_mentions:{parse:[]}}),now).run();
-  if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'kp-'+id,`🎮 <@${link.user}> ユナイト ランクマ${m.win?'勝利':'敗北'} ${kp>0?'+':'−'}${Math.abs(kp).toLocaleString('ja-JP')} KP${settled.note}`,now);}
+  if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'kp-'+id,`🎮 <@${link.user}> ユナイト ランクマ${m.win?'勝利':'敗北'} ${kp>0?'+':'−'}${Math.abs(kp).toLocaleString('ja-JP')} KP${rewardNote}`,now);}
  }
  // Advance only after all new records have been settled and queued. Failures keep the old cursor for a safe retry.
  // A history gap stays visible on システムの状態 until the next game is settled.
