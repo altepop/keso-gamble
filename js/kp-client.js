@@ -24,7 +24,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
  try{pending=JSON.parse(read(pendingStorage,pendingKey)||'null');}catch{pending=null;}
  async function api(path,body,session=token){
   let response;try{response=await request(root+'/api/kp/'+path,{method:body?'POST':'GET',headers:{...(session?{Authorization:'Bearer '+session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw Error('通信を確認できません。送信済みの操作は「通信結果を確認」で確認できます。');}
-  let data;try{data=await response.json();}catch{throw Error('応答を確認できません。「通信結果を確認」を押してください。');}
+  let data;try{data=await response.json();}catch{throw Object.assign(Error(response.status===401?'接続が切れました。同じDiscordアカウントで再接続してください。':'応答を確認できません。「通信結果を確認」を押してください。'),{status:response.status});}
   if(!response.ok){const error=Error(data.error||'処理に失敗しました。');error.status=response.status;error.definitive=data.retryable===false;throw error;}
   return data;
  }
@@ -36,15 +36,34 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   const state=await api('state',undefined,candidate);
   if(expectedUser&&state.selfUserId!==expectedUser)throw Error('接続する口座が一致しません。');
   if(pending){
-   const previousOwner=pending.owner??ownerUserId??(token? (await api('state')).selfUserId:null);
-   if(!previousOwner||previousOwner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。元のアカウントで通信結果を確認してください。');
+   // A revoked old token must not prevent reauthentication. Legacy ownerless
+   // records may be inspected by receipt only; they must never be replayed.
+   const previousOwner=pending.owner;
+   if(previousOwner&&previousOwner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。元のアカウントで通信結果を確認してください。');
   }
   saveToken(candidate);token=candidate;ownerUserId=state.selfUserId;return state;
  }
+ let checking=false;
+ function clearPending(){write(pendingKey,null);pending=null;}
+ async function submitPending(){
+  let result;try{result=await api('operation',pending);}catch(error){if(error.definitive&&error.status!==401)clearPending();throw error;}
+  if(!result||!Object.hasOwn(result,'result'))throw Error('応答を確認できません。通信結果を確認してください。');
+  clearPending();return result.result;
+ }
  async function resume(){
   if(!pending)return null;
-  // Save before sending, and reuse this ID even after a lost response/reload.
-  let result;try{result=await api('operation',pending);}catch(error){if(error.definitive){pending=null;write(pendingKey,null);}throw error;}pending=null;write(pendingKey,null);return result.result;
+  if(checking)throw Error('通信結果を確認中です。');
+  checking=true;
+  try{
+   if(pending.owner&&pending.owner!==ownerUserId){
+    const state=await readState();
+    if(pending.owner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。');
+   }
+   const receipt=await api('operation/receipt',pending);
+   if(receipt?.status==='committed'){clearPending();return {status:'committed'};}
+   if(receipt?.status==='unknown')throw Error('取引の確定記録がまだ確認できません。未成立とは限りません。操作は保存されています。');
+   throw Error('通信結果を確定できません。操作は保存されています。');
+  }finally{checking=false;}
  }
  return {
   get connected(){return !!token;},get remembered(){return remembered;},get pending(){return !!pending;},
@@ -56,7 +75,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
    const state=await api('state');
    // An Activity reload may preserve an unfinished operation from a different login.
    // Never apply that operation to the remembered account.
-   if(pending&&(!pending.owner||pending.owner!==state.selfUserId))
+   if(pending?.owner&&pending.owner!==state.selfUserId)
     throw Error('別の口座に未確認の操作があります。元のアカウントで通信結果を確認してください。');
    ownerUserId=state.selfUserId;
    return state;
@@ -131,8 +150,8 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),
   hoyoUnlink:game=>api('hoyo/unlink',{game}),
-  async operate(action,args){if(pending)throw Error('前の通信結果を確認してから操作してください。');pending={id:randomId(),action,args,...(ownerUserId?{owner:ownerUserId}:{})};write(pendingKey,JSON.stringify(pending));return resume();},
-  discardRejected(){pending=null;write(pendingKey,null);},
+  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');const next={id:randomId(),action,args,...(ownerUserId?{owner:ownerUserId}:{})};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
+  discardRejected(){if(pending)throw Error('未確認の操作は破棄できません。');},
   async disconnect(){if(pending)throw Error('先に通信結果を確認してください。');if(token){try{await api('logout',{});}catch(error){if(error.status!==401)throw error;}}saveToken(null);token=null;clearSteamLink();},
  };
 }
