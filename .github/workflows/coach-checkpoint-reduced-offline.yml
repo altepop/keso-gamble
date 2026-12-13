@@ -238,7 +238,7 @@ jobs:
           async function finishStages(token,ctx,step,ref,oldProject,mode){
            const metrics=[];let current=token,actual=null,projection=null,perfCalls=null,attemptedBytes=null;
            for(let stage=1;stage<=6;stage++){
-            let result;
+            let result,attemptedFields=null;
             try{result=await measureStep(async()=>{
              const slices=[];const part=(name,fn)=>{const c=process.cpuUsage(),th=process.threadCpuUsage(),t=performance.now(),r=fn(),d=process.cpuUsage(c),td=process.threadCpuUsage(th);slices.push({name,ms:(d.user+d.system)/1000,threadMs:(td.user+td.system)/1000,startMs:t,endMs:performance.now()});return r;};
              const st=part('decode',()=>resume2(current,ctx,step));
@@ -250,11 +250,11 @@ jobs:
                st.done.verifiedTimeline=part('verified-timeline',()=>timelineFinish(st.verifiedIndices.map(i=>ms[i])));
               }
               delete st.verifiedIndices;delete st.verifiedSubset;
-              st.evaluation.matches=st.evaluation.matches.map(i=>{assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length);return st.reducers.performance.matches[i];});
              }else if(stage===2){
               st.done.performance=part('all-performance',()=>mode!=='baseline'?candidateFinish(st.reducers.performance,false,mode==='split'):finishCoachPerformance(st.reducers.performance));
               if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
               if(mode==='split')st.groupInputs=part('group-inputs',()=>groupInputs(st.reducers.performance));
+              st.evaluation.matches=st.evaluation.matches.map(i=>{assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length);return st.reducers.performance.matches[i];});
               delete st.reducers.performance;
              }else if(stage===3){
               const e=part('evaluation-performance',()=>mode!=='baseline'?candidateFinish(st.evaluation):finishCoachPerformance(st.evaluation));
@@ -286,8 +286,8 @@ jobs:
               projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
               return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:bytes(compact(st)),logical:bytes(st),evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
              }
-             st.step++;attemptedBytes=bytes(st);const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
-            });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500),attemptedBytes},full:null,projection:null};}
+             st.step++;attemptedBytes=bytes(st);attemptedFields=fieldBytes(st);const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
+            });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500),attemptedBytes,attemptedFields},full:null,projection:null};}
             const {token:next,...m}=result;metrics.push({stage,...m});
             if(stage<6){current=next;step++;}
            }
