@@ -135,7 +135,7 @@ let browser;
    await page.reload();await page.locator('.title-start').filter({hasText:'900'}).waitFor();assert.equal(exchanges,2);assert.equal(operations,0);
    for(const width of[320,390,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
   }else{
-   await page.locator('#kp-connect-code').waitFor();assert.equal(await page.locator('.kp-connection').count(),0);assert.equal(operations,0);
+   await page.locator('#kp-connect-code').waitFor();assert.equal(await page.locator('.kp-connection').count(),scenario==='different-user'?1:0);assert.equal(await page.locator('[data-action=retry-kp]').count(),0);assert.equal(operations,0);
    if(scenario==='unconfigured'||scenario==='config-failure'){assert.deepEqual(await page.evaluate(()=>window.__sdkCommands),['READY']);assert.equal(exchanges,0);}
    if(scenario==='cancel'||scenario==='cancel-saved'){assert.equal(exchanges,0);await page.locator('[data-action=auto-connect-kp]').waitFor();}
    if(scenario==='cancel-saved'){
@@ -144,7 +144,7 @@ let browser;
     assert.equal(exchanges,0,'recovery must not repeat Discord authorization');
     assert.equal(operations,0,'recovery must never reissue a casino charge');
    }
-   if(scenario==='different-user'){assert.equal(await page.evaluate(()=>localStorage.getItem('keso-kp-session-v1')),'old-wallet-token');assert.match(await page.locator('#app').innerText(),/別の口座/);}
+   if(scenario==='different-user'){assert.equal(await page.evaluate(()=>localStorage.getItem('keso-kp-session-v1')),'old-wallet-token');assert.match(await page.locator('#app').innerText(),/別の口座/);assert.match(await page.locator('.kp-connection').innerText(),/未確認の操作は保存/);assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('keso-kp-pending-v1')).owner),'old-user');}
   }
   assert.deepEqual(errors,[]);console.log('Passed Activity scenario: '+engineName+' '+scenario);await ctx.close();
  }
