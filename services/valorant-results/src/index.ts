@@ -101,6 +101,7 @@ export interface Env {
   DISCORD_WEBHOOK_URL: string;
   KP_EARNINGS_WEBHOOK_URL?: string;
   KESO_COACH_WEBHOOK_URL?: string;
+  MAHJONG_DAILY_OPT_IN?: string;
   COACH_POSITION_CAPTURE_ENABLED?: string;
   MAHJONG_INGEST_KEY?: string;
   AMAE_KOROMO_TOKEN?: string;
