@@ -256,6 +256,13 @@ test('an equipped ユナイト relic adds to a newly settled win once',async()=>
  await monitorUnite(f.env,T0+3*60_000,f.request,mapping);
  const relic=Number(f.sql.prepare("SELECT COALESCE(SUM(delta),0) n FROM kp_ledger WHERE kind='relic' AND user=?").get(cat)!.n);
  assert.ok(relic>0,'the transcendent ユナイト relic pays on a win');
+ const receipt=f.sql.prepare('SELECT id,fingerprint,at,net FROM unite_rewards WHERE user=? AND win=1').get(cat)!;
+ const total=Number(receipt.net)+relic;
+ assert.ok(f.sent.some(s=>s.includes('+'+total.toLocaleString('ja-JP')+' KP')&&s.includes('遺物 +'+relic.toLocaleString('ja-JP')+' KP')));
+ const {settleUnite}=await import('../src/unite-rewards.ts');
+ const retry=await settleUnite(f.env,{id:String(receipt.id),guild,user:cat,uid:UID,fingerprint:String(receipt.fingerprint),seed:'unused',win:true,now:Number(receipt.at)});
+ assert.equal(retry.delta,receipt.net);assert.equal(retry.relicBonus,relic);
+ assert.equal(f.balance(cat),total);
  const before=f.balance(cat);
  await monitorUnite(f.env,T0+6*60_000,f.request,mapping);
  assert.equal(f.balance(cat),before,'the same game is not paid again');
@@ -277,4 +284,57 @@ test('Unite 10x wins preserve luck, scale all win bonuses, and leave loss unchan
    assert.equal(loss.net,applyLuck(-100*(n+1),luckFor('unite:'+seed)));
   }
  }
+});
+
+async function strongUniteFixture(){
+ const {NORMAL_RELIC_BY_ID}=await import('../src/relic-catalog.ts');
+ const f=await fixture();await link(f,cat,UID);await monitorUnite(f.env,T0,f.request,mapping);
+ const ids=['normal.abyss.crown','normal.pact.eclipse','normal.pact.chain','normal.unite.transcendent'];
+ f.sql.prepare('INSERT OR IGNORE INTO kp_wallets(guild,user) VALUES(?,?)').run(guild,cat);
+ f.sql.prepare('INSERT OR REPLACE INTO kp_state(guild,user,data) VALUES(?,?,?)').run(guild,cat,JSON.stringify({relics:{totalSummons:0,equipped:ids,items:Object.fromEntries(ids.map(id=>[id,{...NORMAL_RELIC_BY_ID.get(id)!,origin:'normal',count:1}]))}}));
+ return f;
+}
+test('Unite atomic: failure of weekly claim, relic ledger or effect record rolls back every financial side effect and cursor',async()=>{
+ for(const [table,condition] of [['unite_relic_weekly','1'],['kp_ledger',"NEW.kind='relic'"],['relic_effect_logs',"NEW.mode='unite'"]]){
+  const f=await strongUniteFixture(),seen=f.sql.prepare('SELECT seen FROM unite_links').get()!.seen;
+  f.set(page([card({ko:42}),card()]));
+  f.sql.exec(`CREATE TRIGGER fail_atomic BEFORE INSERT ON ${table} WHEN ${condition} BEGIN SELECT RAISE(ABORT,'injected atomic failure'); END`);
+  await assert.rejects(monitorUnite(f.env,T0+3*60000,f.request,mapping));
+  for(const t of ['unite_atomic_receipts','unite_rewards','unite_relic_weekly','kp_ledger','relic_effect_logs'])assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM '+t).get()!.n,0,t);
+  assert.equal(f.balance(cat),0);assert.equal(f.sql.prepare('SELECT wins FROM unite_streaks').get()!.wins,0);
+  assert.equal(f.sql.prepare('SELECT seen FROM unite_links').get()!.seen,seen);
+  assert.equal(f.sql.prepare('SELECT error FROM unite_links').get()!.error,'settlement_failed');
+  assert.equal(f.sent.length,0);
+  f.sql.exec('DROP TRIGGER fail_atomic');
+  await monitorUnite(f.env,T0+6*60000,f.request,mapping);
+  const a=f.sql.prepare('SELECT net,raw_bonus FROM unite_atomic_receipts').get()!;
+  assert.ok(Number(a.raw_bonus)>Number(a.net));
+  assert.equal(f.balance(cat),Number(a.net)+Number(a.raw_bonus));
+  assert.equal(f.sql.prepare('SELECT COUNT(*) AS n FROM unite_relic_weekly').get()!.n,1);
+  assert.equal(f.sql.prepare('SELECT error FROM unite_links').get()!.error,null);
+  await monitorUnite(f.env,T0+9*60000,f.request,mapping);
+  assert.equal(f.sent.length,1);assert.equal(f.balance(cat),Number(a.net)+Number(a.raw_bonus));
+ }
+});
+test('Unite atomic: first win is uncapped, next win 2x, Monday resets, replay never re-quotes equipment',async()=>{
+ const f=await strongUniteFixture(),{settleUnite}=await import('../src/unite-rewards.ts');
+ const sunday=Date.parse('2026-12-13T23:59:59+09:00'),monday=sunday+1000;
+ const input=(id:string,now:number)=>({id,guild,user:cat,uid:UID,fingerprint:id,seed:id,win:true,now});
+ const [a,b]=await Promise.all([settleUnite(f.env,input('atomic-a',sunday)),settleUnite(f.env,input('atomic-b',sunday))]);
+ assert.equal([a,b].filter(x=>x.relicBonus>x.delta).length,1);
+ assert.equal([a,b].filter(x=>x.relicBonus===x.delta).length,1);
+ const d=await settleUnite(f.env,input('atomic-c',monday));assert.ok(d.relicBonus>d.delta);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_relic_weekly').get()!.n,2);
+ f.sql.prepare("UPDATE kp_state SET data='{}',version=version+1 WHERE user=?").run(cat);
+ const before=f.balance(cat),replay=await settleUnite(f.env,input('atomic-a',monday));
+ assert.deepEqual(replay,a);assert.equal(f.balance(cat),before);
+ const no=await settleUnite(f.env,input('atomic-d',monday));assert.equal(no.relicBonus,0);
+ assert.equal(f.sql.prepare('SELECT raw_bonus FROM unite_atomic_receipts WHERE id=?').get('atomic-d')!.raw_bonus,0);
+});
+test('Unite atomic: pre-rollout receipt with no relic ledger is never retroactively re-quoted',async()=>{
+ const f=await strongUniteFixture(),{settleUnite}=await import('../src/unite-rewards.ts');
+ f.sql.prepare('INSERT INTO unite_rewards(id,guild,uid,user,fingerprint,win,base,net,wins,losses,note,expected_version,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').run('legacy',guild,UID,cat,'legacy',1,4000,4000,1,0,'legacy',0,T0);
+ const result=await settleUnite(f.env,{id:'legacy',guild,user:cat,uid:UID,fingerprint:'legacy',seed:'legacy',win:true,now:T0+60000});
+ assert.equal(result.relicBonus,0);assert.equal(f.balance(cat),4000);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_atomic_receipts').get()!.n,0);
 });
