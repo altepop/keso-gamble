@@ -39,4 +39,8 @@ export const UNITE_REWARD_SCHEMA=[
   SELECT CASE WHEN NEW.raw_bonus>0 AND NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id='relic:'||NEW.id AND guild=NEW.guild AND user=NEW.user AND kind='relic' AND delta>0)
    THEN RAISE(ABORT,'Unite relic ledger missing') END;
  END`,
+ `CREATE TABLE IF NOT EXISTS unite_pending_receipts(
+  id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,uid TEXT NOT NULL,fingerprint TEXT NOT NULL,
+  name TEXT NOT NULL,match_json TEXT NOT NULL,relic_json TEXT NOT NULL,at INTEGER NOT NULL,ordinal INTEGER NOT NULL)`,
+ `CREATE INDEX IF NOT EXISTS unite_pending_member ON unite_pending_receipts(guild,user,at,ordinal,id)`,
 ] as const;
