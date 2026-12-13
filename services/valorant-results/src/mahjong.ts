@@ -1,7 +1,7 @@
 import sealed from '../mahjong-bootstrap.encrypted.json' with {type:'json'};
 import taunts from '../mahjong-taunts.json' with {type:'json'};
 import {decryptKpMapping} from './kp.ts';
-import {dailyCandidate,sendDaily,rankNoticeCandidate,sendRankNotice,type DailySlice} from './mahjong-daily.ts';
+import {rankNoticeCandidate,sendRankNotice,type DailySlice} from './mahjong-daily.ts';
 
 export interface MahjongConfig {enabled:boolean;startedAt:number;players:Array<{id:number;name:string}>;modes:number[]}
 export interface MahjongEnv {DB:D1Database;DISCORD_WEBHOOK_URL?:string;KP_BOOTSTRAP_PRIVATE_KEY?:string;AMAE_KOROMO_TOKEN?:string;PAIPU_DISPATCH_TOKEN?:string;KESO_COACH_WEBHOOK_URL?:string;MAHJONG_DAILY_OPT_IN?:string}
@@ -216,15 +216,11 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
   const headers:Record<string,string>=env.AMAE_KOROMO_TOKEN?{Authorization:'Bearer '+env.AMAE_KOROMO_TOKEN}:{};
   let first=true;
   for(const p of [...config.players.map(p=>({...p,since})),...await linkedPlayers(env,config,Math.max(since,now-AUTO_PAIPU_AGE))]){
-   const daily=dailyCandidate(env,p.id,now);
    const rankNotice=rankNoticeCandidate(env,p.id,now);
    const slices:Partial<Record<'pl4'|'pl3',DailySlice>>={};
-   // A linked account normally has only a 6h lookback. Extend the same query
-   // for a consented daily report, without feeding older records to normal posts.
-   const querySince=daily?Math.min(p.since,daily.start-86_400_000):p.since;
    for(const table of ['pl4','pl3'] as const){
     const modes=WATCHED.filter(m=>(m<20)===(table==='pl4'));
-    const url=new URL(API+table+'/player_records/'+p.id+'/'+to+'/'+querySince);url.searchParams.set('mode',modes.join(','));url.searchParams.set('limit','100');url.searchParams.set('descending','true');
+    const url=new URL(API+table+'/player_records/'+p.id+'/'+to+'/'+p.since);url.searchParams.set('mode',modes.join(','));url.searchParams.set('limit','100');url.searchParams.set('descending','true');
     if(!first)await pacing.wait(PROVIDER_GAP);first=false;
     const response=await request(url,{headers,signal:AbortSignal.timeout(12_000)});
     if(!response.ok){
@@ -234,9 +230,8 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
      await save(env,'next_poll_at',now+Math.min(24*3600_000,delay));return;
     }
     const raw:unknown=await response.json();
-    const fetched=parseMahjongRecords(raw,p.id,modes,querySince,now);
-    if((daily||rankNotice)&&Array.isArray(raw))slices[table]={records:fetched,rawCount:raw.length,since:querySince};
-    const records=querySince===p.since?fetched:fetched.filter(r=>r.startTime*1000>=p.since);
+    const records=parseMahjongRecords(raw,p.id,modes,p.since,now);
+    if(rankNotice&&Array.isArray(raw))slices[table]={records,rawCount:raw.length,since:p.since};
     for(const record of records){
      const id='mahjong:'+p.id+':'+record._id;
      // Only fresh games: a first successful poll returns a week of history, which must not flood the channel.
@@ -265,11 +260,6 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
     const name=p.name||slices.pl4?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||slices.pl3?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||'参加者';
     try{await sendRankNotice(env,p.id,name,request,now);}
     catch{console.warn('mahjong_rank_notice_unavailable');}
-   }
-   // No additional provider calls or per-game D1 writes. Failure is isolated from normal posts.
-   if(daily&&slices.pl4&&slices.pl3){
-    try{await sendDaily(env,p.id,p.name||slices.pl4.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||slices.pl3.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||'参加者',daily,slices.pl4,slices.pl3,request,now);}
-    catch{console.warn('mahjong_daily_report_unavailable');}
    }
   }
   await save(env,'last_success_at',now);await save(env,'error','');
