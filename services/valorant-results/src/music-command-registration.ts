@@ -54,7 +54,11 @@ export async function ensureMusicCommand(env:MusicRegistrationEnv,request:typeof
     !Array.isArray(choices)||
     choices.length!==MUSIC_COMMAND.options[0].options[0].choices.length||
     !MUSIC_COMMAND.options[0].options[0].choices.every((expected,i)=>
-      choices[i]?.name===expected.name&&choices[i]?.value===expected.value))
+      // Discord may return emoji presentation selectors (U+FE0F, e.g. in
+      // '岩に謝れ‼️') stripped; compare names without them so a successful
+      // registration is not rejected forever and retried every 10 minutes.
+      choices[i]?.name?.replace(/\uFE0F/g,'')===expected.name.replace(/\uFE0F/g,'')&&
+      choices[i]?.value===expected.value))
   throw Error('Music command full catalog registration unconfirmed');
  await env.DB.prepare('INSERT INTO monitor_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
   .bind(MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION).run();

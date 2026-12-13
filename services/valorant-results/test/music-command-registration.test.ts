@@ -72,3 +72,18 @@ test('partial Discord command registration is not considered complete',async()=>
  assert.equal(values.size,0);
  assert.equal(MUSIC_COMMAND.options[0].options[0].choices.length,14);
 });
+
+test('Discord stripping emoji presentation selectors still confirms registration',async()=>{
+ const {values,db}=fixture();
+ const request=async(input:RequestInfo|URL,init?:RequestInit)=>{
+  const url=String(input),body=String(init?.body??'');
+  if(url.endsWith('/oauth2/token'))return Response.json({access_token:'test-token',token_type:'Bearer'});
+  const sent=JSON.parse(body);
+  const options=JSON.parse(JSON.stringify(sent.options).replace(/\uFE0F/g,''));
+  return Response.json({id:'100000000000000198',application_id:discord.applicationId,
+   guild_id:discord.guildId,name:sent.name,type:sent.type,options});
+ };
+ assert.equal(await ensureMusicCommand({DB:db,DISCORD_CLIENT_SECRET:'test-secret'},
+  request as typeof fetch),true);
+ assert.equal(values.get(MUSIC_REGISTRATION_KEY),MUSIC_REGISTRATION_VERSION);
+});

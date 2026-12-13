@@ -3,6 +3,7 @@ import {timingSafeEqual} from 'node:crypto';
 import {Client,GatewayIntentBits} from 'discord.js';
 import {MusicController} from './player.mjs';
 import {validDuelCue} from './duel-cue.mjs';
+import catalog from './catalog.json' with {type:'json'};
 
 const DISCORD_BOT_TOKEN=process.env.DISCORD_BOT_TOKEN;
 const MUSIC_BRIDGE_TOKEN=process.env.MUSIC_BRIDGE_TOKEN;
@@ -91,7 +92,8 @@ const server=createServer(async(req,res)=>{
   takeStateHint(req);
   const ready=music.health().ready&&(!stateOrigin||restored);
   return reply(res,200,{status:!configured?'configuration_required':ready?'ready':'starting',
-    active:music.health().active});
+    active:music.health().active,tracks:catalog.length,
+    trackIds:catalog.map(track=>track.id)});
  }
  // The only duel voice endpoint. Worker-to-Node service credential must match
  // the existing private music bridge. This never joins an unoccupied VC.
