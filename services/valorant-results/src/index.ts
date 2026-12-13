@@ -50,6 +50,7 @@ import {prepareStocks,queueStockPosts} from './stock-market.ts';
 import {migrateSilentEntryPoint,silentEntryStatus} from './discord-silent-entry.ts';
 import {runGuerrillaMarket} from './stock-guerrilla.ts';
 import {monitorMahjong, mahjongStatus, flushMahjongPosts} from './mahjong.ts';
+import {sendSavedDaily} from './mahjong-daily.ts';
 import {monitorUnite} from './unite.ts';
 import {settleRankChange,rankChangeBlock,rankChangeFor} from './rank-change.ts';
 import type {RankChange} from './rank-change.ts';
@@ -101,6 +102,7 @@ export interface Env {
   DISCORD_WEBHOOK_URL: string;
   KP_EARNINGS_WEBHOOK_URL?: string;
   KESO_COACH_WEBHOOK_URL?: string;
+  MAHJONG_DAILY_OPT_IN?: string;
   COACH_POSITION_CAPTURE_ENABLED?: string;
   MAHJONG_INGEST_KEY?: string;
   AMAE_KOROMO_TOKEN?: string;
@@ -824,6 +826,8 @@ export default {
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
       ctx.waitUntil(track(env,'board_duel_timeout',async()=>{const mapping=await initializeKp(env);if(mapping)await settleExpiredBoardDuels(env,mapping.guildId);}));
     ctx.waitUntil(track(env,'mahjong_watch',()=>monitorMahjong(env)));
+    // Independent of provider polling/backoff; disabled unless explicitly opted in.
+    if(env.MAHJONG_DAILY_OPT_IN)ctx.waitUntil(sendSavedDaily(env).catch(()=>console.warn('mahjong_daily_saved_unavailable')));
     ctx.waitUntil(track(env,'unite_watch',()=>monitorUnite(env)));
     ctx.waitUntil(track(env,'voice',()=>ensureVoice(env)));
     ctx.waitUntil(track(env,'steam',async()=>{const mapping=await initializeKp(env);if(mapping)await monitorSteam(env,mapping.guildId);}));
