@@ -24,9 +24,10 @@ jobs:
         run: node --check services/valorant-results/scripts/recover-mahjong-rescue.mjs
       - name: Check recovery safety with simulated D1 and Discord
         run: node --test services/valorant-results/test/mahjong-rescue-recovery.test.mjs
-      - name: Recover only unclaimed one-time delivery
+      - name: Deliver the approved one-time editorial follow-up
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          MAHJONG_RESCUE_FOLLOWUP: 'true'
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: node services/valorant-results/scripts/recover-mahjong-rescue.mjs
