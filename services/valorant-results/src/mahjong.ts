@@ -1,7 +1,7 @@
 import sealed from '../mahjong-bootstrap.encrypted.json' with {type:'json'};
 import taunts from '../mahjong-taunts.json' with {type:'json'};
 import {decryptKpMapping} from './kp.ts';
-import {dailyCandidate,sendDaily,type DailySlice} from './mahjong-daily.ts';
+import {dailyCandidate,sendDaily,rankNoticeCandidate,sendRankNotice,type DailySlice} from './mahjong-daily.ts';
 
 export interface MahjongConfig {enabled:boolean;startedAt:number;players:Array<{id:number;name:string}>;modes:number[]}
 export interface MahjongEnv {DB:D1Database;DISCORD_WEBHOOK_URL?:string;KP_BOOTSTRAP_PRIVATE_KEY?:string;AMAE_KOROMO_TOKEN?:string;PAIPU_DISPATCH_TOKEN?:string;KESO_COACH_WEBHOOK_URL?:string;MAHJONG_DAILY_OPT_IN?:string}
@@ -217,6 +217,7 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
   let first=true;
   for(const p of [...config.players.map(p=>({...p,since})),...await linkedPlayers(env,config,Math.max(since,now-AUTO_PAIPU_AGE))]){
    const daily=dailyCandidate(env,p.id,now);
+   const rankNotice=rankNoticeCandidate(env,p.id,now);
    const slices:Partial<Record<'pl4'|'pl3',DailySlice>>={};
    for(const table of ['pl4','pl3'] as const){
     const modes=WATCHED.filter(m=>(m<20)===(table==='pl4'));
@@ -231,7 +232,7 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
     }
     const raw:unknown=await response.json();
     const records=parseMahjongRecords(raw,p.id,modes,p.since,now);
-    if(daily&&Array.isArray(raw))slices[table]={records,rawCount:raw.length,since:p.since};
+    if((daily||rankNotice)&&Array.isArray(raw))slices[table]={records,rawCount:raw.length,since:p.since};
     for(const record of records){
      const id='mahjong:'+p.id+':'+record._id;
      // Only fresh games: a first successful poll returns a week of history, which must not flood the channel.
@@ -255,6 +256,11 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
      // How long after the game ended it was first seen (provider delay plus the poll gap), for diagnosis.
      if(added.meta.changes&&record.endTime*1000>now-AUTO_PAIPU_AGE){await save(env,'found_delay_seconds',Math.round((now-record.endTime*1000)/1000));await save(env,'found_game_end_at',record.endTime*1000);}
     }
+   }
+   if(rankNotice){
+    const name=p.name||slices.pl4?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||slices.pl3?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||'参加者';
+    try{await sendRankNotice(env,p.id,name,request,now);}
+    catch{console.warn('mahjong_rank_notice_unavailable');}
    }
    // No additional provider calls or per-game D1 writes. Failure is isolated from normal posts.
    if(daily&&slices.pl4&&slices.pl3){
