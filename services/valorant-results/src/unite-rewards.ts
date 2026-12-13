@@ -74,7 +74,10 @@ export async function ensureUniteRewards(env:KpEnv){
 }
 export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:string;user:string;fingerprint:string;win:boolean;now:number;seed:string;reset?:boolean;performance?:UnitePerformance}){
  for(let n=0;n<5;n++){
-  const existing=await env.DB.prepare('SELECT r.note,l.delta FROM unite_rewards r JOIN kp_ledger l ON l.id=r.id WHERE r.id=? AND r.user=?').bind(input.id,input.user).first<{note:string;delta:number}>();
+  const existing=await env.DB.prepare(`SELECT r.note,l.delta,COALESCE(b.delta,0) AS relicBonus FROM unite_rewards r
+   JOIN kp_ledger l ON l.id=r.id AND l.guild=r.guild AND l.user=r.user
+   LEFT JOIN kp_ledger b ON b.id='relic:'||r.id AND b.guild=r.guild AND b.user=r.user AND b.kind='relic'
+   WHERE r.id=? AND r.guild=? AND r.user=?`).bind(input.id,input.guild,input.user).first<{note:string;delta:number;relicBonus:number}>();
   if(existing)return existing;
   const p=await env.DB.prepare('SELECT wins,losses,version,user FROM unite_streaks WHERE guild=? AND uid=?').bind(input.guild,input.uid).first<{wins:number;losses:number;version:number;user:string}>();
   if(!p||p.user!==input.user)throw Error('Unite owner mismatch');
@@ -85,8 +88,9 @@ export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:st
   if(result.meta.changes){
    const r=await env.DB.prepare('SELECT delta FROM kp_ledger WHERE id=?').bind(input.id).first<{delta:number}>(),delta=Number(r?.delta??0);
    // Equipped ユナイト relics add to a newly settled, positive result (once per game).
-   if(delta>0)try{await creditVerifiedRelicBonus(env,input.guild,input.user,input.id,'unite',delta,input.win,input.now);}catch{console.warn('relic_unite_bonus_pending');}
-   return {note:q.note,delta};
+   let relicBonus=0;
+   if(delta>0)try{relicBonus=await creditVerifiedRelicBonus(env,input.guild,input.user,input.id,'unite',delta,input.win,input.now);}catch{console.warn('relic_unite_bonus_pending');}
+   return {note:q.note,delta,relicBonus};
   }
  }
  throw Error('Unite concurrent settlement');
