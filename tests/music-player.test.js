@@ -166,11 +166,11 @@ test('two new official MP3s are selectable and match exact GitHub filenames',asy
  assert.equal(s.saved.get('keso.music.track'),'ouenka');
 });
 
-test('background playback advances across thirteen songs then wraps to beginning',async()=>{
+test('background playback advances across fourteen songs then wraps to beginning',async()=>{
  const s=setup();
  await tick();
  s.document.hidden=true;
- const expected=['genkai-rhapsody.mp3','午前二時の共犯者 (1).mp3','応援歌 (Remastered).mp3','誤差の女王B.mp3','フルパならB.mp3','負け怖.mp3','値札のない遺物B.mp3','まさかねC.mp3','ゆず庵.mp3','arimasuka-apophenia.mp3','正真正銘ダイヤモンド.mp3','言い訳は聞きたくない.mp3','mou-isshu.mp3'];
+ const expected=['genkai-rhapsody.mp3','午前二時の共犯者 (1).mp3','応援歌 (Remastered).mp3','誤差の女王B.mp3','フルパならB.mp3','負け怖.mp3','値札のない遺物B.mp3','まさかねC.mp3','ゆず庵.mp3','arimasuka-apophenia.mp3','正真正銘ダイヤモンド.mp3','言い訳は聞きたくない.mp3','岩に謝れ.mp3','mou-isshu.mp3'];
  for(const name of expected){
   s.audio.listeners.get('ended')();await tick();
   assert.ok(decodeURI(s.audio.src).endsWith(name),'next song '+name);
@@ -291,7 +291,8 @@ test('adopted MP3s including makekowa are immediately selectable with correct fi
   ['yuzuan','ゆず庵.mp3','メロンソーダフロート'],
   ['arimasuka','arimasuka-apophenia.mp3','未一致か'],
   ['diamond','正真正銘ダイヤモンド.mp3','正真正銘ダイヤモンド'],
-  ['iiwake','言い訳は聞きたくない.mp3','言い訳は聞きたくない']
+  ['iiwake','言い訳は聞きたくない.mp3','言い訳は聞きたくない'],
+  ['iwa','岩に謝れ.mp3','岩に謝れ']
  ]){
   assert.match(s.root.innerHTML,new RegExp('<option value="'+id+'">'));
   s.element('#music-track').value=id;
@@ -302,23 +303,23 @@ test('adopted MP3s including makekowa are immediately selectable with correct fi
   assert.ok(s.element('#music-lyrics-content').textContent.includes(excerpt),'wrong lyrics for '+id);
   s.fire('#music-tab-library','click');
  }
- assert.match(s.root.innerHTML,/13曲配信中/);
+ assert.match(s.root.innerHTML,/14曲配信中/);
  const restored=setup({savedEntries:[['keso.music.track','masakane']]});await tick();
  assert.equal(restored.element('#music-track').value,'masakane');
  assert.match(decodeURI(restored.audio.src),/まさかねC\.mp3$/);
 });
 
-test('shuffle plays all thirteen official songs once; repeat off ends without cycling',async()=>{
+test('shuffle plays all fourteen official songs once; repeat off ends without cycling',async()=>{
  const s=setup();await tick();
  s.fire('#music-repeat','click'); // all -> one
  s.fire('#music-repeat','click'); // one -> off
  s.fire('#music-shuffle','click'); // on
  const seen=[s.ctx.KesoMusic.getState().track];
- for(let i=0;i<12;i++){
+ for(let i=0;i<13;i++){
   s.audio.listeners.get('ended')();await tick();
   seen.push(s.ctx.KesoMusic.getState().track);
  }
- assert.equal(new Set(seen).size,13,'thirteen official songs should appear once per shuffle cycle');
+ assert.equal(new Set(seen).size,14,'fourteen official songs should appear once per shuffle cycle');
  const played=s.audio.played;
  s.audio.paused=true;
  s.audio.listeners.get('ended')();await tick();

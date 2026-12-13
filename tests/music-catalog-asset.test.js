@@ -66,3 +66,16 @@ test('言い訳は聞きたくないは採用音源1本をWeb・Voice・歌詞�
   'b0ad663f07bbe308a94e0000493e66cbb9b89e4be25e93302fc7e8fba36e2d19',
   '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
 });
+
+test('岩に謝れ‼️は採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/岩に謝れ.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='iwa'),
+  [{id:'iwa',title:'岩に謝れ‼️',file:'岩に謝れ.mp3'}]);
+ assert.ok(browser.includes('id:"iwa",title:"岩に謝れ‼️",src:"music/assets/岩に謝れ.mp3"'));
+ assert.ok(lyrics.includes('"iwa":'));
+ assert.ok(existsSync(recording),'採用音源 岩に謝れ.mp3 が未配置');
+ assert.equal(statSync(recording).size,9375552,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  '4671a0f9202c0b783c69b8034ed6c715a4e5228a7f4d63655a30897818a5cc65',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});
