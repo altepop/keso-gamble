@@ -254,11 +254,19 @@ jobs:
               st.done.performance=part('all-performance',()=>packPerformance(mode!=='baseline'?candidateFinish(st.reducers.performance,false,mode==='split'):finishCoachPerformance(st.reducers.performance)));
               if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
               if(mode==='split')st.groupInputs=part('group-inputs',()=>groupInputs(st.reducers.performance));
-              st.evaluation.matches=st.evaluation.matches.map(i=>{assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length);return st.reducers.performance.matches[i];});
+              st.evaluation.matches=st.evaluation.matches.map(i=>{
+               assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length);
+               const m=st.reducers.performance.matches[i];if(mode!=='split')return m;
+               const extras=Object.fromEntries(Object.entries(m).filter(([k])=>!groupFields.includes(k)));
+               const restored={...Object.fromEntries(groupFields.map((k,j)=>[k,st.groupInputs[i][j]])),...extras};
+               assert.deepEqual(restored,m,'evaluation shared group fields exact');
+               return [i,extras];
+              });
               delete st.reducers.performance;
              }else if(stage===3){
+              if(mode==='split')st.evaluation.matches=st.evaluation.matches.map(([i,extras])=>{assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.groupInputs.length);return {...Object.fromEntries(groupFields.map((k,j)=>[k,st.groupInputs[i][j]])),...extras};});
               const e=part('evaluation-performance',()=>mode!=='baseline'?candidateFinish(st.evaluation):finishCoachPerformance(st.evaluation));
-              st.done.evaluation={overall:e.overall,windows:e.windows,quality:e.quality,timeline:e.timeline,notes:e.notes};
+              st.done.evaluation={overall:corePack(e.overall),windows:e.windows.map(w=>({...w,recent:corePack(w.recent),previous:corePack(w.previous)})),quality:e.quality,notes:e.notes};
               delete st.evaluation;
               for(const n of ['contribution','context']){st.done[n]=part(n,()=>cpFinish[n](st.reducers[n]));delete st.reducers[n];}
              }else if(stage===4){
@@ -270,21 +278,24 @@ jobs:
               for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>n==='rounds'?sparseRoundsFinish(st.reducers[n]):cpFinish[n](st.reducers[n]));delete st.reducers[n];}
              }else if(stage===5){
               const report=st.done.rounds,onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
-              st.diagnostics=part('diagnosis',()=>({fullDiagnosis:comprehensiveCoachDiagnosis(onlySelf),coachingNotes:coachNotes(onlySelf),coachSignals:detectCoachSignals(onlySelf)}));
+              st.diagnostics=part('review',()=>({coachingNotes:coachNotes(onlySelf),coachSignals:detectCoachSignals(onlySelf)}));
               const counts=new Map(),combat=new Map();for(const x of st.items){counts.set(x[1],(counts.get(x[1])??0)+1);if(x[4])combat.set(x[1],combat.has(x[1])?null:x[4]);}
               const timeline=st.done.verifiedTimeline.filter(g=>{const t=Date.parse(g.date??'');return Number.isFinite(t)&&counts.get(t)===1&&combat.get(t)!=null&&g.map!=='不明'&&g.agent!=='不明'&&['win','loss','draw'].includes(g.outcome)&&[g.kills,g.deaths,g.assists,g.acs].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)&&Number.isSafeInteger(g.rounds)&&g.rounds>0;});
               assert.deepEqual(timeline.map(g=>Date.parse(g.date)),st.items.filter(x=>st.evalIds.includes(x[0])).map(x=>x[1]));
-              const e={...st.done.evaluation,timeline};
+              const p=st.done.evaluation,e={...p,overall:coreUnpack(p.overall),windows:p.windows.map(w=>({...w,recent:coreUnpack(w.recent),previous:coreUnpack(w.previous)})),timeline};
               st.diagnostics.basicFeedback=part('match-feedback',()=>coachMatchFeedback(e,combat));
               st.diagnostics.nextMatch=part('next-match',()=>coachNextMatch(e,timeline[0]?.date??null));
               // Consumed in F5, no duplicate retention into F6. Original evaluation ID check still runs in F6.
               delete st.done.evaluation;
              }else{
+              const report=st.done.rounds,onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
+              const finalInputBytes=bytes(st),finalInputCompact=bytes(compact(st));
+              st.diagnostics.fullDiagnosis=part('diagnosis',()=>comprehensiveCoachDiagnosis(onlySelf));
               const t=stagedAnalysis(st);
               const adapter={prepare(sql){if(/^SELECT/.test(sql))return readOnly.prepare(sql);assert.match(sql,/^WITH c0 AS/);return {bind(...p){assert.deepEqual(p,[...ids.flatMap(id=>[id,250]),250]);return {all:async()=>({results:t.stub.map(x=>({...x}))})};}};}};
               const c=process.cpuUsage();actual=await stagedReport(adapter,person,coverage,verified,undefined,false,true,undefined,t.analysis,{...st.diagnostics,verifyEvaluation:rows=>assert.deepEqual(rows.map(r=>r.match_id),st.evalIds)});const d=process.cpuUsage(c);slices.push({name:'assembly',ms:(d.user+d.system)/1000});
               projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
-              return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:bytes(compact(st)),logical:bytes(st),evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
+              return {outputBytes:bytes(actual),projectionBytes:bytes(projection),inputCheckpointBytes:finalInputCompact,logical:finalInputBytes,evalCount:st.evalIds.length,verifiedCount:st.items.filter(x=>x[4]).length,slices};
              }
              st.step++;attemptedBytes=bytes(st);attemptedFields=fieldBytes(st);const enc=part('encode',()=>seal2(st,ctx));return {...enc,slices};
             });}catch(e){return {metrics,failed:{stage,error:String(e).slice(0,500),attemptedBytes,attemptedFields},full:null,projection:null};}
