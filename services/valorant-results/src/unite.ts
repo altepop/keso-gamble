@@ -13,6 +13,7 @@ import {flushMahjongPosts} from './mahjong.ts';
 import type {MahjongEnv} from './mahjong.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 import {borrowedBy,debtNote} from './kp-debt.ts';
+import type {RelicCollection} from './relics.ts';
 
 export interface UniteEnv extends KpEnv {DISCORD_WEBHOOK_URL?:string;KP_EARNINGS_WEBHOOK_URL?:string}
 export interface UniteMatch {win:boolean;surrendered:boolean;map:string;party:string;pokemon:string;level:number;ours:number;theirs:number;ko:number;ast:number;int:number;dmg:string;tkn:string;heal:string;rockBuild?:boolean}
@@ -87,6 +88,35 @@ export function unitePost(name:string,uid:string,m:UniteMatch,kp:number,note='')
   ...kp||note?[`${kp>0?'✅':kp<0||note.includes('借KP')?'💸':'🍀'} ${kp>0?'+':kp<0?'−':'±'}${Math.abs(kp).toLocaleString('ja-JP')} KP${note}`]:[],
   `戦績：<${PROFILE}${uid}>`].join('\n');
 }
+type PendingUnite={id:string;guild:string;user:string;uid:string;fingerprint:string;name:string;match_json:string;relic_json:string;at:number};
+function compactUniteRelics(data:string):RelicCollection|null{
+ const c=(JSON.parse(data) as {relics?:RelicCollection}).relics;
+ if(!c?.equipped?.length)return null;
+ return {totalSummons:c.totalSummons,equipped:c.equipped,items:Object.fromEntries(c.equipped.filter(id=>c.items[id]).map(id=>[id,c.items[id]!])),
+  loadoutChangedAt:c.loadoutChangedAt,recentLoadouts:c.recentLoadouts?.slice(0,1)};
+}
+async function drainUnitePending(env:UniteEnv,guild:string,user:string,now:number){
+ const pending=(await env.DB.prepare('SELECT id,guild,user,uid,fingerprint,name,match_json,relic_json,at FROM unite_pending_receipts WHERE guild=? AND user=? ORDER BY at,ordinal,id LIMIT 100').bind(guild,user).all<PendingUnite>()).results??[];
+ for(const p of pending){
+  try{
+   const m=JSON.parse(p.match_json) as UniteMatch,observedRelics=JSON.parse(p.relic_json) as RelicCollection|null;
+   const settled=await settleUnite(env,{id:p.id,guild:p.guild,user:p.user,uid:p.uid,fingerprint:p.fingerprint,seed:p.uid+':'+p.fingerprint,win:m.win,now:p.at,observedRelics,performance:{pokemon:m.pokemon,rockBuild:m.rockBuild===true,ko:m.ko,ast:m.ast,int:m.int,ours:m.ours,theirs:m.theirs,dmg:m.dmg,heal:m.heal,tkn:m.tkn,surrendered:m.surrendered}});
+   const kp=settled.delta+settled.relicBonus;
+   const rewardNote=settled.note+(settled.relicBonus>0?`（遺物 +${settled.relicBonus.toLocaleString('ja-JP')} KP・合計${(kp/settled.delta).toFixed(2)}倍）`:'');
+   const note=rewardNote+debtNote(await borrowedBy(env,p.id));
+   await env.DB.prepare('INSERT OR IGNORE INTO mahjong_watch_posts(id,body,at) VALUES(?,?,?)').bind(p.id,JSON.stringify({content:unitePost(p.name,p.uid,m,kp,note),allowed_mentions:{parse:[]}}),now).run();
+   if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'kp-'+p.id,`🎮 <@${p.user}> ユナイト ランクマ${m.win?'勝利':'敗北'} ${kp>0?'+':'−'}${Math.abs(kp).toLocaleString('ja-JP')} KP${rewardNote}`,now);}
+   await env.DB.prepare('DELETE FROM unite_pending_receipts WHERE id=? AND guild=? AND user=?').bind(p.id,p.guild,p.user).run();
+  }catch(error){
+   // A persisted observation survives even if the source match scrolls out of the history.
+   // No raw SQL, identifiers or credentials are emitted in logs.
+   console.warn('unite_atomic_settlement_failed',{reason:error instanceof Error?error.name:'unknown'});
+   await env.DB.prepare("UPDATE unite_links SET error='settlement_failed' WHERE guild=? AND user=?").bind(guild,user).run();
+   throw error;
+  }
+ }
+ return pending.length;
+}
 /** One profile per call: the linked member checked longest ago, if two minutes have passed. */
 export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fetch=fetch,override?:KpMapping){
  if(!await initializeKp(env,override))return;
@@ -96,6 +126,9 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  // Claim the slot first so overlapping runs do not read the same profile twice.
  const claimed=await env.DB.prepare('UPDATE unite_links SET checked_at=? WHERE guild=? AND user=? AND checked_at<=?').bind(now,link.guild,link.user,now-GAP).run();
  if(!claimed.meta.changes)return;
+ const recovered=await drainUnitePending(env,link.guild,link.user,now);
+ if(recovered)await flushMahjongPosts(env as unknown as MahjongEnv,now,request);
+ if(recovered===100)return; // Bounded drain; next poll handles the remainder before reading fresh history.
  let page:ReturnType<typeof parseUnite>=null;
  try{
   const response=await request(PROFILE+link.uid,{headers:{'User-Agent':'KESO-PLAY-bot (Discord friends group; one profile every few minutes)'},signal:AbortSignal.timeout(15_000)});
@@ -126,16 +159,23 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  }
  // Two games with identical stats share a fingerprint and are settled once; they never stop the profile.
  const fresh=[...new Map(page.matches.slice(0,known).map(m=>[matchKey(m),m])).values()].reverse();
- await env.DB.batch([
-  env.DB.prepare('INSERT OR IGNORE INTO kp_wallets(guild,user) VALUES(?,?)').bind(link.guild,link.user),
-  env.DB.prepare('INSERT OR IGNORE INTO kp_state(guild,user,data) VALUES(?,?,?)').bind(link.guild,link.user,JSON.stringify(newKpState())),
- ]);
- for(let i=0;i<fresh.length;i++){
-  const m=fresh[i],fingerprint=matchKey(m),seed=link.uid+':'+fingerprint,id='unite-v3:'+await kpHash(link.guild+':'+seed);
-  const settled=await settleUnite(env,{id,guild:link.guild,user:link.user,uid:link.uid,fingerprint,seed,win:m.win,now,performance:{pokemon:m.pokemon,rockBuild:m.rockBuild===true,ko:m.ko,ast:m.ast,int:m.int,ours:m.ours,theirs:m.theirs,dmg:m.dmg,heal:m.heal,tkn:m.tkn,surrendered:m.surrendered}});
-  const kp=settled.delta,note=settled.note+debtNote(await borrowedBy(env,id));
-  await env.DB.prepare('INSERT OR IGNORE INTO mahjong_watch_posts(id,body,at) VALUES(?,?,?)').bind(id,JSON.stringify({content:unitePost(page.name,link.uid,m,kp,note),allowed_mentions:{parse:[]}}),now).run();
-  if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'kp-'+id,`🎮 <@${link.user}> ユナイト ランクマ${m.win?'勝利':'敗北'} ${kp>0?'+':'−'}${Math.abs(kp).toLocaleString('ja-JP')} KP${settled.note}`,now);}
+ if(fresh.length){
+  await env.DB.batch([
+   env.DB.prepare('INSERT OR IGNORE INTO kp_wallets(guild,user) VALUES(?,?)').bind(link.guild,link.user),
+   env.DB.prepare('INSERT OR IGNORE INTO kp_state(guild,user,data) VALUES(?,?,?)').bind(link.guild,link.user,JSON.stringify(newKpState())),
+  ]);
+  const state=await env.DB.prepare('SELECT data FROM kp_state WHERE guild=? AND user=?').bind(link.guild,link.user).first<{data:string}>();
+  if(!state)throw Error('Unite observation state missing');
+  const relicJson=JSON.stringify(compactUniteRelics(state.data));
+  const inserts=[];
+  for(let i=0;i<fresh.length;i++){
+   const m=fresh[i]!,fingerprint=matchKey(m),id='unite-v3:'+await kpHash(link.guild+':'+link.uid+':'+fingerprint);
+   inserts.push(env.DB.prepare(`INSERT INTO unite_pending_receipts(id,guild,user,uid,fingerprint,name,match_json,relic_json,at,ordinal)
+    VALUES(?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(id) DO NOTHING`).bind(id,link.guild,link.user,link.uid,fingerprint,page.name,JSON.stringify(m),relicJson,now,i));
+  }
+  await env.DB.batch(inserts);
+  await drainUnitePending(env,link.guild,link.user,now);
  }
  // Advance only after all new records have been settled and queued. Failures keep the old cursor for a safe retry.
  // A history gap stays visible on システムの状態 until the next game is settled.
