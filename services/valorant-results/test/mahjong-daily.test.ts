@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice} from '../src/mahjong-daily.ts';
+import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice,dailyCandidate} from '../src/mahjong-daily.ts';
 import type {MahjongRecord} from '../src/mahjong.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
 
@@ -117,4 +117,15 @@ test('one-time demotion notice requires explicit same-mode normalized rank evide
  const unlinked=mentionFixture(108,false,{rankNotice:n});
  assert.equal(await sendRankNotice(unlinked.env,108,'P',unlinked.fetcher,NOW),false);
  assert.equal(unlinked.posts(),0);
+});
+
+test('disabled feature performs no D1 reads or network operations',async()=>{
+ let calls=0;
+ const env={DB:{prepare(){calls++;throw Error('unexpected D1 access');}} as unknown as D1Database,KESO_COACH_WEBHOOK_URL:'https://discord.com/api/webhooks/123456789012345678/abc'};
+ const request=async()=>{calls++;throw Error('unexpected network access');};
+ assert.equal(dailyCandidate(env,110,NOW),null);
+ assert.equal(rankNoticeCandidate(env,110,NOW),null);
+ assert.equal(await sendDaily(env,110,'P',w,slice(),slice(),request as typeof fetch,NOW),false);
+ assert.equal(await sendRankNotice(env,110,'P',request as typeof fetch,NOW),false);
+ assert.equal(calls,0);
 });
