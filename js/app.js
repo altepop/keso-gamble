@@ -636,7 +636,7 @@ function observeRelicLedger(){
 
 async function refreshWallet(resume=false){
  try{if(resume&&wallet.pending)await wallet.resume();state=await wallet.state();observeRelicLedger();connectionError='';if(!detail)render();}
- catch(error){connectionError=error.message;if(!detail)render();if(resume)throw error;}
+ catch(error){if(error.status===401){live=false;state=store.state;autoState='error';autoMessage='接続が切れました。同じDiscordアカウントで再接続してください。未確認の操作は保存されています。';connectionError='';screen='title';detail=null;render();}else{connectionError=error.message;if(!detail)render();}if(resume)throw error;}
 }
 // Live wallets: the server rolls the dice and draws the cards. The demo uses the same rules with the browser's crypto.
 const CASINO_DEMO={chinchiro:(s,a)=>playChinchiro(s,a,cryptoDie),'bj-start':(s,a)=>bjStart(s,a,cryptoCard),'bj-hit':s=>bjHit(s,cryptoCard),'bj-stand':s=>bjStand(s,cryptoCard),'bj-double':s=>bjDouble(s,cryptoCard)};
@@ -1861,7 +1861,7 @@ async function automaticConnect(){
  try{
   const result=await connectDiscordActivity(wallet);
   if(result.kind==='connected'){state=result.state;live=true;autoState='connected';}
-  else{autoState='manual';if(wallet.connected){state=await wallet.state();live=true;}else{live=false;state=store.state;}}
+  else{autoState='manual';if(wallet.connected){state=await wallet.restoreStoredSession();live=true;}else{live=false;state=store.state;}}
  }catch(error){live=false;state=store.state;autoState='error';autoMessage=/[ぁ-んァ-ヶ一-龯]/.test(error?.message??'')?error.message:'Discordに接続できませんでした。もう一度お試しください。';}
  finally{mutationPending=false;render();}
 }
