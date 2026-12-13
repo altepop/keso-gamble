@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createDurableEast} from '../services/valorant-results/src/mahjong-east-durable.js';
+import {baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
+const owner={guild:'100000000000000100',user:'100000000000000101'};
+const start={operationId:'start-op-0000000001',entry:1000000,terms:'east-boss-v1'};
+function fixture(){
+ const data=new Map(),matches=new Map();
+ let starts=0,settles=0,failSave=false,allowStart=true;
+ const storage={
+  async get(key){return structuredClone(data.get(key));},
+  async put(key,value){if(failSave){failSave=false;throw Error('simulated storage outage');}data.set(key,structuredClone(value));},
+  async delete(key){data.delete(key);}
+ };
+ const escrow={
+  async start(o,x){starts++;if(!matches.has(x.matchId))matches.set(x.matchId,{status:'open',entry:x.entry});return structuredClone(matches.get(x.matchId));},
+  async settle(o,x){settles++;const row=matches.get(x.matchId);if(row.status==='open'){row.status='settled';row.payout=x.session.snapshot().settlement.payout;}return structuredClone(row);}
+ };
+ const open=()=>createDurableEast({storage,escrow,chooseCpu:baselineEastCpu(),clock:()=>1,canStart:()=>allowStart});
+ return {open,counts:()=>({starts,settles}),storage,matches,fail:()=>{failSave=true;},pause:()=>{allowStart=false;}};
+}
+const same=(a,b)=>a.type===b.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
+test('complete match persists through recreation with no escrow IO per ordinary move',async()=>{
+ const f=fixture();let service=f.open(),s=await service.start(owner,start),moves=0;
+ assert.equal(s.status,'playing');assert.equal(s.seed,undefined);
+ assert.deepEqual(f.counts(),{starts:1,settles:0});
+ const player=baselineEastCpu();
+ while(s.status==='playing'){
+  assert.ok(++moves<4000);
+  const a=player(s.request);const choice=s.choices.findIndex(x=>same(x,a));assert.ok(choice>=0);
+  const cmd={operationId:'move-op-'+String(moves).padStart(12,'0'),matchId:s.matchId,sequence:s.seq,choice};
+  s=await service.move(owner,cmd);
+  service=f.open();assert.deepEqual(await service.get(owner),s);
+  assert.deepEqual(await service.move(owner,cmd),s);
+  if(s.status==='playing')assert.deepEqual(f.counts(),{starts:1,settles:0});
+ }
+ assert.equal(s.status,'finished');assert.deepEqual(f.counts(),{starts:1,settles:1});
+ assert.equal(s.scores.reduce((a,b)=>a+b,0),100000);
+ assert.deepEqual(await service.start(owner,start),s);
+ console.log('MAHJONG_DURABLE_ESCROW_IO',JSON.stringify({moves,...f.counts()}));
+});
+test('failed move checkpoint write does not publish a new view or debit',async()=>{
+ const f=fixture(),service=f.open(),s=await service.start(owner,start);
+ const move={operationId:'move-op-000000000001',matchId:s.matchId,sequence:s.seq,choice:0};
+ f.fail();await assert.rejects(service.move(owner,move),/simulated storage outage/);
+ assert.deepEqual(await f.open().get(owner),s);
+ const next=await f.open().move(owner,move);assert.equal(next.seq,s.seq+1);
+ assert.deepEqual(f.counts(),{starts:1,settles:0});
+ await assert.rejects(f.open().get({...owner,user:'100000000000000102'}),/owner mismatch/);
+});
+test('concurrent commands on one coordinator serialize and reject stale sequence',async()=>{
+ const f=fixture(),service=f.open(),s=await service.start(owner,start);
+ const cmd={operationId:'move-op-000000000001',matchId:s.matchId,sequence:0,choice:0};
+ const out=await Promise.allSettled([service.move(owner,cmd),service.move(owner,{...cmd,operationId:'move-op-000000000002'})]);
+ assert.deepEqual(out.map(x=>x.status),['fulfilled','rejected']);
+ assert.deepEqual(f.counts(),{starts:1,settles:0});
+});
+
+test('drain rejects new entries, preserves existing start receipt and legal moves',async()=>{
+ const empty=fixture();empty.pause();await assert.rejects(empty.open().start(owner,start),/new matches paused/);assert.deepEqual(empty.counts(),{starts:0,settles:0});
+ const f=fixture();let service=f.open();const s=await service.start(owner,start);f.pause();service=f.open();
+ assert.deepEqual(await service.start(owner,start),s);
+ assert.deepEqual(await service.get(owner),s);
+ const next=await service.move(owner,{operationId:'move-op-000000000001',matchId:s.matchId,sequence:0,choice:0});
+ assert.equal(next.seq,1);assert.deepEqual(f.counts(),{starts:1,settles:0});
+});

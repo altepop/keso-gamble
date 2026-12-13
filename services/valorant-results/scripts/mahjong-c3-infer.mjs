@@ -56,6 +56,8 @@ export async function createC3Reviewer(rootPath){
  }
  return {
   version:m.version,
+  // Node-hosted live inference uses the same verified assets and encoder as the reviewer.
+  async infer(input){if(disposed)throw Error('c3_disposed');const e=encoder.encode(input);return {...await network.infer(e.observation,e.mask),metadata:e.metadata};},
   async inspect(caseData){
    if(disposed)throw Error('c3_disposed');
    const observed=encoder.encode({seat:caseData.seat,events:caseData.events});

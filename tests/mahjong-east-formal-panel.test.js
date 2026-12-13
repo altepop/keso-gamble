@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {webcrypto} from 'node:crypto';
+import {createMahjongPanel} from '../js/mahjong-east-panel.js';
+test('formal lobby remains off until explicit authenticated refresh, confirms cap and resends identical operation',async()=>{
+ globalThis.crypto??=webcrypto;
+ let owner='a',reads=0,writes=[],refreshes=0;
+ const wallet={async mahjongEastState(){reads++;return {session:null,isolated:true};},async mahjongEastOperation(body){writes.push(structuredClone(body));if(writes.length===1)throw Object.assign(Error('network'),{status:503});return {session:{status:'rejected',entry:body.entry}};}};
+ const ui=createMahjongPanel({wallet,context:()=>({live:true,owner}),render:()=>{},refreshWallet:async()=>{refreshes++;}});
+ assert.match(ui.display(),/利用状況・対局を確認/);assert.equal(reads,0);assert.doesNotMatch(ui.display(),/条件を確認して開始/);
+ await ui.action('formal-start','1000000');assert.equal(writes.length,0);
+ await ui.action('formal-refresh');assert.equal(reads,1);await ui.action('formal-select','1000001');assert.doesNotMatch(ui.display(),/条件を確認して開始/);
+ await ui.action('formal-select','1000000');assert.match(ui.display(),/最大損失 1,000,000 KP/);
+ await ui.action('formal-start','1000000');assert.match(ui.display(),/同じ操作の結果を再確認/);
+ await ui.action('formal-start','1000000');assert.equal(writes.length,1);
+ await ui.action('formal-retry');assert.deepEqual(writes[0],writes[1]);assert.equal(refreshes,1);
+ owner='b';assert.doesNotMatch(ui.display(),/開始できませんでした/);assert.equal(reads,1);
+});
+test('formal API off remains unavailable and does not place a wager',async()=>{
+ const ui=createMahjongPanel({wallet:{mahjongEastState:async()=>{throw Object.assign(Error('off'),{status:404})}},context:()=>({live:true,owner:'a'}),render:()=>{}});
+ await ui.action('formal-refresh');assert.match(ui.display(),/正式卓は準備中です/);assert.doesNotMatch(ui.display(),/条件を確認して開始/);
+});
