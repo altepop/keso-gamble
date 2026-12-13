@@ -219,9 +219,12 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
    const daily=dailyCandidate(env,p.id,now);
    const rankNotice=rankNoticeCandidate(env,p.id,now);
    const slices:Partial<Record<'pl4'|'pl3',DailySlice>>={};
+   // A linked account normally has only a 6h lookback. Extend the same query
+   // for a consented daily report, without feeding older records to normal posts.
+   const querySince=daily?Math.min(p.since,daily.start-86_400_000):p.since;
    for(const table of ['pl4','pl3'] as const){
     const modes=WATCHED.filter(m=>(m<20)===(table==='pl4'));
-    const url=new URL(API+table+'/player_records/'+p.id+'/'+to+'/'+p.since);url.searchParams.set('mode',modes.join(','));url.searchParams.set('limit','100');url.searchParams.set('descending','true');
+    const url=new URL(API+table+'/player_records/'+p.id+'/'+to+'/'+querySince);url.searchParams.set('mode',modes.join(','));url.searchParams.set('limit','100');url.searchParams.set('descending','true');
     if(!first)await pacing.wait(PROVIDER_GAP);first=false;
     const response=await request(url,{headers,signal:AbortSignal.timeout(12_000)});
     if(!response.ok){
@@ -231,8 +234,9 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
      await save(env,'next_poll_at',now+Math.min(24*3600_000,delay));return;
     }
     const raw:unknown=await response.json();
-    const records=parseMahjongRecords(raw,p.id,modes,p.since,now);
-    if((daily||rankNotice)&&Array.isArray(raw))slices[table]={records,rawCount:raw.length,since:p.since};
+    const fetched=parseMahjongRecords(raw,p.id,modes,querySince,now);
+    if((daily||rankNotice)&&Array.isArray(raw))slices[table]={records:fetched,rawCount:raw.length,since:querySince};
+    const records=querySince===p.since?fetched:fetched.filter(r=>r.startTime*1000>=p.since);
     for(const record of records){
      const id='mahjong:'+p.id+':'+record._id;
      // Only fresh games: a first successful poll returns a week of history, which must not flood the channel.
