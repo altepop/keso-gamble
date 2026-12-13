@@ -338,3 +338,35 @@ test('Unite atomic: pre-rollout receipt with no relic ledger is never retroactiv
  assert.equal(result.relicBonus,0);assert.equal(f.balance(cat),4000);
  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_atomic_receipts').get()!.n,0);
 });
+
+test('Unite inbox survives source history gap and equipment change; observation-time reward is preserved',async()=>{
+ const f=await strongUniteFixture(),observed=T0+3*60000;
+ f.set(page([card({ko:42}),card()]));
+ f.sql.exec("CREATE TRIGGER fail_atomic BEFORE INSERT ON kp_ledger WHEN NEW.kind='relic' BEGIN SELECT RAISE(ABORT,'injected failure'); END");
+ await assert.rejects(monitorUnite(f.env,observed,f.request,mapping));
+ const pending=f.sql.prepare('SELECT at,relic_json FROM unite_pending_receipts').get()!;
+ assert.equal(pending.at,observed);assert.equal(JSON.parse(String(pending.relic_json)).equipped.length,4);
+ assert.equal(f.balance(cat),0);
+ f.sql.prepare("UPDATE kp_state SET data='{}',version=version+1 WHERE user=?").run(cat);
+ f.sql.exec('DROP TRIGGER fail_atomic');
+ // The original match is no longer present at all, but its durable observation remains.
+ f.set(page([card({ko:51}),card({ko:52})]));
+ await monitorUnite(f.env,T0+6*60000,f.request,mapping);
+ const a=f.sql.prepare('SELECT at,net,raw_bonus FROM unite_atomic_receipts').get()!;
+ assert.equal(a.at,observed);assert.ok(Number(a.raw_bonus)>Number(a.net));
+ assert.equal(f.balance(cat),Number(a.net)+Number(a.raw_bonus));
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_pending_receipts').get()!.n,0);
+ assert.equal(f.sent.length,1);
+});
+test('Unite inbox replays committed receipt after post-queue failure without paying twice',async()=>{
+ const f=await strongUniteFixture();f.set(page([card({ko:42}),card()]));
+ f.sql.exec("CREATE TRIGGER fail_post BEFORE INSERT ON mahjong_watch_posts BEGIN SELECT RAISE(ABORT,'injected post failure'); END");
+ await assert.rejects(monitorUnite(f.env,T0+3*60000,f.request,mapping));
+ const paid=f.balance(cat);assert.ok(paid>8000);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_atomic_receipts').get()!.n,1);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_pending_receipts').get()!.n,1);
+ f.sql.exec('DROP TRIGGER fail_post');
+ await monitorUnite(f.env,T0+6*60000,f.request,mapping);
+ assert.equal(f.balance(cat),paid);assert.equal(f.sent.length,1);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_pending_receipts').get()!.n,0);
+});
