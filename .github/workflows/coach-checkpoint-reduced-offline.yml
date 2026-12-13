@@ -209,7 +209,7 @@ jobs:
            s.reducers.sequence.advantageLossRefs.sort((a,b)=>b.severity-a.severity);s.reducers.sequence.advantageLossRefs=s.reducers.sequence.advantageLossRefs.slice(0,6);
            s.step++;return s;
           }
-          function stagedAnalysis(s){
+          function stagedAnalysis(s,roundReport){
            const stub=s.items.map(([match_id,ended_at,roundMissing,killMissing])=>makeStub({match_id,ended_at,roundMissing,killMissing}));
            const all=stub.map(x=>x.match_id),valid=s.items.filter(x=>x[4]).map(x=>x[0]),obs=new Map(s.items.map(x=>[x[0],x[4]]));
            const exact=(rows,ids)=>assert.deepEqual(rows.map(r=>r.match_id),ids);
@@ -218,7 +218,7 @@ jobs:
             performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return n===0?unpackPerformance(s.done.performance):{timeline:s.done.verifiedTimeline};},
             contribution(rows,_a,onVerified){exact(rows,all);for(const r of rows){const o=obs.get(r.match_id);if(o)onVerified?.(r,o);}return s.done.contribution;},
             context(rows,_a,v){exact(rows,all);assert.deepEqual([...v],valid);return s.done.context;},
-            sequence(rows){exact(rows,valid);return s.done.sequence;},rounds(rows){exact(rows,valid);return s.done.rounds;},
+            sequence(rows){exact(rows,valid);return s.done.sequence;},rounds(rows){exact(rows,valid);return roundReport;},
             trend(rows,_a,max=20){exact(rows,valid);return s.trend.slice(0,max).map(([ms,point])=>({date:new Intl.DateTimeFormat('ja-JP',{timeZone:'Asia/Tokyo',month:'numeric',day:'numeric'}).format(ms),...point}));}
            },perfCalls:()=>perfCalls};
           }
@@ -275,9 +275,9 @@ jobs:
                for(const [key,value] of Object.entries(groups)){assert.equal(st.done.performance[key],null);st.done.performance[key]=packGroup(value);}
                delete st.groupInputs;
               }
-              for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>n==='rounds'?sparseRoundsFinish(st.reducers[n]):cpFinish[n](st.reducers[n]));delete st.reducers[n];}
+              for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>n==='rounds'?packRoundReport(sparseRoundsFinish(st.reducers[n])):cpFinish[n](st.reducers[n]));delete st.reducers[n];}
              }else if(stage===5){
-              const report=st.done.rounds,onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
+              const report=unpackRoundReport(st.done.rounds),onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
               st.diagnostics=part('review',()=>({coachingNotes:coachNotes(onlySelf),coachSignals:detectCoachSignals(onlySelf)}));
               const counts=new Map(),combat=new Map();for(const x of st.items){counts.set(x[1],(counts.get(x[1])??0)+1);if(x[4])combat.set(x[1],combat.has(x[1])?null:x[4]);}
               const timeline=st.done.verifiedTimeline.filter(g=>{const t=Date.parse(g.date??'');return Number.isFinite(t)&&counts.get(t)===1&&combat.get(t)!=null&&g.map!=='不明'&&g.agent!=='不明'&&['win','loss','draw'].includes(g.outcome)&&[g.kills,g.deaths,g.assists,g.acs].every(n=>typeof n==='number'&&Number.isFinite(n)&&n>=0)&&Number.isSafeInteger(g.rounds)&&g.rounds>0;});
@@ -288,10 +288,10 @@ jobs:
               // Consumed in F5, no duplicate retention into F6. Original evaluation ID check still runs in F6.
               delete st.done.evaluation;
              }else{
-              const report=st.done.rounds,onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
+              const report=unpackRoundReport(st.done.rounds),onlySelf={...report,individual:report.individual.filter(x=>x.player===person),individualMapAgent:report.individualMapAgent.filter(x=>x.player===person)};
               const finalInputBytes=bytes(st),finalInputCompact=bytes(compact(st));
               st.diagnostics.fullDiagnosis=part('diagnosis',()=>comprehensiveCoachDiagnosis(onlySelf));
-              const t=stagedAnalysis(st);
+              const t=stagedAnalysis(st,report);
               const adapter={prepare(sql){if(/^SELECT/.test(sql))return readOnly.prepare(sql);assert.match(sql,/^WITH c0 AS/);return {bind(...p){assert.deepEqual(p,[...ids.flatMap(id=>[id,250]),250]);return {all:async()=>({results:t.stub.map(x=>({...x}))})};}};}};
               const c=process.cpuUsage();actual=await stagedReport(adapter,person,coverage,verified,undefined,false,true,undefined,t.analysis,{...st.diagnostics,verifyEvaluation:rows=>assert.deepEqual(rows.map(r=>r.match_id),st.evalIds)});const d=process.cpuUsage(c);slices.push({name:'assembly',ms:(d.user+d.system)/1000});
               projection=part('projection',()=>projectCoachSelfReport(actual));perfCalls=t.perfCalls();
@@ -399,11 +399,25 @@ jobs:
            function fill(t:any,x:any){for(const [k,v] of Object.entries(x)){if(!Object.hasOwn(t,k))throw Error('unknown bucket field '+k);if(v&&typeof v==='object')fill(t[k],v);else t[k]=v;}return t;}
            return fill(target,p);
           }
+          export function inflatePlayerReport(p:any){return playerReport(expandBucket(p));}
           `;
           writeFileSync(roundPath,roundModule,{flag:'wx'});
-          let sparseRoundsFinish,expandBucket;
-          try{const m=await import(pathToFileURL(roundPath).href);sparseRoundsFinish=m.finishCoachRounds;expandBucket=m.expandBucket;}finally{rmSync(roundPath);}
+          let sparseRoundsFinish,expandBucket,inflatePlayerReport;
+          try{const m=await import(pathToFileURL(roundPath).href);sparseRoundsFinish=m.finishCoachRounds;expandBucket=m.expandBucket;inflatePlayerReport=m.inflatePlayerReport;}finally{rmSync(roundPath);}
           function sparseBucket(p){const z={};for(const [k,v] of Object.entries(p)){if(v===0)continue;if(v&&typeof v==='object'){const x=sparseBucket(v);if(Object.keys(x).length)z[k]=x;}else z[k]=v;}return z;}
+          // Discard only derived player-report fields after verifying that all can
+          // be regenerated from the canonical sparse counters in original order.
+          function packRoundReport(report){
+           const out={...report};
+           out.individualMapAgent=report.individualMapAgent.map(p=>{
+            const keys=Object.keys(expandBucket({player:p.player,map:p.map,agent:p.agent}));
+            const raw=Object.fromEntries(keys.map(k=>[k,p[k]]));
+            const sparse=sparseBucket(raw);
+            assert.equal(JSON.stringify(inflatePlayerReport(sparse)),JSON.stringify(p),'round report core exact');
+            return sparse;
+           });return out;
+          }
+          function unpackRoundReport(report){return {...report,individualMapAgent:report.individualMapAgent.map(inflatePlayerReport)};}
           function mergeSparseRounds(state,one){
            const incoming=one.individualMapAgent;one.individualMapAgent=[];
            const stored=state.individualMapAgent;state.individualMapAgent=[];
@@ -530,7 +544,7 @@ jobs:
            const summaries=['baseline','split'].map(mode=>{
             const fs=c.finishes.filter(f=>f.mode===mode);
             return {mode,runs:fs.length,exact:fs.filter(f=>f.full&&f.projection).length,failures:fs.filter(f=>f.failed||!f.full||!f.projection).map(f=>({iteration:f.iteration,failed:f.failed,differences:f.differences})),
-             stages:[1,2,3,4,5,6].map(stage=>{const ms=fs.flatMap(f=>f.metrics.filter(m=>m.stage===stage));const vals=k=>ms.map(m=>m[k]).sort((a,b)=>a-b);return {stage,n:ms.length,hostMax:vals('hostCpuMs').at(-1),threadMax:vals('threadCpuMs').at(-1),wallMax:vals('wallMs').at(-1),logicalMax:vals('logical').at(-1),wireMax:vals('wire').filter(Number.isFinite).at(-1),over10Host:ms.filter(m=>m.hostCpuMs>10).length,over10Thread:ms.filter(m=>m.threadCpuMs>10).length};}),
+             stages:[1,2,3,4,5,6].map(stage=>{const ms=fs.flatMap(f=>f.metrics.filter(m=>m.stage===stage));const vals=k=>ms.map(m=>m[k]).sort((a,b)=>a-b);return {stage,n:ms.length,hostMax:vals('hostCpuMs').at(-1),threadMax:vals('threadCpuMs').at(-1),wallMax:vals('wallMs').at(-1),logicalMax:vals('logical').at(-1),outputMax:vals('outputBytes').filter(Number.isFinite).at(-1),projectionMax:vals('projectionBytes').filter(Number.isFinite).at(-1),wireMax:vals('wire').filter(Number.isFinite).at(-1),over10Host:ms.filter(m=>m.hostCpuMs>10).length,over10Thread:ms.filter(m=>m.threadCpuMs>10).length};}),
              outliers:fs.flatMap(f=>f.metrics.filter(m=>[1,4].includes(m.stage)&&m.hostCpuMs>10).map(m=>({iteration:f.iteration,stage:m.stage,host:m.hostCpuMs,thread:m.threadCpuMs,wall:m.wallMs,gc:m.gcOverlap,slices:m.slices.map(s=>({name:s.name,ms:s.ms,threadMs:s.threadMs}))})))};
            });
            console.log('COACH_DIVERSITY_CASE '+JSON.stringify({variant:c.variant,sourceCount:c.sourceCount,overlap:c.overlap,oracleVerified:c.oracleVerified,verifiedCount:c.verifiedCount,processed:c.processed,scanPlan:c.scanPlan,failed:c.failed,scanMax:Math.max(0,...c.measurements.map(m=>m.logical)),lastFields:c.variant==='dual-diverse'?c.measurements.at(-1)?.fields:undefined,summaries}));
