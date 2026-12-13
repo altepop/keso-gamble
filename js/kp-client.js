@@ -44,9 +44,10 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   saveToken(candidate);token=candidate;ownerUserId=state.selfUserId;return state;
  }
  let checking=false;
+ const retryablePending=()=>Boolean(pending?.owner&&pending.owner===ownerUserId&&!pending.retryAttempted&&!['stock-shock','stock-guerrilla-toggle'].includes(pending.action));
  function clearPending(){write(pendingKey,null);pending=null;}
- async function submitPending(){
-  let result;try{result=await api('operation',pending);}catch(error){if(error.definitive&&error.status!==401)clearPending();throw error;}
+ async function submitPending(retry=false){
+  let result;try{result=await api('operation',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&error.status===400)clearPending();throw error;}
   if(!result||!Object.hasOwn(result,'result'))throw Error('応答を確認できません。通信結果を確認してください。');
   clearPending();return result.result;
  }
@@ -55,9 +56,9 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   if(checking)throw Error('通信結果を確認中です。');
   checking=true;
   try{
-   if(pending.owner&&pending.owner!==ownerUserId){
+   if(!ownerUserId||pending.owner&&pending.owner!==ownerUserId){
     const state=await readState();
-    if(pending.owner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。');
+    if(pending.owner&&pending.owner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。');
    }
    const receipt=await api('operation/receipt',pending);
    if(receipt?.status==='committed'){clearPending();return {status:'committed'};}
@@ -65,7 +66,23 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
    throw Error('通信結果を確定できません。操作は保存されています。');
   }finally{checking=false;}
  }
+ async function retryPending(){
+  if(checking||!pending)throw Error('通信結果を確認中、または確認する操作がありません。');
+  checking=true;
+  try{
+   const state=await readState();
+   if(!retryablePending()||state.selfUserId!==pending.owner)throw Error('この操作は再送できません。未確認の操作は保存されています。');
+   const receipt=await api('operation/receipt',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});
+   if(receipt?.status==='committed'){clearPending();return {status:'committed'};}
+   if(receipt?.status!=='unknown')throw Error('通信結果を確定できません。');
+   const next={...pending,retryAttempted:true};
+   write(pendingKey,JSON.stringify(next));pending=next;
+   return await submitPending(true);
+  }finally{checking=false;}
+ }
  return {
+  get canRetryPending(){return retryablePending();},
+  retryPending,
   get connected(){return !!token;},get remembered(){return remembered;},get pending(){return !!pending;},
   async connect(code){const result=await api('auth',{code:code.trim()});return acceptSession(result.token);},
   activityConfig:()=>api('activity/config'),activityChallenge:codeChallenge=>api('activity/challenge',{codeChallenge}),exchangeActivity:input=>api('activity/auth',input),acceptActivitySession:acceptSession,
@@ -150,7 +167,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),
   hoyoUnlink:game=>api('hoyo/unlink',{game}),
-  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');const next={id:randomId(),action,args,...(ownerUserId?{owner:ownerUserId}:{})};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
+  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
   discardRejected(){if(pending)throw Error('未確認の操作は破棄できません。');},
   async disconnect(){if(pending)throw Error('先に通信結果を確認してください。');if(token){try{await api('logout',{});}catch(error){if(error.status!==401)throw error;}}saveToken(null);token=null;clearSteamLink();},
  };

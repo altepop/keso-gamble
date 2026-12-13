@@ -4,17 +4,17 @@ import {createKpClient}from'../js/kp-client.js';
 const storage=()=>{const map=new Map();return {getItem:k=>map.get(k)??null,setItem:(k,v)=>map.set(k,v),removeItem:k=>map.delete(k)};};
 test('live operation persists before request; lost replies and reloads reuse one ID and never fall back to demo',async()=>{
  const saved=storage();saved.setItem('keso-kp-session-v1','session');const bodies=[];let fail=true;
- const request=async(url,init)=>{assert.equal(init.headers.Authorization,'Bearer session');bodies.push(JSON.parse(init.body));if(fail){fail=false;throw Error('offline');}return Response.json({result:{outcome:0,payout:0}});};
+ const request=async(url,init)=>{assert.equal(init.headers.Authorization,'Bearer session');if(url.endsWith('/state'))return Response.json({selfUserId:'one'});bodies.push({url,body:JSON.parse(init.body)});if(fail){fail=false;throw Error('offline');}return Response.json({status:'committed'});};
  const first=createKpClient({storage:saved,request,randomId:()=> 'stable-operation-id'});
- await assert.rejects(first.operate('spin',{amount:100,type:'red'}),/通信/);assert.equal(first.pending,true);
+ await first.state();await assert.rejects(first.operate('spin',{amount:100,type:'red'}),/通信/);assert.equal(first.pending,true);
  const reloaded=createKpClient({storage:saved,request});assert.equal(reloaded.connected,true);assert.equal(reloaded.pending,true);
- assert.deepEqual(await reloaded.resume(),{outcome:0,payout:0});assert.deepEqual(bodies[0],bodies[1]);assert.equal(reloaded.pending,false);
+ assert.deepEqual(await reloaded.resume(),{status:'committed'});assert.ok(bodies[0].url.endsWith('/operation'));assert.ok(bodies[1].url.endsWith('/operation/receipt'));assert.deepEqual(bodies[0].body,bodies[1].body);assert.equal(reloaded.pending,false);
  assert.equal(saved.getItem('keso-exchange-v0.2'),null);
 });
 test('definitive rejection clears pending; server uncertainty retains it and blocks new actions',async()=>{
  for(const retryable of [true,false]){const saved=storage();saved.setItem('keso-kp-session-v1','session');
- const client=createKpClient({storage:saved,request:async()=>Response.json({error:'残高不足',retryable},{status:400}),randomId:()=> 'stable-operation-id'});
- await assert.rejects(client.operate('trade',{}));assert.equal(client.pending,retryable);if(retryable){await assert.rejects(client.operate('spin',{}),/前の通信/);await assert.rejects(client.disconnect(),/通信結果/);}
+ const client=createKpClient({storage:saved,request:async url=>url.endsWith('/state')?Response.json({selfUserId:'one'}):Response.json({error:'残高不足',retryable},{status:400}),randomId:()=> 'stable-operation-id'});
+ await client.state();await assert.rejects(client.operate('trade',{}));assert.equal(client.pending,retryable);if(retryable){await assert.rejects(client.operate('spin',{}),/前の通信/);await assert.rejects(client.disconnect(),/通信結果/);}
  }
 });
 test('embedded requests use the Discord proxy mapping and auth codes are never persisted',async()=>{
@@ -23,11 +23,11 @@ test('embedded requests use the Discord proxy mapping and auth codes are never p
 });
 test('login survives closing a tab while pending payments remain isolated between tabs',async()=>{
  const persistent=storage(),tabA=storage(),tabB=storage();
- const request=async(url)=>Response.json(url.endsWith('/auth')?{token:'remembered-session'}:{cash:900});
+ const request=async(url)=>Response.json(url.endsWith('/auth')?{token:'remembered-session'}:{cash:900,selfUserId:'one'});
  const first=createKpClient({storage:persistent,temporaryStorage:tabA,request});await first.connect('code');assert.equal(first.remembered,true);
  assert.equal(persistent.getItem('keso-kp-session-v1'),'remembered-session');assert.equal(tabA.getItem('keso-kp-session-v1'),null);
  const reopened=createKpClient({storage:persistent,temporaryStorage:tabB,request});assert.equal(reopened.connected,true);assert.equal((await reopened.state()).cash,900);
- const failed=createKpClient({storage:persistent,temporaryStorage:tabA,request:async()=>{throw Error('offline')},randomId:()=> 'isolated-operation'});await assert.rejects(failed.operate('spin',{amount:100,type:'red'}));assert.equal(failed.pending,true);assert.equal(reopened.pending,false);assert.equal(persistent.getItem('keso-kp-pending-v1'),null);
+ const failed=createKpClient({storage:persistent,temporaryStorage:tabA,request:async url=>{if(url.endsWith('/state'))return Response.json({selfUserId:'one'});throw Error('offline')},randomId:()=> 'isolated-operation'});await failed.state();await assert.rejects(failed.operate('spin',{amount:100,type:'red'}));assert.equal(failed.pending,true);assert.equal(reopened.pending,false);assert.equal(persistent.getItem('keso-kp-pending-v1'),null);
  await reopened.disconnect();assert.equal(persistent.getItem('keso-kp-session-v1'),null);
 });
 test('an existing temporary login migrates to persistent storage without issuing another code',()=>{
@@ -84,3 +84,19 @@ test('duel SSE gracefully rejects unavailable event streams; regular polling sta
  const client=createKpClient({storage:saved,request:async()=>Response.json({error:'unsupported'},{status:503})});
  await assert.rejects(client.duelEvents({onHint:()=>assert.fail('must not emit')}),/定期更新/);
 });
+
+ test('revoked session permits same-owner reauth; receipt lookup never replays, explicit retry is bounded across reload',async()=>{
+ const saved=storage(),key='keso-kp-pending-v1',calls=[];
+ saved.setItem('keso-kp-session-v1','old');saved.setItem(key,JSON.stringify({id:'stable-operation-id',owner:'one',action:'spin',args:{amount:100}}));
+ const request=async(url,init)=>{calls.push(url);if(url.endsWith('/state'))return init.headers.Authorization==='Bearer old'?Response.json({error:'expired'},{status:401}):Response.json({selfUserId:'one'});if(url.endsWith('/operation/receipt'))return Response.json({status:'unknown'});throw Error('offline');};
+ const client=createKpClient({storage:saved,request});await assert.rejects(client.resume(),/expired/);await client.acceptActivitySession('new','one');
+ await assert.rejects(client.resume(),/未成立/);assert.equal(client.canRetryPending,true);assert.equal(calls.filter(x=>x.endsWith('/operation')).length,0);
+ await assert.rejects(client.retryPending(),/通信/);assert.equal(JSON.parse(saved.getItem(key)).retryAttempted,true);
+ const again=createKpClient({storage:saved,request});await again.restoreStoredSession();await assert.rejects(again.retryPending(),/再送できません/);assert.equal(calls.filter(x=>x.endsWith('/operation')).length,1);
+ });
+ test('legacy ownerless and special pending remain read-only; storage failure cannot start a payment',async()=>{
+ for(const entry of [{id:'stable-operation-id',action:'spin',args:{}},{id:'stable-operation-id',owner:'one',action:'stock-shock',args:{}}]){
+  const saved=storage();saved.setItem('keso-kp-pending-v1',JSON.stringify(entry));const client=createKpClient({storage:saved,request:async url=>{if(url.endsWith('/state'))return Response.json({selfUserId:'one'});if(url.endsWith('/operation/receipt'))return Response.json({status:'unknown'});assert.fail('unexpected write');}});await client.acceptActivitySession('new','one');await assert.rejects(client.resume(),/未成立/);await assert.rejects(client.retryPending(),/再送できません/);assert.equal(client.pending,true);
+ }
+ const saved=storage();saved.setItem('keso-kp-session-v1','token');const blocked={...saved,setItem(){throw Error('blocked')}};const client=createKpClient({storage:saved,temporaryStorage:blocked,request:async url=>{assert.ok(url.endsWith('/state'));return Response.json({selfUserId:'one'});}});await client.state();await assert.rejects(client.operate('spin',{}),/保存/);assert.equal(client.pending,false);
+ });
