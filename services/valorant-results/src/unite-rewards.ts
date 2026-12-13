@@ -2,7 +2,8 @@ import rules from '../mode-rewards.json' with {type:'json'};
 export const UNITE_WIN_MULTIPLIER=10;
 import {applyLuck,luckFor,luckLabel} from './luck.ts';
 import type {KpEnv} from './kp.ts';
-import {creditVerifiedRelicBonus} from './relics.ts';
+import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor,uniteRelicWeek,type RelicCollection} from './relics.ts';
+import {UNITE_REWARD_SCHEMA} from './unite-reward-schema.ts';
 /** Only public, individually verified rank-match stats grant a performance bonus. */
 export interface UnitePerformance {
  pokemon?:string;rockBuild?:boolean;ko:number;ast:number;int?:number;ours:number;theirs:number;dmg?:string;heal:string;tkn:string;surrendered:boolean;
@@ -61,33 +62,52 @@ export function uniteQuote(win:boolean,wins:number,losses:number,seed:string,res
  return {wins:nextWins,losses:nextLosses,base,net,note:`（${win?nextWins+'連勝':nextLosses+'連敗'}・基本${base>0?'+':''}${base} KP）`+bonusNote+luckLabel(luck,base)};
 }
 export async function ensureUniteRewards(env:KpEnv){
- await env.DB.batch([
-  env.DB.prepare('CREATE TABLE IF NOT EXISTS unite_streaks(guild TEXT NOT NULL,uid TEXT NOT NULL,user TEXT NOT NULL,wins INTEGER NOT NULL DEFAULT 0,losses INTEGER NOT NULL DEFAULT 0,version INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,uid))'),
-  env.DB.prepare('CREATE TABLE IF NOT EXISTS unite_rewards(id TEXT PRIMARY KEY,guild TEXT NOT NULL,uid TEXT NOT NULL,user TEXT NOT NULL,fingerprint TEXT NOT NULL,win INTEGER NOT NULL,base INTEGER NOT NULL,net INTEGER NOT NULL,wins INTEGER NOT NULL,losses INTEGER NOT NULL,note TEXT NOT NULL,expected_version INTEGER NOT NULL,at INTEGER NOT NULL,UNIQUE(guild,uid,fingerprint))'),
-  env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS unite_reward_apply AFTER INSERT ON unite_rewards BEGIN
-   UPDATE unite_streaks SET wins=NEW.wins,losses=NEW.losses,version=version+1 WHERE guild=NEW.guild AND uid=NEW.uid AND user=NEW.user AND version=NEW.expected_version;
-   SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'Unite streak conflict') END;
-   INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT NEW.id,NEW.guild,NEW.user,CASE WHEN NEW.net>=0 THEN NEW.net ELSE -MIN(-NEW.net,balance) END,'unite',NEW.at FROM kp_wallets WHERE guild=NEW.guild AND user=NEW.user;
-   INSERT OR IGNORE INTO kp_debt_events(id,guild,user,amount,kind,at) SELECT 'borrow:'||NEW.id,NEW.guild,NEW.user,-NEW.net+delta,'borrow',NEW.at FROM kp_ledger WHERE id=NEW.id AND NEW.net<0 AND -NEW.net+delta>0;
-  END`),
- ]);
+ // Normal production deployment provisions the schema before switching code.
+ // Local/older environments can recover missing additive tables on initialization.
+ const ready=await env.DB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1')").first<{n:number}>();
+ if(ready?.n!==UNITE_REWARD_SCHEMA.length)await env.DB.batch(UNITE_REWARD_SCHEMA.map(sql=>env.DB.prepare(sql)));
 }
-export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:string;user:string;fingerprint:string;win:boolean;now:number;seed:string;reset?:boolean;performance?:UnitePerformance}){
+interface UniteSettlement {note:string;delta:number;relicBonus:number}
+async function readUniteSettlement(env:KpEnv,id:string,guild:string,user:string):Promise<UniteSettlement|null>{
+ const row=await env.DB.prepare(`SELECT r.note,l.delta,COALESCE(b.delta,0) AS relicBonus,a.raw_bonus AS rawBonus
+ FROM unite_rewards r JOIN kp_ledger l ON l.id=r.id AND l.guild=r.guild AND l.user=r.user
+ LEFT JOIN kp_ledger b ON b.id='relic:'||r.id AND b.guild=r.guild AND b.user=r.user AND b.kind='relic'
+ LEFT JOIN unite_atomic_receipts a ON a.id=r.id
+ WHERE r.id=? AND r.guild=? AND r.user=?`).bind(id,guild,user).first<UniteSettlement&{rawBonus:number|null}>();
+ if(!row)return null;
+ if(row.rawBonus!==null&&row.rawBonus>0&&row.relicBonus<=0)throw Error('Unite atomic receipt invariant violated');
+ return {note:row.note,delta:row.delta,relicBonus:row.relicBonus};
+}
+export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:string;user:string;fingerprint:string;win:boolean;now:number;seed:string;reset?:boolean;performance?:UnitePerformance}):Promise<UniteSettlement>{
  for(let n=0;n<5;n++){
-  const existing=await env.DB.prepare('SELECT r.note,l.delta FROM unite_rewards r JOIN kp_ledger l ON l.id=r.id WHERE r.id=? AND r.user=?').bind(input.id,input.user).first<{note:string;delta:number}>();
-  if(existing)return existing;
-  const p=await env.DB.prepare('SELECT wins,losses,version,user FROM unite_streaks WHERE guild=? AND uid=?').bind(input.guild,input.uid).first<{wins:number;losses:number;version:number;user:string}>();
-  if(!p||p.user!==input.user)throw Error('Unite owner mismatch');
+  const existing=await readUniteSettlement(env,input.id,input.guild,input.user);
+  if(existing)return existing; // Legacy receipts are immutable; do not invent a historical loadout.
+  const p=await env.DB.prepare(`SELECT p.wins,p.losses,p.version,p.user,s.data,s.version AS stateVersion
+   FROM unite_streaks p JOIN kp_state s ON s.guild=p.guild AND s.user=p.user
+   WHERE p.guild=? AND p.uid=?`).bind(input.guild,input.uid).first<{wins:number;losses:number;version:number;user:string;data:string;stateVersion:number}>();
+  if(!p||p.user!==input.user)throw Error('Unite owner or state mismatch');
   const q=uniteQuote(input.win,p.wins,p.losses,input.seed,input.reset,input.performance);
-  const result=await env.DB.prepare(`INSERT INTO unite_rewards(id,guild,uid,user,fingerprint,win,base,net,wins,losses,note,expected_version,at)
-   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM unite_streaks WHERE guild=? AND uid=? AND user=? AND version=?) ON CONFLICT(id) DO NOTHING`)
-   .bind(input.id,input.guild,input.uid,input.user,input.fingerprint,Number(input.win),q.base,q.net,q.wins,q.losses,q.note,p.version,input.now,input.guild,input.uid,input.user,p.version).run();
-  if(result.meta.changes){
-   const r=await env.DB.prepare('SELECT delta FROM kp_ledger WHERE id=?').bind(input.id).first<{delta:number}>(),delta=Number(r?.delta??0);
-   // Equipped ユナイト relics add to a newly settled, positive result (once per game).
-   if(delta>0)try{await creditVerifiedRelicBonus(env,input.guild,input.user,input.id,'unite',delta,input.win,input.now);}catch{console.warn('relic_unite_bonus_pending');}
-   return {note:q.note,delta};
+  let raw=0,details='{}';
+  if(input.win&&q.net>0){
+   const c=(JSON.parse(p.data) as {relics?:RelicCollection}).relics;
+   if(c?.equipped?.length){
+    const loadout=winLoadout(c,'unite',q.net,input.now),detail=evaluateRelicBonus(loadout,'unite',{amount:q.net,win:true});
+    raw=Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),false));
+    if(!Number.isSafeInteger(raw)||raw<0)throw Error('Invalid Unite relic bonus');
+    if(raw>0)details=JSON.stringify({lines:detail.lines,sets:detail.sets,resonance:detail.resonance,curseReversed:detail.curseReversed,kind:'safe'});
+   }
   }
+  // One D1 statement, one transaction. No base-only success or swallowed payout exception.
+  // Version guards bind the exact loadout and streak used for this quote.
+  await env.DB.prepare(`INSERT INTO unite_atomic_receipts(id,guild,uid,user,fingerprint,win,base,net,wins,losses,note,expected_version,state_version,at,week,raw_bonus,details)
+   SELECT ?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?
+   WHERE NOT EXISTS(SELECT 1 FROM unite_rewards WHERE id=?)
+    AND EXISTS(SELECT 1 FROM unite_streaks WHERE guild=? AND uid=? AND user=? AND version=?)
+    AND EXISTS(SELECT 1 FROM kp_state WHERE guild=? AND user=? AND version=?)
+   ON CONFLICT(id) DO NOTHING`)
+   .bind(input.id,input.guild,input.uid,input.user,input.fingerprint,Number(input.win),q.base,q.net,q.wins,q.losses,q.note,p.version,p.stateVersion,input.now,uniteRelicWeek(input.now),raw,details,input.id,input.guild,input.uid,input.user,p.version,input.guild,input.user,p.stateVersion).run();
+  const saved=await readUniteSettlement(env,input.id,input.guild,input.user);
+  if(saved)return saved;
  }
  throw Error('Unite concurrent settlement');
 }
