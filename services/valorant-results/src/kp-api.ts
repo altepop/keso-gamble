@@ -752,6 +752,18 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   // 監視状態: members only, aggregates only.
   if(request.method==='GET'&&path==='/api/kp/health')return response(await healthReport(env,mapping.guildId));
   if(request.method==='GET'&&path==='/api/kp/pulse')return response({pulse:await kpPulse(env,mapping.guildId,owner.user)});
+  // A recovery check must not execute a previously submitted payment.
+  // A missing receipt is inconclusive (in-flight or a special operation); never treat it as a rejection.
+  if(request.method==='POST'&&path==='/api/kp/operation/receipt'){
+   const text=await request.text();if(text.length>4096)return response({error:'入力が長すぎます。'},400);
+   let body;try{body=JSON.parse(text);}catch{return response({error:'操作内容が不正です。'},400);}
+   if(!body||typeof body.id!=='string'||!(/^[a-zA-Z0-9-]{16,80}$/).test(body.id)||typeof body.action!=='string'||!body.args||typeof body.args!=='object'||Array.isArray(body.args))return response({error:'操作内容が不正です。'},400);
+   const prior=await env.DB.prepare('SELECT request_hash FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(mapping.guildId,owner.user,body.id).first<{request_hash:string}>();
+   if(!prior)return response({status:'unknown'});
+   const hash=await kpHash(JSON.stringify({action:body.action,args:body.args}));
+   if(prior.request_hash!==hash)return response({status:'conflict'},409);
+   return response({status:'committed'});
+  }
   if(request.method==='POST'&&path==='/api/kp/operation'){
    const text=await request.text();if(text.length>4096)return response({error:'入力が長すぎます。'},400);
    const body=JSON.parse(text);if(typeof body.id!=='string'||typeof body.action!=='string'||!body.args||typeof body.args!=='object'||Array.isArray(body.args))return response({error:'操作内容が不正です。'},400);
