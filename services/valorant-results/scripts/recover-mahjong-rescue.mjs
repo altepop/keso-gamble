@@ -1,9 +1,12 @@
 import {LINKED_REPORT_USER,LINKED_LAUNCH_BODY} from '../src/mahjong-daily.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
-const key='mahjong-rescue-launch:v1:2026-12-13:'+LINKED_REPORT_USER;
+const launchKey='mahjong-rescue-launch:v1:2026-12-13:'+LINKED_REPORT_USER;
+export const FOLLOWUP_BODY="🚨 **【緊急速報】雀聖政権、崩壊。**\n\n雀聖という肩書を掲げていたねこ睡魔に、まさかの雀豪転落疑惑が浮上した。\n\n12月13日、四麻で4着、4着。\n二度にわたるラス獲得により、雀聖編は突如として最終回を迎えた模様。\n\n**雀聖体験版のご利用、誠にありがとうございました。**\n\nこれを受け、KESOTOWNは雀聖復興対策本部の設置を発表。\n\n今後、毎日の対局数・着順別回数・平均順位・トップ率・ラス率を集計し、復興状況を定期報告する。\n\nトップは復興の吉報。\nラスは復興計画の下方修正。\n\n果たして雀聖への帰還は実現するのか。\nそれとも雀豪編が異例の長期連載となるのか。\n\n**新番組「雀豪から始める雀聖生活」**\n\nKESOTOWNは今後の展開に注目する。";
 const deadline=Date.parse('2026-12-20T00:00:00+09:00');
 export async function recover(env=process.env,request=fetch,now=Date.now()){
  if(now>=deadline)return 'expired';
+ const followup=env.MAHJONG_RESCUE_FOLLOWUP==='true';
+ const key=followup?launchKey+':editorial-v1':launchKey;
  const {CLOUDFLARE_API_TOKEN:cf,CLOUDFLARE_ACCOUNT_ID:account,DISCORD_BOT_TOKEN:bot}=env;
  if(!cf||!bot||!/^[a-f0-9]{32}$/i.test(account??''))throw Error('credentials_unavailable');
  const api='https://api.cloudflare.com/client/v4/accounts/'+account;
@@ -26,6 +29,10 @@ export async function recover(env=process.env,request=fetch,now=Date.now()){
   if(!body.success||!r?.success)throw Error('d1_query_failed');
   return r;
  };
+ if(followup){
+  const initial=(await query('SELECT value FROM monitor_state WHERE key=?',[launchKey])).results?.[0];
+  if(!initial||JSON.parse(initial.value).state!=='posted')return 'initial_unconfirmed';
+ }
  const existing=(await query('SELECT value FROM monitor_state WHERE key=?',[key])).results?.[0];
  if(existing){
   const receipt=JSON.parse(existing.value);
@@ -43,9 +50,9 @@ export async function recover(env=process.env,request=fetch,now=Date.now()){
  const receipt={state:'claimed',at:now};
  const claim=await query('INSERT OR IGNORE INTO monitor_state(key,value) VALUES(?,?)',[key,JSON.stringify(receipt)]);
  if(claim.meta?.changes!==1)return 'already_claimed';
- const content='<@'+LINKED_REPORT_USER+'>\n'+LINKED_LAUNCH_BODY;
+ const content=followup?FOLLOWUP_BODY:'<@'+LINKED_REPORT_USER+'>\n'+LINKED_LAUNCH_BODY;
  try{
-  const res=await call(channelUrl+'/messages',{method:'POST',headers:discordHeaders,body:JSON.stringify({content,allowed_mentions:{parse:[],users:[LINKED_REPORT_USER]}})});
+  const res=await call(channelUrl+'/messages',{method:'POST',headers:discordHeaders,body:JSON.stringify({content,allowed_mentions:followup?{parse:[]}:{parse:[],users:[LINKED_REPORT_USER]}})});
   receipt.httpStatus=res.status;
   if(res.ok){
    const msg=await res.json();
