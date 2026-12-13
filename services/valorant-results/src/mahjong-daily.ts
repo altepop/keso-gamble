@@ -2,7 +2,8 @@ import {VDK_RESCUE_CHANNEL} from './vdk-rescue-press.ts';
 import type {MahjongRecord} from './mahjong.ts';
 
 export type DailyEnv={DB:D1Database;KESO_COACH_WEBHOOK_URL?:string;MAHJONG_DAILY_OPT_IN?:string};
-export type DailyConsent={account:number;consentedAt:number};
+export type RankNotice={mode:'four'|'three';before:number;after:number;observedAt:number};
+export type DailyConsent={account:number;consentedAt:number;discordUser?:string;mentionDaily?:boolean;rankNotice?:RankNotice};
 export type DailyWindow={day:string;start:number;end:number};
 export type DailySlice={records:MahjongRecord[];rawCount:number;since:number};
 const DAY=86_400_000,JST=9*3600_000;
@@ -15,8 +16,34 @@ export function dailyConsent(raw?:string):DailyConsent|null{
  if(!raw)return null;
  try{
   const c=JSON.parse(raw);
-  return c&&Number.isSafeInteger(c.account)&&c.account>0&&Number.isSafeInteger(c.consentedAt)&&c.consentedAt>0?{account:c.account,consentedAt:c.consentedAt}:null;
+  if(!c||!Number.isSafeInteger(c.account)||c.account<=0||!Number.isSafeInteger(c.consentedAt)||c.consentedAt<=0)return null;
+  const out:DailyConsent={account:c.account,consentedAt:c.consentedAt};
+  if(c.discordUser!==undefined){
+   if(typeof c.discordUser!=='string'||!/^\d{17,22}$/.test(c.discordUser))return null;
+   out.discordUser=c.discordUser;
+  }
+  if(c.mentionDaily===true&&out.discordUser)out.mentionDaily=true;
+  if(c.rankNotice!==undefined){
+   const n=c.rankNotice;
+   if(!out.discordUser||!n||!['four','three'].includes(n.mode)||!validRank(n.before)||!validRank(n.after)||n.after>=n.before||!Number.isSafeInteger(n.observedAt)||n.observedAt<=0)return null;
+   out.rankNotice={mode:n.mode,before:n.before,after:n.after,observedAt:n.observedAt};
+  }
+  return out;
  }catch{return null;}
+}
+// Normalized rank ordinal: 初心1=1 ... 雀聖3=15 (not provider-specific level IDs).
+function validRank(n:unknown):n is number{return typeof n==='number'&&Number.isInteger(n)&&n>=1&&n<=15;}
+export function rankLabel(n:number){
+ if(!validRank(n))throw Error('unsupported_rank');
+ return ['初心','雀士','雀傑','雀豪','雀聖'][Math.floor((n-1)/3)]+'★'+((n-1)%3+1);
+}
+export function rankNoticeBody(name:string,n:RankNotice){
+ return ['🗞️ **【特別報道｜雀魂復帰プロジェクト】'+safeName(name)+'**',
+  '**'+(n.mode==='four'?'四麻':'三麻')+'：'+rankLabel(n.before)+' → '+rankLabel(n.after)+'**',
+  '段位の変動を確認。KESOTOWN復興対策本部、ここに発足。',
+  '次の章は復帰編。自分のペースで、また一歩ずつ。',
+  '-# 確認日：'+new Date(n.observedAt+JST).toISOString().slice(0,10)+'（JST）／運用者による同一モードの確認記録に基づく。'
+ ].join('\n');
 }
 export function dailyWindow(now:number):DailyWindow|null{
  const end=Math.floor((now+JST)/DAY)*DAY-JST;
@@ -70,19 +97,37 @@ export function dailyCandidate(env:DailyEnv,account:number,now:number){
 export async function sendDaily(env:DailyEnv,account:number,name:string,w:DailyWindow,four:DailySlice,three:DailySlice,request:typeof fetch=fetch,now=Date.now()){
  const candidate=dailyCandidate(env,account,now);
  if(!candidate||candidate.day!==w.day||candidate.start!==w.start||candidate.end!==w.end||!completeSlice(four,w)||!completeSlice(three,w))return false;
+ const c=dailyConsent(env.MAHJONG_DAILY_OPT_IN)!;
+ return sendNotice(env,account,'mahjong-daily:v1:'+account+':'+w.day,account+':'+w.day,dailyBody(name,w,account,four,three),c.mentionDaily?c.discordUser:undefined,request,now);
+}
+export function rankNoticeCandidate(env:DailyEnv,account:number,now:number){
+ const c=dailyConsent(env.MAHJONG_DAILY_OPT_IN),n=c?.rankNotice;
+ if(!env.KESO_COACH_WEBHOOK_URL||!c||c.account!==account||!c.discordUser||!n||c.consentedAt>now||n.observedAt>now)return null;
+ const key='mahjong-demotion:v1:'+account+':'+n.mode+':'+n.observedAt;
+ return done.has(key)?null:{key,n,user:c.discordUser};
+}
+export async function sendRankNotice(env:DailyEnv,account:number,name:string,request:typeof fetch=fetch,now=Date.now()){
+ const c=rankNoticeCandidate(env,account,now);if(!c)return false;
+ return sendNotice(env,account,c.key,c.key,rankNoticeBody(name,c.n),c.user,request,now);
+}
+async function sendNotice(env:DailyEnv,account:number,key:string,cache:string,content:string,user:string|undefined,request:typeof fetch,now:number){
  let url:URL;
  try{url=new URL(env.KESO_COACH_WEBHOOK_URL!);}catch{return false;}
  if(url.protocol!=='https:'||url.hostname!=='discord.com'||!/^\/api\/webhooks\/\d{15,22}\/[A-Za-z0-9._-]+\/?$/.test(url.pathname)||url.search||url.hash||url.username||url.password)return false;
- const key='mahjong-daily:v1:'+account+':'+w.day,cache=account+':'+w.day;
  if(!ready.has(env.DB)){
   await env.DB.prepare('CREATE TABLE IF NOT EXISTS monitor_state(key TEXT PRIMARY KEY,value TEXT NOT NULL)').run();ready.add(env.DB);
  }
  if(await env.DB.prepare('SELECT key FROM monitor_state WHERE key=?').bind(key).first()){done.add(cache);return false;}
+ // The recipient must be bound to the same game account. Do not route by nickname.
+ if(user){
+  const link=await env.DB.prepare('SELECT user FROM kp_mahjong_links WHERE account=? AND user=? LIMIT 1').bind(account,user).first();
+  if(!link)return false;
+ }
  const check=await request(url,{signal:AbortSignal.timeout(12000),redirect:'error'});
  if(!check.ok)return false;
  const details=await check.json() as {channel_id?:string;id?:string};
  if(details.channel_id!==VDK_RESCUE_CHANNEL||details.id!==url.pathname.split('/')[3])return false;
- const body=dailyBody(name,w,account,four,three);
+ const body=user?'<@'+user+'>\n'+content:content;
  if(body.length>2000)return false;
  const receipt:{state:string;at:number;messageId?:string;httpStatus?:number}={state:'claimed',at:now};
  const claimed=await env.DB.prepare('INSERT OR IGNORE INTO monitor_state(key,value) VALUES(?,?)').bind(key,JSON.stringify(receipt)).run();
@@ -90,7 +135,7 @@ export async function sendDaily(env:DailyEnv,account:number,name:string,w:DailyW
  if(!claimed.meta.changes)return false;
  url.searchParams.set('wait','true');
  try{
-  const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:body,allowed_mentions:{parse:[]},username:'バチコーンbot'}),signal:AbortSignal.timeout(15000),redirect:'error'});
+  const response=await request(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:body,allowed_mentions:user?{parse:[],users:[user]}:{parse:[]},username:'バチコーンbot'}),signal:AbortSignal.timeout(15000),redirect:'error'});
   receipt.httpStatus=response.status;
   if(response.ok){
    const msg=await response.json() as {id?:string;channel_id?:string;content?:string};
