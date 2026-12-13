@@ -1,0 +1,62 @@
+name: Repair exact missing Unite relic receipt
+on:
+  push:
+    branches: [ops/unite-8200-receipt-audit-20261213]
+    paths: [.github/workflows/unite-8200-repair-20261213.yml]
+permissions:
+  contents: read
+concurrency:
+  group: unite-8200-repair-20261213
+  cancel-in-progress: false
+jobs:
+  repair:
+    if: github.repository == 'altepop/keso-gamble' && github.actor == 'altepop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Recover verified missing weekly payout once
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {D1_PRODUCTION_ID} from './scripts/duel-d1-backup.mjs';
+          import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor,uniteRelicWeek} from './services/valorant-results/src/relics.ts';
+          const uid='15839599317889726257',user='590461900907872266',at=Date.parse('2026-12-13T11:55:56.920Z'),amount=8200,expected=291400,week=uniteRelicWeek(at);
+          const url='https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/d1/database/'+D1_PRODUCTION_ID+'/query';
+          async function api(body){
+            const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(20000)});
+            const p=await r.json();if(!r.ok||!p.success||!p.result?.every(x=>x.success))throw Error('D1 HTTP '+r.status+' '+(p.errors??[]).map(e=>e.code).join(','));
+            return p.result;
+          }
+          const read=async(sql,params=[])=>(await api({sql,params}))[0].results;
+          const matches=await read("SELECT r.id,r.guild,r.user,l.delta AS basePaid,b.delta AS relicPaid FROM unite_rewards r JOIN unite_links u ON u.guild=r.guild AND u.uid=r.uid AND u.user=r.user JOIN kp_ledger l ON l.id=r.id AND l.guild=r.guild AND l.user=r.user LEFT JOIN kp_ledger b ON b.id='relic:'||r.id AND b.guild=r.guild AND b.user=r.user WHERE r.uid=? AND r.user=? AND r.at=? AND r.win=1 AND r.net=? AND l.delta=?",[uid,user,at,amount,amount]);
+          assert.equal(matches.length,1);
+          const {id,guild,relicPaid}=matches[0],rid='relic:'+id;
+          if(relicPaid!==null){assert.equal(relicPaid,expected);console.log('Exact receipt already paid; no mutation');process.exit(0);}
+          const state=(await read('SELECT data,version FROM kp_state WHERE guild=? AND user=?',[guild,user]))[0];
+          const c=JSON.parse(state.data).relics;
+          assert.deepEqual(c.equipped,['normal.abyss.crown','normal.pact.eclipse','normal.pact.chain','normal.unite.transcendent']);
+          assert.equal(c.loadoutChangedAt,1797058219151);
+          const loadout=winLoadout(c,'unite',amount,at),detail=evaluateRelicBonus(loadout,'unite',{amount,win:true});
+          const bonus=Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),false));assert.equal(bonus,expected);
+          const prior=await read("SELECT COUNT(*) AS n FROM unite_rewards r JOIN kp_ledger b ON b.id='relic:'||r.id AND b.guild=r.guild AND b.user=r.user WHERE r.guild=? AND r.user=? AND r.at>=? AND r.at<? AND r.win=1",[guild,user,Date.parse('2026-12-12T19:15:00+09:00'),at]);
+          assert.equal(prior[0].n,0,'Prior paid win exists; refuse uncapped repair');
+          const details=JSON.stringify({lines:detail.lines,sets:detail.sets,resonance:detail.resonance,kind:'safe',repair:'verified_missing_20261213'});
+          const statements=[
+            {sql:'CREATE TABLE IF NOT EXISTS unite_relic_weekly(guild TEXT NOT NULL,user TEXT NOT NULL,week INTEGER NOT NULL,receipt TEXT NOT NULL,PRIMARY KEY(guild,user,week))'},
+            {sql:'CREATE TABLE IF NOT EXISTS relic_effect_logs(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,mode TEXT NOT NULL,base INTEGER NOT NULL,bonus INTEGER NOT NULL,details TEXT NOT NULL,at INTEGER NOT NULL)'},
+            {sql:'INSERT OR IGNORE INTO unite_relic_weekly(guild,user,week,receipt) SELECT ?,?,?,? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_state WHERE guild=? AND user=? AND version=?)',params:[guild,user,week,rid,rid,guild,user,state.version]},
+            {sql:"INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,?,'relic',? WHERE EXISTS(SELECT 1 FROM unite_relic_weekly WHERE guild=? AND user=? AND week=? AND receipt=?) AND EXISTS(SELECT 1 FROM kp_state WHERE guild=? AND user=? AND version=?)",params:[rid,guild,user,bonus,at,guild,user,week,rid,guild,user,state.version]},
+            {sql:"INSERT OR IGNORE INTO relic_effect_logs(id,guild,user,mode,base,bonus,details,at) SELECT ?,?,?,'unite',?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_ledger WHERE id=? AND guild=? AND user=? AND delta=?)",params:[rid,guild,user,amount,bonus,details,at,rid,guild,user,bonus]}
+          ];
+          await api({batch:statements});
+          const verified=await read("SELECT l.delta AS bonus,w.receipt AS claimed FROM kp_ledger l JOIN unite_relic_weekly w ON w.guild=l.guild AND w.user=l.user AND w.receipt=l.id WHERE l.id=? AND l.guild=? AND l.user=? AND w.week=?",[rid,guild,user,week]);
+          assert.equal(verified.length,1);assert.equal(verified[0].bonus,expected);assert.equal(verified[0].claimed,rid);
+          console.log(JSON.stringify({repaired:true,base:amount,relic:bonus,total:amount+bonus,weeklyClaim:true}));
+          JS
