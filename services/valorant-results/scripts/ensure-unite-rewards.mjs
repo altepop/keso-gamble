@@ -28,7 +28,7 @@ export async function ensureUniteSchema(directory,env=process.env,request=fetch)
 export async function auditUniteSchema(directory,env=process.env,request=fetch,now=Date.now()){
  const config=JSON.parse(readFileSync(resolve(directory,'wrangler.jsonc'),'utf8')),db=config.d1_databases?.find(x=>x.binding==='DB');
  if(config.name!=='valorant-results'||!/^[0-9a-f]{32}$/i.test(env.CLOUDFLARE_ACCOUNT_ID??'')||!/^[0-9a-f-]{36}$/i.test(db?.database_id??'')||!env.CLOUDFLARE_API_TOKEN)throw Error('Invalid Unite audit configuration');
- const sql=`SELECT COUNT(*) AS receipts,COALESCE(SUM(CASE WHEN l.id IS NULL OR r.id IS NULL OR (a.raw_bonus>0 AND (b.id IS NULL OR e.id IS NULL OR e.bonus<>b.delta OR b.delta<>CASE WHEN w.receipt='relic:'||a.id THEN a.raw_bonus ELSE MIN(a.raw_bonus,a.net) END)) OR (a.raw_bonus=0 AND b.id IS NOT NULL) THEN 1 ELSE 0 END),0) AS anomalies
+ const sql=`SELECT COUNT(*) AS receipts,COALESCE(SUM(CASE WHEN l.id IS NULL OR r.id IS NULL OR l.guild<>a.guild OR l.user<>a.user OR l.kind<>'unite' OR (a.win=1 AND l.delta<>a.net) OR (a.raw_bonus>0 AND (w.receipt IS NULL OR b.id IS NULL OR b.guild<>a.guild OR b.user<>a.user OR b.kind<>'relic' OR e.id IS NULL OR e.guild<>a.guild OR e.user<>a.user OR e.mode<>'unite' OR e.base<>a.net OR e.bonus<>b.delta OR b.delta<>CASE WHEN w.receipt='relic:'||a.id THEN a.raw_bonus ELSE MIN(a.raw_bonus,a.net) END)) OR (a.raw_bonus=0 AND b.id IS NOT NULL) THEN 1 ELSE 0 END),0) AS anomalies
  FROM unite_atomic_receipts a LEFT JOIN unite_rewards r ON r.id=a.id LEFT JOIN kp_ledger l ON l.id=a.id
  LEFT JOIN kp_ledger b ON b.id='relic:'||a.id LEFT JOIN relic_effect_logs e ON e.id=b.id
  LEFT JOIN unite_relic_weekly w ON w.guild=a.guild AND w.user=a.user AND w.week=a.week WHERE a.at>=?`;
