@@ -215,7 +215,7 @@ jobs:
            const exact=(rows,ids)=>assert.deepEqual(rows.map(r=>r.match_id),ids);
            let perfCalls=0;
            return {stub,analysis:{
-            performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return [s.done.performance,{timeline:s.done.verifiedTimeline}][n];},
+            performance(rows){const n=perfCalls++;exact(rows,[all,valid,s.evalIds][n]);return n===0?unpackPerformance(s.done.performance):{timeline:s.done.verifiedTimeline};},
             contribution(rows,_a,onVerified){exact(rows,all);for(const r of rows){const o=obs.get(r.match_id);if(o)onVerified?.(r,o);}return s.done.contribution;},
             context(rows,_a,v){exact(rows,all);assert.deepEqual([...v],valid);return s.done.context;},
             sequence(rows){exact(rows,valid);return s.done.sequence;},rounds(rows){exact(rows,valid);return s.done.rounds;},
@@ -251,7 +251,7 @@ jobs:
               }
               delete st.verifiedIndices;delete st.verifiedSubset;
              }else if(stage===2){
-              st.done.performance=part('all-performance',()=>mode!=='baseline'?candidateFinish(st.reducers.performance,false,mode==='split'):finishCoachPerformance(st.reducers.performance));
+              st.done.performance=part('all-performance',()=>packPerformance(mode!=='baseline'?candidateFinish(st.reducers.performance,false,mode==='split'):finishCoachPerformance(st.reducers.performance)));
               if(!st.done.verifiedTimeline)st.done.verifiedTimeline=st.done.performance.timeline;
               if(mode==='split')st.groupInputs=part('group-inputs',()=>groupInputs(st.reducers.performance));
               st.evaluation.matches=st.evaluation.matches.map(i=>{assert.ok(Number.isSafeInteger(i)&&i>=0&&i<st.reducers.performance.matches.length);return st.reducers.performance.matches[i];});
@@ -264,7 +264,7 @@ jobs:
              }else if(stage===4){
               if(mode==='split'){
                const groups=part('all-performance-groups',()=>candidateFinish(groupRowsState(st.groupInputs),true));
-               for(const [key,value] of Object.entries(groups)){assert.equal(st.done.performance[key],null);st.done.performance[key]=value;}
+               for(const [key,value] of Object.entries(groups)){assert.equal(st.done.performance[key],null);st.done.performance[key]=packGroup(value);}
                delete st.groupInputs;
               }
               for(const n of ['sequence','rounds']){st.done[n]=part(n,()=>n==='rounds'?sparseRoundsFinish(st.reducers[n]):cpFinish[n](st.reducers[n]));delete st.reducers[n];}
@@ -407,6 +407,46 @@ jobs:
             add(full,v);map.set(k,sparseBucket(full));
            }
            state.individualMapAgent=[...map];
+          }
+                    // Retain independent exact statistics, never a completed performance report.
+          // Derive ratios, repeated totals and field names only when assembling output.
+          const coreKeys=['damageMatches','damageRounds','damageTotal','damageDeltaMatches','damageDeltaRounds','damageDeltaTotal','headHits','totalHits','hitMatches','matches','kdMatches','kdaMatches','rateMatches','acsMatches','kills','deaths','rateRounds','scoreTotal','scoreRounds','meanMatchKd','medianKd','kdStandardDeviation','killStandardDeviation','deathStandardDeviation','ratioMatches','zeroDeathRatioExclusions','losses','draws','unknownOutcomes','wins','knownOutcomes','negativeKdMatches'];
+          const statKeys=['kills','deaths','assists'],rateKeys=['kpr','dpr','apr'];
+          function corePack(s){
+           const v=[...coreKeys.map(k=>s[k]),...statKeys.flatMap(k=>[s.statTotals[k].value,s.statTotals[k].matches]),...rateKeys.flatMap(k=>[s.rateBases[k].numerator,s.rateBases[k].rounds,s.rateBases[k].matches])];
+           assert.ok(v.every(x=>x===null||(typeof x==='number'&&Number.isFinite(x))));
+           const restored=coreUnpack(v);
+           const expected={...s};delete expected.value;
+           assert.equal(JSON.stringify(restored),JSON.stringify(expected),'summary core exact output');
+           return v;
+          }
+          function coreUnpack(v){
+           assert.equal(v.length,coreKeys.length+6+9);
+           const c=Object.fromEntries(coreKeys.map((k,i)=>[k,v[i]]));let at=coreKeys.length;
+           const statTotals=Object.fromEntries(statKeys.map(k=>[k,{value:v[at++],matches:v[at++]}]));
+           const rateBases=Object.fromEntries(rateKeys.map(k=>[k,{numerator:v[at++],rounds:v[at++],matches:v[at++]}]));
+           const div=(a,b)=>b?a/b:null;
+           return {adr:div(c.damageTotal,c.damageRounds),ddDeltaPerRound:div(c.damageDeltaTotal,c.damageDeltaRounds),damageMatches:c.damageMatches,damageRounds:c.damageRounds,damageTotal:c.damageTotal,damageDeltaMatches:c.damageDeltaMatches,damageDeltaRounds:c.damageDeltaRounds,damageDeltaTotal:c.damageDeltaTotal,hsPct:c.totalHits?c.headHits*100/c.totalHits:null,headHits:c.headHits,totalHits:c.totalHits,hitMatches:c.hitMatches,matches:c.matches,kdMatches:c.kdMatches,kdaMatches:c.kdaMatches,rateMatches:c.rateMatches,acsMatches:c.acsMatches,
+           kills:c.kills,deaths:c.deaths,assists:statTotals.assists.value,statTotals,kd:div(c.kills,c.deaths),
+           averageKills:div(statTotals.kills.value,statTotals.kills.matches),averageDeaths:div(statTotals.deaths.value,statTotals.deaths.matches),averageAssists:div(statTotals.assists.value,statTotals.assists.matches),
+           kpr:div(rateBases.kpr.numerator,rateBases.kpr.rounds),dpr:div(rateBases.dpr.numerator,rateBases.dpr.rounds),apr:div(rateBases.apr.numerator,rateBases.apr.rounds),rateRounds:c.rateRounds,rateBases,
+           acs:div(c.scoreTotal,c.scoreRounds),scoreTotal:c.scoreTotal,scoreRounds:c.scoreRounds,
+           meanMatchKd:c.meanMatchKd,medianKd:c.medianKd,kdStandardDeviation:c.kdStandardDeviation,killStandardDeviation:c.killStandardDeviation,deathStandardDeviation:c.deathStandardDeviation,killVariance:c.killStandardDeviation===null?null:c.killStandardDeviation**2,deathVariance:c.deathStandardDeviation===null?null:c.deathStandardDeviation**2,ratioMatches:c.ratioMatches,zeroDeathRatioExclusions:c.zeroDeathRatioExclusions,
+           winPct:c.knownOutcomes?c.wins*100/c.knownOutcomes:null,losses:c.losses,draws:c.draws,unknownOutcomes:c.unknownOutcomes,wins:c.wins,knownOutcomes:c.knownOutcomes,negativeKdMatches:c.negativeKdMatches};
+          }
+          const perfGroupKeys=['acts','timeBuckets','maps','agents','outcomes','mapAgents','compositions','roles','parties'];
+          const packGroup=xs=>xs===null?null:xs.map(x=>[x.value,corePack(x)]);
+          const unpackGroup=xs=>xs===null?null:xs.map(([value,core])=>({value,...coreUnpack(core)}));
+          function packPerformance(p){
+           const out={...p,overall:corePack(p.overall),windows:p.windows.map(w=>({...w,recent:corePack(w.recent),previous:corePack(w.previous)})),conditionalWindows:p.conditionalWindows.map(w=>({...w,recent:corePack(w.recent),previous:corePack(w.previous)})),teammates:p.teammates.map(w=>({...w,with:corePack(w.with),without:corePack(w.without)}))};
+           for(const k of perfGroupKeys)out[k]=packGroup(p[k]);
+           // Each summary was validated above; whole output is independently verified at F6.
+           return out;
+          }
+          function unpackPerformance(p){
+           const out={...p,overall:coreUnpack(p.overall),windows:p.windows.map(w=>({...w,recent:coreUnpack(w.recent),previous:coreUnpack(w.previous)})),conditionalWindows:p.conditionalWindows.map(w=>({...w,recent:coreUnpack(w.recent),previous:coreUnpack(w.previous)})),teammates:p.teammates.map(w=>({...w,with:coreUnpack(w.with),without:coreUnpack(w.without)}))};
+           for(const k of perfGroupKeys)out[k]=unpackGroup(p[k]);
+           return out;
           }
                     const cases=[];
           for(const variant of ['sparse','dense','mixed','dual-mixed','dual-diverse']){
