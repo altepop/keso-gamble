@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily} from '../src/mahjong-daily.ts';
+import {dailyConsent,dailyWindow,completeSlice,summarize,dailyBody,sendDaily,rankNoticeCandidate,rankNoticeBody,sendRankNotice} from '../src/mahjong-daily.ts';
 import type {MahjongRecord} from '../src/mahjong.ts';
 import {VDK_RESCUE_CHANNEL} from '../src/vdk-rescue-press.ts';
 
@@ -74,4 +74,47 @@ test('ambiguous delivery is not automatically repeated',async()=>{
  assert.equal(await sendDaily(f.env,103,'P',w,slice(),slice(),lost as typeof fetch,NOW),false);
  assert.equal(await sendDaily(f.env,103,'P',w,slice(),slice(),lost as typeof fetch,NOW),false);
  assert.equal(posts,1);assert.equal(JSON.parse([...f.values.values()][0]!).state,'unknown');
+});
+
+const RECIPIENT='123456789012345680';
+function mentionFixture(account:number,linked:boolean,extra:Record<string,unknown>={}){
+ const f=fixture(account),db=f.env.DB,base=db.prepare.bind(db);
+ db.prepare=((sql:string)=>{
+  if(sql.includes('kp_mahjong_links'))return {bind:(a:number,u:string)=>({first:async()=>linked&&a===account&&u===RECIPIENT?{user:u}:null})} as unknown as D1PreparedStatement;
+  return base(sql);
+ }) as typeof db.prepare;
+ f.env.MAHJONG_DAILY_OPT_IN=JSON.stringify({account,consentedAt:w.start,discordUser:RECIPIENT,...extra});
+ let posts=0,body='';
+ const fetcher=async(url:unknown,init?:RequestInit)=>{
+  if(init?.method!=='POST')return f.fetcher(url as string,init);
+  posts++;const p=JSON.parse(String(init.body));body=p.content;
+  assert.deepEqual(p.allowed_mentions,{parse:[],users:[RECIPIENT]});
+  assert.ok(body.startsWith('<@'+RECIPIENT+'>\n'));
+  return Response.json({id:'123456789012345679',channel_id:VDK_RESCUE_CHANNEL,content:p.content});
+ };
+ return {...f,fetcher:fetcher as typeof fetch,posts:()=>posts,body:()=>body};
+}
+test('daily mention is explicit, limited to one linked Discord ID',async()=>{
+ const f=mentionFixture(104,true,{mentionDaily:true});
+ assert.equal(await sendDaily(f.env,104,'P',w,slice(),slice(),f.fetcher,NOW),true);
+ assert.equal(f.posts(),1);
+ const unlinked=mentionFixture(105,false,{mentionDaily:true});
+ assert.equal(await sendDaily(unlinked.env,105,'P',w,slice(),slice(),unlinked.fetcher,NOW),false);
+ assert.equal(unlinked.posts(),0);
+});
+test('one-time demotion notice requires explicit same-mode normalized rank evidence',async()=>{
+ const n={mode:'four' as const,before:13,after:12,observedAt:w.end-1000};
+ assert.match(rankNoticeBody('P',n),/四麻：雀聖★1 → 雀豪★3/);
+ const f=mentionFixture(106,true,{rankNotice:n});
+ assert.ok(rankNoticeCandidate(f.env,106,NOW));
+ assert.equal(rankNoticeCandidate(f.env,107,NOW),null);
+ assert.equal(await sendRankNotice(f.env,106,'P',f.fetcher,NOW),true);
+ assert.equal(await sendRankNotice(f.env,106,'P',f.fetcher,NOW),false);
+ assert.equal(f.posts(),1);
+ assert.match(f.body(),/雀聖★1 → 雀豪★3/);
+ assert.equal(dailyConsent(JSON.stringify({account:106,consentedAt:w.start,discordUser:RECIPIENT,rankNotice:{...n,after:14}})),null);
+ assert.equal(dailyConsent(JSON.stringify({account:106,consentedAt:w.start,discordUser:RECIPIENT,rankNotice:{...n,mode:'unknown'}})),null);
+ const unlinked=mentionFixture(108,false,{rankNotice:n});
+ assert.equal(await sendRankNotice(unlinked.env,108,'P',unlinked.fetcher,NOW),false);
+ assert.equal(unlinked.posts(),0);
 });
