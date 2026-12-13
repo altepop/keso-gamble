@@ -82,9 +82,9 @@ export async function settleUnite(env:KpEnv,input:{id:string;guild:string;uid:st
  for(let n=0;n<5;n++){
   const existing=await readUniteSettlement(env,input.id,input.guild,input.user);
   if(existing)return existing; // Legacy receipts are immutable; do not invent a historical loadout.
-  const p=await env.DB.prepare(`SELECT p.wins,p.losses,p.version,p.user,s.data,s.version AS stateVersion
+  const p=await env.DB.prepare(`SELECT p.wins,p.losses,p.version,p.user,CASE WHEN ? THEN NULL ELSE s.data END AS data,s.version AS stateVersion
    FROM unite_streaks p JOIN kp_state s ON s.guild=p.guild AND s.user=p.user
-   WHERE p.guild=? AND p.uid=?`).bind(input.guild,input.uid).first<{wins:number;losses:number;version:number;user:string;data:string;stateVersion:number}>();
+   WHERE p.guild=? AND p.uid=?`).bind(input.observedRelics!==undefined?1:0,input.guild,input.uid).first<{wins:number;losses:number;version:number;user:string;data:string;stateVersion:number}>();
   if(!p||p.user!==input.user)throw Error('Unite owner or state mismatch');
   const q=uniteQuote(input.win,p.wins,p.losses,input.seed,input.reset,input.performance);
   let raw=0,details='{}';
