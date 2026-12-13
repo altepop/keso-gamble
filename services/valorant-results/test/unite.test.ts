@@ -256,6 +256,13 @@ test('an equipped ユナイト relic adds to a newly settled win once',async()=>
  await monitorUnite(f.env,T0+3*60_000,f.request,mapping);
  const relic=Number(f.sql.prepare("SELECT COALESCE(SUM(delta),0) n FROM kp_ledger WHERE kind='relic' AND user=?").get(cat)!.n);
  assert.ok(relic>0,'the transcendent ユナイト relic pays on a win');
+ const receipt=f.sql.prepare('SELECT id,fingerprint,at,net FROM unite_rewards WHERE user=? AND win=1').get(cat)!;
+ const total=Number(receipt.net)+relic;
+ assert.ok(f.sent.some(s=>s.includes('+'+total.toLocaleString('ja-JP')+' KP')&&s.includes('遺物 +'+relic.toLocaleString('ja-JP')+' KP')));
+ const {settleUnite}=await import('../src/unite-rewards.ts');
+ const retry=await settleUnite(f.env,{id:String(receipt.id),guild,user:cat,uid:UID,fingerprint:String(receipt.fingerprint),seed:'unused',win:true,now:Number(receipt.at)});
+ assert.equal(retry.delta,receipt.net);assert.equal(retry.relicBonus,relic,'replay reads the original ledger, not current equipment');
+ assert.equal(f.balance(cat),total);
  const before=f.balance(cat);
  await monitorUnite(f.env,T0+6*60_000,f.request,mapping);
  assert.equal(f.balance(cat),before,'the same game is not paid again');
