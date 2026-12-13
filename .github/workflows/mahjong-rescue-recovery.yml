@@ -1,0 +1,32 @@
+name: Mahjong rescue delivery recovery
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/mahjong-rescue-recovery.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mahjong-rescue-recovery
+  cancel-in-progress: false
+jobs:
+  recover:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Check recovery module
+        run: node --check services/valorant-results/scripts/recover-mahjong-rescue.mjs
+      - name: Check recovery safety with simulated D1 and Discord
+        run: node --test services/valorant-results/test/mahjong-rescue-recovery.test.mjs
+      - name: Recover only unclaimed one-time delivery
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: node services/valorant-results/scripts/recover-mahjong-rescue.mjs
