@@ -1,0 +1,44 @@
+name: Read-only Unite 8200 receipt audit
+on:
+  push:
+    branches: [ops/unite-8200-receipt-audit-20261213]
+    paths: [.github/workflows/unite-8200-audit-20261213.yml]
+permissions:
+  contents: read
+jobs:
+  audit:
+    if: github.repository == 'altepop/keso-gamble' && github.actor == 'altepop'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Read verified receipt, weekly claim and equipped state
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import {D1_PRODUCTION_ID} from './scripts/duel-d1-backup.mjs';
+          import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor,uniteRelicWeek} from './services/valorant-results/src/relics.ts';
+          const uid='15839599317889726257', expected='590461900907872266';
+          const url='https://api.cloudflare.com/client/v4/accounts/'+process.env.CLOUDFLARE_ACCOUNT_ID+'/d1/database/'+D1_PRODUCTION_ID+'/query';
+          async function read(sql,params=[]){
+            if(!/^SELECT\b/.test(sql))throw Error('read only');
+            const r=await fetch(url,{method:'POST',headers:{Authorization:'Bearer '+process.env.CLOUDFLARE_API_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({sql,params})});
+            if(!r.ok)throw Error('HTTP '+r.status);
+            const p=await r.json();if(!p.success||!p.result?.[0]?.success)throw Error('Query failed');
+            return p.result[0].results;
+          }
+          const links=await read('SELECT guild,user FROM unite_links WHERE uid=? LIMIT 2',[uid]);
+          if(links.length!==1)throw Error('Link ambiguous or missing');
+          const {guild,user}=links[0];
+          const rows=await read("SELECT r.id,r.at,r.win,r.base,r.net,r.wins,l.delta AS paid,b.delta AS relic FROM unite_rewards r JOIN kp_ledger l ON l.id=r.id AND l.user=r.user LEFT JOIN kp_ledger b ON b.id='relic:'||r.id AND b.user=r.user AND b.guild=r.guild WHERE r.guild=? AND r.uid=? AND r.user=? AND r.at>=? ORDER BY r.at DESC LIMIT 20",[guild,uid,user,Date.parse('2026-12-13T00:00:00+09:00')]);
+          const st=await read('SELECT data FROM kp_state WHERE guild=? AND user=?',[guild,user]);
+          const c=st[0]?JSON.parse(st[0].data).relics:undefined;
+          const tables=await read("SELECT name FROM sqlite_master WHERE type='table' AND name='unite_relic_weekly'");
+          const claim=tables.length?await read('SELECT week,receipt FROM unite_relic_weekly WHERE guild=? AND user=? AND week=?',[guild,user,uniteRelicWeek(Date.parse('2026-12-13T20:58:00+09:00'))]):[];
+          console.log(JSON.stringify({ownerMatches: user===expected, equipped:c?.equipped??[], changedAt:c?.loadoutChangedAt??null,weeklyTable:!!tables.length,rows:rows.map(r=>{const loadout=c?winLoadout(c,'unite',r.paid,r.at):undefined;const detail=evaluateRelicBonus(loadout,'unite',{amount:r.paid,win:!!r.win});return {at:new Date(r.at).toISOString(),win:r.win,base:r.base,net:r.net,paid:r.paid,relic:r.relic,total:r.paid+(r.relic??0),weeklyFirst:claim.some(x=>x.receipt==='relic:'+r.id),theory:r.win?Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),false)):0}})}));
+          JS
