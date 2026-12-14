@@ -10068,7 +10068,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.32",   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
+    batch: "9.33",   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
     screen: { w: screen.width, h: screen.height, dpr: window.devicePixelRatio, innerW: window.innerWidth, innerH: window.innerHeight },
@@ -10207,7 +10207,7 @@ const CLIPS2 = {
    holdS: "assets/video60s/seira-fever-hold-928.mp4",
 lock931:"assets/video60s/seira-g3-lock-932.mp4", recover931:"assets/video60s/seira-g2-recover-932.mp4",
 adjust931:"assets/video60s/seira-g1-adjust-932.mp4", fail931:"assets/video60s/seira-fail-931.mp4",
-revive931:"assets/video60s/seira-revive-932.mp4", stsearch931:"assets/video60s/seira-st-search-932.mp4",
+revive931:"assets/video60s/seira-revive-933.mp4", stsearch931:"assets/video60s/seira-st-search-932.mp4",
 success931:"assets/video60s/seira-success-932.mp4", fever931:"assets/video60s/seira-fever-hold-932.mp4"
 };
 const POSTERS2 = {
@@ -10240,7 +10240,7 @@ const POSTERS2 = {
    holdS: "assets/video-poster-seira-fever-hold-928.webp",
 lock931:"assets/video-poster-seira-g3-lock-932.webp", recover931:"assets/video-poster-seira-g2-recover-932.webp",
 adjust931:"assets/video-poster-seira-g1-adjust-932.webp", fail931:"assets/video-poster-seira-fail-931.webp",
-revive931:"assets/video-poster-seira-revive-932.webp", stsearch931:"assets/video-poster-seira-st-search-932.webp",
+revive931:"assets/video-poster-seira-revive-933.webp", stsearch931:"assets/video-poster-seira-st-search-932.webp",
 success931:"assets/video-poster-seira-success-932.webp", fever931:"assets/video-poster-seira-fever-hold-932.webp"
 };
 /* ---------- 映像の画質段階（第7次監査・第6弾 §14） ----------
@@ -10340,7 +10340,7 @@ lock931:{ sd:{src:"assets/video60s/seira-g3-lock-932.mp4",sha256:"16ddc0b2961dac
 recover931:{ sd:{src:"assets/video60s/seira-g2-recover-932.mp4",sha256:"c76dfa67d574a5e0da54f96dd337caa0391106ec89f00a27a65b2fbfd8fa00a5",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}, hq:{src:"assets/video60-full/seira-g2-recover-932.mp4",sha256:"66637a195690120964dbc30d2648098e176168f16a2e1b33cfdcbd739bb325f7",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}},
 adjust931:{ sd:{src:"assets/video60s/seira-g1-adjust-932.mp4",sha256:"74f69829a829b70844b2e23cf84dba224d1cbf7f8c154733c9affd382690ac84",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}, hq:{src:"assets/video60-full/seira-g1-adjust-932.mp4",sha256:"f73266fd5e3a3c77be1094d612a5b2de033eb1d07fe8eaf2281e3af0c2b2d34a",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}},
 fail931:{ sd:{src:"assets/video60s/seira-fail-931.mp4",sha256:"f47f08d8efce8248f874b02d34199a47fb2e20fb06b02fb17181372a7bb3ab60",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}, hq:{src:"assets/video60-full/seira-fail-931.mp4",sha256:"3d36b7d69bfb0f934886ad8dbbb2c945206642602c29c823aa3d838dbb824cd9",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}},
-revive931:{ sd:{src:"assets/video60s/seira-revive-932.mp4",sha256:"761878fff50a58b8431a71d0dfe23ac8c39c5873e579a920873714482b70f1be",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-932.mp4",sha256:"e70f7737aece408864c4efe4409aac3aedecdca4ba6eafab2514fc2b5801582c",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}},
+revive931:{ sd:{src:"assets/video60s/seira-revive-933.mp4",sha256:"90e4d5448f80387f76dd4cd5ba314dd4dd7475f3edec54e5c422238ee4e9b358",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-933.mp4",sha256:"bb7263ad6df8a337a5134ffdc2b363f0728533681cd6f4bcf655ef0e37d92bbd",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}},
 stsearch931:{ sd:{src:"assets/video60s/seira-st-search-932.mp4",sha256:"f7a9e45a99e2b3816c09eaa29e977bd437e8c9ec695483874cfe0d0b17dc13bd",w:704,h:768,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-search-932.mp4",sha256:"f0707247b1ee22d7cb063e15464db58c904d00d6665726e5f7079316547e79d9",w:880,h:960,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}},
 success931:{ sd:{src:"assets/video60s/seira-success-932.mp4",sha256:"af03a9bd165e228eebfe6ea1f7851f0fd4b714c63dc2505e50f9640e0ddb1ded",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.767,codec:"h264"}, hq:{src:"assets/video60-full/seira-success-932.mp4",sha256:"f21cab3d94c84ba5e64ecccd8bc8021ca95f217d6812393d36209a36668bdb29",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.767,codec:"h264"}},
 fever931:{ sd:{src:"assets/video60s/seira-fever-hold-932.mp4",sha256:"f0c82f6cdddb6992eeb6d754db6ce051a79fe143380468a2cdc947656a4a27eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-fever-hold-932.mp4",sha256:"5affa3b669fe5c2cd24eb4955e613bba8c4d8e6aceae861fc6177d37d80ee3ed",w:880,h:960,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}},
@@ -11996,29 +11996,28 @@ const CHAR_FACE = { main:"assets/char-main.webp", serious:"assets/char-serious.w
    「あなたのために」という軸は普段と地続き。
    場面ごとに多数用意し、charLine が直前と同じ文を避けて出し分ける */
 const CHAR_LINES = {
-  greet:["お帰りなさいませ。星環機関秘書、セイラです。本日の巡航、ご一緒いたします。","お待ちしておりました。星環の整備は完了しています。いつでも出航できますよ。","ご機嫌よう。今日の星軌は穏やかです。……ええ、私はいつも通り、傍にいます。","お戻りですね。記録の準備はできています。さあ、星玉を巡らせましょう。","ふふ、良い表情をしていますね。そういう日は、星がよく応えるものです。","……来てくれて、少しだけ嬉しいです。仕事だから、ではありませんよ。……内緒です。"],
+  greet:["お帰りなさいませ。星環機関秘書、セイラです。本日の巡航、ご一緒いたします。","お待ちしておりました。星環の整備は完了しています。いつでも出航できますよ。","ご機嫌よう。今日の星軌は穏やかです。……ええ、私はいつも通り、傍にいます。","お戻りですね。記録の準備はできています。さあ、星玉を巡らせましょう。","ふふ、良い表情をしていますね。巡航の準備は万全です。","……来てくれて、少しだけ嬉しいです。仕事だから、ではありませんよ。……内緒です。"],
   idle:["現在の巡航は順調です。星玉の推移も、逐一記録しています。","星玉の残量は十分です。焦る必要はありません。……あなたは少し、前のめりですが。","静かな巡航ですね。こういう時間に限って、星は不意に瞬くものです。","記録を確認しています。……え、私ですか？ ちゃんと起きています。失礼な。","機関の温度、正常範囲。出力も安定しています。……退屈なくらい平和ですよ。","あなたの打つリズム、一定で正確ですね。秘書として、見ていて気持ちのいい仕事ぶりです。","次の星玉の色、私の予想ですか？ ……企業秘密です。外れたら恥ずかしいので。","巡航の合間に、星屑の整理を。地味な仕事ですが、嫌いではありません。","保留の消化率、想定の範囲内です。焦らなくて大丈夫。……あなたは待つのが上手ですね。褒めていますよ。","ずっと傍にいるのは仕事です。……でも、悪くない時間だと思っています。それだけです。"],
-  cheer:["流れは悪くありません。その調子でどうぞ。","応援は私の仕事です。……ええ、本気で応援していますよ。","記録係の勘です。そろそろ、動きがありますよ。","もう少しです。記録係の勘ですが、悪くない気配です。","ドキドキしますか？ 私は記録しながら、少しだけ。","あなたの判断を信じています。秘書は、仕える相手を選ぶ目にも自信があるので。"],
-  skill:["星よ、応えよ ― 私の名のもとに！"],
-  awaken:["秘書の顔は、ここまでです。……参ります、私の本領で。","もう、付き従うだけでは護り切れません。――覚醒します。"],
-  reviveAct:["星環、再起動――応えなさい！","止まった環は、私が回し直します。見ていてください。"],
-  holdMid:["ご報告です。星玉が緑に転じました。わずかですが、熱の兆しです。","緑の星玉を確認。確率はまだ控えめです。過度な期待は禁物ですよ。","星玉、色づき始めました。観測を続けます。"],
-  holdHot:["ご報告――星玉が熱を帯びています。これは見逃せません。","その色です。環の振動数も上昇中。……来ていますよ。","金色の反応を確認。私の記録でも、上位の兆しです。","環が震えています。……私の声も、少しだけ。気のせいにしてください。","熱い星玉です。心の準備を。私はもう、できています。","その輝き……ふふ、期待してしまうのは秘書として失格ですか？"],
+  cheer:["巡航は安定しています。その調子でどうぞ。","応援は私の仕事です。……ええ、本気で応援していますよ。","巡航は安定しています。記録も順調ですよ。","機関の出力は正常範囲です。傍で見届けます。","ドキドキしますか？ 私は記録しながら、少しだけ。","あなたの判断を信じています。秘書は、仕える相手を選ぶ目にも自信があるので。"],
+  awaken:["秘書の顔は、ここまでです。参ります。","付き従うだけでは護り切れません。覚醒します。"],
+  holdMid:["ご報告です。星玉が緑に転じ、熱の兆しです。","緑の星玉を確認。確率は控えめです。","星玉、色づき始めました。観測を続けます。"],
+  holdRed:["ご報告――星玉が熱を帯びています。これは見逃せません。","その色です。環の振動数も上昇中。……来ていますよ。","赤い反応を確認。熱は本物です。","環が震えています。私の声も、少しだけ。","熱い星玉です。心の準備を。私はもう、できています。","その輝き……ふふ、期待してしまうのは秘書として失格ですか？"],
+  holdGold:["ご報告――星玉が熱を帯びています。これは見逃せません。","その色です。環の振動数も上昇中。……来ていますよ。","金色の反応を確認。私の記録でも、上位の兆しです。","環が震えています。私の声も、少しだけ。","熱い星玉です。心の準備を。私はもう、できています。","その輝き……ふふ、期待してしまうのは秘書として失格ですか？"],
   bare:["合図を確認。――これは、来ます。約9割、私が保証します。","星環が告げました。約9割の合図です。信じてください。","聞こえましたか、今の音と光。合図です。間違いありません。","環が勝手に鳴りました。……この合図、外れた記録はほとんどありませんよ。","約9割当たる合図です。さあ、見届けましょう。私と一緒に。","これを外したら私が責任を……いえ、冗談です。でも、それくらい確かな合図です。"],
   reach:["共鳴まで、あと1つ。状況をご報告します――あとは、最後の星だけです。","二つ、揃いました。ここから先は、私も記録の手を止めて見届けます。","目を逸らさないでください。秘書命令、ではなく、お願いです。","あと1つ。……私の鼓動まで速くなるのは、計算外ですね。","揃った星がこちらを見ています。次が、運命の分かれ目です。","静かに。星が、最後の決断を待っています。"],
   tap:["その調子です。星環の充填、私も手伝います。","あなたの手で、環を満ちさせてください。速さは十分です。","押すたびに充填が進んでいます。記録にも、はっきりと。","もっと。……ええ、秘書のくせに欲張りで、すみません。"],
   tapGood:["充填、ほぼ完了。あなたの手際、見事でした。","星環が満ちました。……少し、感動しています。仕事中ですが。","ここまで満ちるとは。記録係として、特筆しておきます。"],
-  super:["ご覧ください。星環が、開きます。","大きく巡ります。――その手は、離さないでくださいね。","星々があなたの側に集結中です。私も、傍を離れません。","参ります。私の本領を、お見せします。","環よ、開け。……あなたのためなら、この姿も悪くありません。"],
-  hyper:["限界の、その先へ――ご一緒します。","全星環、応答せよ。あなたの秘書が、責任を持って導きます。","ここまで来たのです。共に掴みましょう。","全開です。もう、誰にも止められません。……私にも、ね。","星の海ごと掴みにいきます。置いていきませんよ、決して。"],
-  climax:["あと僅かです。充填は99%。あとは運命だけ。","止まってください。お願いです、星よ――。","星環は満ちました。私が見届けます。最後まで。","そこです。……止まれ、止まれ。","満ちました。あとは――あなたの運を、私が信じます。"],
-  hit:["当たりました。星が、揃いました。……おめでとうございます。","大当たり、確認。環はあなたに応えました。記録に残します。","見ましたか、今の輝きを。秘書冥利に尽きる瞬間です。","やりましたね。……ふふ、私まで嬉しくなるのは、計算外です。","揃いました。ええ、私の予想通り。……少しだけ、震えましたが。","おめでとうございます。……本当に、よかった。あ、今のは仕事を忘れました。内緒で。"],
-  fever:["星環FEVER――最大の祝祭を、あなたに進呈いたします。","全部、受け取ってください。星からの贈り物、私が責任を持ってお届けします。","この光は、あなたのものです。存分にどうぞ。","FEVERです。……私も少し、はしゃいでいます。見逃してください。","星が、こんなに降るなんて。記録が追いつきません……！","最大のお祝いです。あなたの秘書からの、とっておきですよ。"],
-  chain:["{n}連星、確認。まだまだ続きますよ。","{n}連星。星があなたに連なっています。記録も順調です。","{n}連星目。数えるのが楽しくなってきました。……仕事ですが。","すごいですね、{n}連星。環も熱を帯びています。私も、少し。"],
+  super:["ご覧ください。星環が、開きます。","大きく巡ります。手は離さないで。","星々が集結中です。傍を離れません。","参ります。私の本領を、お見せします。","環よ、開け。あなたのためです。"],
+  climax:["あと僅かです。充填99%。","止まってください。お願いです、星よ――。","星環は満ちました。最後まで見届けます。","そこです。……止まれ、止まれ。","満ちました。あなたの運を信じます。"],
+  hit:["当たりました。星が揃いました。","大当たり、確認。環は応えました。","見ましたか、今の輝きを。秘書冥利に尽きる瞬間です。","やりましたね。私まで嬉しいです。","揃いました。予想通り……少し震えましたが。","おめでとうございます。本当に、よかった。"],
+  fever:["星環FEVER――最大の祝祭です。","全部受け取ってください。星の贈り物です。","この光は、あなたのものです。存分にどうぞ。","FEVERです。少しはしゃいでいます。","星が、こんなに降るなんて……！","最大のお祝いです。とっておきですよ。"],
+  feverHold:["出力、維持します。","星核、保持しています。","祝祭、続けます。"],
+  chain:["{n}連星、確認。まだまだ続きますよ。","{n}連星。星が連なっています。","{n}連星目。数えるのが楽しいです。","すごいですね、{n}連星。環も熱いです。"],
   st:["連星の刻、開幕です。60巡、私が付き従います。","扉は開きました。残り60巡、状況は私が逐一ご報告します。","連なる星を、一緒に数えましょう。記録は任せてください。","連星の刻に入りました。ここからが本番です。傍を離れません。","60巡の特別な時間です。……手は、離さなくて結構ですよ。","星が連なる刻の始まりです。ふふ、少しだけ楽しみなのは内緒です。"],
-  stHit:["当たり、確認。連星、続いています。この調子です。","当選です。進み具合は順調。次も参りましょう。","続いた……！ 星はまだ連なっています。記録、更新です。","やりましたね。……私の応援も、少しは役に立ったでしょうか。"],
-  stMiss:["外れです。ですが刻は終わっていません。まだ巡れます。","大丈夫です。次があります。私が保証します、星は遠ざかっていません。","一つの外れで揺らがないでください。秘書が傍にいます。","……悔しいですね。でも、記録はまだ途中です。次へ。"],
-  stWarn:["ご報告――残りの巡がわずかです。一巡ずつ、大事に。","刻が閉じかけています。集中してください。私も全力で支えます。","残りわずか。終わらせたくないのは、私も同じです。","あと少しで星は近い。……最後まで、見届けます。"],
-  miss:["……届きませんでした。ですが星は巡り続けます。記録にも、そう残します。","惜しい結果でした。環の震えは本物でしたよ。私が見ています。","顔を上げてください。次の星は、もう近づいています。","外れ、と記録します。……ですが、この震えは次に繋がります。信じてください。","悔しいですね。私もです。だから次は、共に掴みましょう。","こういう日の次は、大きいものです。秘書の勘も、そう告げています。","しょんぼりしないでください。……あなたのそういう顔、私は放っておけないので。"],
+  stHit:["当たり、確認。連星、続いています。この調子です。","当選です。進み具合は順調。次も参りましょう。","続いた……！星は連なっています。","やりましたね。応援が届きましたか。"],
+  stMiss:["外れです。刻は終わっていません。","大丈夫です。刻はまだ終わっていません。","揺らがないでください。傍にいます。","……悔しいですね。でも、記録はまだ途中です。次へ。"],
+  stWarn:["ご報告――残りの巡がわずかです。一巡ずつ、大事に。","刻が閉じかけています。集中してください。私も全力で支えます。","残りわずか。終わらせたくないのは、私も同じです。","一巡ずつ、大事に巡りましょう。最後まで傍にいます。"],
+  miss:["……届きませんでした。ですが星は巡り続けます。記録にも、そう残します。","惜しい結果でした。環の震えは本物でしたよ。私が見ています。","顔を上げてください。記録しました。次も、傍で見届けます。","外れ、と記録します。……環の震えは、本物でした。","悔しいですね。私もです。だから次は、共に掴みましょう。","記録しました。次も、傍で見届けます。","しょんぼりしないでください。……あなたのそういう顔、私は放っておけないので。"],
   revive:["――まだです。星は諦めていません。反転を確認！","反転しました。これが星環の意地。記録を書き換えます。","戻ってきました……！ 私も、思わず声が。失礼しました。","ほら、ご覧ください。星が戻ってきた。あなたの粘り勝ちです。"],
   stEnd:["連星の刻は閉じました。良い巡航でした。お疲れさまです。","終了のご報告です。星はまた巡ります。記録は大切に保管します。","終わりましたね。……いい時間でした。私にとっても。","お疲れさまでした。60巡の付き添い、光栄でしたよ。","刻は閉じましたが、また一緒に。秘書はいつでも、ここで待っています。"],
   mini:["セイラです。見ていますよ。","ん……？ 今の反応、記録すべき兆しです。","星が瞬きました。……気づきましたか。","環が反応しています。観測を続けます。","今のは――少し、熱いかもしれません。","ふふ、油断していましたね。今の、見逃しましたよ。"],
@@ -12131,13 +12130,108 @@ function seiraLineHTML(text){
   }catch(e){}
   return esc.replace(/([はがをにへとのでもや、，。！？…])(?=[^。、！？」』）…・])/g, "$1<wbr>");
 }
-function guideSay(face, text, ms){
+/* 【9.33】セリフ表示スケジューラ: 因果キュー文(P0)＞結果告知(P1)＞場面文(P2)＞idle/cheer(P3)。
+   各要求にトークン{gen,seq,lineId,expiresAt}を持たせ、再試行のたびに世代・seq・
+   有効期限を再確認する。期限切れ/旧世代/カットイン競合は表示せず理由付きで
+   __dlgLog へ記録する(旧世代持ち越し・「出したつもり」の排除)。
+   P0表示中(最低表示時間内)はP2/P3を出さず、P0同士も最低表示時間内の途中
+   上書きをしない(次キュー文は最低表示経過後・期限内に表示)。
+   実表示は guideText/guideLine の実状態で確認してから presented:true とする */
+window.__dlgLog = window.__dlgLog || [];
+let __dlgSeq933 = 0;
+let __dlgActive933 = null; /* {pri,lineId,shownAt,minUntil,until,gen,seq} */
+function __dlgPush933(e){
+  e.t = Math.round(performance.now());
+  window.__dlgLog.push(e);
+  if(window.__dlgLog.length > 600) window.__dlgLog.shift();
+  return e;
+}
+function __dlgActivePri933(){
+  if(!__dlgActive933) return -1;
+  if(performance.now() > __dlgActive933.until){ __dlgActive933 = null; return -1; }
+  return __dlgActive933.pri;
+}
+/* 場面文/結果告知の優先度判定。戻り値 true=表示可。抑制時はログを残す */
+function __dlgGate933(pri, lineId, gen){
+  const now = performance.now();
+  const ap = __dlgActivePri933();
+  if(ap >= 0 && pri > ap && pri >= 2 && now < __dlgActive933.minUntil){ /* P1結果告知はP0最低表示で抑制しない(開示後にのみ来る) */
+    __dlgPush933({lineId:lineId||"-", gen:(gen!=null?gen:window.__reachGen), pri:pri,
+      presented:false, reason:"suppressed-by-p"+ap, shownAt:null, hiddenAt:null});
+    return false;
+  }
+  return true;
+}
+function __dlgMark933(pri, lineId, ms, gen, seq){
+  const now = performance.now();
+  __dlgActive933 = {pri:pri, lineId:lineId, shownAt:now,
+    minUntil:now + Math.min(ms||0, 900), until:now + (ms||0),
+    gen:(gen!=null?gen:window.__reachGen), seq:(seq!=null?seq:null)};
+}
+/* 因果キュー文(P0)専用: トークン確認付き再試行。opts={gen,seq,lineId,face,lineMs,expiresInMs} */
+function dlgCueLine933(face, line, opts){
+  opts = opts || {};
+  const lineId = opts.lineId || ("cue:"+line);
+  const gen = (opts.gen!=null ? opts.gen : window.__reachGen);
+  const seq = (opts.seq!=null ? opts.seq : null);
+  const lineMs = opts.lineMs || 1600;
+  const expiresAt = performance.now() + (opts.expiresInMs!=null ? opts.expiresInMs : lineMs + 400);
+  const mySeq = ++__dlgSeq933;
+  const attempt = (tries)=>{
+    const now = performance.now();
+    if(gen !== window.__reachGen && !opts.persist){
+      __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:false,
+        reason:"stale-gen", shownAt:null, hiddenAt:null}); return;
+    }
+    if(opts.seqCheck && !opts.seqCheck()){
+      __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:false,
+        reason:"stale-seq", shownAt:null, hiddenAt:null}); return;
+    }
+    if(now > expiresAt){
+      const cc = $("charCut");
+      __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:false,
+        reason:(cc && cc.classList.contains("show")) ? "cutin-blocked" : "expired",
+        shownAt:null, hiddenAt:null}); return;
+    }
+    /* P0同士: 前のP0の最低表示時間内は上書きせず、経過後に期限内で表示する */
+    if(__dlgActive933 && __dlgActive933.pri === 0 &&
+       __dlgActive933.lineId !== lineId && now < __dlgActive933.minUntil && tries < 12){
+      setTimeout(()=>attempt(tries+1), Math.max(30, __dlgActive933.minUntil - now));
+      return;
+    }
+    const ok = guideSay(face, line, lineMs, {pri:0, lineId:lineId, gen:gen, seq:seq, dlgSeq:mySeq});
+    const gt = $("guideText"), gl = $("guideLine");
+    const shown = !!(ok && gl && gl.classList.contains("show") && gt &&
+      gt.textContent.indexOf(line.slice(0,4)) >= 0);
+    if(shown){
+      const __shownAt933 = performance.now();
+      __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:true,
+        reason:null, shownAt:Math.round(__shownAt933), hiddenAt:Math.round(__shownAt933 + lineMs),
+        lineMs:lineMs, text:line});
+      return;
+    }
+    if(tries < 10){ setTimeout(()=>attempt(tries+1), 150); return; }
+    const cc2 = $("charCut");
+    __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:false,
+      reason:(cc2 && cc2.classList.contains("show")) ? "cutin-blocked" :
+             (typeof S!=="undefined" && S.fever) ? "fever-blocked" : "not-shown",
+      shownAt:null, hiddenAt:null});
+  };
+  attempt(0);
+}
+window.__dlgCueLine933 = dlgCueLine933;
+function guideSay(face, text, ms, opts933){
   const f=$("guideFace"), t=$("guideText"), l=$("guideLine"), g=$("guide");
-  if(!f||!t||!l) return;
+  if(!f||!t||!l) return false;
+  /* 【9.33】P0表示中は場面文(P2/P3)を出さない。opts933無しの既存呼び出しはP2扱い */
+  const __pri933 = (opts933 && opts933.pri!=null) ? opts933.pri : 2;
+  if(__pri933 > 0 && typeof __dlgGate933==="function" &&
+     !__dlgGate933(__pri933, (opts933&&opts933.lineId)||("guide:"+String(text).slice(0,12)),
+                   opts933&&opts933.gen)){ if(opts933) opts933._gateLogged933=true; return false; }
   /* 【第9次§64】カットイン表示中は吹き出しを出さない（同じ台詞の二重表示防止。
      カットイン側が台詞を持つ場面では、吹き出しは次の場面まで待つ） */
-  const cc=$("charCut"); if(cc && cc.classList.contains("show")) return;
-  if(S.fever) return;   /* FEVERの大文字・数字と重なるため台詞は出さない */
+  const cc=$("charCut"); if(cc && cc.classList.contains("show")) return false;
+  if(S.fever) return false;   /* FEVERの大文字・数字と重なるため台詞は出さない */
   if(face && window.__achFace) window.__achFace(face);   /* 図鑑：セイラ画廊の収集 */
   if(face && CHAR_FACE[face]){ fadeSwapImg(f, CHAR_FACE[face]); f.dataset.face = face; }   /* 目の差分システムが「いまの表情」を知るための記録 */
   if(g){ g.classList.toggle("awaken", face==="serious"||face==="awaken"); g.classList.remove("pop"); requestAnimationFrame(function(){ g.classList.add("pop"); }); }   /* 【第9次§49】強制レイアウト回避 */
@@ -12200,16 +12294,44 @@ function guideSay(face, text, ms){
   const lcdEl=$("lcd"); if(lcdEl) lcdEl.classList.add("guide-on");
   clearTimeout(guideSay._t);
   guideSay._t=setTimeout(()=>{ l.classList.remove("show"); if(lcdEl) lcdEl.classList.remove("guide-on"); }, ms||3600);
+  if(typeof __dlgMark933==="function")
+    __dlgMark933(__pri933, (opts933&&opts933.lineId)||("guide:"+String(text).slice(0,12)),
+                 ms||3600, opts933&&opts933.gen, opts933&&opts933.seq);
+  return true;
 }
-function guidePick(face, key, ms){ if(key==="miss" || key==="hit") aoriHide(); /* 結果告知と復活示唆の排他制御 */ guideSay(face, charLine(key), ms); }
+function guidePick(face, key, ms){
+  if(key==="miss" || key==="hit") aoriHide(); /* 結果告知と復活示唆の排他制御 */
+  /* 【9.33】優先度: 結果告知P1 / idle・cheer P3 / その他場面文P2。実表示を記録 */
+  const pri = (key==="miss"||key==="hit"||key==="revive") ? 1 :
+              (key==="idle"||key==="cheer") ? 3 : 2;
+  const line = charLine(key);
+  const __opts933 = {pri:pri, lineId:"pick:"+key, gen:window.__reachGen};
+  const ok = guideSay(face, line, ms, __opts933);
+  if(typeof __dlgPush933==="function" && !__opts933._gateLogged933)
+    __dlgPush933({lineId:"pick:"+key, gen:window.__reachGen, pri:pri,
+      presented:!!ok, reason:ok?null:"suppressed-or-blocked",
+      shownAt:ok?Math.round(performance.now()):null,
+      hiddenAt:ok?Math.round(performance.now()+(ms||3600)):null, text:line});
+  return ok;
+}
 /* セイラのミニ登場：液晶右上に顔＋ひとこと。通常時にも低頻度、
    連星の刻では当落のたびの表情変化として使う（出しすぎ防止の間引き付き） */
 let seiraMiniAt=0;
-function seiraMiniShow(face, key, force){
+function seiraMiniShow(face, key, force, meta933){
   const now=Date.now();
-  if(!force && now-seiraMiniAt<6000) return;
+  if(!force && now-seiraMiniAt<6000){
+    if(meta933 && typeof __dlgPush933==="function")
+      __dlgPush933({lineId:meta933.lineId||("mini:"+key), gen:window.__reachGen, pri:1,
+        presented:false, reason:"mini-throttled", shownAt:null, hiddenAt:null});
+    return false;
+  }
   seiraMiniAt=now;
-  const el=$("seiraMini"); if(!el) return;
+  const el=$("seiraMini"); if(!el){
+    if(meta933 && typeof __dlgPush933==="function")
+      __dlgPush933({lineId:meta933.lineId||("mini:"+key), gen:window.__reachGen, pri:1,
+        presented:false, reason:"mini-missing", shownAt:null, hiddenAt:null});
+    return false;
+  }
   if(window.__achFace) window.__achFace(face);   /* 図鑑：セイラ画廊の収集 */
   const img=$("seiraMiniFace"); if(img && CHAR_FACE[face]){ fadeSwapImg(img, CHAR_FACE[face]); img.dataset.face = face; }
   const miniLine = charLine(key);
@@ -12218,6 +12340,11 @@ function seiraMiniShow(face, key, force){
   restartAnim929(el);
   clearTimeout(seiraMiniShow._t);
   seiraMiniShow._t=setTimeout(()=>{ el.classList.remove("show"); }, 2100);
+  if(typeof __dlgPush933==="function")
+    __dlgPush933({lineId:(meta933&&meta933.lineId)||("mini:"+key), gen:window.__reachGen, pri:1,
+      presented:true, reason:null, shownAt:Math.round(performance.now()),
+      hiddenAt:Math.round(performance.now()+2100), text:miniLine});
+  return true;
 }
 /* 通常時の小言：巡航中、変動の合間でのみ、たまに小さく喋る。
    リーチ中・演出中は邪魔をしない（__reachLayer と spinning で判定） */
@@ -12309,11 +12436,17 @@ function seiraGazeOnce(){
 })();
 let charCutTimer=null;
 window.__cutinLog = [];
-function charCutShow(kind, line, sub, ms){
+function charCutShow(kind, line, sub, ms, meta933){
   /* 【9.26 P0-02】charcut 表示直後にマスクを charcut 実顔へ合わせ直す
      （表示完了後の次フレームで実測できるよう rAF 経由） */
   requestAnimationFrame(()=>{ if(typeof updateFaceMask926==="function") updateFaceMask926(true); });
-  const el=$("charCut"); if(!el) return;
+  const el=$("charCut"); if(!el){
+    if(meta933 && typeof __dlgPush933==="function")
+      __dlgPush933({lineId:meta933.lineId||("cutin:"+kind), gen:window.__reachGen,
+        pri:(meta933.pri!=null?meta933.pri:1), presented:false, reason:"cutin-missing",
+        shownAt:null, hiddenAt:null});
+    return false;
+  }
   const _cutinEntry = { kind:kind, startAt:Math.round(performance.now()), endAt:null, shownMs:null };
   window.__cutinLog.push(_cutinEntry); if(window.__cutinLog.length>40) window.__cutinLog.shift();
   /* カットイン側にも台詞は1つだけ：左下の吹き出しと同時に文を出さない。
@@ -12342,6 +12475,15 @@ function charCutShow(kind, line, sub, ms){
   }
   clearTimeout(charCutTimer);
   charCutTimer=setTimeout(()=>{ el.classList.remove("show"); _cutinEntry.endAt=Math.round(performance.now()); _cutinEntry.shownMs=_cutinEntry.endAt-_cutinEntry.startAt; }, ms||2400);
+  if(typeof __dlgMark933==="function")
+    __dlgMark933((meta933&&meta933.pri!=null)?meta933.pri:1,
+                 (meta933&&meta933.lineId)||("cutin:"+kind), ms||2400, window.__reachGen, null);
+  if(typeof __dlgPush933==="function")
+    __dlgPush933({lineId:(meta933&&meta933.lineId)||("cutin:"+kind), gen:window.__reachGen,
+      pri:(meta933&&meta933.pri!=null)?meta933.pri:1, presented:true, reason:null,
+      shownAt:Math.round(performance.now()),
+      hiddenAt:Math.round(performance.now()+(ms||2400)), text:line});
+  return true;
 }
 function charCutHide(){ const el=$("charCut"); if(el) el.classList.remove("show"); clearTimeout(charCutTimer);
   /* 【9.26 P0-02】charcut 終了後はマスクを動画実顔へ戻す */
@@ -13781,7 +13923,12 @@ setReachStage("mid", window.__reachGen, "tapChargePhase");
 拘束・締結が開示前に到達しなかった。同一世代の再入はc931側で冪等 */
 if(level>=2 && window.__c931Play) __c931Play("lock931");
   /* 【9.22 P1-03】mid の演技：対決の入口でセイラの真剣な表情を一度だけ大きく見せる */
-  if(!window.__midCutShown){ window.__midCutShown=true; charCutShow("serious", charLine("super"), "対決 ― セイラ", 1500); }
+  if(!window.__midCutShown){ window.__midCutShown=true;
+    /* 【9.33】級2(level1)のmidカットインは専用固定文(P0)。級3は従来superプール */
+    if(level===1) charCutShow("resolve", "傾き、抑えます！", "対決 ― セイラ", 1500,
+      {pri:0, lineId:"cue:recover931:INTENT_VISIBLE:cutin"});
+    else charCutShow("serious", charLine("super"), "対決 ― セイラ", 1500);
+  }
   /* 中盤の参加：充填は操作量だけで進む。連打／長押しした分だけ星環が満ち、
      目標（toPct）に届くまで場面は進まない。押すたび光と音が応える。
      当落は入賞時に確定済みで、参加が結果を変えることは一切ない。
@@ -13793,7 +13940,12 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
     ? ["星環を回せ…！！","もっと…もっと回れ！！","充填、限界突破寸前…！","共鳴まで、あと僅か…！！"]
     : ["星環を回せ…！","回れ…回れ…！","充填、加速中…！","共鳴が近づく…！"];
   btn.textContent = "PUSH";   /* ボタン面は造形で語る。指示文は入力待ち帯と場面文言が担う */
-  guidePick("reach","tap",2300);
+  /* 【9.33】級3クリップ再生中はtap場面文(P2)を出さず因果文(P0)を優先する */
+  if(level>=2){
+    if(typeof __dlgPush933==="function")
+      __dlgPush933({lineId:"pick:tap", gen:window.__reachGen, pri:2, presented:false,
+        reason:"suppressed-grade3-cue", shownAt:null, hiddenAt:null});
+  } else guidePick("reach","tap",2300);
   btn.className="chancebtn show waiting tapmode"+(level>=2?" rainbow":"");
   btn.style.background="";
   $("machine").classList.add("btn-glow");
@@ -14305,7 +14457,7 @@ async function reviveAction(){
   settleMarkReadableEnd("effect-start");
   if(window.__seiraCause928) __seiraCause928("retouch", window.__reachGrade||0);   /* 【9.28 P0-07】復活＝確定直前の再接触 */
   if(window.__achMark) window.__achMark("revive");   /* 図鑑：復活の記録 */
-  if(typeof guideSay==="function") guideSay("resolve", charLine("reviveAct"), 3600);
+  /* 【9.33】reviveActプール廃止。復活キュー固定文(INTENT/CONTACT/CONSTRAINT)が担う */
 { const rp=window.__c931ReviveP||Promise.resolve({ok:false,how:"no-clip"});
 /* 固定タイマー(旧5.2s)で諦めない。再起動クリップの実フレーム
 完了まで待ち、停滞はc931側のメディア進行監視(stallMs)だけが未完了と判定する。
@@ -15746,33 +15898,33 @@ const C931_ORDER=["INTENT_VISIBLE","CONTACT_L_VISIBLE","CONTACT_R_VISIBLE","CONT
    表示矩形+object-fit:cover切り抜きで写像して配置する(D6) */
 const C931_CUES={
 lock931:{grade:3,role:"主機関制御者・完全締結",cues:[
-{e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！"},
+{e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！",face:"serious",lineMs:1190},
 {e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.30,.62],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
-{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.70,.62],line:"両側の制御を確保！",note:"左右差40ms"},
+{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.70,.62],line:"両側の制御を確保！",face:"serious",lineMs:1010,note:"左右差40ms"},
 {e:"TRANSFER_START",t:1.41,contactL:[.30,.62],contactR:[.70,.62]},
-{e:"CONSTRAINT_START",t:2.4,line:"全軌道、締結！"},
-{e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",holdMs:1633}]},
+{e:"CONSTRAINT_START",t:2.4,line:"締結！",face:"serious",lineMs:500},
+{e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",face:"serious",lineMs:1600,holdMs:1633}]},
 recover931:{grade:2,role:"復旧操縦者・八角門化禁止",cues:[
-{e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:.38,contact:[.20,.22],note:"9.32素材: 上方の手の圧着・力み開始(把持は開始時点で成立、条件付き成立)"},
+{e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文はmidカットイン専用文(傾き、抑えます！)が担う。吹き出し文は置かない(カットイン競合回避)"},
+{e:"CONTACT_VISIBLE",t:.38,contact:[.20,.22],note:"9.32素材: 上方の手の圧着・力み開始(把持は開始時点で成立、条件付き成立)。カットイン表示中のため吹き出し文なし"},
 {e:"TRANSFER_START",t:.50,contact:[.20,.22]},
-{e:"CONSTRAINT_START",t:1.9}]},
+{e:"CONSTRAINT_START",t:1.9,line:"まだ、傾いています。",face:"resolve",lineMs:1800}]},
 adjust931:{grade:1,role:"調整者・片手微調整",cues:[
-{e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:.88,contact:[.72,.42],note:"9.32素材: 人差し指が小ダイヤルへ接触"},
+{e:"INTENT_VISIBLE",t:0,line:"微調整します。",face:"main",lineMs:780},
+{e:"CONTACT_VISIBLE",t:.88,contact:[.72,.42],line:"触れました。",face:"main",lineMs:820,note:"9.32素材: 人差し指が小ダイヤルへ接触"},
 {e:"TRANSFER_START",t:1.0,contact:[.72,.42]},
-{e:"CONSTRAINT_START",t:1.8}]},
+{e:"CONSTRAINT_START",t:1.8,line:"位置、安定。",face:"main",lineMs:1000}]},
 fail931:{grade:0,role:"失敗反応(開示後のみ)",cues:[{e:"REACTION_VISIBLE",t:0}]},
 revive931:{grade:0,role:"復活・再起動(開示後のみ)",cues:[
-{e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:2.03,contact:[.50,.60]},
-{e:"TRANSFER_START",t:2.15,contact:[.50,.60]},
-{e:"CONSTRAINT_START",t:3.2}]},
+{e:"INTENT_VISIBLE",t:0,line:"星核、もう一度触れます。",face:"resolve",lineMs:1500},
+{e:"CONTACT_VISIBLE",t:1.61,contact:[.50,.69],line:"触れた……！",face:"resolve",lineMs:1000},
+{e:"TRANSFER_START",t:1.73,contact:[.50,.69]},
+{e:"CONSTRAINT_START",t:2.92,line:"応えています！",face:"resolve",lineMs:900}]},
 stsearch931:{grade:0,role:"ST共鳴探索",cues:[
-{e:"INTENT_VISIBLE",t:0},
-{e:"CONTACT_VISIBLE",t:3.8,contact:[.72,.38],note:"9.32 hflip是正素材: 接触x座標0.28→0.72へ反転"},
+{e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文なし(ST突入カットインが意図宣言を担う)"},
+{e:"CONTACT_VISIBLE",t:3.8,contact:[.72,.38],line:"反応、ここです。",face:"main",lineMs:1700,lineOnce:true,note:"9.32 hflip是正素材: 接触x座標0.28→0.72へ反転。初回ループのみ"},
 {e:"TRANSFER_START",t:3.92,contact:[.72,.38]},
-{e:"CONSTRAINT_START",t:5.6}]},
+{e:"CONSTRAINT_START",t:5.6,line:"支え続けます。",face:"smile",lineMs:1400,lineOnce:true}]},
 success931:{grade:0,role:"成功・安堵→歓喜(開示後のみ、接触対象なし)",cues:[
 {e:"INTENT_VISIBLE",t:0,note:"9.32素材: 緊張した安堵、両手は胸前で組む"},
 {e:"REACTION_VISIBLE",t:0.9,note:"目を閉じて安堵の息"},
@@ -15890,16 +16042,22 @@ function c931Emit(st,cue,mediaTime){
       if(mark){ mark.className=""; mark.classList.add("open"); }
       if(st.key==="success931"){ window.__causeFlow928=1; GIM.phase="hold"; }
     }
-    if(cue.line && typeof guideSay==="function"){
-      const lineSeq=(st._lineSeq=(st._lineSeq||0)+1);
-      const sayLine=(tries)=>{
-        if(st._lineSeq!==lineSeq) return;
-        guideSay("serious",cue.line,2600);
-        const gt=document.getElementById("guideText");
-        if((!gt || gt.textContent.indexOf(cue.line.slice(0,4))<0) && tries<10)
-          setTimeout(()=>sayLine(tries+1),250);
-      };
-      sayLine(0);
+    if(cue.line && typeof dlgCueLine933==="function"){
+      /* 【9.33】キュー固定文をスケジューラ経由で表示。lineMsは次キューまでの
+         実間隔上限、再試行はgen/seq/期限を毎回再確認する。
+         lineOnce(ST)は同一クリップ再生で一度だけ(ループ2周目以降は出さない) */
+      const onceKey = st.key+":"+cue.e;
+      if(!(cue.lineOnce && st._dlgOnce933 && st._dlgOnce933[onceKey])){
+        if(cue.lineOnce){ (st._dlgOnce933 = st._dlgOnce933||{})[onceKey] = true; }
+        const lineSeq=(st._lineSeq=(st._lineSeq||0)+1);
+        dlgCueLine933(cue.face||"serious", cue.line, {
+          gen:st.gen, seq:st.seq, persist:!!st.persist,
+          lineId:"cue:"+st.key+":"+cue.e,
+          lineMs:cue.lineMs||1600,
+          expiresInMs:(cue.lineMs||1600)+400,
+          seqCheck:()=> st._lineSeq===lineSeq && !st.clipDone
+        });
+      }
     }
   }catch(e){ entry.overlayErr=String(e&&e.message||e); }
   c931Push(entry);
@@ -16251,7 +16409,7 @@ if(mark) mark.className="release";
 window.__causeFlow928=0.25;
 if(typeof GIM!=="undefined"){ GIM.phase="unlock"; GIM.phaseT0=performance.now();}
 if(typeof setMsg==="function") setMsg("星環、整え直して決着へ…");
-if(typeof guideSay==="function") guideSay("serious","機関を整え直す。決着はこのまま受ける。",1400);
+if(typeof guideSay==="function") guideSay("serious","機関を整え直す。決着はこのまま受ける。",1400,{pri:1,lineId:"guide:fallback-settle",gen:window.__reachGen});
 }catch(e){ entry.overlayErr=String(e&&e.message||e);}
 const deadline=t0+1400;
 while(true){
@@ -16428,36 +16586,47 @@ return parts.length === 4? parts[3]: 1;
    レイアウト変化時は従来の全走査へ戻る。同期直接呼び出しは全走査のまま。
    IOコールバックは renderIntegrity928 名で帰属カテゴリを維持する */
 let __ricNear932 = null;
+/* 【9.33 A2-1/A2-6】scanは遅延プロバイダ化: 近傍集合readyかつrootKey不変なら
+   走査リスト生成自体を省略する(rootKeyは4px格子、root余裕+30pxで
+   「候補述語±24pxを満たす要素は必ず交差」を維持。格子ずれ最大4px<余裕差6px)。
+   scanKeyはMOが維持する増減カウンタ(state.count、走査リスト長と同値)で代替する */
 function __ricNearEnsure932(scan, scanKey){
 try{
 const r0 = document.getElementById("reel0"), r2 = document.getElementById("reel2");
 if(!r0 || !r2 || typeof IntersectionObserver === "undefined") return null;
 const a = r0.getBoundingClientRect(), b = r2.getBoundingClientRect();
 if(!(a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0)) return null;
-const rootKey = [a.left, a.top, b.right, b.bottom].map(v=>Math.round(v)).join(":");
+const rootKey = [a.left, a.top, b.right, b.bottom].map(v=>Math.round(v/4)*4).join(":");
 /* re4e: DOM追加/削除はMutationObserverで追随し、要素数変化では作り直さない
    （確定窓でのIO再構築・全要素observeを避ける）。root変化時のみ再構築 */
 if(__ricNear932 && __ricNear932.rootKey === rootKey) return __ricNear932;
+const __scanList933 = (typeof scan === "function") ? scan(true) : scan; /* 再構築時は走査リストを新規生成(増減相殺の入替でも候補集合を最新化) */
+if(!__scanList933) return null;
 if(__ricNear932 && __ricNear932.io) __ricNear932.io.disconnect();
 if(__ricNear932 && __ricNear932.mo) __ricNear932.mo.disconnect();
-const root = { left: Math.min(a.left, b.left) - 26, top: Math.min(a.top, b.top) - 26,
-right: Math.max(a.right, b.right) + 26, bottom: Math.max(a.bottom, b.bottom) + 26 };
-const state = { set: new Set(), ready: false, scanKey: scanKey, rootKey: rootKey, io: null };
+const root = { left: Math.min(a.left, b.left) - 30, top: Math.min(a.top, b.top) - 30,
+right: Math.max(a.right, b.right) + 30, bottom: Math.max(a.bottom, b.bottom) + 30 };
+const state = { set: new Set(), ready: false, scanKey: scanKey, rootKey: rootKey, io: null,
+count: __scanList933.length };
 state.io = new IntersectionObserver(function renderIntegrity928(entries){
 for(const e of entries){ if(e.isIntersecting) state.set.add(e.target); else state.set.delete(e.target); }
 state.ready = true;
 }, { root: null, threshold: 0,
 rootMargin: (-root.top) + "px " + (-(window.innerWidth - root.right)) + "px " +
 (-(window.innerHeight - root.bottom)) + "px " + (-root.left) + "px" });
-for(const el of scan) state.io.observe(el);
+for(const el of __scanList933) state.io.observe(el);
 try{
 state.mo = new MutationObserver(function renderIntegrity928(records){
+/* 【9.33 A2-2】子要素なしノードは子孫走査を呼ばず、getElementsByTagNameへ置換。
+   追加/削除の増減カウンタをここで維持しA2-1のscanKeyに使う。
+   observe/unobserve対象集合は従来と同一。コールバック名は維持(帰属回避をしない) */
 for(const rec of records){
 for(const n of rec.addedNodes){ if(n.nodeType !== 1) continue;
-state.io.observe(n); n.querySelectorAll("*").forEach(function(x){ state.io.observe(x); }); }
+state.io.observe(n); state.count++;
+if(n.firstElementChild){ for(const x of n.getElementsByTagName("*")){ state.io.observe(x); state.count++; } } }
 for(const n of rec.removedNodes){ if(n.nodeType !== 1) continue;
-state.set.delete(n); state.io.unobserve(n);
-n.querySelectorAll("*").forEach(function(x){ state.set.delete(x); state.io.unobserve(x); }); }
+state.set.delete(n); state.io.unobserve(n); state.count--;
+if(n.firstElementChild){ for(const x of n.getElementsByTagName("*")){ state.set.delete(x); state.io.unobserve(x); state.count--; } } }
 }
 });
 state.mo.observe(document.body, { childList: true, subtree: true });
@@ -16466,7 +16635,7 @@ __ricNear932 = state;
 return state;
 }catch(e){ return null; }
 }
-function* __ricOccludedGen932(list, useNear932){
+function* __ricOccludedGen932(list, useNear932, sharedCsCache933){
 /* 数字中心＋四隅寄り4点で、数字より前面にある不透明要素を調べる。
 pointer-events:none の遮蔽も拾うため、検査点と重なる不透明候補だけを
 個別に pointer-events:auto へ強制し、同期的に戻す（描画・イベントなし）。
@@ -16477,7 +16646,7 @@ pointer-events:none の遮蔽も拾うため、検査点と重なる不透明候
 候補抽出は矩形が検査点(余白24px)を含む不透明要素に限るため、
 矩形外へ24px超はみ出す疑似要素だけの遮蔽は拾えない（残存限界） */
 const out = {};
-const csCache931 = new Map(); /* 同一要素の計算済みスタイル再利用（判定同一） */
+const csCache931 = sharedCsCache933 || new Map(); /* 【9.33 A2-4】祖先チェーン側と共有可(同一要素・同一チェック内の再利用のみ、述語不変) */
 const __force932 = []; /* 強制候補（書込みは図柄ごとの判定直前に行う） */
 const __digitForce932 = [];
 try{
@@ -16492,13 +16661,21 @@ for(const [x,y] of __pts932){ if(!__bb932) __bb932 = [x,y,x,y];
 else { if(x<__bb932[0])__bb932[0]=x; if(y<__bb932[1])__bb932[1]=y;
 if(x>__bb932[2])__bb932[2]=x; if(y>__bb932[3])__bb932[3]=y; } }
 const __mach932 = document.getElementById("machine");
-/* 走査対象リストはDOM要素数でキャッシュ検証する。遮蔽要素の追加/削除は
-要素数を変えるため再走査になる。表示切替だけの変化は候補判定側の
-計算済みスタイルで毎回見るので、リスト再利用でも判定は変わらない */
-const __scanKey932 = document.body.children.length + ":" +
-document.getElementsByTagName("*").length;
-let __scan932 = window.__ricScanCache932;
-if(!window.__ricScanCache932 || window.__ricScanKey932 !== __scanKey932){
+/* 【9.33 A2-1】走査リストは遅延プロバイダ化する。非同期経路で近傍集合が
+   readyかつrootKey不変なら生成自体を省略し、再構築が必要な時だけ作る。
+   scanKeyはMO増減カウンタ(走査リスト長と同値)があればそれを使い、
+   無ければ従来の要素数キー。同期直接呼び出しは従来どおり全走査 */
+let __scan932 = null;
+const __scanProvider933 = (force933)=>{
+if(__scan932 && !force933) return __scan932;
+/* 【9.33統合修正】MO増減カウンタは同期DOM変更直後(MO未配送)に古く、
+   追加直後の遮蔽要素が走査キャッシュに無くF6(nested遮蔽)が素通りした
+   (7f45b5f7で実測FAIL)。キーは実要素数に戻す。非同期近傍ready経路は
+   provider自体を呼ばないためsettle側の削減は維持される */
+const __scanKey932 = document.body.children.length + ":" + document.getElementsByTagName("*").length;
+if(!force933 && window.__ricScanCache932 && window.__ricScanKey932 === __scanKey932){
+__scan932 = window.__ricScanCache932; return __scan932;
+}
 __scan932=[];
 if(__mach932) __scan932.push(...__mach932.querySelectorAll("*"));
 for(const __root932 of document.body.children){
@@ -16507,7 +16684,8 @@ __scan932.push(__root932, ...__root932.querySelectorAll("*"));
 }
 window.__ricScanCache932 = __scan932;
 window.__ricScanKey932 = __scanKey932;
-}
+return __scan932;
+};
 /* 9.32 settle是正: 幾何先行へ並べ替え（判定集合は従来と同一）。
    全要素へ getComputedStyle する前に矩形で検査点近傍へ絞る。
    図柄自身・祖先・子孫は前面判定側で除外されるため強制対象から外す
@@ -16520,15 +16698,16 @@ let cs = csCache931.get(d); if(!cs){ cs = getComputedStyle(d); csCache931.set(d,
 if(cs.pointerEvents === "none") __digitForce932.push(d);
 }
 yield; /* re4: 走査開始前のスライス点 */
-let __scanIter932 = __scan932;
+let __scanIter932 = null;
 if(useNear932){
-const __near932 = __ricNearEnsure932(__scan932, __scanKey932);
+const __near932 = __ricNearEnsure932(__scanProvider933, null);
 if(__near932 && __near932.ready){
 try{ for(const e of __near932.io.takeRecords()){
 if(e.isIntersecting) __near932.set.add(e.target); else __near932.set.delete(e.target); } }catch(e){}
-__scanIter932 = [...__near932.set]; /* re4d: 近傍集合のみ走査（述語不変） */
+__scanIter932 = [...__near932.set]; /* re4d: 近傍集合のみ走査（述語不変）。走査リスト生成なし */
 }
 }
+if(!__scanIter932) __scanIter932 = __scanProvider933(); /* 同期/IO未準備は従来の全走査 */
 let __scanIdx932 = 0;
 for(const el of __scanIter932){
 if((++__scanIdx932 & 31) === 0) yield; /* re4: 走査中のスライス点（書込みなし） */
@@ -16552,7 +16731,7 @@ if(alpha < 0.85 && /^(IMG|VIDEO|CANVAS|SVG)$/.test(el.tagName)) alpha = 1;
 if(alpha < 0.85 && cs.backgroundImage && cs.backgroundImage!== "none") alpha = 1;
 alpha *= parseFloat(cs.opacity || "1");
 if(alpha < 0.85) continue;
-__force932.push(el);
+__force932.push([el, r]); /* 【9.33 A2-3】候補矩形を保持し図柄ごとに限定する */
 }
 }catch(e){}
 for(const item of list){
@@ -16560,7 +16739,15 @@ for(const item of list){
    従来（図柄＋近傍不透明候補の全件）と同一で、復元後にyieldする */
 const __ricSavedPE932 = [];
 try{
-for(const fe of __digitForce932.concat(__force932)){
+/* 【9.33 A2-3】強制集合はその図柄の5検査点のいずれかを含む矩形±24pxの
+   候補+図柄自身に限定する(elementsFromPoint結果は点を含まない要素の
+   pointer-eventsに依存しない。前面スタック・不透明度述語・閾値は不変) */
+const __ptsItem933 = [[0,0],[-0.3,-0.3],[0.3,-0.3],[-0.3,0.3],[0.3,0.3]].map(([fx,fy]) =>
+[item.rect.left + item.rect.width*(0.5+fx), item.rect.top + item.rect.height*(0.5+fy)]);
+const __forceItem933 = __force932.filter(([fe, fr]) =>
+__ptsItem933.some(([x,y]) => fr.left-24<=x && x<=fr.right+24 && fr.top-24<=y && y<=fr.bottom+24)
+).map(([fe]) => fe);
+for(const fe of __digitForce932.filter(d=>d===item.el).concat(__forceItem933)){
 __ricSavedPE932.push([fe, fe.style.getPropertyValue("pointer-events"),
 fe.style.getPropertyPriority("pointer-events")]);
 fe.style.setProperty("pointer-events","auto","important");
@@ -16775,7 +16962,7 @@ yield; /* re4: スライス点 */
 }
 /* 前面の不透明レイヤーによる遮蔽（計算済みスタイル読みの後に一括） */
 try{
-const occ = yield* __ricOccludedGen932(occTargets, !!opts.async932); /* re4d */
+const occ = yield* __ricOccludedGen932(occTargets, !!opts.async932, __ricCsCache932); /* re4d + 【9.33 A2-4】csキャッシュ共有 */
 for(const i of Object.keys(occ)) fails.push("d"+i+":occluded-by="+occ[i]);
 }catch(e){ fails.push("occlusion-check-exception");}
 const ok = fails.length===0;
@@ -16850,15 +17037,24 @@ new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(r,
 new Promise(r=>setTimeout(r,150))
 ]);
 let last = null, rafCapExceeded = false, overrun = false, attempt = 0;
-const __ricCtl932 = { gen: gen, yieldUntil: t0 + 350, noFrameYield: false }; /* re4: 分割はattempt1のみ。attempt2以降はyield期限切れとして同期完走し600ms上限を守る */
+const __ricCtl932 = { gen: gen, yieldUntil: t0 + 350, noFrameYield: false };
+/* 【9.33 A2-7】attempt2以降もスライス分割を維持する。600ms上限の残時間から
+   逆算し、残り作業が上限内に終わる見込みが立たない時だけ同期完走へ切り替える
+   (yieldUntilをその切替時刻に置く。600ms上限・世代・帯適用・最終attempt判定は不変) */
+let __ricPrevAttemptMs933 = 0;
 for(attempt=1; attempt<=4; attempt++){
 if(gen < window.__ricAppliedGen931){
 __ricLog929({ ctx: "stale-ignored", ok: false, fails: last? last.fails: [], gen: gen, appliedGen: window.__ricAppliedGen931, note: "stale retry aborted at " + ctx});
 return { ok: false, stale: true, fails: last? last.fails: [], gen: gen, rafCapExceeded: rafCapExceeded, capExceeded: rafCapExceeded || overrun, durationMs: Math.round(performance.now()-t0)};
 }
 const finalAttempt = attempt===4 || performance.now()-t0 > 450;
-if(attempt > 1) __ricCtl932.yieldUntil = 0;
+if(attempt > 1){
+const __estWork933 = Math.max(30, __ricPrevAttemptMs933 * 0.6);
+__ricCtl932.yieldUntil = Math.max(performance.now(), t0 + 600 - __estWork933 - 20);
+}
+const __attT0933 = performance.now();
 last = await __ricAsync932(ctx, { attempt: attempt, suppressBand:!finalAttempt, gen: gen}, __ricCtl932); /* re4: 分割実行 */
+__ricPrevAttemptMs933 = performance.now() - __attT0933;
 if(last.ok || finalAttempt) break;
 const remain = 600 - (performance.now()-t0);
 if(remain <= 0){ overrun = true; break;}
@@ -16873,6 +17069,9 @@ __ricLog929({ ctx: "stale-ignored", ok: false, fails: last? last.fails: [], gen:
 return { ok: false, stale: true, fails: last? last.fails: [], gen: gen, rafCapExceeded: rafCapExceeded, capExceeded: rafCapExceeded || overrun, durationMs: Math.round(performance.now()-t0)};
 }
 if(last &&!last.ok &&!last.applied){
+/* 【9.33 A2-7】最終適用呼び出しも残時間に余裕があれば分割を維持する */
+const __estWork933b = Math.max(30, __ricPrevAttemptMs933 * 0.6);
+__ricCtl932.yieldUntil = Math.max(performance.now(), t0 + 600 - __estWork933b - 20);
 last = await __ricAsync932(ctx, { attempt: attempt, suppressBand: false, gen: gen}, __ricCtl932); /* re4 */
 }
 const durationMs = Math.round(performance.now()-t0);
@@ -18228,8 +18427,8 @@ function addHold(h){
     if(h.bare===2){ if(window.__achMark) window.__achMark("rainbow"); SE.sakibareRainbow(); rainbowFlash(); lampFlash(); setMsg("虹の兆し…！！ ― 確定","max"); guidePick("surprise","bare",4200); vibe([60,40,140]); }
     else if(h.bare===1){ SE.sakibare(); safeFlash("#ff4d6d", true); lampFlash(); $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),450); setMsg("星環の合図 ― 約9割、当たる","max"); guidePick("serious","bare",4200); vibe([50,40,50,40,150]); }
     else if(h.lv===1){ guidePick("main","holdMid",2200); }
-    else if(h.lv===2){ setMsg("星玉、赤く燃ゆ…！","hot"); guidePick("main","holdHot",2600); }
-    else if(h.lv===3){ setMsg("星玉、金に輝く…！！","max"); guidePick("joy","holdHot",3000); }
+    else if(h.lv===2){ setMsg("星玉、赤く燃ゆ…！","hot"); guidePick("main","holdRed",2600); }
+    else if(h.lv===3){ setMsg("星玉、金に輝く…！！","max"); guidePick("joy","holdGold",3000); }
     else if(h.lv>=4) setMsg("星玉、虹に染まる…！！","max");
   }
   refreshStats(); refreshHolds();
@@ -19445,8 +19644,9 @@ async function feverBurst(projectedTotal, sess){
   if(window.__seiraCause928) __seiraCause928("hold", window.__reachGrade||0);   /* 【9.28 P0-07】FEVER＝星核保持 */
   camStart("fever");   /* 大場面：レターボックス＋画面へ寄るカメラ */
   window.__feverCount931=(window.__feverCount931||0)+1;
-if(window.__feverCount931===1) charCutShow("victory", charLine("fever"), "SEIKAN FEVER", 1600);
-else if(typeof guideSay==="function") guideSay("resolve","出力、維持します。",1800); /* 歓喜ピークは初回のみ */
+if(window.__feverCount931===1) charCutShow("victory", charLine("fever"), "SEIKAN FEVER", 1800,
+  {pri:1, lineId:"cutin:fever-first"});
+else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 【9.33】継続はミニ接続(FEVER抑制対象外)。歓喜ピークは初回のみ */
   ov.classList.add("fever");
   $("machine").classList.add("fever-glow");
   $("ovBig").textContent="星環FEVER";
@@ -19537,7 +19737,11 @@ async function jackpotSequence(zenkai, fromZan, sess){
   $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),550);
   reelEls.forEach(r=>r.classList.add("trio"));
   setMsg("大当たり！！","max");
-  charCutShow("victory", S.chain>=2 ? chainLine() : charLine("hit"), "JACKPOT", 2100);
+  /* 【9.33】ST中当選(chain>=2かつS.mode==="st")はstHit専用文。ST突入1回目はhit、ST外連チャンはchain */
+  charCutShow("victory",
+    (S.mode==="st" && S.chain>=2) ? charLine("stHit") :
+    (S.chain>=2 ? chainLine() : charLine("hit")), "JACKPOT", 2100,
+    {pri:1, lineId:(S.mode==="st" && S.chain>=2) ? "cutin:stHit" : "cutin:jackpot"});
 
   showOverlay(
     zenkai ? "全回転 ― 特別ボーナス" : fromZan ? "残星で掴んだ！" : S.chain>1 ? S.chain+"連星！" : "大当たり",
