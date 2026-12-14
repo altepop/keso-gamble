@@ -1499,3 +1499,24 @@ test('free directive transfer is issuer-only, one time, preserves original refun
  assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()?.status,'completed');
  assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,40000);
 });
+
+
+test('read-only operation recovery distinguishes committed, unknown and conflicting receipts without replaying payment',async()=>{
+ const f=await fixture();seed(f.sql,one,1500);
+ const id='receipt-recovery-001',action='trade',args={symbol:'keso',side:'buy',quantity:1,pricingVersion:1,limit:Number.MAX_SAFE_INTEGER};
+ const first=await createKpSession(f.env,guild,one),other=await createKpSession(f.env,guild,two);
+ const receipt=(token:string,body:unknown)=>kpApi(new Request('https://worker/api/kp/operation/receipt',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(body)}),f.env,mapping);
+ const request={id,action,args};
+ assert.deepEqual(await (await receipt(first,request)).json(),{status:'unknown'});
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM kp_operations').get()!.n,0);
+ await operateKp(f.env,mapping,one,id,action,args);
+ const before=f.sql.prepare('SELECT * FROM kp_wallets ORDER BY user').all(),ops=f.sql.prepare('SELECT * FROM kp_operations').all();
+ for(let i=0;i<2;i++)assert.deepEqual(await (await receipt(first,request)).json(),{status:'committed'});
+ assert.deepEqual(await (await receipt(other,request)).json(),{status:'unknown'});
+ const conflict=await receipt(first,{...request,args:{...args,quantity:2}});
+ assert.equal(conflict.status,409);assert.deepEqual(await conflict.json(),{status:'conflict'});
+ assert.equal((await receipt('invalid',request)).status,401);
+ assert.equal((await receipt(first,{...request,id:'bad'})).status,400);
+ assert.deepEqual(f.sql.prepare('SELECT * FROM kp_wallets ORDER BY user').all(),before);
+ assert.deepEqual(f.sql.prepare('SELECT * FROM kp_operations').all(),ops);
+});

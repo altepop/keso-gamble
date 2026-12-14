@@ -16,6 +16,7 @@ const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1'],{s
    if(path.endsWith('state'))result=state;
    else if(path.endsWith('pulse'))result={pulse:`${state.cash}:${state.directives.length}`};
    else if(path.endsWith('logout')){logouts++;result={disconnected:true};}
+   else if(path.endsWith('/operation/receipt')){const body=route.request().postDataJSON();result={status:results.has(body.id)?'committed':'unknown'};}
    else{const body=route.request().postDataJSON();if(!results.has(body.id)){
     debitCount++;if(body.action==='spin'){state.cash-=100;state.spins=[{outcome:0,amount:100,payout:0}];results.set(body.id,{result:{outcome:0,payout:0}});}
     else if(body.action==='directive'){state.cash-=12500;state.directives.push({id:body.id,target:'two',task:'unrated',cost:12500,status:'active',time:Date.now()});results.set(body.id,{result:{issued:true}});}
