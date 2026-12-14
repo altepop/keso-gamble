@@ -47,7 +47,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
  const retryablePending=()=>Boolean(pending?.owner&&pending.owner===ownerUserId&&!pending.retryAttempted&&!['stock-shock','stock-guerrilla-toggle'].includes(pending.action));
  function clearPending(){write(pendingKey,null);pending=null;}
  async function submitPending(retry=false){
-  let result;try{result=await api('operation',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&error.status===400)clearPending();throw error;}
+  let result;try{result=await api('operation',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&[400,403,429].includes(error.status))clearPending();throw error;}
   if(!result||!Object.hasOwn(result,'result'))throw Error('応答を確認できません。通信結果を確認してください。');
   clearPending();return result.result;
  }

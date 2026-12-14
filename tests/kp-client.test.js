@@ -100,3 +100,10 @@ test('duel SSE gracefully rejects unavailable event streams; regular polling sta
  }
  const saved=storage();saved.setItem('keso-kp-session-v1','token');const blocked={...saved,setItem(){throw Error('blocked')}};const client=createKpClient({storage:saved,temporaryStorage:blocked,request:async url=>{assert.ok(url.endsWith('/state'));return Response.json({selfUserId:'one'});}});await client.state();await assert.rejects(client.operate('spin',{}),/保存/);assert.equal(client.pending,false);
  });
+
+test('only an explicit first-send permission or rate rejection clears pending; a 401 or uncertain response never does',async()=>{
+ for(const [status,retryable,remains] of [[403,false,false],[429,false,false],[401,false,true],[403,true,true],[429,true,true],[503,false,true]]){
+  const saved=storage();saved.setItem('keso-kp-session-v1','session');const client=createKpClient({storage:saved,request:async url=>url.endsWith('/state')?Response.json({selfUserId:'one'}):Response.json({error:'rejected',retryable},{status}),randomId:()=> 'stable-operation-id'});
+  await client.state();await assert.rejects(client.operate('stock-shock',{}),/rejected/);assert.equal(client.pending,remains);assert.equal(Boolean(saved.getItem('keso-kp-pending-v1')),remains);
+ }
+});
