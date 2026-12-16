@@ -1,3 +1,4 @@
+import {escaTicket} from './esca-ticket.ts';
 import {escalationRankReply,isEscalationRanking} from './escalation-rank-command.ts';
 // @ts-expect-error Shared festival rules.
 import {festivalRace,FESTIVAL_PRICE,RUN_MS} from '../../../js/racing.js';
@@ -192,6 +193,13 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
  const mapping=await initializeKp(env,override),user=interaction.member?.user?.id;
  if(!mapping||interaction.guild_id!==mapping.guildId||!user||!/^\d{15,22}$/.test(user))return 'このサーバーの本人の口座で利用してください。';
  const command=interaction.data?.name;if(!['esca','kp','spike','dm','keiba','bet','mleague','mbet','mclose','kpgrant','paifulink','unitelink','horsename','give'].includes(command??''))return '対応していないコマンドです。';
+ if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].name==='ticket'&&interaction.data.options[0].type===1){
+  const args=interaction.data.options[0].options as Array<{type:number;name:string;value:unknown}>|undefined;
+  if(!args?.length)return escaTicket(env,mapping.guildId,user,interaction.id);
+  const a=args[0];
+  if(args.length!==1||!a||a.type!==3||a.name!=='id'||typeof a.value!=='string'||!a.value.trim())return '対象IDを確認してな。';
+  return escaTicket(env,mapping.guildId,user,interaction.id,a.value.trim());
+ }
  if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].type===1&&['rank','ranking'].includes(interaction.data.options[0].name)){
   const option=interaction.data.options[0],values=option.options as Array<{name?:string;type?:number;value?:unknown}>|undefined;
   let target=user;
@@ -200,7 +208,7 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
    if(values.length!==1||values[0].name!=='user'||values[0].type!==6||typeof values[0].value!=='string'||!/^\d{15,22}$/.test(values[0].value))return '/esca rank の user でメンバーを選んでな。';
    target=values[0].value;
   }
-  const reply=await escalationRankReply(env,mapping.guildId,target,option.name==='ranking');if(out)out.embeds=reply.embeds;return reply.content;
+  const reply=await escalationRankReply(env,mapping.guildId,target,option.name==='ranking');if(out)out.embeds=reply.embeds;return reply.content+(target===user&&option.name==='rank'?'\n🎟️ プラチナⅠから指名免除券 → /esca ticket':'');
  }
  if(command==='esca')return '/esca rank か /esca ranking を選んでな。';
  if(command==='kp'&&interaction.data?.options?.some(o=>['rank','ranks'].includes(o.name)))return 'エスカランクは /esca rank、エスカ順位は /esca ranking に移動したで。';
