@@ -9,11 +9,11 @@ const command=(name:string,value?:string|number)=>({
  id,guild_id:guild,member:{user:{id}},data:{name:'music',options:[{name,type:1,
   options:value===undefined?[]:[{name:name==='play'?'song':name==='volume'?'percent':'mode',type:3,value}]}]},
 });
-test('/music offers fourteen authorized tracks including makekowa and yuzuan with controls',()=>{
+test('/music offers seventeen authorized tracks including makekowa and yuzuan with controls',()=>{
  assert.equal(MUSIC_COMMAND.options.length,13);
  const choices=MUSIC_COMMAND.options[0].options[0].choices;
- assert.equal(choices.length,14);
- assert.equal(new Set(choices.map(x=>x.value)).size,14);
+ assert.equal(choices.length,17);
+ assert.equal(new Set(choices.map(x=>x.value)).size,17);
  assert.ok(choices.some(x=>x.value==='makekowa'&&x.name==='負け怖'));
  assert.ok(choices.some(x=>x.value==='yuzuan'&&x.name==='ゆず庵⁉️'));
  assert.ok(choices.some(x=>x.value==='arimasuka'&&x.name==='アリマスカ・アポフェニア'));
@@ -37,6 +37,10 @@ test('/music offers fourteen authorized tracks including makekowa and yuzuan wit
   assert.deepEqual(parseMusic(command('play','iiwake')).track,'iiwake');
   assert.ok(choices.some(x=>x.value==='iwa'&&x.name==='岩に謝れ‼️'));
   assert.deepEqual(parseMusic(command('play','iwa')).track,'iwa');
+  for(const [id,title] of [['kiitenai','聞いてない！'],['majika','まじか、それやれないか'],['kometen','コメ天']]){
+   assert.ok(choices.some(x=>x.value===id&&x.name===title));
+   assert.equal(parseMusic(command('play',id)).track,id);
+  }
  assert.equal(parseMusic({id,guild_id:guild,member:{user:{id:user}},data:{custom_id:'ms:pause'}}).action,'pause');
  assert.throws(()=>parseMusic(command('play','youtube:abc')),/曲/);
  assert.throws(()=>parseMusic(command('volume',200)),/音量/);

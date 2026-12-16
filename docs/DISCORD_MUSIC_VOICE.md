@@ -4,7 +4,7 @@
 
 既存のKESO PLAY Discord Botの `/music` をCloudflare Workerが受付け、Discord音声転送（UDP・DAVE）は**別のNode.js 24.17以上のサービス**で担当する。従来のVoice Gateway（通話報酬）とKP処理は変更しない。
 
-**現在の配信対象はKESO PLAYが管理する正式採用10曲のみ。** 曲目は `services/music-voice/catalog.json` に固定し、`music/assets/` に配置済みの音源を再生する。一般ユーザーが任意のファイル、YouTube、Spotify、外部URLを指定する機能は提供しない。原曲の利用権とDiscordでの共有が可能かは運営者が確認すること。
+**現在の配信対象はKESO PLAYが管理する正式採用17曲のみ。** 曲目は `services/music-voice/catalog.json` に固定し、`music/assets/` に配置済みの音源を再生する。一般ユーザーが任意のファイル、YouTube、Spotify、外部URLを指定する機能は提供しない。原曲の利用権とDiscordでの共有が可能かは運営者が確認すること。
 
 ## コマンド
 

@@ -15,7 +15,10 @@
     {id:"arimasuka",title:"アリマスカ・アポフェニア",src:"music/assets/arimasuka-apophenia.mp3",icon:"✳"},
     {id:"diamond",title:"正真正銘ダイヤモンド",src:"music/assets/正真正銘ダイヤモンド.mp3",icon:"💎"},
     {id:"iiwake",title:"言い訳は聞きたくない",src:"music/assets/言い訳は聞きたくない.mp3",icon:"💬"},
-    {id:"iwa",title:"岩に謝れ‼️",src:"music/assets/岩に謝れ.mp3",icon:"🪨"}
+    {id:"iwa",title:"岩に謝れ‼️",src:"music/assets/岩に謝れ.mp3",icon:"🪨"},
+    {id:"kiitenai",title:"聞いてない！",src:"music/assets/kiitenai.mp3",icon:"🙉"},
+    {id:"majika",title:"まじか、それやれないか",src:"music/assets/majika.mp3",icon:"🎯"},
+    {id:"kometen",title:"コメ天",src:"music/assets/kometen.mp3",icon:"🀄"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};
