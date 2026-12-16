@@ -194,11 +194,9 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
  if(!mapping||interaction.guild_id!==mapping.guildId||!user||!/^\d{15,22}$/.test(user))return 'このサーバーの本人の口座で利用してください。';
  const command=interaction.data?.name;if(!['esca','kp','spike','dm','keiba','bet','mleague','mbet','mclose','kpgrant','paifulink','unitelink','horsename','give'].includes(command??''))return '対応していないコマンドです。';
  if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].name==='ticket'&&interaction.data.options[0].type===1){
-  const args=interaction.data.options[0].options as Array<{type:number;name:string;value:unknown}>|undefined;
-  if(!args?.length)return escaTicket(env,mapping.guildId,user,interaction.id);
-  const a=args[0];
-  if(args.length!==1||!a||a.type!==3||a.name!=='id'||typeof a.value!=='string'||!a.value.trim())return '対象IDを確認してな。';
-  return escaTicket(env,mapping.guildId,user,interaction.id,a.value.trim());
+  const card=await escaTicket(env,mapping.guildId,user,interaction.id);
+  if(out)out.components=card.components;
+  return card.content;
  }
  if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].type===1&&['rank','ranking'].includes(interaction.data.options[0].name)){
   const option=interaction.data.options[0],values=option.options as Array<{name?:string;type?:number;value?:unknown}>|undefined;
