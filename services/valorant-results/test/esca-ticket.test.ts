@@ -1,0 +1,37 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {ticketSchema,spendTicket} from '../src/esca-ticket.ts';
+
+test('ACT peak allowance, owner, replay, rollover and zero payment',()=>{
+ const db=new DatabaseSync(':memory:');
+ db.exec(`CREATE TABLE kp_escalation_current_acts(guild,act);
+ CREATE TABLE kp_escalation_ratings(guild,user,act,measured,peak_rating);
+ CREATE TABLE kp_directives(id PRIMARY KEY,guild,target,status);
+ INSERT INTO kp_escalation_current_acts VALUES('g','a');
+ INSERT INTO kp_escalation_ratings VALUES('g','u','a',1,1199);
+ INSERT INTO kp_directives VALUES('other','g','x','active'),('closed','g','u','completed');`);
+ for(const sql of ticketSchema)db.exec(sql);
+ const use=(id:string,key=id)=>db.prepare(spendTicket).run(key,1,'g','u',id).changes;
+ for(let i=1;i<=6;i++)db.prepare("INSERT INTO kp_directives VALUES(?,'g','u','active')").run(String(i));
+ assert.equal(use('1'),0);
+ db.exec('UPDATE kp_escalation_ratings SET peak_rating=1200,measured=0');
+ assert.equal(use('1'),0);
+ db.exec('UPDATE kp_escalation_ratings SET measured=1');
+ assert.equal(use('other'),0);assert.equal(use('closed'),0);
+ assert.equal(use('1'),1);assert.equal(use('1','retry'),0);assert.equal(use('2'),0);
+ assert.equal(db.prepare("SELECT status FROM kp_directives WHERE id='1'").get()?.status,'exempted');
+ db.exec('UPDATE kp_escalation_ratings SET peak_rating=1500');
+ assert.equal(use('2'),0);
+ db.exec('UPDATE kp_escalation_ratings SET peak_rating=1800');
+ assert.equal(use('2','1'),0);assert.equal(use('2'),1);assert.equal(use('3'),0);
+ db.exec('UPDATE kp_escalation_ratings SET peak_rating=2100');
+ assert.equal(use('3'),1);assert.equal(use('4'),0);
+ db.exec('UPDATE kp_escalation_ratings SET peak_rating=2400');
+ assert.equal(use('4'),1);assert.equal(use('5'),1);assert.equal(use('6'),0);
+ db.exec("UPDATE kp_escalation_current_acts SET act='b'");
+ assert.equal(use('6'),0);
+ db.exec("INSERT INTO kp_escalation_ratings VALUES('g','u','b',1,1200)");
+ assert.equal(use('6'),1);
+ db.close();
+});
