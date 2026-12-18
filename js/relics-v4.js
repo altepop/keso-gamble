@@ -1,4 +1,4 @@
-import {relicCombinationsSection} from './relics-v7.js?v=web-1a433319210a64b6';
+import {relicCombinationsSection} from './relics-v7.js?v=web-42c1ab75cad570e0';
 // Presentation-only helpers; KP, ownership and equipped slots stay server authoritative.
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const number=x=>Number(x??0).toLocaleString('ja-JP');
