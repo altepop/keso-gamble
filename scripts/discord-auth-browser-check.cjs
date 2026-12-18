@@ -66,11 +66,12 @@ let browser;
    const file=resolve(__dirname,'..','.'+(path==='/'?'/index.html':path));assert.ok(file.startsWith(resolve(__dirname,'..')+'/'));
    if(path.endsWith('.js')&&!new URL(route.request().url()).search)bareModules.push(path);
    if(path==='/js/casino-more.js'&&failedModule){await route.abort('failed');return;}
-   if(path==='/js/bootstrap.js'&&scenario==='sdk-ready-failure'){
+   if(path==='/js/discord-activity-auth.js'&&scenario==='sdk-ready-failure'){
     // Simulate the exact preflight failure without delaying CI for a 15s SDK timeout.
     const module=readFileSync(file,'utf8');
-    assert.ok(module.includes('await prepareDiscordActivity();'));
-    await route.fulfill({status:200,contentType:'text/javascript',body:module.replace('await prepareDiscordActivity();',"throw Error('Simulated SDK READY timeout');")});
+    const handshake='await deadline(sdk.ready(),15000);';
+    assert.ok(module.includes(handshake));
+    await route.fulfill({status:200,contentType:'text/javascript',body:module.replace(handshake,"await deadline(Promise.reject(Error('Simulated SDK READY failure')),15000);")});
     return;
    }
    if(path==='/js/discord-activity-auth.js'&&failedBootstrap){await route.abort('failed');return;}
@@ -145,6 +146,7 @@ let browser;
    await page.locator('#kp-connect-code').waitFor();assert.equal(await page.locator('.kp-connection').count(),scenario==='different-user'?1:0);assert.equal(await page.locator('[data-action=retry-kp]').count(),0);assert.equal(operations,0);
    if(scenario==='unconfigured'||scenario==='config-failure'){assert.deepEqual(await page.evaluate(()=>window.__sdkCommands),['READY']);assert.equal(exchanges,0);}
    if(scenario==='sdk-ready-failure'){
+    assert.deepEqual(await page.evaluate(()=>window.__sdkCommands),['READY'],'SDK startup attempted once without identity exchange');
     assert.equal(await page.getByRole('alert').filter({hasText:'画面を開けませんでした'}).count(),0,'SDK failure must not trap users on retry-only screen');
     assert.equal(await page.locator('[data-action=auto-connect-kp]').count(),1,'manual/retry login remains available');
     assert.equal(exchanges,0,'SDK initialization failure must not exchange identity');
