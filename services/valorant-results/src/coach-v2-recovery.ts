@@ -3,10 +3,19 @@
 // validated kill timelines; never infer events or touch KP, notices, or bets.
 const ONCE='coach_round_backfill:legacy_v2_once:';
 const UNAVAILABLE='coach_round_backfill:unavailable:';
+// The uncorrelated indexed probe rules out exhausted retries once per statement.
+// Keep all match-level predicates and ordering for eligible candidates.
 const PICK=`SELECT r.match_id,r.ended_at,r.players_json
  FROM valorant_match_rosters r
  JOIN valorant_match_round_events e ON e.match_id=r.match_id
  WHERE e.rounds_json IS NOT NULL AND e.kills_json IS NULL AND r.ended_at<?
+ AND EXISTS (
+   SELECT 1 FROM monitor_state u
+   WHERE u.key >= 'coach_round_backfill:unavailable:' AND u.key < 'coach_round_backfill:unavailable;'
+     AND u.value='missing_kills'
+     AND EXISTS (SELECT 1 FROM monitor_state a WHERE a.key='coach_round_backfill:retry_once:'||substr(u.key,length('coach_round_backfill:unavailable:')+1))
+     AND NOT EXISTS (SELECT 1 FROM monitor_state b WHERE b.key='coach_round_backfill:legacy_v2_once:'||substr(u.key,length('coach_round_backfill:unavailable:')+1))
+ )
  AND EXISTS (SELECT 1 FROM json_each(r.players_json) p
    WHERE json_extract(p.value,'$.name')='Dolly' AND json_extract(p.value,'$.tag')='SDGs')
  AND EXISTS (SELECT 1 FROM monitor_state s
