@@ -10,11 +10,13 @@ const lanes={
     "hoyo-browser-check",
     "browser-check",
     "music-layout-browser-check",
-    "casino-browser-check"
+    "casino-browser-check",
+    "pachinko-editor-browser-check",
+    "stock-browser-check",
+    "activity-live-browser-check"
   ],
   "extended": [
     "coach-browser-check",
-    "mobile-startup-browser-check",
     "trend-browser-check"
   ]
 };
