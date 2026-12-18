@@ -29,21 +29,21 @@ test('legacy recovery avoids historical scans after retries are exhausted',async
    "INSERT INTO valorant_match_round_events SELECT match_id,'[]',NULL FROM valorant_match_rosters"
   ])await db.prepare(sql).run();
   const plan=await db.prepare('EXPLAIN QUERY PLAN '+after).bind(1001).all();
-  const compare=async(expected,strict)=>{
+  const compare=async(expected)=>{
    const [a,b]=await db.batch([before,after].map(sql=>db.prepare(sql).bind(1001)));
    assert.deepEqual(b.results,a.results);
    assert.equal(b.results[0]?.match_id,expected);
    console.log('LEGACY_COST',JSON.stringify({before:a.meta.rows_read,after:b.meta.rows_read,calls:1,plan:plan.results.map(x=>x.detail)}));
-   if(strict)assert.ok(b.meta.rows_read<a.meta.rows_read);
+   assert.ok(b.meta.rows_read<a.meta.rows_read);
   };
   const put=(key,value='1')=>db.prepare('INSERT INTO monitor_state VALUES(?,?)').bind('coach_round_backfill:'+key,value).run();
   await put('enabled','rechecked');
-  await compare(undefined,true);
+  await compare(undefined);
   await put('unavailable:m1','missing_kills');
-  await compare(undefined,true);
+  await compare(undefined);
   await put('retry_once:m1');
-  await compare('m1',false);
+  await compare('m1');
   await put('legacy_v2_once:m1');
-  await compare(undefined,true);
+  await compare(undefined);
  }finally{await runtime.dispose();}
 });
