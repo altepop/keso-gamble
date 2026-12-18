@@ -7,7 +7,12 @@ applyAudioMix();
 const root=document.getElementById('app');
 let stage='Discordの起動確認';
 try{
- await prepareDiscordActivity();
+ try{
+  await prepareDiscordActivity();
+ }catch{
+  // Keep server-verified code login available when Discord READY fails.
+  console.warn('Discord SDK unavailable during startup');
+ }
  stage='画面の読み込み';
  await import('./app.js?v=web-1a433319210a64b6');
 }catch(error){
