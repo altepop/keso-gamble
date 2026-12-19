@@ -1,0 +1,62 @@
+name: Coach rep1 recovery evidence (read-only)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-rep1-recovery-readonly.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  attest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Restore and compare only historical sealed states and existing settings
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          install -d -m 700 "$RUNNER_TEMP/rep1-recovery/seed" "$RUNNER_TEMP/rep1-recovery/failed"
+          gh api repos/altepop/keso-gamble/actions/artifacts/16353743686 --jq '.expired == false and .workflow_run.id == 48442597957 and .name == "coach-950-encrypted-state"' | grep -x true
+          gh api repos/altepop/keso-gamble/actions/artifacts/16359487161 --jq '.expired == false and .workflow_run.id == 48455322949 and .name == "coach-950-encrypted-state"' | grep -x true
+          gh api repos/altepop/keso-gamble/actions/artifacts/16360605238 --jq '.expired == false and .workflow_run.id == 48455322949 and .name == "coach-950-trial-evidence"' | grep -x true
+          gh run download 48442597957 --name coach-950-encrypted-state --dir "$RUNNER_TEMP/rep1-recovery/seed"
+          gh run download 48455322949 --name coach-950-encrypted-state --dir "$RUNNER_TEMP/rep1-recovery/failed"
+          gh run download 48455322949 --name coach-950-trial-evidence --dir "$RUNNER_TEMP/rep1-recovery/failed"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/rep1-recovery/seed/state.sealed" "$RUNNER_TEMP/rep1-recovery/seed/state.json"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/rep1-recovery/failed/state.sealed" "$RUNNER_TEMP/rep1-recovery/failed/state.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          import {attestFailedRepInventory} from './services/valorant-results/scripts/coach-failed-rep-recovery.mjs';
+          const dir=process.env.RUNNER_TEMP+'/rep1-recovery',seed=JSON.parse(readFileSync(dir+'/seed/state.json','utf8')),failed=JSON.parse(readFileSync(dir+'/failed/state.json','utf8'));
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          if(seed.account!==account||failed.account!==account)throw Error('Account mismatch');
+          const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'},base='https://api.cloudflare.com/client/v4/accounts/'+account;
+          async function get(path,sql){
+           if(sql&&!/^SELECT\b/.test(sql))throw Error('Read-only SQL required');
+           const r=await fetch(base+path,{headers,method:sql?'POST':'GET',body:sql?JSON.stringify({sql,params:[]}):undefined,redirect:'error',signal:AbortSignal.timeout(25000)});
+           if(!r.ok)throw Error('Read-only API HTTP '+r.status);
+           const j=await r.json();if(!j.success)throw Error('Read-only API rejected');return j;
+          }
+          const [d,w]=await Promise.all([get('/d1/database?per_page=100'),get('/workers/scripts')]);
+          if(d.result.length>=100||w.result.length>=100||(d.result_info?.total_pages??1)!==1||(w.result_info?.total_pages??1)!==1)throw Error('Incomplete inventory');
+          const settings={};for(const x of w.result){if(!/^[a-zA-Z0-9_-]+$/.test(x.id))throw Error('Worker name');settings[x.id]=(await get('/workers/scripts/'+x.id+'/settings')).result;}
+          const proof=attestFailedRepInventory(seed,failed,d.result,settings);
+          const q=(await get('/d1/database/'+seed.ids.ARCHIVE+'/query','SELECT id,digest,at,coordinates FROM archived_positions ORDER BY id')).result[0];
+          const z=(await get('/d1/database/'+seed.ids.ARCHIVE+'/query','SELECT COUNT(*) AS n FROM archived_position_summaries')).result[0];
+          const manifest=createHash('sha256').update(JSON.stringify(q.results.map(x=>[x.id,x.digest,x.at,x.coordinates]))).digest('hex');
+          assert.ok(q.meta.rows_written===0&&z.meta.rows_written===0&&q.results.length===520&&z.results[0].n===520&&manifest===seed.manifest);
+          const records=readFileSync(dir+'/failed/trials.jsonl','utf8').trim().split('\n').map(JSON.parse),trials=records.filter(x=>x.type==='trial'),attempts=records.filter(x=>x.type==='attempt'),invocations=records.filter(x=>x.type==='invocation'),summary=records.find(x=>x.type==='summary');
+          const ids=new Map(attempts.map(a=>[a.id,a])),bg=invocations.filter(x=>ids.get(x.id)?.role==='load');
+          console.log('COACH_RECOVERY_READONLY '+JSON.stringify({...proof,manifest,summaryCount:z.results[0].n,sourceWrites:summary?.sourceWrites??null,recordCount:records.length,logical:trials.length,finalSuccess:trials.filter(x=>x.finalSuccess).length,responseMatch:trials.filter(x=>x.responseMatch).length,backgroundSuccess:trials.filter(x=>x.backgroundSuccess===true).length,backgroundInvocations:bg.length,backgroundExceeded:bg.filter(x=>x.outcome==='exceededCpu'||x.cpuMs>10).length,telemetryMissing:summary?.telemetryMissing?.length??null,verdict:summary?.verdict??null,mutations:0}));
+          NODE
+      - name: Remove temporary private state
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/rep1-recovery"

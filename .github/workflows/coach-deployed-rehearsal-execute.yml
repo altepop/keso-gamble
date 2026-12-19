@@ -1,0 +1,128 @@
+name: Coach isolated rehearsal authorized execution
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths:
+      - '.github/coach-deployed-rehearsal-approval.json'
+permissions:
+  contents: read
+  actions: read
+  pull-requests: read
+concurrency:
+  group: coach-isolated-rehearsal-950
+  cancel-in-progress: false
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Require explicit approval-only commit and successful parent code CI
+        id: approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync,appendFileSync} from 'node:fs';
+          import {execFileSync} from 'node:child_process';
+          const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
+          const marker='.github/coach-deployed-rehearsal-approval.json';
+          const approval=JSON.parse(readFileSync(marker,'utf8'));
+          assert.equal(process.env.GITHUB_REPOSITORY,'altepop/keso-gamble');
+          assert.equal(event.ref,'refs/heads/feat/coach-position-archive-write-20261208');
+          assert.equal(approval.authorization,'950-EXPLICITLY-APPROVED');
+          assert.ok(['dashboard-free','billing-read'].includes(approval.freeConfirmation));
+          assert.ok([1,2,3].includes(approval.repetition));
+          assert.equal(approval.approvedHead,event.before);
+          assert.equal(execFileSync('git',['rev-parse','HEAD^'],{encoding:'utf8'}).trim(),event.before);
+          assert.deepEqual(execFileSync('git',['diff','--name-only',event.before,process.env.GITHUB_SHA],{encoding:'utf8'}).trim().split('\n'),[marker]);
+          const gh=async path=>{
+            const r=await fetch('https://api.github.com/repos/altepop/keso-gamble'+path,{headers:{Authorization:'Bearer '+process.env.GH_TOKEN,'Accept':'application/vnd.github+json'},redirect:'error'});
+            assert.ok(r.ok,'GitHub verification permission unavailable');
+            return r.json();
+          };
+          const runs=await gh('/actions/runs?head_sha='+event.before+'&per_page=100');
+          const ci=runs.workflow_runs.find(x=>x.name==='VALORANT Bot check and deploy'&&x.head_sha===event.before&&x.event==='pull_request'&&x.conclusion==='success');
+          assert.ok(ci,'Parent mandatory CI is not successful');
+          const jobs=await gh('/actions/runs/'+ci.id+'/jobs?per_page=100');
+          for(const name of ['check','Browser (core)','Browser (extended)','browser'])assert.ok(jobs.jobs.some(j=>j.name===name&&j.conclusion==='success'),'Mandatory job missing');
+          assert.ok(jobs.jobs.every(j=>['success','skipped'].includes(j.conclusion)),'Unexpected failed parent job');
+          const artifacts=await gh('/actions/runs/'+ci.id+'/artifacts?per_page=100');
+          assert.ok(artifacts.artifacts.some(a=>a.name==='coach-v6-comparison'&&!a.expired),'Japanese/v6 evidence missing');
+          const pr=await gh('/pulls/950');
+          assert.equal(pr.draft,true);assert.equal(pr.head.sha,process.env.GITHUB_SHA);
+          if(approval.repetition===1){
+            assert.ok(Number.isSafeInteger(approval.priorRunId)&&approval.priorRunId>0);
+            const prior=await gh('/actions/runs/'+approval.priorRunId);
+            assert.equal(prior.name,'Coach isolated seed interval (approval only)');
+            assert.equal(prior.conclusion,'success');assert.equal(prior.head_branch,'feat/coach-position-archive-write-20261208');
+          }else{
+            assert.ok(Number.isSafeInteger(approval.priorRunId)&&approval.priorRunId>0);
+            const prior=await gh('/actions/runs/'+approval.priorRunId);
+            assert.ok(prior.name==='Coach isolated rehearsal authorized execution'&&prior.conclusion==='success'&&prior.head_branch==='feat/coach-position-archive-write-20261208','Prior rehearsal run not successful');
+          }
+          appendFileSync(process.env.GITHUB_OUTPUT,'confirmation='+approval.freeConfirmation+'\nrepetition='+approval.repetition+'\nprior='+String(approval.priorRunId??'')+'\n');
+          NODE
+      - name: Create isolated local comparison worktrees
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-main" 255b57225568ae52b309e8db890315f5cad93bba
+          git worktree add --detach "$RUNNER_TEMP/coach-legacy" 9254b1070221438dad79228824f00d0fd1ef7279
+          install -d -m 700 "$RUNNER_TEMP/coach-950-state" "$RUNNER_TEMP/coach-950-evidence"
+      - run: npm ci
+        working-directory: services/valorant-results
+      - run: node --test test/coach-deployed-rehearsal.test.mjs
+        working-directory: services/valorant-results
+      - name: Restore only encrypted verified seed or prior repetition state
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          PRIOR_RUN: ${{ steps.approval.outputs.prior }}
+        run: |
+          gh run download "$PRIOR_RUN" --name coach-950-encrypted-state --dir "$RUNNER_TEMP/coach-950-state"
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/coach-950-state/state.sealed" "$RUNNER_TEMP/coach-950-state/state.json"
+          rm "$RUNNER_TEMP/coach-950-state/state.sealed"
+      - name: One explicitly approved isolated repetition only
+        working-directory: services/valorant-results
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_OBSERVABILITY_TOKEN: ${{ secrets.CLOUDFLARE_OBSERVABILITY_TOKEN }}
+          COACH_DEPLOYED_REHEARSAL: 950-EXPLICITLY-APPROVED
+          COACH_FREE_CONFIRMATION: ${{ steps.approval.outputs.confirmation }}
+          COACH_BENCH_REPETITION: ${{ steps.approval.outputs.repetition }}
+        run: |
+          export COACH_MAIN_SOURCE="$RUNNER_TEMP/coach-main"
+          export COACH_POSITION_LEGACY_SOURCE="$RUNNER_TEMP/coach-legacy"
+          export COACH_DEPLOYED_STATE="$RUNNER_TEMP/coach-950-state/state.json"
+          export COACH_DEPLOYED_OUTPUT="$RUNNER_TEMP/coach-950-evidence/trials.jsonl"
+          node --experimental-strip-types scripts/rehearse-position-archive.mjs
+      - name: Seal private state without exposing the token or gate
+        if: always() && steps.approval.outcome == 'success'
+        id: seal
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if test -f "$RUNNER_TEMP/coach-950-state/state.json"; then
+            node services/valorant-results/scripts/coach-deployed-state.mjs seal "$RUNNER_TEMP/coach-950-state/state.json" "$RUNNER_TEMP/coach-950-state/state.sealed"
+            echo 'exists=true' >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.seal.outputs.exists == 'true'
+        with:
+          name: coach-950-encrypted-state
+          path: ${{ runner.temp }}/coach-950-state/state.sealed
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: always() && steps.approval.outcome == 'success'
+        with:
+          name: coach-950-trial-evidence
+          path: ${{ runner.temp }}/coach-950-evidence/trials.jsonl
+          if-no-files-found: ignore
+          retention-days: 14

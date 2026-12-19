@@ -152,3 +152,16 @@ export function mmrReportView(accounts: readonly { riotId: string }[], snapshots
   });
   return { accounts: accounts.map(a => snapshots.get(a.riotId) ?? empty(a.riotId)) };
 }
+
+/** One opted-in, verified account per scheduled slot. No request-path fetch. */
+export async function refreshScheduledCoachMmr(db:Db,fetcher:MmrFetcher,now:number){
+ const {results}=await db.prepare(`SELECT DISTINCT a.account_key AS riotId,a.puuid,s.region
+  FROM coach_profile_accounts a
+  JOIN coach_profiles p ON p.guild=a.guild AND p.subject_id=a.subject_id
+  JOIN coach_member_sources s ON s.puuid=a.puuid AND s.riot_id=a.account_key
+  WHERE s.region IN ('ap','na','eu','kr','br','latam') ORDER BY a.account_key,a.puuid LIMIT 12`)
+  .all<{riotId:string;puuid:string;region:string}>();
+ if(!results.length)return;
+ const account=results[Math.floor(now/600000)%results.length];
+ await ensureCoachMmr(db,[account],fetcher,now);
+}

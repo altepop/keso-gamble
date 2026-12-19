@@ -86,7 +86,7 @@ export async function recordCompetitiveRoundEvents(db:D1Database,match:Match,now
         if(enriched)kills=JSON.stringify(merged);
       }
       if(rounds===old.rounds_json&&kills===old.kills_json)return false;
-      const update=await db.prepare(`UPDATE valorant_match_round_events SET rounds_json=?,kills_json=?,recorded_at=?
+      const update=await db.prepare(`UPDATE valorant_match_round_events SET rounds_json=?,kills_json=?,recorded_at=MAX(recorded_at+1,?)
         WHERE match_id=? AND rounds_json IS ? AND kills_json IS ?`)
         .bind(rounds,kills,now,compact.id,old.rounds_json,old.kills_json).run();
       return Boolean(update.meta.changes);
@@ -101,7 +101,7 @@ export async function recordCompetitiveRoundEvents(db:D1Database,match:Match,now
     ON CONFLICT(match_id) DO UPDATE SET
       rounds_json=COALESCE(valorant_match_round_events.rounds_json,excluded.rounds_json),
       kills_json=COALESCE(valorant_match_round_events.kills_json,excluded.kills_json),
-      recorded_at=excluded.recorded_at
+      recorded_at=MAX(valorant_match_round_events.recorded_at+1,excluded.recorded_at)
     WHERE (valorant_match_round_events.rounds_json IS NULL AND excluded.rounds_json IS NOT NULL)
        OR (valorant_match_round_events.kills_json IS NULL AND excluded.kills_json IS NOT NULL)`)
     .bind(compact.id,compact.roundsJson,compact.killsJson,compact.recordedAt).run();

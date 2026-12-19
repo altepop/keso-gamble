@@ -1,0 +1,93 @@
+name: Coach smoke failure forensic read-only
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths: ['.github/workflows/coach-smoke-forensics.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: coach-isolated-rehearsal-950
+  cancel-in-progress: false
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v8
+        with:
+          name: coach-950-encrypted-state
+          run-id: 47975322471
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}/smoke-forensic
+      - name: Read only existing isolated state, inventory and alternative CPU telemetry
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          node services/valorant-results/scripts/coach-deployed-state.mjs unseal "$RUNNER_TEMP/smoke-forensic/state.sealed" "$RUNNER_TEMP/smoke-forensic/state.json"
+          node --input-type=module <<'NODE'
+          import assert from 'node:assert/strict';
+          import {readFileSync} from 'node:fs';
+          import {createHash} from 'node:crypto';
+          const state=JSON.parse(readFileSync(process.env.RUNNER_TEMP+'/smoke-forensic/state.json','utf8'));
+          const account=process.env.CLOUDFLARE_ACCOUNT_ID,token=process.env.CLOUDFLARE_API_TOKEN;
+          assert.equal(state.account,account);assert.equal(state.smoke.status,'created');
+          const base='https://api.cloudflare.com/client/v4',headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+          const digest=x=>createHash('sha256').update(JSON.stringify(x)).digest('hex');
+          const names=['keso-coach-rehearsal-light-950','keso-coach-rehearsal-load-950'];
+          async function get(path,body){
+            const r=await fetch(base+path,{headers,method:body?'POST':'GET',body:body?JSON.stringify(body):undefined,redirect:'error',signal:AbortSignal.timeout(25000)});
+            return {status:r.status,ok:r.ok,json:await r.json().catch(()=>null)};
+          }
+          const acc='/accounts/'+account;
+          const [d,w]=await Promise.all([get(acc+'/d1/database?per_page=100'),get(acc+'/workers/scripts')]);
+          assert.ok(d.ok&&w.ok&&d.json.success&&w.json.success&&d.json.result.length<100&&w.json.result.length<100&&(d.json.result_info?.total_pages??1)===1&&(w.json.result_info?.total_pages??1)===1);
+          const dbs=d.json.result,ws=w.json.result,original=Object.keys(state.originalSettings);
+          const all=[...original,...names];assert.ok(ws.length===all.length&&ws.every(x=>all.includes(x.id)));
+          assert.ok(dbs.some(x=>x.name==='keso-coach-rehearsal-primary-950'&&x.uuid===state.ids.PRIMARY)&&dbs.some(x=>x.name==='keso-coach-rehearsal-archive-950'&&x.uuid===state.ids.ARCHIVE));
+          assert.ok(state.protectedIds.every(id=>dbs.some(x=>x.uuid===id))&&Object.values(state.ids).every(id=>!state.protectedIds.includes(id))&&state.ids.PRIMARY!==state.ids.ARCHIVE);
+          const settings=[];
+          for(const name of all){
+            const r=await get(acc+'/workers/scripts/'+name+'/settings');assert.ok(r.ok&&r.json.success);
+            const s=r.json.result,originalWorker=original.includes(name);
+            const matched=digest(s)===(originalWorker?state.originalSettings[name].hash:state.smoke.settings[name]);assert.ok(matched);
+            assert.ok(originalWorker?!s.bindings.some(b=>b.type==='d1'&&Object.values(state.ids).includes(b.id)):s.bindings.length===4&&Object.entries(state.ids).every(([key,id])=>s.bindings.some(b=>b.type==='d1'&&b.name===key&&b.id===id)));
+            settings.push({role:originalWorker?'existing':name.endsWith('light-950')?'light':'load',matched});
+          }
+          const q=await get(acc+'/d1/database/'+state.ids.ARCHIVE+'/query',{sql:'SELECT COUNT(*) AS n FROM archived_position_summaries',params:[]});
+          assert.ok(q.ok&&q.json.success&&q.json.result[0].meta.rows_written===0);
+          console.log('SMOKE_FORENSIC '+JSON.stringify({stateStatus:state.status,smokeStatus:state.smoke.status,roles:state.smoke.roles,settings,protectedIdsPresent:true,distinctIds:true,summaryCount:q.json.result[0].results[0].n,mutations:0}));
+          const qs=new URLSearchParams({account_tag:account,dataset_name:'logs.workersLogs',include_columns:'true',include_wae:'false',include_lex:'false'});
+          const meta=await get('/analytics/sql/introspection?'+qs);
+          const dataset=meta.json?.datasets?.find(x=>x.name==='logs.workersLogs');
+          const columns=dataset?.columns?.map(x=>({name:x.name,type:x.data_type}))??[];
+          console.log('SMOKE_SQL_CATALOG '+JSON.stringify({http:meta.status,available:Boolean(dataset),sampling:dataset?.kind??null,columns}));
+          const common={scope:{accountTag:account},time_range:{start:'2026-12-08T03:05:33Z',end:'2026-12-08T03:05:38Z'},params:names};
+          const query='SELECT timestamp, scriptName, logType FROM logs.workersLogs WHERE scriptName IN ($1,$2) ORDER BY timestamp ASC LIMIT 500';
+          const data=await get('/analytics/sql',{...common,query});
+          const rows=data.json?.data;
+          console.log('SMOKE_SQL_PROBE '+JSON.stringify({http:data.status,rowCount:Array.isArray(rows)?rows.length:null,types:Array.isArray(rows)?[...new Set(rows.map(r=>r.logType))].filter(x=>typeof x==='string'&&/^[a-zA-Z0-9_-]{1,60}$/.test(x)):[],mutations:0}));
+          // No raw logs or credentials in output. Inspect only documented
+          // field names returned by metadata, never request headers.
+          const available=new Set(columns.map(c=>c.name));
+          const fields=['cpuTimeMs','wallTimeMs','outcome','requestId','requestURL','requestUrl','message','attributes','eventType','exceptions'].filter(x=>available.has(x));
+          if(fields.length){
+            const q2=await get('/analytics/sql',{...common,query:'SELECT timestamp, scriptName, logType, '+fields.join(',')+' FROM logs.workersLogs WHERE scriptName IN ($1,$2) ORDER BY timestamp ASC LIMIT 500'});
+            const rr=q2.json?.data;
+            const joined=new Map();
+            if(Array.isArray(rr))for(const row of rr){
+              const trial=JSON.stringify(row).match(/smoke-5a6adc4121345e5d-(?:1[0-6]|[1-9])\b/)?.[0];
+              const cpu=row.cpuTimeMs;
+              if(trial&&typeof cpu==='number'&&Number.isFinite(cpu)&&typeof row.outcome==='string')joined.set(trial,{cpuMs:cpu,outcome:row.outcome});
+            }
+            console.log('SMOKE_SQL_DETAIL '+JSON.stringify({http:q2.status,fields,rowCount:Array.isArray(rr)?rr.length:null,matched:joined.size,invocations:[...joined.entries()].map(([id,x])=>({id,...x})),mutations:0}));
+          }
+          NODE
+      - name: Remove ephemeral private state
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/smoke-forensic"

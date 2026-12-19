@@ -1,3 +1,4 @@
+import {COACH_STAGE_VERSION,assertCoachStageBatch} from './coach-stage-bounds.ts';
 // Fixed v4 field paths only. Missing or malformed observations stay unknown.
 // No location, account names, credits or raw provider payload is retained.
 export const CAST_KEYS=['grenade','ability1','ability2','ultimate'] as const;
@@ -79,16 +80,22 @@ export function mergeRoundContexts(previous:string|null,incoming:string|null){
 
 type Row={match_id:string;players_json:string;teams_json:string|null;rounds_json:string|null;kills_json:string|null;events_recorded_at?:number|null};
 type Account={name:string;tag:string;puuid:string|null};
-export function coachRoundContext(rows:readonly Row[],accounts:readonly Account[],verifiedCombat:ReadonlySet<string>){
+export function createCoachContextCheckpoint(){
  const bands=['under1000','1000to3999','4000plus'].map(key=>({key,rounds:0,knownOutcomes:0,wins:0,combatRounds:0,kills:0,deaths:0}));
  const time=()=>({recordedAt:null as {oldest:number;newest:number}|null});
  const matchAbilities=Object.fromEntries(CAST_KEYS.map(k=>[k,{casts:0,matches:0,rateCasts:0,rounds:0,rateMatches:0,...time()}])) as Record<typeof CAST_KEYS[number],{casts:number;matches:number;rateCasts:number;rounds:number;rateMatches:number;recordedAt:{oldest:number;newest:number}|null}>;
  const abilities=Object.fromEntries(CAST_KEYS.map(k=>[k,{casts:0,rounds:0,matches:0,...time()}])) as Record<typeof CAST_KEYS[number],{casts:number;rounds:number;matches:number;recordedAt:{oldest:number;newest:number}|null}>;
  const spike={plant:{events:0,rounds:0,matches:0,...time()},defuse:{events:0,rounds:0,matches:0,...time()}};
- const quality={candidateMatches:rows.length,validRoundMatches:0,candidateRounds:0,sideSources:{winnerRole:0,explicitOrLegacy:0,unknown:0},contextSizeCapMatches:0,metricCoverage:[] as Array<{metric:string;source:string;matches:number;valid:number;excluded:number;numerator:number;denominator:number;unit:string;recordedAt:{oldest:number;newest:number}|null}>,excluded:{} as Record<string,number>,economy:{matches:0,rounds:0,loadoutTotal:0,recordedAt:null as {oldest:number;newest:number}|null},abilities:{matches:0,rounds:0,recordedAt:null as {oldest:number;newest:number}|null}};
+ const quality={candidateMatches:0,validRoundMatches:0,candidateRounds:0,sideSources:{winnerRole:0,explicitOrLegacy:0,unknown:0},contextSizeCapMatches:0,metricCoverage:[] as Array<{metric:string;source:string;matches:number;valid:number;excluded:number;numerator:number;denominator:number;unit:string;recordedAt:{oldest:number;newest:number}|null}>,excluded:{} as Record<string,number>,economy:{matches:0,rounds:0,loadoutTotal:0,recordedAt:null as {oldest:number;newest:number}|null},abilities:{matches:0,rounds:0,recordedAt:null as {oldest:number;newest:number}|null}};
  const weapons={knownKills:0,totalKills:0,matches:0,validMatches:0,counts:[] as Array<{weapon:string;kills:number}>,...time()};const weaponCounts=new Map<string,number>();
  const pistols={definition:'competitiveの0・12番R（通常の規定ピストルR）。延長を含む全ラウンドの装備ルールを推測しない。',rounds:0,knownOutcomes:0,wins:0,kills:0,deaths:0};
  const seen=new Set<string>();let lowWithArmedPeers=0,peerComparableRounds=0,pistolCandidateRounds=0,pistolMatches=0;const pistolTime=time();
+ return {version:COACH_STAGE_VERSION,processed:0,bands,matchAbilities,abilities,spike,quality,weapons,pistols,pistolTime,lowWithArmedPeers,peerComparableRounds,pistolCandidateRounds,pistolMatches,seen:[...seen],weaponCounts:[...weaponCounts]};
+}
+export type CoachContextCheckpoint=ReturnType<typeof createCoachContextCheckpoint>;
+function consumeCoachContext(state:CoachContextCheckpoint,rows:readonly Row[],accounts:readonly Account[],verifiedCombat:ReadonlySet<string>){
+ const {bands,matchAbilities,abilities,spike,quality,weapons,pistols,pistolTime}=state;let {lowWithArmedPeers,peerComparableRounds,pistolCandidateRounds,pistolMatches}=state;
+ const seen=new Set(state.seen),weaponCounts=new Map(state.weaponCounts);const time=()=>({recordedAt:null as {oldest:number;newest:number}|null});
  const reject=(key:string)=>{quality.excluded[key]=(quality.excluded[key]??0)+1;};
  const stamp=(metric:{recordedAt:{oldest:number;newest:number}|null},at:number)=>{metric.recordedAt=metric.recordedAt?{oldest:Math.min(metric.recordedAt.oldest,at),newest:Math.max(metric.recordedAt.newest,at)}:{oldest:at,newest:at};};
  for(const row of rows){
@@ -155,9 +162,13 @@ export function coachRoundContext(rows:readonly Row[],accounts:readonly Account[
   if(abilityRounds.size){quality.abilities.matches++;quality.abilities.rounds+=abilityRounds.size;}
   for(const key of spikeSeen)spike[key as 'plant'|'defuse'].matches++;
  }
+ state.processed+=rows.length;quality.candidateMatches=state.processed;state.seen=[...seen];state.weaponCounts=[...weaponCounts];Object.assign(state,{lowWithArmedPeers,peerComparableRounds,pistolCandidateRounds,pistolMatches});return state;
+}
+export function advanceCoachContext(state:CoachContextCheckpoint,rows:readonly Row[],accounts:readonly Account[],verifiedCombat:ReadonlySet<string>){assertCoachStageBatch(state,rows);return consumeCoachContext(state,rows,accounts,verifiedCombat);}
+export function finishCoachContext(state:CoachContextCheckpoint){const {bands,matchAbilities,abilities,spike,quality,weapons,pistols,pistolTime,lowWithArmedPeers,peerComparableRounds,pistolCandidateRounds,pistolMatches}=state;const weaponCounts=new Map(state.weaponCounts);
  quality.metricCoverage=[{metric:'装備額',source:'rounds.stats.economy.loadout_value',matches:quality.economy.matches,valid:quality.economy.rounds,excluded:quality.candidateRounds-quality.economy.rounds,numerator:quality.economy.loadoutTotal,denominator:quality.economy.rounds,unit:'R',recordedAt:quality.economy.recordedAt},
  ...CAST_KEYS.map(key=>({metric:'スキル（R） '+key,source:'rounds.stats.ability_casts.'+key,matches:abilities[key].matches,valid:abilities[key].rounds,excluded:quality.candidateRounds-abilities[key].rounds,numerator:abilities[key].casts,denominator:abilities[key].rounds,unit:'R',recordedAt:abilities[key].recordedAt})),
- ...CAST_KEYS.map(key=>({metric:'スキル（試合） '+key,source:'players.ability_casts.'+key,matches:matchAbilities[key].matches,valid:matchAbilities[key].matches,excluded:rows.length-matchAbilities[key].matches,numerator:matchAbilities[key].casts,denominator:matchAbilities[key].matches,unit:'試合',recordedAt:matchAbilities[key].recordedAt})),
+ ...CAST_KEYS.map(key=>({metric:'スキル（試合） '+key,source:'players.ability_casts.'+key,matches:matchAbilities[key].matches,valid:matchAbilities[key].matches,excluded:state.processed-matchAbilities[key].matches,numerator:matchAbilities[key].casts,denominator:matchAbilities[key].matches,unit:'試合',recordedAt:matchAbilities[key].recordedAt})),
  ...(['plant','defuse'] as const).map(key=>({metric:key==='plant'?'設置':'解除',source:'rounds.'+key+'.player / round_time_in_ms',matches:spike[key].matches,valid:spike[key].rounds,excluded:quality.candidateRounds-spike[key].rounds,numerator:spike[key].events,denominator:spike[key].rounds,unit:'R',recordedAt:spike[key].recordedAt})),
  {metric:'撃破手段',source:'verified kills.weapon.name',matches:weapons.validMatches,valid:weapons.knownKills,excluded:weapons.totalKills-weapons.knownKills,numerator:weapons.knownKills,denominator:weapons.totalKills,unit:'敵キル',recordedAt:weapons.recordedAt},
  {metric:'通常ピストルR勝敗',source:'competitive round id 0/12 + verified kills',matches:pistolMatches,valid:pistols.rounds,excluded:pistolCandidateRounds-pistols.rounds,numerator:pistols.wins,denominator:pistols.knownOutcomes,unit:'R',recordedAt:pistolTime.recordedAt}];
@@ -165,3 +176,5 @@ export function coachRoundContext(rows:readonly Row[],accounts:readonly Account[
  const notes=peerComparableRounds>=20&&lowWithArmedPeers>=5?[{category:'装備の合わせ方',status:'context',title:'味方と装備額が離れたラウンド',evidence:`本人の装備額1,000未満・同チームの他4人平均4,000以上が${lowWithArmedPeers}/${peerComparableRounds}R。`,nextAction:'該当試合の録画で、購入忘れ・武器の受け渡し・意図した節約のどれだったか確認する。',reason:'記録された装備額の関連記録。残高・購入指示・VC・武器受け渡しの意図を取得しておらず、金額だけで判断ミスとは断定しない。'}]:[];
  return {quality,bands,abilities,matchAbilities,spike,weapons,pistols,peerComparableRounds,lowWithArmedPeers,notes,limitations:['装備額別の区分は独自の参考区分。所持金・購入意図を含む公式のエコ/フルバイ判定ではない。','スキルの使用回数から有効性やスキル由来アシストを断定しない。','武器別は確認できた敵キルの内訳。発射数・命中率・ダメージ効率は未取得。','設置/解除の記録とチーム勝敗だけで個人の因果的貢献を決めない。']};
 }
+
+export function coachRoundContext(rows:readonly Row[],accounts:readonly Account[],verifiedCombat:ReadonlySet<string>){return finishCoachContext(consumeCoachContext(createCoachContextCheckpoint(),rows,accounts,verifiedCombat));}

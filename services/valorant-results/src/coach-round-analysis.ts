@@ -1,3 +1,4 @@
+import {COACH_STAGE_VERSION,assertCoachStageBatch} from './coach-stage-bounds.ts';
 import {coachNotes,recommendReviewRounds,recommendSuccessRounds,detectCoachSignals} from './coach-review.ts';
 import {comprehensiveCoachDiagnosis} from './coach-comprehensive.ts';
 
@@ -110,15 +111,19 @@ function emit(t:Bucket){
   return {...t,firstKillWinPct:t.firstKillOutcomesKnown
     ?Math.round(1000*t.firstKillWins/t.firstKillOutcomesKnown)/10:null};
 }
-export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Dolly',focusTag='SDGs',
- focusPuuid?:string,focusLabel?:CoachPlayer,
- alternateFocusAccounts:readonly {name:string;tag:string;puuid?:string}[]=[]){
+export function createCoachRoundsCheckpoint(){
   const overall=empty();
   const maps=new Map<string,Bucket>();
   const compositions=new Map<string,Bucket>();
   const individual=new Map<CoachPlayer,PlayerBucket>();
   const individualMapAgent=new Map<string,PlayerBucket>();
   let archivedMatches=0,usableMatches=0,invalidMatches=0,roundDataMissing=0,killDataMissing=0;
+ return {version:COACH_STAGE_VERSION,processed:0,overall,archivedMatches,usableMatches,invalidMatches,roundDataMissing,killDataMissing,maps:[...maps],compositions:[...compositions],individual:[...individual],individualMapAgent:[...individualMapAgent]};
+}
+export type CoachRoundsCheckpoint=ReturnType<typeof createCoachRoundsCheckpoint>;
+function consumeCoachRounds(state:CoachRoundsCheckpoint,rows:readonly ArchivedRow[],focusName='Dolly',focusTag='SDGs',focusPuuid?:string,focusLabel?:CoachPlayer,alternateFocusAccounts:readonly {name:string;tag:string;puuid?:string}[]=[]){
+ const {overall}=state;let {archivedMatches,usableMatches,invalidMatches,roundDataMissing,killDataMissing}=state;
+ const maps=new Map(state.maps),compositions=new Map(state.compositions),individual=new Map(state.individual),individualMapAgent=new Map(state.individualMapAgent);
   const get=(store:Map<string,Bucket>,key:string,extra:Partial<Bucket>)=>{
     let value=store.get(key);
     if(!value){value={...empty(),...extra};store.set(key,value);}
@@ -338,8 +343,12 @@ export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Doll
       }
     }
   }
+ state.processed+=rows.length;Object.assign(state,{archivedMatches,usableMatches,invalidMatches,roundDataMissing,killDataMissing,maps:[...maps],compositions:[...compositions],individual:[...individual],individualMapAgent:[...individualMapAgent]});return state;
+}
+export function advanceCoachRounds(state:CoachRoundsCheckpoint,rows:readonly ArchivedRow[],focusName='Dolly',focusTag='SDGs',focusPuuid?:string,focusLabel?:CoachPlayer,alternateFocusAccounts:readonly {name:string;tag:string;puuid?:string}[]=[]){assertCoachStageBatch(state,rows);return consumeCoachRounds(state,rows,focusName,focusTag,focusPuuid,focusLabel,alternateFocusAccounts);}
+export function finishCoachRounds(state:CoachRoundsCheckpoint){const {overall,archivedMatches,usableMatches,invalidMatches,roundDataMissing,killDataMissing}=state;const maps=new Map(state.maps),compositions=new Map(state.compositions),individual=new Map(state.individual),individualMapAgent=new Map(state.individualMapAgent);
   return {
-    totalRowsRead:rows.length,limitReached:rows.length>=100,
+    totalRowsRead:state.processed,limitReached:state.processed>=100,
     archivedMatches,usableMatches,invalidMatches,roundDataMissing,killDataMissing,
     overall:emit(overall),
     maps:[...maps.values()].map(emit).sort((a,b)=>b.rounds-a.rounds||a.map!.localeCompare(b.map!)),
@@ -356,6 +365,8 @@ export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Doll
     note:'Only complete match archives (rounds and valid kills) contribute to performance metrics; partial matches are coverage-only. Only opposing-player kills count for FK or FD. 5-second follow-up kills are timing observations, not proven tactical trades. Support agents are not rated by FK alone. Repeat victims may reflect revives. Missing winners and sides are never estimated.'
   };
 }
+
+export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Dolly',focusTag='SDGs',focusPuuid?:string,focusLabel?:CoachPlayer,alternateFocusAccounts:readonly {name:string;tag:string;puuid?:string}[]=[]){return finishCoachRounds(consumeCoachRounds(createCoachRoundsCheckpoint(),rows,focusName,focusTag,focusPuuid,focusLabel,alternateFocusAccounts));}
 // Repeated Activity opens on one Worker isolate should not rescan D1.
 type CoachReport=ReturnType<typeof summarizeCoachRounds>&{
  totalVdkRosterMatches:number;

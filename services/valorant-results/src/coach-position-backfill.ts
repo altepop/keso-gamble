@@ -1,11 +1,12 @@
 import type {Match} from './results.ts';
 import {ALL_MEMBER_SWITCH,COACH_MEMBER_ACCOUNTS,fetchNextCoachMemberMatch} from './coach-member-archive.ts';
 import {compactCompetitivePositions,recordCompetitivePositions} from './coach-position-storage.ts';
+import {positionArchiveMetadata,refreshArchivedPositionSummary,recordArchivedCompetitivePositions,syncPositionIndex} from './coach-position-archive-write.ts';
 export type PositionBackfillStep='disabled'|'idle'|'cooldown'|'claimed_elsewhere'|'saved'|'unavailable'|'deferred';
 const DELAY=15*60_000;
 // Runs ONLY in an unused existing five-minute archive slot. Never increases
 // the collector's one-detail-per-slot budget or replays rewards/notifications.
-export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:string,id:string)=>Promise<Match>,now=Date.now()):Promise<PositionBackfillStep>{
+export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:string,id:string)=>Promise<Match>,now=Date.now(),positionArchive?:D1Database):Promise<PositionBackfillStep>{
  const switches=await db.prepare('SELECT key,value FROM monitor_state WHERE key IN (?,?)').bind(ALL_MEMBER_SWITCH,'api_after').all<{key:string;value:string}>();
  if(!switches.results.some(s=>s.key===ALL_MEMBER_SWITCH&&s.value==='enabled'))return 'disabled';
  if(Number(switches.results.find(s=>s.key==='api_after')?.value)>now)return 'cooldown';
@@ -18,7 +19,7 @@ export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:s
  // CROSS JOIN keeps the eligibility guards ahead of the indexed cohort lookups.
  const row=await db.prepare(`SELECT q.match_id,s.region,s.puuid AS source_puuid,s.riot_id AS chosen_riot_id,
   q.source_riot_id AS original_riot_id,q.started_at FROM coach_member_queue q
-  LEFT JOIN valorant_match_positions p ON p.match_id=q.match_id
+  LEFT JOIN ${positionArchive?'coach_position_index':'valorant_match_positions'} p ON p.match_id=q.match_id
   LEFT JOIN coach_position_backfill b ON b.match_id=q.match_id
   CROSS JOIN coach_member_links l ON l.match_id=q.match_id AND l.riot_id IN (${permitted})
   CROSS JOIN coach_member_sources s ON s.riot_id=l.riot_id
@@ -36,6 +37,10 @@ export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:s
    END,s.riot_id ASC LIMIT 1`).bind(...COACH_MEMBER_ACCOUNTS.map(p=>p.riotId),now)
   .first<{match_id:string;region:string;source_puuid:string;chosen_riot_id:string;original_riot_id:string;started_at:number}>();
  if(!row)return 'idle';
+ if(positionArchive)try{
+  const existing=await positionArchiveMetadata(positionArchive,row.match_id);
+  if(existing?.coordinates===1){await refreshArchivedPositionSummary(db,positionArchive,row.match_id);await syncPositionIndex(db,existing);return 'saved';}
+ }catch{return 'deferred';}
  const claim=await db.prepare(`INSERT INTO coach_position_backfill(match_id,status,attempts,next_at,reason,updated_at)
   VALUES(?,'running',1,?,'in-progress',?) ON CONFLICT(match_id) DO UPDATE SET
   status='running',attempts=coach_position_backfill.attempts+1,next_at=excluded.next_at,reason='in-progress',updated_at=excluded.updated_at
@@ -49,8 +54,9 @@ export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:s
   if(detail?.metadata?.match_id!==row.match_id||!Number.isFinite(started)||Math.abs(started-row.started_at)>120000||!detail?.players?.some(p=>p.puuid===row.source_puuid))throw Error('position response mismatch');
   const compact=compactCompetitivePositions(detail,'detail',now);
   if(!compact||!compact.hasCoordinates){await finish('unavailable','no-usable-position-response');return 'unavailable';}
-  await recordCompetitivePositions(db,detail,'detail',now);
-  const saved=await db.prepare('SELECT has_coordinates FROM valorant_match_positions WHERE match_id=?').bind(row.match_id).first<{has_coordinates:number}>();
+  if(positionArchive)await recordArchivedCompetitivePositions(db,positionArchive,detail,'detail',now);
+  else await recordCompetitivePositions(db,detail,'detail',now);
+  const saved=await db.prepare('SELECT has_coordinates FROM '+(positionArchive?'coach_position_index':'valorant_match_positions')+' WHERE match_id=?').bind(row.match_id).first<{has_coordinates:number}>();
   if(saved?.has_coordinates!==1)throw Error('position save pending');
   await finish('saved','captured');return 'saved';
  }catch(error){
@@ -85,13 +91,13 @@ export async function backfillCoachPositions(db:D1Database,fetchDetail:(region:s
 }
 
 export async function runCoachPositionArchiveSlot(db:D1Database,fetchDetail:(region:string,id:string)=>Promise<Match>,
- {now=Date.now(),archive=fetchNextCoachMemberMatch,capturePositions=true}={}){
+ {now=Date.now(),archive=fetchNextCoachMemberMatch,capturePositions=true,positionArchive=undefined as D1Database|undefined}={}){
  let requested=false;
- const result=await archive(db,(region,id)=>{requested=true;return fetchDetail(region,id);},now,capturePositions);
+ const result=await archive(db,(region,id)=>{requested=true;return fetchDetail(region,id);},now,capturePositions,positionArchive);
  // A previously unavailable match can be rejected from persisted evidence
  // without issuing a detail request. Reuse that unused slot for a different
  // member's verified position backlog; never retry after a real API call.
  const positions=capturePositions&&!requested&&(result==='idle'||result==='already_saved'||result==='unavailable')
-  ?await backfillCoachPositions(db,fetchDetail,now):null;
+  ?await backfillCoachPositions(db,fetchDetail,now,positionArchive):null;
  return {archive:result,positions};
 }

@@ -2,7 +2,8 @@
 // This is data integrity, never a position quality score; no raw events are returned.
 import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6,COACH_COMPETITIVE_MAP_POOL_VERSION} from './coach-competitive-map-pool.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
-type Row={map:string|null;players_json:string;kills_json?:string|null;positions_json?:string|null};
+import type {PositionSummaryRow} from './coach-position-summary-types.ts';
+type Row=Omit<PositionSummaryRow,'match_id'> & {map:string|null;players_json:string;kills_json?:string|null;positions_json?:string|null};
 export function coachMapPositionEventParity(rows:readonly Row[]){
  if(!Array.isArray(rows)||rows.length>250)throw Error('Invalid map sample');
  const names:readonly string[]=COACH_COMPETITIVE_MAP_POOL_V26_ACT6;

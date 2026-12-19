@@ -1,7 +1,8 @@
 // Phase 4: read-only cross-check of stored Phase 0 positions against
 // the independent saved kill timeline. No coordinates, names, IDs, event
 // timestamps, or raw payload fields ever leave this helper.
-type Row={players_json:string;kills_json?:string|null;positions_json?:string|null};
+import {summarizeStoredParity,type PositionSummaryRow} from './coach-position-summary-types.ts';
+type Row=Omit<PositionSummaryRow,'match_id'> & {positions_json?:string|null};
 const parse=(v:string|null|undefined):unknown=>{try{return v?JSON.parse(v):null;}catch{return null;}};
 const object=(v:unknown):Record<string,unknown>|null=>v!==null&&typeof v==='object'&&!Array.isArray(v)?v as Record<string,unknown>:null;
 const int=(v:unknown,max:number):v is number=>Number.isSafeInteger(v)&&Number(v)>=0&&Number(v)<=max;
@@ -11,6 +12,13 @@ export function coachPositionEventParity(rows:readonly Row[]){
   mismatchedMatches:0,unavailableMatches:0,
   guidance:'保存したキル時系列と位置スナップショットの同一イベント一致のみを確認する。未取得は不一致とみなさず、位置取りの良し悪し・本人の責任は判定しない。'};
  for(const row of rows){
+  if(row.positionSummary){
+   const parity=summarizeStoredParity(row);
+   if(parity==='unavailable'){result.unavailableMatches++;continue;}
+   result.comparableMatches++;
+   if(parity==='consistent')result.consistentMatches++;else result.mismatchedMatches++;
+   continue;
+  }
   const players=parse(row.players_json),kills=parse(row.kills_json),positions=object(parse(row.positions_json));
   if(!Array.isArray(players)||players.length!==10||!Array.isArray(kills)||
    kills.length===0||kills.length>600||positions?.schema!==1||

@@ -1,3 +1,7 @@
+import {stagedCoachAnalysis} from './coach-staged-analysis.ts';
+import {projectCoachSelfReport} from './coach-self-report.ts';
+import {readCoachIndexedRows,rebuildCoachReportSections,beginCoachReportScan,readCoachReportScanPage,type ReportMatchRow} from './coach-report-storage.ts';
+import {readPositionRollup} from './coach-position-rollup.ts';
 import {coachOwnPositionCoverage} from './coach-own-position-coverage.ts';
 import {coachPositionEventParity} from './coach-position-event-parity.ts';
 import {coachMapPositionEventParity} from './coach-map-position-event-parity.ts';
@@ -27,7 +31,11 @@ const labelFor=(person:string):Profile=>{
   default:throw Error('Unknown profile');
  }
 };
-export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[]){
+export async function readCoachMemberReport(db:D1Database,person:string,preloadedCoverage?:Awaited<ReturnType<typeof coachMemberCoverage>>,verifiedAccounts?:readonly {riotId:string;puuid:string}[],positionArchive?:D1Database,projectionReady=false,indexReady=false,stagedParityBatch?:number,localSufficientParity?:ReturnType<typeof stagedCoachAnalysis>){
+ if(localSufficientParity&&(!indexReady||!verifiedAccounts||stagedParityBatch!==undefined))throw Error('Sufficient parity requires verified indexed scope');
+ const staged=stagedParityBatch===undefined?null:stagedCoachAnalysis(stagedParityBatch);
+ if(staged&&(!indexReady||!verifiedAccounts))throw Error('Staged parity requires verified indexed scope');
+ const analysis=localSufficientParity??staged??{performance:coachPerformance,contribution:coachRoundContribution,context:coachRoundContext,sequence:coachRoundSequence,rounds:summarizeCoachRounds,trend:buildCoachMatchTrend};
  const entry=COACH_MEMBER_ACCOUNTS.find(x=>x.person===(person==='Aquatopia'?'神戸':person));
  if(!entry)throw Error('Unrecognized coaching person');
  // The user confirmed Kobe owns Abema#ttv AND Aquatopia#toppy.
@@ -49,28 +57,22 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
   json_extract(p.value,'$.tag')=?) OR
   (? IS NOT NULL AND json_extract(p.value,'$.puuid')=?))`).join(' OR ');
  const bindArgs=verifiedAccounts?accounts.map(a=>a.puuid):accounts.flatMap(a=>[a.name,a.tag,a.puuid,a.puuid]);
- // The 2026-11 D1 limits reject oversized query responses. Position snapshots
- // are optional evidence: keep reliable combat analysis available if only that
- // large joined column cannot be returned. Never silently substitute positions.
+ // Coordinates stay out of the routine report. Only an initialized archive supplies summaries.
  // Guard legacy invalid roster JSON so one malformed row cannot fail every owner.
- const query=async(includePositions:boolean)=>db.prepare(`SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
-  e.rounds_json,e.kills_json,e.recorded_at AS events_recorded_at,${includePositions?'pos.positions_json':'NULL AS positions_json'}
+ const ids=accounts.flatMap(a=>a.puuid?[a.puuid]:[]);
+ const readStaged=async()=>{const results:ReportMatchRow[]=[];let scan=await beginCoachReportScan(db,ids);while(!scan.done){const page=await readCoachReportScanPage(db,ids,scan,stagedParityBatch!);results.push(...page.rows);scan=JSON.parse(JSON.stringify(page.next));}return {results};};
+ const rows=staged?await readStaged():indexReady&&verifiedAccounts?await readCoachIndexedRows(db,ids,MAX_ROWS):await db.prepare(`SELECT r.match_id,r.ended_at,r.recorded_at,r.map,r.act_name,r.players_json,r.teams_json,
+  e.rounds_json,e.kills_json,e.recorded_at AS events_recorded_at
   FROM valorant_match_rosters r
   LEFT JOIN valorant_match_round_events e ON e.match_id=r.match_id
-  ${includePositions?'LEFT JOIN valorant_match_positions pos ON pos.match_id=r.match_id':''}
   WHERE EXISTS(SELECT 1 FROM json_each(CASE WHEN json_valid(r.players_json) THEN r.players_json ELSE '[]' END) p WHERE ${clauses})
   ORDER BY r.ended_at DESC LIMIT ?`)
-  .bind(...bindArgs,MAX_ROWS).all<{
-   match_id:string;ended_at:number;recorded_at:number;map:string|null;act_name:string|null;players_json:string;teams_json:string|null;
-   rounds_json:string|null;kills_json:string|null;events_recorded_at:number|null;positions_json:string|null}>();
- let positionEvidenceUnavailable=false;
- let rows:Awaited<ReturnType<typeof query>>;
- try{rows=await query(true);}catch(e){
-  const message=e instanceof Error?e.message:'';
-  // Do not mask schema errors, authorization problems or unrelated D1 faults.
-  if(!/query result exceeded|maximum response size|too large|out of memory|too many resources|resource limit/i.test(message))throw e;
-  positionEvidenceUnavailable=true;
-  rows=await query(false);
+  .bind(...bindArgs,MAX_ROWS).all<ReportMatchRow>();
+ let rolled:Awaited<ReturnType<typeof readPositionRollup>>|null=null;
+ let positionEvidenceUnavailable=Boolean(projectionReady);
+ if(projectionReady&&positionArchive&&verifiedAccounts){
+  const ids=accounts.flatMap(a=>a.puuid?[a.puuid]:[]);
+  try{rolled=await readPositionRollup(positionArchive,ids);positionEvidenceUnavailable=false;}catch{/* keep the basic report available */}
  }
  // Remove non-owner names BEFORE generating any prose or member recognition.
  // Raw IDs remain internal only to verify round events against the roster.
@@ -78,27 +80,27 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
   try{const players=JSON.parse(row.players_json);row.players_json=JSON.stringify(players.map((p:any)=>accounts.some(a=>a.puuid===p.puuid)?p:{...p,name:null,tag:null}));}catch{row.players_json='[]';}
  }
  const [primary,...alternates]=accounts;
- const performance=coachPerformance(rows.results,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
- const positionCoverage=coachOwnPositionCoverage(rows.results,accounts);
- const mapPositionCoverage=coachMapPositionCoverage(rows.results,accounts);
- const positionEventParity=coachPositionEventParity(rows.results);
- const mapPositionEventParity=coachMapPositionEventParity(rows.results);
+ const performance=analysis.performance(rows.results,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
+ const positionCoverage=rolled?.positionCoverage??coachOwnPositionCoverage([],accounts);
+ const mapPositionCoverage=rolled?.mapPositionCoverage??coachMapPositionCoverage([],accounts);
+ const positionEventParity=rolled?.positionEventParity??coachPositionEventParity([]);
+ const mapPositionEventParity=rolled?.mapPositionEventParity??coachMapPositionEventParity([]);
  const verifiedRows:typeof rows.results=[];
  const combatByTime=new Map<number,CoachCombatObservation|null>();
- const roundContribution=coachRoundContribution(rows.results,accounts,(row,observation)=>{
+ const roundContribution=analysis.contribution(rows.results,accounts,(row,observation)=>{
   verifiedRows.push(row);
   combatByTime.set(row.ended_at,combatByTime.has(row.ended_at)?null:observation);
  });
- const roundContext=coachRoundContext(rows.results,accounts,new Set(verifiedRows.map(row=>row.match_id)));
- const roundSequence=coachRoundSequence(verifiedRows,accounts);
- const matchTrend=buildCoachMatchTrend(verifiedRows,accounts);
+ const roundContext=analysis.context(rows.results,accounts,new Set(verifiedRows.map(row=>row.match_id)));
+ const roundSequence=analysis.sequence(verifiedRows,accounts);
+ const matchTrend=analysis.trend(verifiedRows,accounts);
  // Only owner matches verified against ten-player round/kill events can drive
  // actionable per-match feedback. An incomplete newest row remains archived for
  // existing retry/backfill processing, but must not monopolize the evaluation.
  const collisionCounts=new Map<number,number>();
  for(const row of rows.results)collisionCounts.set(row.ended_at,(collisionCounts.get(row.ended_at)??0)+1);
  const completeTimes=new Set(verifiedRows.map(row=>row.ended_at));
- const verifiedPerformance=coachPerformance(verifiedRows,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
+ const verifiedPerformance=analysis.performance(verifiedRows,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
  const scorable=verifiedPerformance.timeline.filter(g=>{
   const at=Date.parse(g.date??'');
   return Number.isFinite(at)&&collisionCounts.get(at)===1&&completeTimes.has(at)&&
@@ -110,13 +112,13 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
  });
  const scorableTimes=new Set(scorable.map(g=>Date.parse(g.date??'')));
  const completeEvaluationRows=verifiedRows.filter(row=>scorableTimes.has(row.ended_at));
- const measured=coachPerformance(completeEvaluationRows,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
+ const measured=analysis.performance(completeEvaluationRows,accounts,verifiedAccounts?[]:COACH_MEMBER_ACCOUNTS);
  const evaluationPerformance={...measured,timeline:scorable};
  const basicFeedback=coachMatchFeedback(evaluationPerformance,combatByTime);
  const matchFeedback={...basicFeedback,quality:{...basicFeedback.quality,
   incompleteExcluded:performance.quality.selectedMatches-scorable.length+(performance.quality.excluded['time-only-record']??0)}};
  const nextMatch=coachNextMatch(evaluationPerformance,scorable[0]?.date??null);
- const report=summarizeCoachRounds(verifiedRows,primary.name,primary.tag,
+ const report=analysis.rounds(verifiedRows,primary.name,primary.tag,
   primary.puuid??undefined,labelFor(person),
   alternates.map(a=>({name:a.name,tag:a.tag,puuid:a.puuid??undefined})));
  const individual=report.individual.filter(x=>x.player===labelFor(person));
@@ -154,8 +156,9 @@ export async function readCoachMemberReport(db:D1Database,person:string,preloade
    rowLimit:MAX_ROWS,limitReached:rows.results.length>=MAX_ROWS,
    positionEvidenceUnavailable,allMatchesGuaranteed:false},
   archivedMatches:rows.results.length,usableMatches:report.usableMatches,
-  invalidMatches:performance.quality.excluded['invalid-roster']??0,roundDataMissing:rows.results.filter(r=>!hasEventArray(r.rounds_json)).length,
-  killDataMissing:rows.results.filter(r=>!hasEventArray(r.kills_json)).length,overall:report.overall,
+  invalidMatches:performance.quality.excluded['invalid-roster']??0,roundDataMissing:rows.results.filter(r=>(r.round_count===undefined||r.round_count===null?!hasEventArray(r.rounds_json):r.round_count===0)).length,
+  killDataMissing:rows.results.filter(r=>(r.kill_count===undefined||r.kill_count===null?!hasEventArray(r.kills_json):r.kill_count===0)).length,overall:report.overall,
+  locationCoverage:rolled?.locationCoverage??null,
   individual,individualMapAgent,matchTrend,performance,positionCoverage,mapPositionCoverage,positionEventParity,mapPositionEventParity,nextMatch,matchFeedback,roundContribution,roundContext,roundSequence,
   fullDiagnosis:diagnosis,coachingNotes:coachNotes(onlySelf),
   coachSignals:detectCoachSignals(onlySelf)
@@ -170,4 +173,13 @@ export async function readCoachComparison(db:D1Database,people:string[]){
  const coverage=await coachMemberCoverage(db),profiles=[];
  for(const person of people)profiles.push(await readCoachMemberReport(db,person,coverage));
  return {profiles};
+}
+
+/** Bounded preparation entry point. Report requests do not rebuild snapshots. */
+export async function prepareOwnedCoachReportSections(db:D1Database,person:string,accounts:readonly {riotId:string;puuid:string}[],
+ coverage:Awaited<ReturnType<typeof coachMemberCoverage>>){
+ return rebuildCoachReportSections(db,accounts.map(a=>a.puuid),async()=>{
+  const report=await readCoachMemberReport(db,person,coverage,accounts,undefined,false,true);
+  return projectCoachSelfReport(report) as Record<string,unknown>;
+ });
 }

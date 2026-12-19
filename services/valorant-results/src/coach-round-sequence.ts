@@ -1,3 +1,4 @@
+import {COACH_STAGE_VERSION,assertCoachStageBatch} from './coach-stage-bounds.ts';
 // Round-sequence metrics derived entirely from the archived per-round
 // records (valorant_match_round_events: rounds_json / kills_json) and the
 // roster snapshot. No additional HenrikDev requests are needed, so these
@@ -123,9 +124,8 @@ function parseMatch(row: Row, owned: ReadonlySet<string>) {
   return { me, teamOf, rounds, kills, assistsKnown };
 }
 
-export function coachRoundSequence(rows: readonly Row[], accounts: readonly Account[]) {
-  const owned = new Set(accounts.map(a => a.puuid).filter((p): p is string => typeof p === 'string' && p.length > 0));
-  let matches = 0, excludedMatches = 0;
+export function createCoachSequenceCheckpoint(){
+  const matches = 0, excludedMatches = 0;
   const kast = { matches: 0, excludedMatches: 0, rounds: 0, kastRounds: 0, pct: null as number | null };
   const tiers = new Map<string, { rounds: number; wins: number; losses: number }>(
     ['5v4', '5v3', '5v2', 'other'].map(k => [k, { rounds: 0, wins: 0, losses: 0 }]));
@@ -136,11 +136,20 @@ export function coachRoundSequence(rows: readonly Row[], accounts: readonly Acco
   const snowball = { candidates: 0, refs: [] as Ref[] };
   const pistolFlip = { pairs: 0, flips: 0, against: 0, for: 0, againstRefs: [] as Ref[] };
   const firstBlood = { lostRefs: [] as Ref[] };
-  let latest: {
+  const latest: {
     map: string; date: string; tradeDeaths: number; tradeTraded: number; tradePct: number | null;
     advRounds: number; advWins: number; advPct: number | null;
   } | null = null;
 
+  return {version:COACH_STAGE_VERSION,processed:0,matches,excludedMatches,kast,advantage,advantageLossRefs,postPlant,ult,snowball,pistolFlip,firstBlood,tiers:[...tiers],latest:latest as {
+    map: string; date: string; tradeDeaths: number; tradeTraded: number; tradePct: number | null;
+    advRounds: number; advWins: number; advPct: number | null;
+  } | null};
+}
+export type CoachSequenceCheckpoint=ReturnType<typeof createCoachSequenceCheckpoint>;
+function consumeCoachSequence(state:CoachSequenceCheckpoint,rows:readonly Row[],accounts:readonly Account[]){
+  const owned = new Set(accounts.map(a => a.puuid).filter((p): p is string => typeof p === 'string' && p.length > 0));
+ const {kast,advantage,advantageLossRefs,postPlant,ult,snowball,pistolFlip,firstBlood}=state;let {matches,excludedMatches,latest}=state;const tiers=new Map(state.tiers);
   for (const row of rows) {
     const parsed = owned.size ? parseMatch(row, owned) : null;
     if (!parsed) { excludedMatches++; continue; }
@@ -256,6 +265,10 @@ export function coachRoundSequence(rows: readonly Row[], accounts: readonly Acco
     };
   }
 
+ state.processed+=rows.length;state.tiers=[...tiers];Object.assign(state,{matches,excludedMatches,latest});return state;
+}
+export function advanceCoachSequence(state:CoachSequenceCheckpoint,rows:readonly Row[],accounts:readonly Account[]){assertCoachStageBatch(state,rows);return consumeCoachSequence(state,rows,accounts);}
+export function finishCoachSequence(state:CoachSequenceCheckpoint){const {matches,excludedMatches,latest,kast,advantage,advantageLossRefs,postPlant,ult,snowball,pistolFlip,firstBlood}=state;const tiers=new Map(state.tiers);
   kast.pct = pct(kast.kastRounds, kast.rounds);
   advantage.conversionPct = pct(advantage.wins, advantage.rounds);
   advantageLossRefs.sort((a, b) => b.severity - a.severity);
@@ -264,3 +277,5 @@ export function coachRoundSequence(rows: readonly Row[], accounts: readonly Acco
     postPlant, ult, snowball, pistolFlip, firstBlood, latest,
   };
 }
+
+export function coachRoundSequence(rows:readonly Row[],accounts:readonly Account[]){return finishCoachSequence(consumeCoachSequence(createCoachSequenceCheckpoint(),rows,accounts));}

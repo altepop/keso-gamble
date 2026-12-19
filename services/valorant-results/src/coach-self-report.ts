@@ -12,9 +12,16 @@ const qualityMetric:Schema={...fields('valid excluded missingTimestamps numerato
 const exclusions:Schema=fields('invalid-roster time-only-record invalid-teams multiple-owned-accounts-in-match account-not-found duplicate-match missing-focus invalid-kills invalid-rounds missing-kills missing-rounds roster-mismatch unknownRole unknownMap noSameRoleTeammate unverifiedRounds');
 const note:Schema=fields('kind title evidence action category status reason nextAction');
 const opening:Schema={...fields('player map agent matches matchWins matchLosses matchDraws statsMatches totalKills totalDeaths totalAssists scoreMatches totalScore observedOpeningRounds rounds firstKills firstDeaths firstKillWins firstKillLosses firstDeathWins firstDeathLosses openingKillerDiedWithin5s firstDeathKillerEliminatedWithin5s'),attack:fields('rounds observedOpeningRounds firstKills firstDeaths firstKillWins firstKillLosses firstDeathWins firstDeathLosses'),defense:fields('rounds observedOpeningRounds firstKills firstDeaths firstKillWins firstKillLosses firstDeathWins firstDeathLosses')};
+const positionCoverage=fields('sampleMatches verifiedPositionMatches missingOrInvalidPositionMatches observedOwnVictimEvents knownOwnVictimLocations observedOwnKillerEvents knownOwnKillerLocations guidance');
+const positionParity=fields('sampleMatches comparableMatches consistentMatches mismatchedMatches unavailableMatches guidance');
+const mapEvidence=fields('version historicalMatches unknownMapMatches sampleMatches analysisOnly guidance');
 const schema:Schema={
+ positionCoverage,positionEventParity:positionParity,
+ mapPositionCoverage:{...mapEvidence,pool:[{...positionCoverage,...fields('map status')}]},
+ mapPositionEventParity:{...mapEvidence,...fields('historicalComparableMatches unknownMapComparableMatches'),pool:[{...positionParity,...fields('map status')}]},
+ locationCoverage:fields('observed slots directions frames'),
  ...fields('person profile basis archivedMatches usableMatches invalidMatches roundDataMissing killDataMissing'),accounts:['scalar'],
- coverage:fields('discovered complete partial pending unavailable enabled analysisMatches existingArchiveMatches rowLimit limitReached allMatchesGuaranteed discoveryDone truncated'),
+ coverage:fields('discovered complete partial pending unavailable enabled analysisMatches existingArchiveMatches rowLimit limitReached allMatchesGuaranteed discoveryDone truncated positionEvidenceUnavailable'),
  individual:[opening],individualMapAgent:[opening],
  matchTrend:[fields('date map agent outcome kills deaths assists firstKills firstDeaths observedOpeningRounds')],
  fullDiagnosis:{items:[fields('subject category title status evidence reason nextAction numerator denominator ratePct referencePct differencePp')]},

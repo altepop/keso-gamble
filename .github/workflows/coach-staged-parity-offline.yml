@@ -1,0 +1,26 @@
+name: Coach staged report fixed oracle (offline)
+on:
+  push:
+    branches: [feat/coach-position-archive-write-20261208]
+    paths:
+      - '.github/workflows/coach-staged-parity-offline.yml'
+      - 'services/valorant-results/src/coach-*.ts'
+      - 'services/valorant-results/test/coach-staged-report-parity.test.mjs'
+permissions:
+  contents: read
+jobs:
+  parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Pin independent pre-refactor oracle and compare complete report
+        working-directory: services/valorant-results
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/coach-fixed-oracle" 75dc6293501e1fe45605c5fbb921740160d54713
+          COACH_FIXED_ORACLE_ROOT="$RUNNER_TEMP/coach-fixed-oracle" node --experimental-strip-types --test test/coach-staged-report-parity.test.mjs
