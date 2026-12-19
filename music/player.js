@@ -19,7 +19,8 @@
     {id:"kiitenai",title:"聞いてない！",src:"music/assets/kiitenai.mp3",icon:"🙉"},
     {id:"majika",title:"まじか、それやれないか",src:"music/assets/majika.mp3",icon:"🎯"},
     {id:"kometen",title:"コメ天",src:"music/assets/kometen.mp3",icon:"🀄"},
-    {id:"meshiuma",title:"メシウマ",src:"music/assets/meshiuma.mp3",icon:"🍚"}
+    {id:"meshiuma",title:"メシウマ",src:"music/assets/meshiuma.mp3",icon:"🍚"},
+    {id:"motodaiya",title:"元ダイヤ",src:"music/assets/motodaiya.mp3",icon:"💠"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};

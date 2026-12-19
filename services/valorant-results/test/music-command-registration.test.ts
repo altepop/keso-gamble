@@ -11,7 +11,7 @@ function fixture(){
    async run(){values.set(args[0],args[1]);return {meta:{changes:1}};}};}})} as unknown as D1Database;
  return {values,db};
 }
-test('the eighteen-song /music guild command is upserted once, leaving other commands untouched',async()=>{
+test('the nineteen-song /music guild command is upserted once, leaving other commands untouched',async()=>{
  const {values,db}=fixture(),calls:Array<{url:string;method:string;body:string}>=[];
  const request=async(input:RequestInfo|URL,init?:RequestInit)=>{
   const url=String(input),body=String(init?.body??'');
@@ -27,7 +27,7 @@ test('the eighteen-song /music guild command is upserted once, leaving other com
  assert.deepEqual(calls.map(x=>x.method),['POST','POST']);
  assert.match(calls[1].url,/\/guilds\/\d+\/commands$/);
  assert.equal(JSON.parse(calls[1].body).name,'music');
- assert.equal(JSON.parse(calls[1].body).options[0].options[0].choices.length,18);
+ assert.equal(JSON.parse(calls[1].body).options[0].options[0].choices.length,19);
  assert.ok(JSON.parse(calls[1].body).options[0].options[0].choices
   .some((x:{value:string;name:string})=>x.value==='makekowa'&&x.name==='負け怖'));
  assert.ok(JSON.parse(calls[1].body).options[0].options[0].choices
@@ -42,7 +42,7 @@ test('the eighteen-song /music guild command is upserted once, leaving other com
   .some((x:{value:string;name:string})=>x.value==='iwa'&&x.name==='岩に謝れ‼️'));
  assert.equal(values.get(MUSIC_REGISTRATION_KEY),MUSIC_REGISTRATION_VERSION);
  assert.deepEqual(await musicCommandStatus(db),
-  {registered:true,version:MUSIC_REGISTRATION_VERSION,tracks:18});
+  {registered:true,version:MUSIC_REGISTRATION_VERSION,tracks:19});
  assert.equal(await ensureMusicCommand(env,request as typeof fetch),true);
  assert.equal(calls.length,2,'already registered version should skip Discord network');
 });
@@ -70,7 +70,7 @@ test('partial Discord command registration is not considered complete',async()=>
  await assert.rejects(ensureMusicCommand({DB:db,DISCORD_CLIENT_SECRET:'test'},
   fake as typeof fetch),/unconfirmed/);
  assert.equal(values.size,0);
- assert.equal(MUSIC_COMMAND.options[0].options[0].choices.length,18);
+ assert.equal(MUSIC_COMMAND.options[0].options[0].choices.length,19);
 });
 
 test('Discord stripping emoji presentation selectors still confirms registration',async()=>{
