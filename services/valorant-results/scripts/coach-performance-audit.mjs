@@ -1,6 +1,7 @@
 import {coachMemberCoverage} from '../src/coach-member-archive.ts';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {setTimeout as delay} from 'node:timers/promises';
 import '../../../coach/benchmarks.js';
 import '../../../coach/reader.js';
 import '../../../coach/practice.js';
@@ -40,6 +41,21 @@ export async function auditPerformance(db){
  for(const key of ['kills','deaths','assists','score','headshots','bodyshots','legshots','statsDamageDealt','statsDamageReceived','statsDamageMade','roundPlayers','roundPlayerStats','killAssistants','damageEvents','roundPlant','roundDefuse','killAssistantIdsComplete'])directProviderFields[key]=evidence.filter(f=>Number.isSafeInteger(f[key])&&f[key]>0&&f[key]<=10).length;
  return {people,directProviderFields,queries:db.state.queries,rowsRead:db.state.rowsReadKnown?db.state.rowsRead:null,mutations:0};
 }
+async function fetchCoachPublicAsset(asset, version, request) {
+ const url = 'https://altepop.github.io/keso-gamble/coach/' + asset + '.js?v=' + version;
+ for (const backoffMs of [1000, 2000, 0]) {
+  const response = await request(url, {signal: AbortSignal.timeout(15000), redirect: 'error'});
+  if (response.ok) return response.text();
+
+  const {status} = response;
+  await response.body?.cancel();
+  if (!backoffMs || ![404, 502, 503, 504].includes(status)) {
+   throw Error('coach_' + asset + '_unavailable HTTP ' + status);
+  }
+  await delay(backoffMs);
+ }
+}
+
 export async function coachProductionSmoke(token,request=fetch){
  const suffix=/^[a-f0-9]{40}$/i.test(process.env.GITHUB_SHA??'')?'?verify='+process.env.GITHUB_SHA:'';
  const page=await request('https://altepop.github.io/keso-gamble/coach.html'+suffix,{signal:AbortSignal.timeout(15000),redirect:'error'});
@@ -48,8 +64,7 @@ export async function coachProductionSmoke(token,request=fetch){
  for(const [asset,globalName] of [['reader','KesoCoachReader'],['benchmarks','KesoCoachBenchmarks'],['practice','KesoCoachPractice']]){
   const version=html.match(new RegExp('src="\\.\\/coach\\/'+asset+'\\.js\\?v=(coach-[a-f0-9]{12})"'))?.[1];
   if(!version||!html.includes('data-reader-board'))throw Error('coach_'+asset+'_stale');
-  const response=await request('https://altepop.github.io/keso-gamble/coach/'+asset+'.js?v='+version,{signal:AbortSignal.timeout(15000),redirect:'error'});
-  if(!response.ok)throw Error('coach_'+asset+'_unavailable');const code=await response.text();
+  const code=await fetchCoachPublicAsset(asset,version,request);
   if(version!=='coach-'+createHash('sha256').update(code).digest('hex').slice(0,12)||!code.includes(globalName))throw Error('coach_'+asset+'_stale');
  }
  if(!token)return {page:'verified',authenticatedApi:'unverified-no-session',metricQuality:'unverified-no-session',mutations:0};

@@ -21,3 +21,48 @@ test('production coach smoke verifies actual published page and authenticated Wo
  await assert.rejects(()=>coachProductionSmoke('a'.repeat(48),async()=>new Response('stale')));
  await assert.rejects(()=>coachProductionSmoke('',async(url,init)=>url.includes('/coach/reader.js')?new Response('stale reader'):request(url,init)),/coach_reader_stale/);
 });
+
+test('production coach smoke retries versioned public assets without weakening the checks', async () => {
+ const assets = {
+  reader: 'globalThis.KesoCoachReader = {};',
+  benchmarks: 'globalThis.KesoCoachBenchmarks = {};',
+  practice: 'globalThis.KesoCoachPractice = {};',
+ };
+ const scripts = Object.entries(assets).map(([name, code]) => {
+  const version = createHash('sha256').update(code).digest('hex').slice(0, 12);
+  return '<script src="./coach/' + name + '.js?v=coach-' + version + '"></script>';
+ }).join('');
+ const page = '<button id="return-self">/api/kp/coach/me 同じマップ・ロール内の味方との比較 記録された装備額とラウンド結果 <section data-next-match data-coach-learning data-reader-board>' + scripts;
+
+ function fixture(benchmarkStatuses) {
+  const requests = [];
+  return {
+   requests,
+   async request(url, init) {
+    const path = new URL(url).pathname;
+    const name = path.split('/').at(-1).replace('.js', '');
+    if (name === 'coach.html') return new Response(page);
+    assert.ok(Object.hasOwn(assets, name));
+    const version = createHash('sha256').update(assets[name]).digest('hex').slice(0, 12);
+    assert.equal(new URL(url).search, '?v=coach-' + version);
+    assert.equal(init.redirect, 'error');
+    assert.equal(init.headers, undefined);
+    requests.push(name);
+    const status = name === 'benchmarks' ? (benchmarkStatuses.shift() ?? 200) : 200;
+    return new Response(status === 200 ? assets[name] : null, {status});
+   },
+  };
+ }
+
+ const recovered = fixture([404]);
+ assert.equal((await coachProductionSmoke('', recovered.request)).page, 'verified');
+ assert.deepEqual(recovered.requests, ['reader', 'benchmarks', 'benchmarks', 'practice']);
+
+ const unavailable = fixture([404, 503, 404]);
+ await assert.rejects(() => coachProductionSmoke('', unavailable.request), /coach_benchmarks_unavailable HTTP 404/);
+ assert.deepEqual(unavailable.requests, ['reader', 'benchmarks', 'benchmarks', 'benchmarks']);
+
+ const forbidden = fixture([403]);
+ await assert.rejects(() => coachProductionSmoke('', forbidden.request), /coach_benchmarks_unavailable HTTP 403/);
+ assert.deepEqual(forbidden.requests, ['reader', 'benchmarks']);
+});
