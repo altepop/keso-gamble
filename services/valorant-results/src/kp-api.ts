@@ -87,7 +87,7 @@ import {allowedKpOperation} from './kp-operation-limit.ts';
 import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
-import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,DEBT_MAX,debtOf} from './kp-debt.ts';
+import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
 /** A few tiny reads that change whenever the full state would: the wallet and saved state versions (every ledger
@@ -143,7 +143,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  // The Mリーグ screen; a failure here never blocks the wallet.
  try{state.mleague=await mlActivityView(env);}catch{console.warn('ml_view_pending');state.mleague=null;}
  if(await privateCasinoAllowed(env,mapping.guildId,user)){state.privateCasino=true;state.marketEvents=await guerrillaSettings(env,mapping.guildId);}else{delete state.privateCasino;delete state.marketEvents;}
- state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:DEBT_MAX};return state;
+ state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:null};return state;
 }
 // Big casino moments go to the earnings channel so others can watch (a ピンゾロ either way, a natural, or ±5,000 KP).
 const yen=(n:number)=>Math.abs(n).toLocaleString('ja-JP')+' KP';
