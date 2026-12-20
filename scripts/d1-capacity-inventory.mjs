@@ -11,9 +11,16 @@ export const capacityState=bytes=>{
  if(!Number.isSafeInteger(bytes)||bytes<0)throw Error('Invalid D1 file size');
  return bytes>=LIMIT?'full':bytes>=CRITICAL?'critical':bytes>=WARN?'warning':'ok';
 };
-const schemaSQL="SELECT name,type FROM sqlite_schema WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type,name LIMIT 201";
-const sizesSQL="SELECT name,SUM(pgsize) AS bytes FROM dbstat GROUP BY name ORDER BY bytes DESC LIMIT 201";
+const schemaSQL="SELECT name,type FROM sqlite_schema WHERE type IN ('table','index') AND name NOT LIKE 'sqlite_%' ORDER BY type,name LIMIT 1001";
+const sizesSQL="SELECT name,SUM(pgsize) AS bytes FROM dbstat GROUP BY name ORDER BY bytes DESC LIMIT 1001";
 function safeName(name){if(typeof name!=='string'||!/^[-a-zA-Z0-9_.]{1,128}$/.test(name))return '(redacted name)';return name;}
+function diagnostic(error){
+ const status=/^D1 capacity API HTTP ([1-5]\d\d)$/.exec(error?.message);
+ if(status)return 'HTTP '+status[1];
+ if(error?.message==='Schema inventory truncated')return 'more than 1000 objects';
+ if(error?.message==='Size inventory incomplete')return 'invalid or truncated size results';
+ return error?.name==='TimeoutError'?'timeout':'query or response unavailable';
+}
 export async function auditCapacity(env=process.env,request=fetch,{inventory=false}={}){
  const account=env.CLOUDFLARE_ACCOUNT_ID,token=env.CLOUDFLARE_API_TOKEN;
  if(!/^[a-f0-9]{32}$/i.test(account??'')||!token)throw Error('D1 capacity credentials unavailable');
@@ -58,16 +65,16 @@ export async function auditCapacity(env=process.env,request=fetch,{inventory=fal
    // unsupported engines must never be reported as zero-sized tables.
    try{
     const schema=await query(schemaSQL);
-    if(schema.rows.length>=201)throw Error('Schema inventory truncated');
+    if(schema.rows.length>=1001)throw Error('Schema inventory truncated');
     row.objects=schema.rows.map(o=>({name:safeName(o.name),type:o.type==='table'?'table':o.type==='index'?'index':'unknown'}));
     row.schemaRowsRead=schema.rowsRead;
-   }catch{row.inventoryUnavailable=true;}
-   if(row.objects)try{
+   }catch(error){row.inventoryUnavailable=true;row.schemaReason=diagnostic(error);}
+   try{
     const sizes=await query(sizesSQL);
-    if(sizes.rows.length>=201||sizes.rows.some(x=>!Number.isSafeInteger(x.bytes)||x.bytes<0))throw Error('Size inventory incomplete');
+    if(sizes.rows.length>=1001||sizes.rows.some(x=>!Number.isSafeInteger(x.bytes)||x.bytes<0))throw Error('Size inventory incomplete');
     row.objectSizes=sizes.rows.map(o=>({name:safeName(o.name),bytes:o.bytes}));
     row.sizeRowsRead=sizes.rowsRead;
-   }catch{row.objectSizesUnavailable=true;}
+   }catch(error){row.objectSizesUnavailable=true;row.sizeReason=diagnostic(error);}
   }
   results.push(row);
  }
@@ -77,12 +84,12 @@ export function reportCapacity(rows){
  const lines=['## D1 capacity (free-tier reference)','| Database | Bytes | Remaining | State |','|---|---:|---:|---|'];
  for(const row of rows){
   lines.push('| '+row.name+' | '+row.bytes+' | '+row.remaining+' | '+row.state+' |');
-  if(row.inventoryUnavailable)lines.push('',row.name+': schema inventory unavailable.');
+  if(row.inventoryUnavailable)lines.push('',row.name+': schema inventory unavailable. '+row.schemaReason);
   if(row.objects){
    lines.push('',row.name+' schema (tables and indexes): '+row.objects.map(o=>o.name+' ('+o.type+')').join(', '));
    lines.push('Schema rows read: '+(row.schemaRowsRead??'unknown'));
   }
-  if(row.objectSizesUnavailable)lines.push('Per-object bytes unavailable; dbstat unsupported or incomplete. No estimated table sizes substituted.');
+  if(row.objectSizesUnavailable)lines.push('Per-object bytes unavailable; dbstat unsupported or incomplete. No estimated table sizes substituted. '+row.sizeReason);
   if(row.objectSizes){
    lines.push('Object sizes (table/index b-tree pages, not total file size):');
    for(const o of row.objectSizes)lines.push('- '+o.name+': '+o.bytes+' bytes');
