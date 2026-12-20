@@ -1,0 +1,53 @@
+name: KP history lossless compression
+on:
+  # One-time rollout pinned to the deployed compatible reader commit.
+  push:
+    branches: [main]
+    paths: ['.github/workflows/kp-history-pack.yml']
+  schedule:
+    - cron: '22 3,9,15,21 * * *'
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: 'preview = read only, canary = first 10, pack = verify and compress up to 6000'
+        type: choice
+        options: [preview, canary, pack]
+        default: preview
+        required: true
+  pull_request:
+    paths: ['.github/workflows/kp-history-pack.yml','scripts/kp-history-pack*.mjs','services/valorant-results/src/kp-snapshot.ts']
+permissions:
+  contents: read
+concurrency:
+  group: kp-history-pack
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node --test scripts/kp-history-pack.test.mjs services/valorant-results/test/kp-snapshot.test.mjs
+  archive:
+    needs: verify
+    if: github.repository == 'altepop/keso-gamble' && github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && github.actor == 'altepop') || github.event_name == 'schedule' || (github.event_name == 'push' && github.event.before == '1a8db3993d917ac43cc411e655b828079a282a3b'))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - run: node scripts/kp-history-pack.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          KP_BEFORE: ${{ github.event.before }}
+          KP_HISTORY_MODE: ${{ github.event_name == 'push' && 'bootstrap' || github.event_name == 'schedule' && 'recent' || inputs.mode }}
