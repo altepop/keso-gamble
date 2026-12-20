@@ -2331,6 +2331,7 @@ const mountMuse=(host,d,selectedPlan)=>{
 const displayRiotId=x=>x==='Abema#ttv'?'PayPay#リボ払い':x;
 const renderMemberDiagnosis=d=>{
  if(Array.isArray(d?.accounts))d={...d,accounts:d.accounts.map(displayRiotId)};
+ if(Array.isArray(d?.mmr?.accounts))d={...d,mmr:{...d.mmr,accounts:d.mmr.accounts.map(a=>a?{...a,riotId:displayRiotId(a.riotId)}:a)}};
  const keepOpen=['data-full-coach','data-analysis-details','data-other-practice','data-long-diagnosis','data-analysis-navigation'].filter(key=>$('member-result').querySelector('['+key+']')?.open);
  const all=(d.fullDiagnosis?.items||[]).filter(x=>x.subject===d.profile);
  const own=Array.isArray(d.individual)?d.individual.find(x=>x.player===d.profile):null;
