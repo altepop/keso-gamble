@@ -27,7 +27,7 @@ export async function readSnapshot(raw:string):Promise<string>{
  };
  await Promise.all([written,drain()]);
  if(offset!==size)throw Error('Truncated KP snapshot');
- const text=new TextDecoder('utf-8',{fatal:true}).decode(output);
+ const text=new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(output);
  if(!text.startsWith('{')||text.startsWith(marker))throw Error('Invalid KP snapshot body');
  return text;
 }
