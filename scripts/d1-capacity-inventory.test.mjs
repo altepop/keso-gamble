@@ -44,3 +44,19 @@ test('missing production DB, duplicate IDs, bad size and absent credentials fail
  for(const options of [{missing:true},{duplicate:true},{size:null}])await assert.rejects(auditCapacity(env,mock(options).request));
  await assert.rejects(auditCapacity({},async()=>{throw Error('network not allowed');}),/credentials/);
 });
+test('large schemas and independent size probes keep bounded diagnostics',async()=>{
+ for(const count of [201,1001,0]){
+  const m=mock();
+  const [row]=await auditCapacity(env,async(url,options)=>{
+   if(options.body?.includes('sqlite_schema')){
+    assert.match(options.body,/LIMIT 1001/);
+    if(!count)return {ok:false,status:403};
+    return {ok:true,json:async()=>({success:true,result:[{success:true,results:Array.from({length:count},(_,n)=>({type:'table',name:'t'+n}))}]})};
+   }
+   return m.request(url,options);
+  },{inventory:true});
+  if(count===201)assert.equal(row.objects.length,201);
+  else assert.equal(row.schemaReason,count?'more than 1000 objects':'HTTP 403');
+  assert.equal(row.objectSizes[0].bytes,4096);
+ }
+});
