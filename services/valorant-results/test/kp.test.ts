@@ -1520,3 +1520,12 @@ test('read-only operation recovery distinguishes committed, unknown and conflict
  assert.deepEqual(f.sql.prepare('SELECT * FROM kp_wallets ORDER BY user').all(),before);
  assert.deepEqual(f.sql.prepare('SELECT * FROM kp_operations').all(),ops);
 });
+
+test('v8 pays the new prize once across retries, including relic multiplier',async()=>{
+ const {unratedV8}=await import('../src/unrated-v8.ts');
+ const f=await fixture();f.enableHistory();seed(f.sql,one,1000000);equipV7(f);
+ f.sql.exec("UPDATE kp_settings SET value='0' WHERE key IN ('mode_rewards_started_at','valo_v7_started_at','unrated_v8_started_at')");
+ const raw=game('new-v8','unrated'),expected=unratedV8(raw,'p-one','win').net*2;
+ for(let i=0;i<2;i++)assert.equal(await collectKpMatch(f.env,mapping,raw,'p-one'),expected);
+ assert.equal((await readKpState(f.env,mapping,one)).cash,1000000+expected);
+});
