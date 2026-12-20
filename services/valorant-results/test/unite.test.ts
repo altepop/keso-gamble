@@ -371,19 +371,20 @@ test('Unite inbox replays committed receipt after post-queue failure without pay
  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_pending_receipts').get()!.n,0);
 });
 
-test('Cinderace damage and KO tiers, common bonus and loss floor',async()=>{
+for(const [pokemon,label] of [['Cinderace','エースバーン'],['Decidueye','ジュナイパー']] as const)
+test(pokemon+' damage and KO tiers, common bonus and loss floor',async()=>{
  const {uniteQuote}=await import('../src/unite-rewards.ts');
  const {luckFor}=await import('../src/luck.ts');
  const seed=Array.from({length:300},(_,i)=>'fire-'+i).find(x=>!luckFor('unite:'+x))!;
- const game={pokemon:'Cinderace',ko:5,ast:0,ours:350,theirs:250,dmg:'60k',tkn:'45k',heal:'4k',surrendered:false};
- const win=(ko:number,dmg:string,ast=0,pokemon='Cinderace')=>uniteQuote(true,0,0,seed,false,{...game,ko,dmg,ast,pokemon});
+ const game={pokemon,ko:5,ast:0,ours:350,theirs:250,dmg:'60k',tkn:'45k',heal:'4k',surrendered:false};
+ const win=(ko:number,dmg:string,ast=0,species:string=pokemon)=>uniteQuote(true,0,0,seed,false,{...game,ko,dmg,ast,pokemon:species});
  assert.equal(win(4,'100k').net,4000);
  assert.equal(win(12,'59,999').net,4000);
  assert.equal(win(12,'').net,4000);
  assert.equal(win(5,'60k').net,6400);
  assert.equal(win(8,'80k').net,7800);
  assert.equal(win(12,'100,000',16).net,8600);
- assert.match(win(12,'100k').note,/エースバーン無双/);
+ assert.match(win(12,'100k').note,new RegExp(label+'無双'));
  assert.equal(win(5,'60k',16).net,7000);
  assert.equal(win(12,'100k',0,'Pikachu').net,4000);
  const loss=(n:number,ko:number)=>uniteQuote(false,0,n,seed,false,{...game,ours:100,ko,dmg:'100k'}).net;
