@@ -100,7 +100,13 @@ test('post-grace scheduled candidate is late, not missing or healthy; future and
  const row=fixture(late);
  assert.equal(evaluateSelfWatchSchedule([row],late-1).state,'missing');
  assert.deepEqual(evaluateSelfWatchSchedule([row],late),{ok:false,state:'late',slot:FIRST_SLOT,runId:33});
- assert.equal(evaluateSelfWatchSchedule([fixture(late,{conclusion:'failure'})],late).state,'late');
+ assert.equal(evaluateSelfWatchSchedule([fixture(late,{conclusion:'failure'})],late).state,'failed');
  assert.equal(evaluateSelfWatchSchedule([fixture(FIRST_SLOT+24*60*60_000)],FIRST_SLOT+24*60*60_000).state,'missing');
  assert.match(selfWatchIssue({ok:false,state:'late',slot:FIRST_SLOT,runId:33}).body,/期限内成功とは扱わず/);
+});
+
+test('late starts cannot hide a failed or stalled backup watchdog',()=>{
+ const at=ready+60000;
+ for(const [opts,state] of [[{},'late'],[{conclusion:'failure'},'failed'],[{status:'in_progress'},'stalled']])
+  assert.equal(evaluateSelfWatchSchedule([fixture(at,opts)],at).state,state);
 });

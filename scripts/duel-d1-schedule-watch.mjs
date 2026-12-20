@@ -50,7 +50,17 @@ export async function inspectD1Schedule(env=process.env,request=fetch,now=Date.n
  const jobs=inventory.jobs;
  const unique=name=>jobs.filter(j=>j?.name===name).length===1?jobs.find(j=>j.name===name):null;
  const inspect=unique('inspect'),fallback=unique('deployment-watch-fallback'),budget=unique('budget-tests');
- if(jobs.length!==3||inspect?.status!=='completed'||inspect.conclusion!=='success'||
+ // Capacity has its own failing job and notification. Its result must
+ // never masquerade as a missing insights schedule.
+ const capacity=unique('capacity');
+ if(jobs.length===4){
+  if(capacity?.status!=='completed'||!['success','failure'].includes(capacity.conclusion))return report;
+  if(capacity.conclusion==='failure'&&inspect?.status==='completed'&&inspect.conclusion==='success'&&
+     fallback?.status==='completed'&&fallback.conclusion==='success'&&
+     budget?.status==='completed'&&budget.conclusion==='skipped')
+   return {...report,state:'secondary-alerts-failed'};
+ }else if(jobs.length!==3)return report;
+ if(inspect?.status!=='completed'||inspect.conclusion!=='success'||
     fallback?.status!=='completed'||fallback.conclusion!=='failure'||
     budget?.status!=='completed'||budget.conclusion!=='skipped'||!Array.isArray(fallback.steps))return report;
  const steps=fallback.steps;
@@ -108,6 +118,7 @@ export async function inspectAndNotify(env=process.env,request=fetch,now=Date.no
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  inspectAndNotify().then(result=>{console.log('D1_SCHEDULE_HEARTBEAT',JSON.stringify(result));
-  if(result.state!=='healthy'&&result.state!=='running')process.exitCode=1;
+  if(result.state==='secondary-alerts-failed')console.warn('::warning::D1 inspection succeeded. Check independent job failures in the D1 report.');
+  else if(result.state!=='healthy'&&result.state!=='running')process.exitCode=1;
  }).catch(()=>{console.error('D1_SCHEDULE_HEARTBEAT_ERROR: GitHub metadata/alert unavailable');process.exitCode=1;});
 }
