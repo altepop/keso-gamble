@@ -144,3 +144,14 @@ test('API outage is unknown, no false claim; saturated issue list fails closed',
    assert.equal(s.calls.length,1);
   }
  });
+
+test('four-job D1 inventory separates capacity alerts from schedule failures',async()=>{
+ const cap={name:'capacity',status:'completed',conclusion:'failure'};
+ const jobs=[...actual207,cap];
+ const check=async rows=>(await inspectD1Schedule(env,scenario(rows).request,now)).state;
+ assert.equal(await check(jobs),'secondary-alerts-failed');
+ assert.equal(await check([{...jobs[0],conclusion:'success'},...jobs.slice(1)]),'secondary-alerts-failed');
+ assert.equal(await check(jobs.map(j=>j.name==='inspect'?{...j,conclusion:'failure'}:j)),'failed');
+ assert.equal(await check([...jobs,cap]),'failed');
+ assert.equal(await check([...actual207,{...cap,conclusion:'cancelled'}]),'failed');
+});

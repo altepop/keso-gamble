@@ -27,9 +27,9 @@ export function evaluateSelfWatchSchedule(runs,now=Date.now()){
   .sort((a,b)=>Date.parse(b.created_at)-Date.parse(a.created_at)||b.id-a.id);
  const latest=matches[0];
  if(!latest)return {ok:false,state:'missing',slot,runId:null};
- if(Date.parse(latest.created_at)>slot+GRACE_MS)return {ok:false,state:'late',slot,runId:latest.id};
  if(latest.status!=='completed')return {ok:false,state:'stalled',slot,runId:latest.id};
  if(latest.conclusion!=='success')return {ok:false,state:'failed',slot,runId:latest.id};
+ if(Date.parse(latest.created_at)>slot+GRACE_MS)return {ok:false,state:'late',slot,runId:latest.id};
  return {ok:true,state:'healthy',slot,runId:latest.id};
 }
 const headers=env=>({Authorization:'Bearer '+env.GITHUB_TOKEN,
@@ -86,7 +86,9 @@ export async function inspectAndNotifySelfWatchSchedule(env=process.env,request=
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  inspectAndNotifySelfWatchSchedule().then(r=>{
   console.log('DUEL_BACKUP_WATCHDOG_SELF_SCHEDULE',JSON.stringify(r));
-  if(['missing','late','stalled','failed','unknown'].includes(r.state))process.exitCode=1;
+  if(r.state==='late'&&r.action==='deduplicated')
+   console.warn('::warning::Backup watchdog finished successfully but started late. Existing incident remains open.');
+  else if(['missing','late','stalled','failed','unknown'].includes(r.state))process.exitCode=1;
  }).catch(()=>{
   console.error('DUEL_BACKUP_WATCHDOG_SELF_SCHEDULE_UNAVAILABLE');
   process.exitCode=1;
