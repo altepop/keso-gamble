@@ -21,6 +21,44 @@ function diagnostic(error){
  if(error?.message==='Size inventory incomplete')return 'invalid or truncated size results';
  return error?.name==='TimeoutError'?'timeout':'query or response unavailable';
 }
+// Only manual production inventories without dbstat. Strict identifiers, no
+// application values returned. A rowid span is NOT a row count (deletions).
+const identifier=s=>typeof s==='string'&&/^[a-zA-Z][a-zA-Z0-9_]{0,127}$/.test(s);
+export function sampleSQL(table,columns){
+ if(!identifier(table)||!columns.length||columns.length>80||
+    columns.some(c=>!/^[_a-zA-Z][_a-zA-Z0-9]{0,127}$/.test(c)||/^_rowid_$/i.test(c)))
+  throw Error('Unsafe or unsupported schema');
+ const bytes=columns.map(c=>'coalesce(length(cast("'+c+'" as blob)),0)').join('+');
+ const end=order=>'SELECT _rowid_ AS rid, '+bytes+' AS n FROM "'+table+'" NOT INDEXED ORDER BY _rowid_ '+order+' LIMIT 32';
+ return 'SELECT count(*) AS sampled,coalesce(sum(n),0) AS payload,coalesce(max(n),0) AS largest,'+
+  'coalesce(max(rid)-min(rid)+1,0) AS span FROM (SELECT * FROM ('+end('ASC')+') UNION SELECT * FROM ('+end('DESC')+'))';
+}
+export async function sampleTables(objects,query){
+ const tables=objects.filter(o=>o.type==='table'&&identifier(o.name));
+ const samples=[],deadline=Date.now()+135000;
+ let next=0,errors=0,reads=0,unknown=false;
+ async function read(sql){
+  const r=await query(sql);
+  if(Number.isSafeInteger(r.rowsRead)&&r.rowsRead>=0)reads+=r.rowsRead;
+  else unknown=true;
+  return r.rows;
+ }
+ async function worker(){
+  while(next<Math.min(200,tables.length)&&Date.now()<deadline&&errors<10&&reads<18000){
+   const name=tables[next++].name;
+   try{
+    const cols=await read('PRAGMA table_info("'+name+'")');
+    const rows=await read(sampleSQL(name,cols.map(c=>c.name)));
+    const {sampled,payload,largest,span}=rows[0];
+    if(rows.length!==1||![sampled,payload,largest,span].every(n=>Number.isSafeInteger(n)&&n>=0)||
+       sampled>64||span<sampled||largest>payload)throw Error('Invalid aggregate');
+    samples.push({name,sampled,payload,largest,span});
+   }catch(e){errors++;samples.push({name,error:diagnostic(e)});}
+  }
+ }
+ await Promise.all([worker(),worker(),worker()]);
+ return {samples,eligible:tables.length,errors,reads,unknown};
+}
 export async function auditCapacity(env=process.env,request=fetch,{inventory=false}={}){
  const account=env.CLOUDFLARE_ACCOUNT_ID,token=env.CLOUDFLARE_API_TOKEN;
  if(!/^[a-f0-9]{32}$/i.test(account??'')||!token)throw Error('D1 capacity credentials unavailable');
@@ -61,7 +99,7 @@ export async function auditCapacity(env=process.env,request=fetch,{inventory=fal
     if(!Array.isArray(data)||data.length!==1||data[0].success!==true||!Array.isArray(data[0].results))throw Error('D1 inventory query unavailable');
     return {rows:data[0].results,rowsRead:data[0].meta?.rows_read??null};
    };
-   // No COUNT(*), no payload reads, no production writes. dbstat is optional:
+   // Schema and dbstat probes first. Only the manual fallback samples lengths:
    // unsupported engines must never be reported as zero-sized tables.
    try{
     const schema=await query(schemaSQL);
@@ -75,6 +113,8 @@ export async function auditCapacity(env=process.env,request=fetch,{inventory=fal
     row.objectSizes=sizes.rows.map(o=>({name:safeName(o.name),bytes:o.bytes}));
     row.sizeRowsRead=sizes.rowsRead;
    }catch(error){row.objectSizesUnavailable=true;row.sizeReason=diagnostic(error);}
+   if(db.uuid===PLAY&&row.objectSizesUnavailable&&row.objects)
+    row.profile=await sampleTables(row.objects,query);
   }
   results.push(row);
  }
@@ -90,6 +130,13 @@ export function reportCapacity(rows){
    lines.push('Schema rows read: '+(row.schemaRowsRead??'unknown'));
   }
   if(row.objectSizesUnavailable)lines.push('Per-object bytes unavailable; dbstat unsupported or incomplete. No estimated table sizes substituted. '+row.sizeReason);
+  if(row.profile){
+   const {samples,eligible,errors,reads,unknown}=row.profile;
+   lines.push('','Manual row samples, not file sizes. Numeric fields as text, no indexes. Span includes gaps.',
+    'Eligible '+eligible+', attempted '+samples.length+', errors '+errors+', reported rows read '+reads+(unknown?' (partial)':''),
+    'Table | sampled | payload bytes | largest row bytes | rowid span');
+   for(const s of samples)lines.push(s.error?s.name+' unavailable: '+s.error:[s.name,s.sampled,s.payload,s.largest,s.span].join(' | '));
+  }
   if(row.objectSizes){
    lines.push('Object sizes (table/index b-tree pages, not total file size):');
    for(const o of row.objectSizes)lines.push('- '+o.name+': '+o.bytes+' bytes');
