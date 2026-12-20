@@ -2328,7 +2328,9 @@ const mountMuse=(host,d,selectedPlan)=>{
   }).catch(()=>{});
  }
 };
+const displayRiotId=x=>x==='Abema#ttv'?'PayPay#リボ払い':x;
 const renderMemberDiagnosis=d=>{
+ if(Array.isArray(d?.accounts))d={...d,accounts:d.accounts.map(displayRiotId)};
  const keepOpen=['data-full-coach','data-analysis-details','data-other-practice','data-long-diagnosis','data-analysis-navigation'].filter(key=>$('member-result').querySelector('['+key+']')?.open);
  const all=(d.fullDiagnosis?.items||[]).filter(x=>x.subject===d.profile);
  const own=Array.isArray(d.individual)?d.individual.find(x=>x.player===d.profile):null;
@@ -2618,7 +2620,7 @@ async function load(){
   }
   selfIdentity=data.identity;memberNames=[selfIdentity.defaultProfile,...selfIdentity.accountOptions.map(a=>a.profile)];
   $('coach-owner-label').textContent=selfIdentity.displayName+'さんのコーチングです。'+(selfIdentity.pendingAccounts?'一部の別アカウントは確認待ちです。':'');
-  for(const account of selfIdentity.accountOptions){const button=document.createElement('button');button.type='button';button.dataset.member=account.profile;button.textContent=account.label+'だけ';button.setAttribute('aria-pressed','false');$('member-selector').appendChild(button);}
+  for(const account of selfIdentity.accountOptions){const button=document.createElement('button');button.type='button';button.dataset.member=account.profile;button.textContent=displayRiotId(account.label)+'だけ';button.setAttribute('aria-pressed','false');$('member-selector').appendChild(button);}
   $('return-self').disabled=true;
   $('member-coaching-panel').hidden=false;
   latestReport=data.report;latestMemberReport=data.report;activeMember=selfIdentity.defaultProfile;
@@ -2665,7 +2667,7 @@ const memberDiagnosticPayload=function memberDiagnosticPayloadV2(d){
  const pick=(obj,keys)=>Object.fromEntries(keys.map(k=>[k,obj?.[k]??null]));
  const safeLesson=l=>l?{...pick(l,['title','meaning','why','alternatives','nextGame','selfCheck','track']),practice:{...pick(l.practice,['name','minutes']),steps:(l.practice?.steps||[]).filter(x=>typeof x==='string')}}:null;
  const safeIds=new Set(['Dolly#SDGs','Abema#ttv','Aquatopia#toppy','h1d3g1g4s#1037','frin#怖すぎ','mecael#2489']);
- const safeAccounts=(Array.isArray(d.accounts)?d.accounts:[]).filter(x=>safeIds.has(x)).map(x=>x==='Abema#ttv'?'PayPay#リボ払い':x);
+ const safeAccounts=(Array.isArray(d.accounts)?d.accounts:[]).filter(x=>safeIds.has(x)).map(displayRiotId);
  const sideFields=['rounds','observedOpeningRounds','firstKills','firstDeaths',
   'firstKillWins','firstKillLosses','firstDeathWins','firstDeathLosses'];
  const statsFields=['matches','kdMatches','kd','kills','deaths','assists','averageKills','averageDeaths','averageAssists','kpr','dpr','apr','acs','scoreTotal','scoreRounds','acsMatches','hsPct','headHits','totalHits','hitMatches','adr','damageMatches','damageRounds','damageTotal','ddDeltaPerRound','damageDeltaMatches','damageDeltaRounds','damageDeltaTotal','medianKd','kdStandardDeviation','killStandardDeviation','deathStandardDeviation','killVariance','deathVariance','ratioMatches','zeroDeathRatioExclusions','wins','knownOutcomes','meanMatchKd','winPct','losses','draws','unknownOutcomes'];
