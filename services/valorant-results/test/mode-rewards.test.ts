@@ -128,3 +128,22 @@ test('Swift big signs are 2/3 positive independently of match outcome, with no r
  assert.equal(swiftSpecialFor('ignored','draw'),null);assert.equal(swiftSpecialFor('ignored',null),null);
  for(let i=0;i<2000;i++){const win=escalationFor('legacy-side-'+i,'win'),loss=escalationFor('legacy-side-'+i,'loss');if(win?.kind==='big'){assert(win.award>0);assert(loss!.award<0);}}
 });
+
+test('v8 distribution, stacked loss, comeback and MVP',async()=>{
+ const {unratedV8,prize}=await import('../src/unrated-v8.ts');
+ const rolls=Array.from({length:10000},(_,i)=>prize(i));
+ assert.equal(rolls.reduce<number>((a,b)=>a+b,0),24200000);
+ assert.equal(rolls.filter(v=>v===100000).length,10);
+ const raw=game('v8-test','unrated',false,0,13);
+ raw.teams[0].rounds={won:0};raw.teams[1].rounds={won:13};
+ raw.players[0].stats!.score=0;
+ assert.equal(unratedV8(raw,'me','loss').net,applyLuck(-6000,luckFor('valo:v8-test:me'))-15000);
+ assert.equal(unratedV8(raw,'me','draw').net,0);
+ const win=game('v8-win','unrated',true,30,10);
+ win.teams[0].rounds={won:13};win.teams[1].rounds={won:8};
+ win.rounds=Array.from({length:21},(_,id)=>({id,winning_team:id<8?'blue':'red'}));
+ const q=unratedV8(win,'me','win');
+ assert.equal(q.net,2*q.picked+5000);
+ win.rounds[0].id=1;
+ assert.equal(unratedV8(win,'me','win').net,2*q.picked+2000);
+});

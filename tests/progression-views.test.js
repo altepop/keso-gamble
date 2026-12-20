@@ -33,7 +33,7 @@ test('スパクラの表向き説明は短く、旧固定額と共通倍率を�
 
 test('モード別の例外を説明し、旧35キル一律ボーナスを案内しない',()=>{
  const html=playView(live([]),{},'');
- for(const text of ['40キルでトップ','5対0','味方単独キルトップ','0.03%','連敗で −100','共通倍率の対象外'])assert.ok(html.includes(text));
+ for(const text of ['40キルでトップ','5対0','味方単独キルトップ','0.1%','連敗で −100','共通倍率の対象外'])assert.ok(html.includes(text));
  assert.doesNotMatch(html,/勝ち負けに関係なく|勝てばプラス|35キル以上で.*150/);
 });
 test('報酬の表：コンペの負けがプラスなら「負け +200 KP」と出す（最下位はマイナスのまま）',()=>{
@@ -51,7 +51,7 @@ test('LOOP chapter clear rewards show the 10x first-clear amounts',()=>{
 
 test('approved unrated and Skirmish amounts are shown alongside corrected existing Escalation odds',()=>{
  const html=playView({...live([]),rewardRates:{unrated:{win:70,loss:-50,bottom:-200}}});
- for(const text of ['勝利 70〜100,000 KP','87.97%で70','当選額全体に遺物補正','3勝750→4勝2,000','5勝なら5,000','1/24','Ⅰ 500 KP：35%','Ⅴ 15,000 KP：4%'])assert(html.includes(text),text);
+ for(const text of ['勝利 1,000〜100,000 KP','45%で1,000','当選額全体に遺物補正','3勝750→4勝2,000','5勝なら5,000','1/24','Ⅰ 500 KP：35%','Ⅴ 15,000 KP：4%'])assert(html.includes(text),text);
  assert.doesNotMatch(html,/勝ち \+370 KP|勝っても抽選でマイナス|3勝600|5勝なら1,500|全試合の15%|等級別40／30／20／8／2%/);
 });
 

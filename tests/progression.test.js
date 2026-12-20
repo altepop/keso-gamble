@@ -13,12 +13,12 @@ test('Steam achievements require game, achievement and evidence; duplicate title
  assert.throws(()=>submitClaim(s,{activity:'steam',game:'portal 2',achievement:' wake up ',reference:'other proof'}));
 });
 test('directives charge once, require a target, allow two active orders, and completion does not refund',()=>{
- const s=createInitialState();s.cash=65_000;assert.throws(()=>issueDirective(s,{target:'self',task:'competitive'}));
- const d=issueDirective(s,{target:'riso',task:'competitive'});assert.equal(s.cash,25000,'competitive costs 40,000');
- issueDirective(s,{target:'riso',task:'unrated'});assert.equal(s.cash,12500);
+ const s=createInitialState();s.cash=80_000;assert.throws(()=>issueDirective(s,{target:'self',task:'competitive'}));
+ const d=issueDirective(s,{target:'riso',task:'competitive'});assert.equal(s.cash,40000,'competitive costs 40,000');
+ issueDirective(s,{target:'riso',task:'unrated'});assert.equal(s.cash,20000);
  assert.throws(()=>issueDirective(s,{target:'riso',task:'unrated'}),/2件/);
  assert.equal(hydrateState(s).directives.filter(x=>x.status==='active').length,2);
- completeDirective(s,d.id);assert.equal(s.cash,12500);assert.throws(()=>completeDirective(s,d.id));
+ completeDirective(s,d.id);assert.equal(s.cash,20000);assert.throws(()=>completeDirective(s,d.id));
  issueDirective(s,{target:'riso',task:'unrated'});assert.equal(s.cash,0);
 });
 test('missing achievement details and insufficient balance never debit',()=>{
