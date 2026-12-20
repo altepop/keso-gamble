@@ -205,7 +205,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -216,6 +216,8 @@ jobs:
       - name: Trust only this checkout for historical browser fixtures
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # Browser snapshots also read the legacy Activity. Pin the exact tree.
+          git fetch --no-tags --depth=1 origin 0bbf0af055b9b3ea527910c1cf5efffd0a97790a
           git cat-file -e '0bbf0af:index.html'
       - name: Verify pinned Playwright and preinstalled Chromium and WebKit
         timeout-minutes: 5
