@@ -84,7 +84,7 @@ test('/kp shows 借KP and the repayment row',async()=>{
  const f=await fixture();
  await settleRankChange(f.env,mapping,one,{before:12,after:11},'m1','p-one',T0);
  const kp=()=>runKpCommand(f.env,{id:String((BigInt(T0)-1420070400000n)<<22n),guild_id:guild,member:{user:{id:one}},data:{name:'kp',options:[]}},mapping);
- assert.match(await kp(),/💸 借KP：\*\*500 KP\*\*（1日ごとに利子1%、上限30,000 KP/);
+ assert.match(await kp(),/💸 借KP：\*\*500 KP\*\*（1日ごとに利子1%、上限なし/);
  f.credit('c1',800);await settleDebts(f.env,guild,T0+60_000);
  const after=await kp();assert.doesNotMatch(after,/💸 借KP/);assert.match(after,/借KP返済 -500 KP/);
 });
@@ -101,7 +101,7 @@ test('Mahjong Soul: last place the wallet cannot cover becomes 借KP; other rank
 });
 test('借KP records full losses and interest above 30,000 without duplicate charges',async()=>{
  const {borrowShortfall,borrowedBy,ensureDebt}=await import('../src/kp-debt.ts');
- const f=await fixture();
+ const f=await fixture();await ensureDebt(f.env);
  const owe=(id:string,amount:number)=>{f.sql.prepare("INSERT OR IGNORE INTO kp_ledger VALUES(?,?,?,0,'match',?)").run(id,guild,one,T0);return borrowShortfall(f.env,id,amount).run();};
  await owe('loss-1',24000);assert.equal(await debtOf(f.env,guild,one),24000);
  await owe('loss-2',21000);assert.equal(await debtOf(f.env,guild,one),45000);
