@@ -1,3 +1,4 @@
+import {notificationRoster,currentRiotId,subKey} from './riot-rename.ts';
 import {refundDueDirectives} from './kp-directive-lifecycle.ts';
 import {syncCoachProfiles} from './coach-identity.ts';
 import {provisionConfirmedCoachRosterConsents} from './coach-team-default-consents.ts';
@@ -496,6 +497,7 @@ export async function flushNotifications(env: Env, players: Player[]): Promise<v
 
 export async function monitor(env: Env, players: Player[] = configuredPlayers): Promise<void> {
   validatePlayers(players);
+  players=notificationRoster(players);
   runApiBudget.delete(env);
   console.info('monitor_start', { players: players.length, time: new Date().toISOString() });
   const lease = Date.now() + 5 * 60_000;
@@ -549,9 +551,14 @@ export async function monitor(env: Env, players: Player[] = configuredPlayers): 
         let account = accounts.get(player.riotId);
         const newlyTracked=!account;
         if (!account) {
-          const [name, tag] = parseId(player.riotId);
+          const [name, tag] = parseId(currentRiotId(player.riotId));
           const found = await api<Account>(env, `/valorant/v2/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`);
           if (!found.puuid || !['ap', 'na', 'eu', 'kr', 'br', 'latam'].includes(found.region)) throw new Error('Invalid account');
+          if(currentRiotId(player.riotId)!==player.riotId){
+            const prior=await env.DB.prepare('SELECT puuid FROM coach_member_sources WHERE riot_id=?').bind(subKey).first<{puuid:string|null}>();
+            if((prior?.puuid && prior.puuid!==found.puuid)||[...accounts.values()].some(a=>a.puuid===found.puuid))
+              throw Error('Conflicting sub-account PUUID');
+          }
           account = { puuid: found.puuid, region: found.region, since: Date.now() };
           await env.DB.prepare('INSERT INTO tracked_players(riot_id,puuid,region,since) VALUES(?,?,?,?)')
             .bind(player.riotId, account.puuid, account.region, account.since).run();
@@ -720,6 +727,7 @@ export default {
           const account=await env.DB.prepare('SELECT puuid,region FROM tracked_players WHERE riot_id=?')
            .bind(riotId).first<{puuid:string;region:string}>();
           if(account?.puuid&&account?.region)return account;
+          riotId=currentRiotId(riotId);
           const at=riotId.lastIndexOf('#');
           if(at<=0)throw Error('Invalid Riot ID');
           return api<{puuid:string;region:string}>(env,

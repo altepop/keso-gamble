@@ -1,3 +1,4 @@
+import {isSub} from './riot-rename.ts';
 import {coachMapPoolCoverage} from './coach-map-pool-coverage.ts';
 import {COACH_COMPETITIVE_MAP_POOL_V26_ACT6,COACH_COMPETITIVE_MAP_POOL_VERSION,COACH_COMPETITIVE_MAP_POOL_SOURCE} from './coach-competitive-map-pool.ts';
 // Per-metric quality over the already-authorized archive, independent of kill completeness.
@@ -41,7 +42,7 @@ export function coachPerformance(rows:readonly Row[],accounts:readonly Account[]
    reject('time-only-record');continue;
   }
   const partySize=typeof p.party_id==='string'&&p.party_id?String(players.filter(t=>t.team_id===p.team_id&&t.party_id===p.party_id).length)+'人パーティー':'パーティー未取得';
-  const teammates=[...new Set(cohort.filter(c=>players.some(t=>t.puuid!==p.puuid&&t.team_id===p.team_id&&t.name===c.riotId.slice(0,c.riotId.lastIndexOf('#'))&&t.tag===c.riotId.slice(c.riotId.lastIndexOf('#')+1))).map(c=>c.person==='Abema'?'神戸':c.person))];
+  const teammates=[...new Set(cohort.filter(c=>players.some(t=>t.puuid!==p.puuid&&t.team_id===p.team_id&&(c.person==='Abema'?isSub(t.name,t.tag):t.name===c.riotId.slice(0,c.riotId.lastIndexOf('#'))&&t.tag===c.riotId.slice(c.riotId.lastIndexOf('#')+1)))).map(c=>c.person==='Abema'?'神戸':c.person))];
   const roleCounts=new Map<string,number>();for(const t of players.filter(t=>t.team_id===p.team_id)){const role=roles[t.agent]??'ロール未確認';roleCounts.set(role,(roleCounts.get(role)??0)+1);}
   const composition=[...roleCounts].sort(([a],[b])=>a.localeCompare(b)).map(([r,n])=>r+'×'+n).join(' / ');
   const role=roles[p.agent],map=typeof row.map==='string'&&row.map?row.map:null;

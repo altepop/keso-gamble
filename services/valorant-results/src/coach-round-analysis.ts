@@ -1,3 +1,4 @@
+import {isSub} from './riot-rename.ts';
 import {coachNotes,recommendReviewRounds,recommendSuccessRounds,detectCoachSignals} from './coach-review.ts';
 import {comprehensiveCoachDiagnosis} from './coach-comprehensive.ts';
 
@@ -182,7 +183,7 @@ export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Doll
       if(!target){target=[];killByRound.set(k.r,target);}
       target.push({...k,order:i});
     });
-    const abema=ps.find(p=>p.name==='Abema'&&p.tag==='ttv'&&p.team_id===vdk.team_id);
+    const abema=ps.find(p=>isSub(p.name,p.tag)&&p.team_id===vdk.team_id);
     const ishihara=ps.find(p=>p.name==='h1d3g1g4s'&&p.tag==='1037'&&p.team_id===vdk.team_id);
     const trio=focusName==='Dolly'&&focusTag==='SDGs'&&Boolean(abema&&ishihara);
     const map=typeof row.map==='string'&&row.map.length<=80?row.map:'Unknown';
@@ -202,7 +203,7 @@ export function summarizeCoachRounds(rows:readonly ArchivedRow[],focusName='Doll
       const p=ps.find(p=>p.team_id===vdk.team_id&&(
         focusLabel&&identity.label===focusLabel
           ?p.puuid===vdk.puuid
-          :(p.name===identity.name&&p.tag===identity.tag)));
+          :(identity.label==='Abema'?isSub(p.name,p.tag):p.name===identity.name&&p.tag===identity.tag)));
       if(!p)return [];
       const agent=typeof p.agent==='string'&&p.agent.length<=60&&p.agent
         ?p.agent:'Unknown';

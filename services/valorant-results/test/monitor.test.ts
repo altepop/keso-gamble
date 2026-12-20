@@ -1972,3 +1972,33 @@ test('Death verdict footer is the final line on every mode, even after KP detail
   }
   assert.doesNotMatch(resultMessage(raw,'user-1','VDK')!.message, /アカーーーーーン/);
 });
+
+test('PayPay shares the five-person roster without evicting anyone or replaying history',async()=>{
+  const env=environment(), original=globalThis.fetch, clock=Date.now;
+  const roster=['Aquatopia#toppy','b#1','c#2','d#3','e#4'].map(riotId=>({riotId}));
+  for(const {riotId} of roster)await env.DB.prepare('INSERT INTO tracked_players VALUES(?,?,?,?)').bind(riotId,riotId,'ap',0).run();
+  await env.DB.prepare('CREATE TABLE coach_member_sources(riot_id TEXT PRIMARY KEY,puuid TEXT)').run();
+  await env.DB.prepare("INSERT INTO coach_member_sources VALUES('Abema#ttv','user-1')").run();
+  let now=Date.now(),puuid='wrong',lookups=0;
+  Date.now=()=>now;
+  const sent:string[]=[];
+  let games=[match('before','competitive',true,now-1)];
+  globalThis.fetch=async(url,init)=>{
+    const path=decodeURIComponent(String(url));
+    if(path.includes('/account/')){
+      if(!path.endsWith('/PayPay/リボ払い'))throw Error('unexpected lookup');
+      lookups++;return Response.json({data:{puuid,region:'ap'}});
+    }
+    if(path.includes('/matches/'))return Response.json({data:path.includes('/user-1?')?games:[]});
+    sent.push(JSON.parse(String(init?.body)).content);return Response.json({id:'1'});
+  };
+  const count=async()=> (await env.DB.prepare('SELECT COUNT(*) n FROM tracked_players').first<{n:number}>())!.n;
+  try{
+    await monitor(env,roster);assert.equal(await count(),5);
+    puuid='user-1';now+=60000;await monitor(env,roster);
+    assert.equal(await count(),6);assert.equal(sent.length,0);
+    now+=60000;games=[match('after','competitive',true,now)];
+    await monitor(env,roster);await monitor(env,roster);
+    assert.equal(lookups,2);assert.equal(sent.length,1);assert.match(sent[0],/PayPayは13対10で勝ち/);
+  }finally{globalThis.fetch=original;Date.now=clock;}
+});
