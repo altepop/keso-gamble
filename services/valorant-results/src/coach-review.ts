@@ -1,3 +1,4 @@
+import {isSub} from './riot-rename.ts';
 // Deterministic review queue from already archived match events. Pure/read-only.
 // These are observable timestamps and outcomes, NOT proven tactical or VOD diagnoses.
 type Player={puuid?:string;team_id?:string;name?:string;tag?:string};
@@ -16,7 +17,7 @@ const validTime=(t:unknown):t is number=>Number.isSafeInteger(t)&&Number(t)>=0&&
 const fmtSeconds=(ms:number)=>`${(ms/1000).toFixed(1)}秒`;
 const label=(p:Player):string|null=>{
  if(p.name==='Dolly'&&p.tag==='SDGs')return 'VDK';
- if(p.name==='Abema'&&p.tag==='ttv')return 'Abema';
+ if(isSub(p.name,p.tag))return 'Abema';
  if(p.name==='h1d3g1g4s'&&p.tag==='1037')return '石原';
  return null;
 };

@@ -309,7 +309,7 @@ async function openPrimaryMission(page){
    return context.newPage();
   }});
   await page.locator('[data-analysis-details] > summary').click();
-  assert.match(await page.locator('#member-result').innerText(),/Abema#ttv/);
+  assert.match(await page.locator('#member-result').innerText(),/PayPay#リボ払い/);
   assert.match(await page.locator('#member-result').innerText(),/Aquatopia#toppy/);
   assert.equal(await page.locator('[data-coach-learning]').isVisible(),true);
   assert.equal(await page.locator('[data-reader-board] [data-reader-verdict]').count(),2);
