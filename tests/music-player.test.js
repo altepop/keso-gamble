@@ -225,7 +225,7 @@ test('repeat-one restarts same song, repeat-off stops at end of queue, settings 
  assert.equal(s.ctx.KesoMusic.getState().track,'mou');
  s.fire('#music-repeat','click'); // one => off
  assert.equal(s.saved.get('keso.music.repeat'),'off');
- s.element('#music-track').value='motodaiya';
+ s.element('#music-track').value='tokinoirodori';
  s.fire('#music-track','change');await tick();
  const before=s.audio.src;
  s.audio.paused=true;s.audio.listeners.get('ended')();await tick();
