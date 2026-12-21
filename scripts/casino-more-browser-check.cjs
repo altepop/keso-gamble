@@ -99,11 +99,14 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await noOverflow('pachinko');
  await game('mahjong');
  await page.locator('[data-action=mahjong-start][data-mahjong-choice="5000"]').click();
+ await page.locator("[data-n=win]").click(); await page.locator(".mb-auto.on").waitFor();
+ await page.locator("[data-n=win]").click(); await page.locator(".mb-center").click(); await page.locator(".mb-cs .diff").first().waitFor();
  await page.locator('.mahjong-hand').waitFor();
- await page.locator('[data-action=mahjong-choose]').first().click();
+ await page.locator(".mb-hand .pick").first().click(); await page.locator(".mb-hand .selected").click();
  await page.locator('.mahjong-hand').waitFor();
  await cashIs(before);
  await noOverflow('mahjong practice');
+ await page.locator("[data-cmd=board-close]").click();
  await game('roulette');
  await page.locator('#wheel').waitFor();
  await cashIs(before);

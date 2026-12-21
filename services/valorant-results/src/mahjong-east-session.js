@@ -1,6 +1,6 @@
 // Server-side domain only. Transport must bind ownership, serialize commands, and persist journal/escrow.
 // Do not expose the seed, game, iterator, or raw journal to a player.
-import {newEast,playEast,createBossAgent} from '../../../js/mahjong-east/east.js';
+import {newEast,playEast,createBossAgent,lastRound} from '../../../js/mahjong-east/east.js';
 import {secureEastGame} from './mahjong-east-random.js';
 import {entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export function legalActions(q){
@@ -38,8 +38,8 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  };
  const snapshot=()=>{
   if(failed)return {status:'failed',seq,entry,version:TERMS_VERSION};
-  if(step.done)return {status:'finished',seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
-  return {status:'playing',seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
+  if(step.done)return {status:'finished',lastRound:lastRound(game),seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
+  return {status:'playing',lastRound:lastRound(game),seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
  };
  const move=async({sequence,choice}={})=>{
   if(busy)throw Error('move in progress');

@@ -5,7 +5,7 @@ import {deploymentConfig} from '../scripts/live-settings.mjs';
 const token='x'.repeat(40);
 test('only configured HTTPS inference host receives secret, no redirects and no arbitrary path',async()=>{
  let calls=0;
- const request=async(url,init)=>{calls++;assert.equal(url,'https://fixture.onrender.com/infer');assert.equal(init.headers.get('Authorization'),'Bearer '+token);assert.equal(init.redirect,'error');return new Response('ok');};
+ const request=async(url,init)=>{calls++;assert.equal(url,'https://fixture.onrender.com/infer');assert.equal(init.headers.get('Authorization'),'Bearer '+token);assert.equal(init.redirect,'manual');return new Response('ok');};
  for(const origin of ['http://fixture.onrender.com','https://fixture.onrender.com.evil.test','https://user@fixture.onrender.com','https://fixture.onrender.com/path','https://fixture.onrender.com?x=1','https://127.0.0.1'])assert.equal(c3Transport({MAHJONG_C3_ORIGIN:origin,MAHJONG_C3_SERVICE_TOKEN:token},request),null);
  assert.equal(c3Transport({MAHJONG_C3_ORIGIN:'https://fixture.onrender.com',MAHJONG_C3_SERVICE_TOKEN:'short'},request),null);
  const send=c3Transport({MAHJONG_C3_ORIGIN:'https://fixture.onrender.com',MAHJONG_C3_SERVICE_TOKEN:token},request);

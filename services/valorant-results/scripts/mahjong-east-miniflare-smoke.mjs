@@ -12,7 +12,21 @@ import {baselineEastCpu} from '../src/mahjong-east-session.js';
 const owner={guild:'100000000000000100',user:'100000000000000101'};
 const mapping={guildId:owner.guild,accounts:[{riotId:'EastFixture#JP1',discordUserId:owner.user}]};
 const entry=5000,base='https://east-isolated.test/api/kp/mahjong-east';
-const runtime=await createC3Reviewer(process.argv[2]||process.env.C3_ASSETS_ROOT);
+const miai=process.argv[2]==='--miai';
+async function localMiai(path,input){
+ const r=await fetch('http://127.0.0.1:'+Number(process.env.PORT||8788)+path,{
+  method:input?'POST':'GET',headers:{Authorization:'Bearer '+process.env.MAHJONG_C3_SERVICE_TOKEN,'Content-Type':'application/json'},
+  body:input?JSON.stringify(input):undefined,signal:AbortSignal.timeout(15000)
+ });
+ assert.equal(r.status,200);
+ const value=await r.json();assert.equal(value.version,'miai-4p-east-B-v1');return value;
+}
+const runtime=miai?{
+ version:'miai-4p-east-B-v1',
+ probe:async()=>assert.ok((await localMiai('/health')).ready),
+ infer:async input=>(await localMiai('/infer',input)).result,
+ close:async()=>{}
+}:await createC3Reviewer(process.argv[2]||process.env.C3_ASSETS_ROOT);
 let mf,metrics=null,offline=false,inferences=0;
 try{
  await runtime.probe();
@@ -27,7 +41,7 @@ try{
   manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:worker}}},
   exports:{MahjongEastMatch:{type:'durable-object',storage:'sqlite'}},
   env:{
-   EAST_C3_TEST_ONLY:{type:'text',value:'1'},
+   EAST_C3_TEST_ONLY:{type:'text',value:miai?'0':'1'},
    DB:{type:'d1'},
    KP_MAHJONG_EAST_MODE:{type:'text',value:'durable-isolated'},
    MAHJONG_EAST_MATCH:{type:'durable-object',worker:workerName,exportName:'MahjongEastMatch'},

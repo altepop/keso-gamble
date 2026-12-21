@@ -1,4 +1,5 @@
 """Private Mikiri service. Put behind a TLS proxy with request limits."""
+from collections import OrderedDict
 import hmac
 import json
 import os
@@ -8,19 +9,40 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 VERSION = "miai-4p-east-B-v1"
 
 
+# Single-threaded server. Reuse KV history only for an exact private prefix.
+sessions = OrderedDict()
+
+
 def decide(model, seat, events):
     if type(seat) is not int or seat not in range(4) or not 3 <= len(events) <= 512:
         raise ValueError("invalid observation")
     if events[0]["type"] != "start_game" or events[1]["type"] != "start_kyoku":
         raise ValueError("invalid prefix")
-    session = model.new_mjai_session(seat=seat, bot="B", east_only=True, top_k=32)
+    history = [{k: v for k, v in e.items() if k != "can_act"} for e in events]
+    key = (seat, json.dumps(history[1], sort_keys=True))
+    old, session, moves = sessions.pop(key, ([], None, None))
+    if session and history == old:
+        sessions[key] = old, session, moves
+        return moves
+    if session and history[:len(old)] != old:
+        session.close()
+        session, old = None, []
+    if session is None:
+        session = model.new_mjai_session(seat=seat, bot="B", east_only=True, top_k=32)
     try:
-        result = session.feed(events)
+        result = session.feed(history[len(old):])
         if not result["acted"]:
             raise ValueError("no decision")
-        return [option["mjai"] for option in result["top_k"] if option["mjai"]]
-    finally:
+        moves = [option["mjai"] for option in result["top_k"] if option["mjai"]]
+        if not moves:
+            raise ValueError("missing moves")
+    except Exception:
         session.close()
+        raise
+    sessions[key] = history, session, moves
+    while len(sessions) > 6:
+        sessions.popitem(last=False)[1][1].close()
+    return moves
 
 
 class Handler(BaseHTTPRequestHandler):

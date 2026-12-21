@@ -16,5 +16,5 @@ function send(path,init,origin,request,token){
  if(path!=='/health'&&path!=='/infer')throw Error('invalid C3 endpoint');
  const headers=new Headers(init?.headers);
  if(token)headers.set('Authorization','Bearer '+token);
- return request(origin+path,{...init,headers,redirect:'error',cache:'no-store'});
+ return request(origin+path,{...init,headers,redirect:'manual',cache:'no-store'});
 }

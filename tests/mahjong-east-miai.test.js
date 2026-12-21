@@ -26,7 +26,7 @@ test('formal hand requires a second tap on the same tile',async()=>{
  const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:async op=>{writes.push(op);return {session}}};
  const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
  await ui.action('formal-refresh');
- assert.match(ui.display(),/mahjong-formal-tile/);
+ assert.match(ui.display(),/formal-tile/);
  await ui.action('formal-tile','0');
  await ui.action('formal-tile','1');
  assert.equal(writes.length,0);
@@ -34,4 +34,31 @@ test('formal hand requires a second tap on the same tile',async()=>{
  await ui.action('formal-tile','1');
  assert.equal(writes.length,1);
  assert.equal(writes[0].choice,1);
+});
+
+import {autoIndex,newControls,boardHtml} from '../js/mahjong-east/board.js';
+test('assists never skip a win or an optional kan and only use supplied choices',()=>{
+ const st=newControls();
+ st.auto.noCall=true;st.auto.tsumogiri=true;
+ const call={type:'call',options:{ron:true}};
+ const list=[{type:'pass'},{type:'ron'}];
+ assert.equal(autoIndex(call,list,st),-1);
+ st.auto.win=true;
+ assert.equal(autoIndex(call,list,st),1);
+ call.options.ron=false;
+ assert.equal(autoIndex(call,list,st),0);
+ const q={type:'turn',drawn:2,seat:0,view:{riichi:[false]},options:{riichi:[],discard:[2],ankan:[1],kakan:[]}};
+ assert.equal(autoIndex(q,[{type:'discard',id:2}],st),-1);
+ q.options.ankan=[];
+ assert.equal(autoIndex(q,[{type:'discard',id:2}],st),0);
+ assert.equal(autoIndex(q,[],st),-1);
+});
+
+test('riichi selection restricts the hand to declaration choices',()=>{
+ const game=newEast(17),q=playEast(game).next().value;
+ q.options.riichi=[q.drawn];
+ const st=newControls();st.riichiMode=true;
+ const html=boardHtml(q,[{type:'discard',id:q.drawn},{type:'discard',id:q.drawn,riichi:true}],st,['a','b','c','d'],'test',true,false);
+ assert.equal(html.match(/data-tile=/g).length,1);
+ assert.match(html,/data-cmd="formal-tile" data-n="1"/);
 });

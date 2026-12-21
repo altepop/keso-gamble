@@ -30,3 +30,13 @@
 - https://github.com/nanomena/mikiri のネイティブライブラリと隣接する mikiri.json、Python bindings と NumPy、利用条件確認済みの四麻モデルが必要。PYTHONPATH に bindings/python、MIKIRI_LIBRARY と MIAI_MODEL に各ファイルの絶対パスを指定し、services/valorant-results で python3 scripts/mahjong-east-miai.py を起動する。旧接続設定 MAHJONG_C3_ORIGIN と MAHJONG_C3_SERVICE_TOKEN を再利用。Miaiのヘルスチェックで試験推論が完了してから開始する。
 - 四麻東風、bot B。局ごとに各席視点の履歴を再生する。流局時のテンパイ宣言と槍槓の選択は既存ロジック。練習卓は従来CPU。EAST_C3_TEST_ONLY=1 は旧Miniflare比較試験限定。
 - 公開前に実モデルで完走、鳴き・カン・リーチ、再送、推論時間とD1負荷を確認する。C3試験では代替できない。
+
+### Miai 実モデル確認手順
+Miai Mahjong by nanomena — https://riichi.miai.moe/
+四麻モデルは nanomena/mikiri の v2612 にある riichi-4p-2612.safetensors を使用。SHA-256 は 00c647edef44bccef45b5df36ee5f2181fc6070bd26253968461dcb3892bae04。重みは同梱しない。配布する場合は同リリースの MODEL-LICENSE.txt を確認する。
+
+サービスをローカルで立ち上げた後、同じPORTとトークンの環境で services/valorant-results から以下を実行する。
+
+- node scripts/mahjong-east-miai-match.mjs 1 で3席の推論、合法手、画面生成、途中復帰、精算を確認する。
+- node scripts/mahjong-east-miniflare-smoke.mjs --miai で隔離D1、Durable Object、障害時の再送、台帳保存を確認する。表示されるD1集計は対局アクター内のみ。認証分は含まない。
+- 牌画像はMマネBに収録されたFluffyStuffのriichi-mahjong-tiles（CC0）。卓のレイアウトと操作は同リポジトリのsrc/ui/views/modeb.jsとassets/style.cssから移植。
