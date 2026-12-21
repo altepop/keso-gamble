@@ -1,7 +1,7 @@
 import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-e25dfa7662a6cd13';
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
- let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=1000000;
+ let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=ENTRY_OPTIONS[0];
  const names=['あなた','白虎','玄武','朱雀'];
  let formal=null;
  const current=()=>{const c=context(),owner=c.live&&c.owner?c.owner:null;if(!formal||formal.owner!==owner)formal={owner,loaded:false,canStart:false,session:null,busy:false,pending:null,selected:null,message:''};return formal;};
@@ -57,7 +57,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   const ui=current(),s=ui.session;
   if(!ui.owner)return '<section class="asset-card"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">口座接続後に利用状況を確認できます。</p></section>';
   const btn=(name,title,n='',off=false)=>'<button type="button" class="action-btn" data-action="mahjong-'+name+'" data-mahjong-choice="'+escape(n)+'"'+(ui.busy||off?' disabled':'')+'>'+escape(title)+'</button>';
-  let h='<section class="asset-card" aria-label="正式卓・鬼神卓"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">最大参加費100万KP・C3 AI3席。ルール確認後に開始します。</p>';
+  let h='<section class="asset-card" aria-label="正式卓・鬼神卓"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">最大参加費5,000KP・Miai 3席。ルール確認後に開始します。</p>';
   h+=btn('formal-refresh','利用状況・対局を確認','',Boolean(ui.pending));
   if(ui.loaded&&!ui.canStart)h+='<p class="helper">新規参加停止中。進行中の対局は再開できます。</p>';
   if(ui.loaded&&ui.canStart&&!ui.pending&&s?.status!=='playing'){
@@ -69,9 +69,16 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   }
   if(s?.status==='playing'&&tileLabel){
    const q=s.request,v=q.view;
+   const hand=v.hand.map(id=>{
+    const i=s.choices.findIndex(a=>a.type==='discard'&&!a.riichi&&a.id===id);
+    if(i<0)return '<span class="mahjong-tile">'+escape(label(id))+'</span>';
+    const selected=ui.tile===i;
+    return '<button type="button" class="mahjong-tile" data-action="mahjong-formal-tile" data-mahjong-choice="'+i+'" aria-pressed="'+selected+'" style="cursor:pointer;'+(selected?'transform:translateY(-6px);outline:2px solid currentColor;':'')+(id===q.drawn?'margin-left:6px;':'')+'" '+(ui.busy||ui.pending?'disabled':'')+'>'+escape(label(id))+'</button>';
+   }).join('');
+   if(q.type==='turn')h+='<p>同じ牌を2回タップで打牌。リーチは下の宣言ボタンから。</p>';
    h+='<p>対局中 ／ 参加費 '+format(s.entry)+' KP</p>';
    const seats=v.scores.map((score,i)=>'<section class="mahjong-seat seat-'+i+'"><strong>'+names[i]+(i===v.dealer?'（親）':'')+(v.riichi[i]?' リーチ':'')+' '+format(score)+'</strong><div class="mahjong-river">'+v.discards[i].map(d=>'<span class="mahjong-tile">'+escape(label(d.id))+'</span>').join('')+'</div><small>副露：'+escape(v.melds[i].map(m=>m.tiles.map(label).join(' ')).join(' / '))+'</small></section>').join('');
-   h+='<div class="mahjong-table">'+seats+'<div class="mahjong-center"><strong>'+escape(v.roundName)+' '+escape(v.honba)+'本場</strong><small>残り '+escape(v.wallLeft)+'枚 / 供託 '+escape(v.kyotaku)+'</small><small>ドラ '+escape(v.doraIndicators.map(label).join('・'))+'</small></div></div><h3>手牌</h3><div class="mahjong-hand">'+v.hand.map(id=>'<span class="mahjong-tile">'+escape(label(id))+'</span>').join('')+'</div>'+(q.type==='call'?'<p>他家の打牌：'+escape(label(q.tile))+'</p>':'')+'<div class="action-row" style="flex-wrap:wrap">'+s.choices.map((a,i)=>btn('formal-move',formalTitle(a),i,Boolean(ui.pending))).join('')+'</div>';
+   h+='<div class="mahjong-table">'+seats+'<div class="mahjong-center"><strong>'+escape(v.roundName)+' '+escape(v.honba)+'本場</strong><small>残り '+escape(v.wallLeft)+'枚 / 供託 '+escape(v.kyotaku)+'</small><small>ドラ '+escape(v.doraIndicators.map(label).join('・'))+'</small></div></div><h3>手牌</h3><div class="mahjong-hand">'+hand+'</div>'+(q.type==='call'?'<p>他家の打牌：'+escape(label(q.tile))+'</p>':'')+'<div class="action-row" style="flex-wrap:wrap">'+s.choices.map((a,i)=>a.type==='discard'&&!a.riichi?'':btn('formal-move',formalTitle(a),i,Boolean(ui.pending))).join('')+'</div>';
   }else if(s?.status==='finished'){
    h+='<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net>=0?'+':'')+format(s.settlement.net)+' KP</p>'+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('');
   }else if(s?.status==='rejected')h+='<p>開始できませんでした。参加費の確保条件を確認してください。</p>';
@@ -83,6 +90,13 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   const ui=current();
   if(!ui.owner||!wallet||ui.busy)return;
   if(ui.pending&&type!=='formal-retry')return;
+  if(type==='formal-tile'){
+   const n=Number(index),a=ui.session?.choices?.[n];
+   if(ui.session?.status!=='playing'||a?.type!=='discard'||a.riichi)return;
+   if(ui.tile!==n){ui.tile=n;render();return;}
+   type='formal-move';
+  }
+  ui.tile=null;
   if(type==='formal-select'){const n=Number(index);if(ui.loaded&&ui.canStart&&ui.session?.status!=='playing'&&ENTRY_OPTIONS.includes(n))ui.selected=n;render();return;}
   if(type==='formal-cancel'){ui.selected=null;render();return;}
   if(type==='formal-start'){

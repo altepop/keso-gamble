@@ -1,3 +1,4 @@
+import {createMiaiEastCpu,MIAI_VERSION} from './mahjong-east-miai.js';
 // Isolated prototype. Production deploy guard rejects this mode and binding.
 // Authenticated owner comes only from kpApi. No client seed, rank, score, payout or checkpoint.
 import {createEastSession} from './mahjong-east-session.js';
@@ -8,6 +9,7 @@ import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 const identifier=v=>typeof v==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(v);
 const uuid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const C3_VERSION='c3-v1.0-observation-1';
+const version=env=>env.EAST_C3_TEST_ONLY==='1'?C3_VERSION:MIAI_VERSION;
 class ApiError extends Error{constructor(status,message){super(message);this.status=status;}}
 const bad=()=>new ApiError(400,'麻雀の操作が不正です。');
 const stale=()=>new ApiError(409,'対局の状態を更新してください。');
@@ -36,15 +38,16 @@ export async function requireReadyC3(env){
   const response=await c3Transport(env)('/health',{method:'GET',signal:AbortSignal.timeout(5000)});
   if(!response.ok)throw unavailable();
   const body=await response.json();
-  if(body?.ready!==true||body.version!==C3_VERSION)throw unavailable();
+  if(body?.ready!==true||body.version!==version(env))throw unavailable();
  }catch{throw unavailable();}
 }
 export function boundCpu(env){
- return createC3EastCpu(async input=>{
+ const create=version(env)===MIAI_VERSION?createMiaiEastCpu:createC3EastCpu;
+ return create(async input=>{
   const response=await c3Transport(env)('/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
-  if(!response.ok)throw Error('C3 unavailable');
+  if(!response.ok)throw Error('AI unavailable');
   const result=await response.json();
-  if(result.version!==C3_VERSION)throw Error('C3 version mismatch');
+  if(result.version!==version(env))throw Error('AI version mismatch');
   return result.result;
  });
 }

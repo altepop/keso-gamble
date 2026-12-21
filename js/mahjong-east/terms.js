@@ -1,7 +1,7 @@
 // Fixed, account-independent play-point terms. No wallet side effects.
-export const MAX_ENTRY_KP=1_000_000;
-export const ENTRY_OPTIONS=Object.freeze([10_000,100_000,500_000,MAX_ENTRY_KP]);
-export const TERMS_VERSION='east-boss-v1';
+export const MAX_ENTRY_KP=5_000;
+export const ENTRY_OPTIONS=Object.freeze([100,500,1_000,MAX_ENTRY_KP]);
+export const TERMS_VERSION='east-miai-v2';
 // Entry escrow is maximum loss. Net: +100%, +25%, -25%, -100%.
 const PAYOUT_NUMERATORS=Object.freeze([8,5,3,0]);
 export function entryKP(value){

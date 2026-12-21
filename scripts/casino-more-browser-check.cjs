@@ -98,7 +98,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await cashIs(before);
  await noOverflow('pachinko');
  await game('mahjong');
- await page.locator('[data-action=mahjong-start][data-mahjong-choice="1000000"]').click();
+ await page.locator('[data-action=mahjong-start][data-mahjong-choice="5000"]').click();
  await page.locator('.mahjong-hand').waitFor();
  await page.locator('[data-action=mahjong-choose]').first().click();
  await page.locator('.mahjong-hand').waitFor();

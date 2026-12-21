@@ -6,7 +6,7 @@ import {createEastSession,baselineEastCpu} from '../services/valorant-results/sr
 import {createEastEscrow} from '../services/valorant-results/src/mahjong-east-escrow.js';
 const schema=readFileSync(new URL('../services/valorant-results/schema/mahjong-east-isolated.sql',import.meta.url),'utf8');
 const subject={guild:'100000000000000100',user:'100000000000000101'};
-const matchId='match-000000000001',entry=1000000;
+const matchId='match-000000000001',entry=5000;
 function fixture(){
  const db=new DatabaseSync(':memory:');
  db.exec("CREATE TABLE kp_wallets(guild TEXT,user TEXT,balance INTEGER CHECK(balance>=0),PRIMARY KEY(guild,user));CREATE TABLE kp_debts(guild TEXT,user TEXT,amount INTEGER);CREATE TABLE kp_ledger(id TEXT PRIMARY KEY,guild TEXT,user TEXT,delta INTEGER,kind TEXT,at INTEGER);CREATE TRIGGER kp_ledger_apply AFTER INSERT ON kp_ledger BEGIN UPDATE kp_wallets SET balance=balance+NEW.delta WHERE guild=NEW.guild AND user=NEW.user;SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'missing wallet') END;END;");

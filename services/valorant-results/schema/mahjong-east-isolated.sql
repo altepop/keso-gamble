@@ -5,8 +5,8 @@ CREATE TABLE IF NOT EXISTS mahjong_east_pool (
 );
 CREATE TABLE IF NOT EXISTS mahjong_east_matches (
  id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,
- entry INTEGER NOT NULL CHECK(entry IN (10000,100000,500000,1000000)),
- terms TEXT NOT NULL CHECK(terms='east-boss-v1'),
+ entry INTEGER NOT NULL CHECK(entry IN (100,500,1000,5000)),
+ terms TEXT NOT NULL CHECK(terms='east-miai-v2'),
  status TEXT NOT NULL CHECK(status IN ('open','settled','refunded')),
  payout INTEGER CHECK(payout IS NULL OR (typeof(payout)='integer' AND payout BETWEEN 0 AND entry*2)),
  created_at INTEGER NOT NULL,closed_at INTEGER,
@@ -16,7 +16,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS mahjong_east_one_open ON mahjong_east_matches(
 CREATE TABLE IF NOT EXISTS mahjong_east_ops (
  guild TEXT NOT NULL,user TEXT NOT NULL,id TEXT NOT NULL,match_id TEXT NOT NULL,
  action TEXT NOT NULL CHECK(action IN ('start','settle','refund')),
- entry INTEGER NOT NULL CHECK(entry IN (10000,100000,500000,1000000)),
+ entry INTEGER NOT NULL CHECK(entry IN (100,500,1000,5000)),
  rank INTEGER, at INTEGER NOT NULL,
  PRIMARY KEY(guild,user,id),
  CHECK((action='settle' AND rank IS NOT NULL AND rank BETWEEN 1 AND 4) OR (action!='settle' AND rank IS NULL))
@@ -27,7 +27,7 @@ BEGIN
  UPDATE mahjong_east_pool SET available=available-NEW.entry WHERE NEW.action='start' AND guild=NEW.guild AND available>=NEW.entry;
  SELECT CASE WHEN NEW.action='start' AND changes()!=1 THEN RAISE(ABORT,'mahjong pool insufficient') END;
  INSERT INTO mahjong_east_matches(id,guild,user,entry,terms,status,created_at)
- SELECT NEW.match_id,NEW.guild,NEW.user,NEW.entry,'east-boss-v1','open',NEW.at WHERE NEW.action='start';
+ SELECT NEW.match_id,NEW.guild,NEW.user,NEW.entry,'east-miai-v2','open',NEW.at WHERE NEW.action='start';
  INSERT INTO kp_ledger(id,guild,user,delta,kind,at)
  SELECT 'mahjong-east:'||NEW.match_id||':start',NEW.guild,NEW.user,-NEW.entry,'mahjong-east-entry',NEW.at WHERE NEW.action='start';
  UPDATE mahjong_east_matches SET
@@ -53,7 +53,7 @@ CREATE TABLE IF NOT EXISTS mahjong_east_commands (
  guild TEXT NOT NULL,user TEXT NOT NULL,id TEXT NOT NULL,match_id TEXT NOT NULL,
  action TEXT NOT NULL CHECK(action IN ('start','move')),
  expected_seq INTEGER NOT NULL CHECK(expected_seq>=0),
- entry INTEGER NOT NULL CHECK(entry IN (10000,100000,500000,1000000)),
+ entry INTEGER NOT NULL CHECK(entry IN (100,500,1000,5000)),
  rank INTEGER CHECK(rank BETWEEN 1 AND 4),
  request_hash TEXT NOT NULL,checkpoint TEXT NOT NULL,response TEXT NOT NULL,at INTEGER NOT NULL,
  PRIMARY KEY(guild,user,id),

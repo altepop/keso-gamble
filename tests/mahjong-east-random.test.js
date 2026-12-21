@@ -11,9 +11,9 @@ test('secure secret and uniform permutation replay: each wall contains all 136 d
  }
  assert.notDeepEqual(a.wallForRound(0),a.wallForRound(1));
  assert.throws(()=>a.wallForRound(64));
- const one=await createEastSession({seed:secret,entry:1000000,chooseCpu:baselineEastCpu()});
+ const one=await createEastSession({seed:secret,entry:5000,chooseCpu:baselineEastCpu()});
  await one.move({sequence:0,choice:0});
- const two=await createEastSession({seed:secret,entry:1000000,chooseCpu:baselineEastCpu(),checkpoint:one.exportCheckpoint()});
+ const two=await createEastSession({seed:secret,entry:5000,chooseCpu:baselineEastCpu(),checkpoint:one.exportCheckpoint()});
  assert.deepEqual(two.snapshot(),one.snapshot());
  assert.equal(two.snapshot().seed,undefined);
 });

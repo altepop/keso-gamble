@@ -3,19 +3,19 @@ import assert from 'node:assert/strict';
 import {MAX_ENTRY_KP,ENTRY_OPTIONS,entryKP,payoutFor} from '../js/mahjong-east/terms.js';
 import {createEastSession,baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
 import {createC3EastCpu} from '../services/valorant-results/src/mahjong-east-c3.js';
-test('entry and rank payout cap: net loss never exceeds one million',()=>{
- assert.equal(MAX_ENTRY_KP,1000000);
- for(const n of [0,-1,1000001,10000000,'1000000',NaN,500001])assert.throws(()=>entryKP(n));
+test('entry and rank payout cap: net loss never exceeds 5000 KP',()=>{
+ assert.equal(MAX_ENTRY_KP,5000);
+ for(const n of [0,-1,5001,10000,1000000,1000001,10000000,'5000',NaN,500001])assert.throws(()=>entryKP(n));
  for(const entry of ENTRY_OPTIONS){
   const scores=[40000,30000,20000,10000];
   const results=scores.map((_,i)=>payoutFor(entry,scores,i));
   assert.deepEqual(results.map(r=>r.net),[entry,entry/4,-entry/4,-entry]);
   assert.equal(results.reduce((s,r)=>s+r.net,0),0);
  }
- assert.deepEqual([0,1,2,3].map(i=>payoutFor(1000000,[25000,25000,25000,25000],i).rank),[1,2,3,4]);
+ assert.deepEqual([0,1,2,3].map(i=>payoutFor(5000,[25000,25000,25000,25000],i).rank),[1,2,3,4]);
 });
 test('session masks hidden state, rejects invalid move and supports retry',async()=>{
- const s=await createEastSession({seed:17,entry:1000000,chooseCpu:baselineEastCpu()});
+ const s=await createEastSession({seed:17,entry:5000,chooseCpu:baselineEastCpu()});
  const first=s.snapshot();
  assert.equal(first.request.seat,0);
  assert.equal(first.seed,undefined);assert.equal(first.request.view.hands,undefined);

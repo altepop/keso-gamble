@@ -36,7 +36,7 @@ try{
  const same=(a,b)=>a.type===b.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
  for(let i=0;i<count;i++){
   const seed=(17+i).toString(16).padStart(64,'0'),player=baselineEastCpu();
-  let session=await createEastSession({seed,entry:1000000,chooseCpu:cpu});
+  let session=await createEastSession({seed,entry:5000,chooseCpu:cpu});
   let snap=session.snapshot(),moves=0,restored=false;
   const start=performance.now();
   while(snap.status==='playing'){
@@ -47,14 +47,14 @@ try{
    snap=await session.move({sequence:snap.seq,choice});
    if(!restored&&moves>=5&&snap.status==='playing'){
     const checkpoint=session.exportCheckpoint();
-    session=await createEastSession({seed,entry:1000000,chooseCpu:cpu,checkpoint});
+    session=await createEastSession({seed,entry:5000,chooseCpu:cpu,checkpoint});
     assert.deepEqual(session.snapshot(),snap);restored=true;
    }
   }
   assert.equal(snap.status,'finished');assert.ok(restored);
   assert.equal(snap.scores.reduce((a,b)=>a+b,0),100000);
-  assert.deepEqual(snap.settlement,payoutFor(1000000,snap.scores));
-  assert.ok(snap.settlement.net>=-1000000&&snap.settlement.net<=1000000);
+  assert.deepEqual(snap.settlement,payoutFor(5000,snap.scores));
+  assert.ok(snap.settlement.net>=-5000&&snap.settlement.net<=5000);
   stats.matches.push({scores:snap.scores,rank:snap.settlement.rank,net:snap.settlement.net,moves,ms:Math.round(performance.now()-start)});
  }
  assert.ok(stats.decisions.c3>0&&stats.inferences>0);

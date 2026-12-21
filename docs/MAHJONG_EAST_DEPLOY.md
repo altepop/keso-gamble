@@ -1,8 +1,8 @@
 # 鬼神卓 配備前チェック（本番未実施）
 ## 現在の配備方針
-- 正式卓は換金不可のゲーム内KPのみ。全員共通条件、任意参加、100万KP上限。プレイヤーの残高・本人属性によってAIや牌山を変えない。
+- 正式卓は換金不可のゲーム内KPのみ。全員共通条件、任意参加、5,000KP上限。プレイヤーの残高・本人属性によってAIや牌山を変えない。
 - 本番の既存Worker配備ガードを維持し、正式卓をOFFにしたままにする。隔離構成の検証が終わる前にmainへマージしない。
-- C3は既存固定モデルを用いるNode24プロセス。起動コマンドは `node --experimental-strip-types scripts/mahjong-east-c3-service.mjs`（services/valorant-results）。HOST=0.0.0.0、PORTは配置環境から取得、MAHJONG_C3_SERVICE_TOKENは秘密として設定。5資材のSHA256照合とモデル起動probeを通過した場合のみlistenする。モデルの永続キャッシュ容量と起動時間を確認する。
+- 旧比較試験専用のC3は既存固定モデルを用いるNode24プロセス。起動コマンドは `node --experimental-strip-types scripts/mahjong-east-c3-service.mjs`（services/valorant-results）。HOST=0.0.0.0、PORTは配置環境から取得、MAHJONG_C3_SERVICE_TOKENは秘密として設定。5資材のSHA256照合とモデル起動probeを通過した場合のみlistenする。モデルの永続キャッシュ容量と起動時間を確認する。
 - 推論先は隔離Workerのサービスバインディング、または信頼済みRender HTTPSオリジン＋同一トークン。URL・トークンをクライアントへ送らない。リダイレクト拒否。新規契約や課金の承認はまだない。
 - DOはMahjongEastMatch（SQLite）、binding MAHJONG_EAST_MATCH。既存3クラスを残す。隔離環境のみに新規namespace/migration。既存本番の設定復元スクリプトはこのbindingを拒否するため、本番有効化は別レビュー。
 ## デプロイ直前ゲート
@@ -19,8 +19,14 @@
 実クラウド配置、全体D1負荷、drain運用の実環境検証、原資、最新CI、正式公開。現時点をデプロイ可能と判定しない。
 
 ## 実DO統合試験
-- 実モデルCIに、ローカルworkerdのSQLite Durable Object・D1・既存KP認証・C3実モデルを接続する試験を追加。100万KPの隔離口座で完走、推論停止からの再送、重複精算、原資保存、D1メタデータのrows_read/written、DO保存回数と最大チェックポイントサイズを確認する。測定は試験用ラッパーから取得し、認証のD1読み取りを含まない。CI実行結果が確認されるまで成功とは扱わない。
+- 実モデルCIに、ローカルworkerdのSQLite Durable Object・D1・既存KP認証・C3実モデルを接続する試験を追加。5,000KPの隔離口座で完走、推論停止からの再送、重複精算、原資保存、D1メタデータのrows_read/written、DO保存回数と最大チェックポイントサイズを確認する。測定は試験用ラッパーから取得し、認証のD1読み取りを含まない。CI実行結果が確認されるまで成功とは扱わない。
 
 ## 2026-12-03: 統合試験の初回失敗修正
 - 固定Miniflare 5.20261019.2-betaで旧v4形式がERR_VALIDATIONとなった。Cloudflare upstreamのconfig/schema・v4-convertと既存の成功したD1試験を照合し、workers[].config、manifest、型付きenv、SQLite DO exports、fetcher handlerに置換。起動・認証・開始精算の段階ログを追加。旧形式に戻すためのダウングレードはしない。
 - npm ciのHigh警告はroot 2件・worker 3件。件数だけではパッケージや脆弱性ID、修正版、実行時到達性を特定できない。CIでnpm audit JSONから依存名・GHSA等の情報・修正候補を出力し、別途評価する。強制アップグレード・自動監査修正は行わない。監査の取得自体が失敗したらCI失敗とする。
+
+## Miai 正式卓（隔離試験用）
+- 参加費は100、500、1,000、5,000KP。新規の隔離DBにv2スキーマを適用する。旧DBのCHECK制約は自動更新されない。
+- https://github.com/nanomena/mikiri のネイティブライブラリと隣接する mikiri.json、Python bindings と NumPy、利用条件確認済みの四麻モデルが必要。PYTHONPATH に bindings/python、MIKIRI_LIBRARY と MIAI_MODEL に各ファイルの絶対パスを指定し、services/valorant-results で python3 scripts/mahjong-east-miai.py を起動する。旧接続設定 MAHJONG_C3_ORIGIN と MAHJONG_C3_SERVICE_TOKEN を再利用。Miaiのヘルスチェックで試験推論が完了してから開始する。
+- 四麻東風、bot B。局ごとに各席視点の履歴を再生する。流局時のテンパイ宣言と槍槓の選択は既存ロジック。練習卓は従来CPU。EAST_C3_TEST_ONLY=1 は旧Miniflare比較試験限定。
+- 公開前に実モデルで完走、鳴き・カン・リーチ、再送、推論時間とD1負荷を確認する。C3試験では代替できない。

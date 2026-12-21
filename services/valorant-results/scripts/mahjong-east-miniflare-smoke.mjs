@@ -11,7 +11,7 @@ import {kpApi} from '../src/kp-api.ts';
 import {baselineEastCpu} from '../src/mahjong-east-session.js';
 const owner={guild:'100000000000000100',user:'100000000000000101'};
 const mapping={guildId:owner.guild,accounts:[{riotId:'EastFixture#JP1',discordUserId:owner.user}]};
-const entry=1000000,base='https://east-isolated.test/api/kp/mahjong-east';
+const entry=5000,base='https://east-isolated.test/api/kp/mahjong-east';
 const runtime=await createC3Reviewer(process.argv[2]||process.env.C3_ASSETS_ROOT);
 let mf,metrics=null,offline=false,inferences=0;
 try{
@@ -27,6 +27,7 @@ try{
   manifest:{mainModule:'worker.mjs',modules:{'worker.mjs':{type:'esm',contents:worker}}},
   exports:{MahjongEastMatch:{type:'durable-object',storage:'sqlite'}},
   env:{
+   EAST_C3_TEST_ONLY:{type:'text',value:'1'},
    DB:{type:'d1'},
    KP_MAHJONG_EAST_MODE:{type:'text',value:'durable-isolated'},
    MAHJONG_EAST_MATCH:{type:'durable-object',worker:workerName,exportName:'MahjongEastMatch'},
@@ -68,7 +69,7 @@ try{
  const pool=async()=>(await DB.prepare('SELECT available FROM mahjong_east_pool WHERE guild=?').bind(owner.guild).first()).available;
  assert.equal((await req(null,false)).status,401);
  console.log('MAHJONG_EAST_MF5_AUTH_OK');
- const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-boss-v1'};
+ const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-miai-v2'};
  offline=true;
  assert.equal((await req(start)).status,503);assert.equal(await balance(),2*entry);
  offline=false;
