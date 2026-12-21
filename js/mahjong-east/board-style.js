@@ -221,6 +221,7 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .wall-check h3{margin-top:16px;color:#ffd36b}
 .wall-check code{display:block;overflow-wrap:anywhere;padding:10px;margin:6px 0 10px;background:#05182c;border-radius:8px;font:14px/1.5 monospace;color:#bfe5ff;user-select:text;-webkit-user-select:text}
 .wall-check p,.wall-check small{color:#bbd1e3}
+.wall-check select{width:100%;font-size:14px;color:white;background:#193755;border:1px solid #7392ac;padding:9px 4px;border-radius:8px}
 .voice-compare{display:grid;grid-template-columns:1fr auto auto;gap:7px;align-items:center;text-align:left;font-size:14px}
 .wall-check .voice-compare button{font-size:14px;padding:8px;white-space:nowrap}
 .wall-check button{border-radius:8px;padding:9px 14px;background:#2f5577;font-weight:600}

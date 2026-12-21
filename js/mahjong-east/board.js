@@ -1,9 +1,9 @@
-import {announce,announceResult,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-716438fe4ead70d0';
-import {boardStyle} from './board-style.js?v=web-716438fe4ead70d0';
+import {announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-a9bb0f8ac0cbb8c8';
+import {boardStyle} from './board-style.js?v=web-a9bb0f8ac0cbb8c8';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-716438fe4ead70d0';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-716438fe4ead70d0';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-716438fe4ead70d0';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-a9bb0f8ac0cbb8c8';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-a9bb0f8ac0cbb8c8';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-a9bb0f8ac0cbb8c8';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -267,12 +267,13 @@ export function resultBoard(r,names,done,escape,state={}){
   state.announced=r.number;
   void announceResult(r);
  }
+ const spoken=scoreText(r);
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
  const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${meldsHtml(r.melds)}</div>`;
  const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
  return `<east-board data-auto="-1"><div class="frame" style="visibility:hidden"><section class="mb-stage"><div class="mb-felt"></div>
  <div class="mb-result-bg"><div class="mb-result" role="dialog" aria-label="局の結果">
- <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">東${NUM[r.round]}局　${+r.honba}本場</p>
+ <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">東${NUM[r.round]}局　${+r.honba}本場${spoken?'　'+spoken:''}</p>
  ${tiles}<p style="font-size:25px">${r.tenpai&&r.tenpai.some(Boolean)?'テンパイ　':''}${details}</p>
  <div class="mb-deltas">${r.delta.map((d,i)=>`<div class="mb-delta me"><span>${names[i]}</span><b class="${d>0?'plus':'minus'}">${d>0?'+':''}${Number(d).toLocaleString()}</b></div>`).join('')}</div>
  ${review?`<button class="mb-btn proof-result" data-wall>牌山を確認　${proofStatus(review)}</button>`:''}
@@ -300,8 +301,8 @@ function wallDialog(code,changed,review){
  '<p>この局の牌山136枚の並びを記録したコードです。局終了後、結果画面で牌山を公開し、同じコードになるか照合します。</p>'}
  <p>一致は事前のコードと公開した並びが対応することを示します。抽選の偏りや配牌処理の正しさまでは判定できません。</p>
  <h3>鬼神卓ボイス試聴</h3>
- ${voiceOn()?`<p>試聴用の「ロン、3900」です。対局の点数には影響しません。</p>
- <div class="voice-compare">${['あなた','松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<b>${name}</b><button type="button" aria-label="${name}の点数を試聴" data-sample="${i}">▶ 3900</button>${i?`<button type="button" aria-label="${name}の煽りを試聴" data-sample="${i}" data-taunt>▶ 煽り</button>`:'<span></span>'}`).join('')}</div>`:'卓で声をONにしてください'}
- <p>合成音声　VOICEVOX Nemo（男声2・男声3・男声1・女声2）</p>
+ ${voiceOn()?`<p>2本場の発声を聴き比べる</p><select data-phrase aria-label="試聴する発声"><option value="tsumo1000to1200">親ツモ　1000オールは、1200オール</option><option value="child2">子ツモ　1000・2000は、1200・2200</option><option value="ron2">ロン　3900は、4500</option><option value="iro">Irodori 試作　1000オールは、1200オール</option></select><p>試聴中は対局が一時停止します。</p>
+ <div class="voice-compare">${['あなた','松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<b>${name}</b><button type="button" aria-label="${name}の点数を試聴" data-sample="${i}">▶ 点数</button>${i?`<button type="button" aria-label="${name}の煽りを試聴" data-sample="${i}" data-kind="hit">▶ 煽り</button>`:'<span></span>'}`).join('')}</div>`:'卓で声をONにしてください'}
+ <p>合成音声　VOICEVOX Nemo（男声2・男声3・男声1・女声2）<br>比較用の親ツモ　Irodori-TTS v5 Small</p>
  </dialog>`;
 }
