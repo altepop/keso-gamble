@@ -1,9 +1,9 @@
-import {announce,announceResult,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-2835a6c58a851a97';
-import {boardStyle} from './board-style.js?v=web-2835a6c58a851a97';
+import {announce,announceResult,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-716438fe4ead70d0';
+import {boardStyle} from './board-style.js?v=web-716438fe4ead70d0';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-2835a6c58a851a97';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-2835a6c58a851a97';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-2835a6c58a851a97';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-716438fe4ead70d0';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-716438fe4ead70d0';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-716438fe4ead70d0';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -300,7 +300,8 @@ function wallDialog(code,changed,review){
  '<p>この局の牌山136枚の並びを記録したコードです。局終了後、結果画面で牌山を公開し、同じコードになるか照合します。</p>'}
  <p>一致は事前のコードと公開した並びが対応することを示します。抽選の偏りや配牌処理の正しさまでは判定できません。</p>
  <h3>鬼神卓ボイス試聴</h3>
- ${voiceOn()?['松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<button type="button" data-sample="${i+1}">▶ ${name}</button>`).join(' '):'卓で声をONにしてください'}
- <p>合成音声　Irodori-TTS v5 Small<br>点数・流局　HTS Voice Mei © 2009–2013 Nagoya Institute of Technology（CC BY 3.0・音量と長さを調整）</p>
+ ${voiceOn()?`<p>試聴用の「ロン、3900」です。対局の点数には影響しません。</p>
+ <div class="voice-compare">${['あなた','松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<b>${name}</b><button type="button" aria-label="${name}の点数を試聴" data-sample="${i}">▶ 3900</button>${i?`<button type="button" aria-label="${name}の煽りを試聴" data-sample="${i}" data-taunt>▶ 煽り</button>`:'<span></span>'}`).join('')}</div>`:'卓で声をONにしてください'}
+ <p>合成音声　VOICEVOX Nemo（男声2・男声3・男声1・女声2）</p>
  </dialog>`;
 }

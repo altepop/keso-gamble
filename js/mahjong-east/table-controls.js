@@ -1,4 +1,4 @@
-import {wallCode} from './table-events.js?v=web-2835a6c58a851a97';
+import {wallCode} from './table-events.js?v=web-716438fe4ead70d0';
 
 export async function present(st,proof,frames){
  st.frames=frames||[];
@@ -32,8 +32,8 @@ export function timeoutIndex(q,list){
  return i>=0?i:list.findLastIndex(plain);
 }
 
-import {warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-2835a6c58a851a97';
-export {voiceOn,announceResult,stopVoices} from './voices.js?v=web-2835a6c58a851a97';
+import {warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-716438fe4ead70d0';
+export {voiceOn,announceResult,stopVoices} from './voices.js?v=web-716438fe4ead70d0';
 export function announce(st,q,number){
  if(st.spokenRound!==number){stopVoices();st.spokenRound=number;st.spoken=new Set();}
  const once=(key,label,seat)=>{
@@ -69,7 +69,7 @@ export function connectTable(host,root,send,dragging){
  root.addEventListener('pointerdown',warm,{once:true});
  root.addEventListener('click',async e=>{
   const sample=e.target.closest('[data-sample]');
-  if(sample){dialog.dataset.audition='1';previewVoice(Number(sample.dataset.sample));return;}
+  if(sample){dialog.dataset.audition='1';previewVoice(Number(sample.dataset.sample),sample.hasAttribute('data-taunt'));return;}
   const b=e.target.closest('[data-voice]');
   if(b){
    const sound=toggleVoice();
