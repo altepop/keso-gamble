@@ -1,7 +1,8 @@
+import {boardStyle} from './board-style.js?v=web-3216ec4bda471603';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-94022ca8a813f0e7';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-94022ca8a813f0e7';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-94022ca8a813f0e7';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-3216ec4bda471603';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-3216ec4bda471603';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-3216ec4bda471603';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -177,7 +178,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   return `data-tile="${id}" data-cmd="${formal?'formal-tile':'board-tile'}" data-n="${i}" aria-pressed="${state.selected===Number(id)}"`;
  });
  return `<east-board data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
- <div class="frame"><section class="mb-stage" aria-label="鬼神卓">
+ <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
  <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
  <div class="mb-exit">${title}<button data-cmd="board-close">中断</button></div>
  ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:q.type==='call'?q.from:0,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
@@ -195,8 +196,8 @@ if(globalThis.customElements&&!customElements.get('east-board')){
    queueMicrotask(()=>{
     if(!this.isConnected||this.shadowRoot)return;
     const root=this.attachShadow({mode:'open'});
-    const style=document.createElement('link');
-    style.rel='stylesheet';style.href=new URL('./board.css',import.meta.url).href;
+    const style=document.createElement('style');
+    style.textContent=boardStyle;
     root.append(style,...this.childNodes);
     const frame=root.querySelector('.frame'),stage=root.querySelector('.mb-stage');
     if(!stage)return;
@@ -208,8 +209,10 @@ if(globalThis.customElements&&!customElements.get('east-board')){
      const scale=Math.min(w/sw,h/sh);
      frame.classList.toggle('mb-portrait',portrait);
      stage.style.cssText=`width:${sw}px;height:${sh}px;left:${(w-sw*scale)/2}px;top:${(h-sh*scale)/2}px;transform:scale(${scale});--mb-center-top:${portrait?Math.max(400,(sh-288)/2-40):186}px`;
+     frame.style.visibility='visible';
     };
-    this.observer=new ResizeObserver(()=>{cancelAnimationFrame(this.frame);this.frame=requestAnimationFrame(fit);});this.observer.observe(frame);style.onload=fit;
+    fit();
+    this.observer=new ResizeObserver(()=>{cancelAnimationFrame(this.frame);this.frame=requestAnimationFrame(fit);});this.observer.observe(frame);
     const send=(cmd,n='')=>{
      if(!this.isConnected||this.hasAttribute('data-locked'))return;
      clearTimeout(this.timer);
@@ -256,7 +259,7 @@ export function resultBoard(r,names,done,escape){
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
  const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${meldsHtml(r.melds)}</div>`;
  const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
- return `<east-board data-auto="-1"><div class="frame"><section class="mb-stage"><div class="mb-felt"></div>
+ return `<east-board data-auto="-1"><div class="frame" style="visibility:hidden"><section class="mb-stage"><div class="mb-felt"></div>
  <div class="mb-result-bg"><div class="mb-result" role="dialog" aria-label="局の結果">
  <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">東${NUM[r.round]}局　${+r.honba}本場</p>
  ${tiles}<p style="font-size:25px">${r.tenpai&&r.tenpai.some(Boolean)?'テンパイ　':''}${details}</p>

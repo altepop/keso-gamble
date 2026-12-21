@@ -98,6 +98,21 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await cashIs(before);
  await noOverflow('pachinko');
  await game('mahjong');
+ // Observe every paint during remounts, including the frame before a delayed stylesheet would arrive.
+ await page.evaluate(()=>{
+  window.tileFrames={visible:0,oversized:0};
+  window.watchTiles=()=>{
+   const root=document.querySelector('east-board')?.shadowRoot;
+   for(const img of root?.querySelectorAll('.tile img')||[]){
+    if(getComputedStyle(img).visibility!=='visible')continue;
+    const box=img.getBoundingClientRect();
+    if(box.width>0)window.tileFrames.visible++;
+    if(box.width>100||box.height>125)window.tileFrames.oversized++;
+   }
+   window.tileWatch=requestAnimationFrame(window.watchTiles);
+  };
+  window.watchTiles();
+ });
  await page.locator('[data-action=mahjong-start][data-mahjong-choice="5000"]').click();
  await page.locator("[data-n=win]").click(); await page.locator(".mb-auto.on").waitFor();
  await page.locator("[data-n=win]").click(); await page.locator(".mb-center").click(); await page.locator(".mb-cs .diff").first().waitFor();
@@ -106,6 +121,9 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await page.locator('.mahjong-hand').waitFor();
  await cashIs(before);
  await noOverflow('mahjong practice');
+ const frames=await page.evaluate(()=>{cancelAnimationFrame(window.tileWatch);return window.tileFrames;});
+ assert.ok(frames.visible>0);assert.equal(frames.oversized,0);
+ console.log('Mahjong tile samples',frames);
  await page.locator("[data-cmd=board-close]").click();
  await game('roulette');
  await page.locator('#wheel').waitFor();

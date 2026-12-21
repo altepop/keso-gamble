@@ -1,5 +1,5 @@
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-94022ca8a813f0e7';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-94022ca8a813f0e7';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-3216ec4bda471603';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-3216ec4bda471603';
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
  let lastRound;
@@ -48,7 +48,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-94022ca8a813f0e7');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-3216ec4bda471603');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
@@ -152,7 +152,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{newEast,playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-94022ca8a813f0e7'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-94022ca8a813f0e7')]);
+    const [{newEast,playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-3216ec4bda471603'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-3216ec4bda471603')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     lastRound=readRound;game=newEast(crypto.getRandomValues(new Uint32Array(1))[0]);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');step=it.next(actions[Number(index)][1]);}

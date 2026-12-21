@@ -1,3 +1,5 @@
+// Load with the board module, before any tile can be painted.
+export const boardStyle = String.raw`
 .tile { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 33px; height: 45px; border-radius: 5px; background: linear-gradient(#fffef9, #efeadb); border: 1px solid #cfc7b0; box-shadow: 0 3px 0 #d9a441; user-select: none; -webkit-user-select: none; vertical-align: bottom; flex: none; }
 .tile > img { display: block; width: 92%; height: 94%; object-fit: contain; pointer-events: none; }
 .tile.mini { width: 24px; height: 33px; box-shadow: 0 2px 0 #d9a441; }
@@ -183,3 +185,5 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .mb-delta .plus { color: #7fe3a0; } .mb-delta .minus { color: #ff8a80; }
 .mb-next { margin: 16px 0 0 auto; display: flex; }
 .mb-draw-rows { display: grid; gap: 8px; }
+
+`;
