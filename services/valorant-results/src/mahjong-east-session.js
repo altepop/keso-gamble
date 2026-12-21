@@ -1,3 +1,4 @@
+import {capture,receipt} from '../../../js/mahjong-east/table-events.js';
 // Server-side domain only. Transport must bind ownership, serialize commands, and persist journal/escrow.
 // Do not expose the seed, game, iterator, or raw journal to a player.
 import {newEast,playEast,createBossAgent,lastRound} from '../../../js/mahjong-east/east.js';
@@ -24,8 +25,11 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  const game=typeof seed==='string'?await secureEastGame(seed):newEast(seed),iterator=playEast(game);
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
+ let frames=[],proof=null;
  const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
- const record=(seat,action)=>{if(++count>20000)throw Error('action limit');journal.push({seat,action:structuredClone(action)});step=iterator.next(action);};
+ const record=(seat,action)=>{if(++count>20000)throw Error('action limit');if(!seat)frames=[];
+  else capture(frames,game,step.value,action);
+  journal.push({seat,action:structuredClone(action)});step=iterator.next(action);};
  const advance=async()=>{
   while(!step.done&&step.value.seat!==0){
    const req=step.value;
@@ -38,8 +42,8 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  };
  const snapshot=()=>{
   if(failed)return {status:'failed',seq,entry,version:TERMS_VERSION};
-  if(step.done)return {status:'finished',lastRound:lastRound(game),seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
-  return {status:'playing',lastRound:lastRound(game),seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
+  if(step.done)return {status:'finished',lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
+  return {status:'playing',lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
  };
  const move=async({sequence,choice}={})=>{
   if(busy)throw Error('move in progress');
@@ -50,7 +54,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
   if(!legal)throw Error('invalid choice');
   busy=true;
   try{
-   record(0,legal);await advance();seq++;
+   record(0,legal);await advance();proof=await receipt(game,step.done);seq++;
    const response=snapshot();last={sequence,choice,response:structuredClone(response)};return response;
   }catch(e){failed=true;throw e;}finally{busy=false;}
  };
@@ -64,13 +68,14 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
    if(row.seat===0)seq++;
   }
   if(seq!==checkpoint.seq||(!step.done&&step.value.seat!==0))throw Error('incomplete checkpoint');
+  proof=await receipt(game,step.done);
   if(seq>0){
    const previous=checkpoint.last;
    const playerActions=journal.filter(x=>x.seat===0);
    if(previous?.sequence!==seq-1||!Number.isSafeInteger(previous.choice)||previous.choice<0||!same(playerActions.at(-1).action,previous.action))throw Error('invalid checkpoint retry');
    last={sequence:previous.sequence,choice:previous.choice,response:snapshot()};
   }
- }else await advance();
+ }else{await advance();proof=await receipt(game,step.done);}
  const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
  return {snapshot,move,exportCheckpoint};
 }

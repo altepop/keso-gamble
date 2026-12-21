@@ -1,8 +1,9 @@
-import {boardStyle} from './board-style.js?v=web-3216ec4bda471603';
+import {announce,say,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-56526d431502dec7';
+import {boardStyle} from './board-style.js?v=web-56526d431502dec7';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-3216ec4bda471603';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-3216ec4bda471603';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-3216ec4bda471603';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-56526d431502dec7';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-56526d431502dec7';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-56526d431502dec7';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -104,7 +105,7 @@ function centerHtml({ meSeat, dealer, scores, riichi, acting, roundName, wallLef
 
 function infoHtml(roundName, honba, kyotaku, dora) {
   const d = [0, 1, 2, 3, 4].map((i) => (dora[i] != null ? tileHtml(dora[i], { cls: 'mini' }) : '<span class="tile back mini"></span>')).join('');
-  return `<div class="mb-info"><div class="mb-info-top"><b>${roundName}</b><span class="mb-dora">${d}</span></div><div class="mb-info-sub"><span><i class="mb-honba-stick"></i>×${honba}</span><span><i class="mb-kyotaku-stick"></i>×${kyotaku}</span></div></div>`;
+  return `<div class="mb-info"><div class="mb-info-top"><b>${roundName}</b><button type="button" class="mb-dora" data-wall aria-label="ドラ表示・牌山コード">${d}<b>牌山</b></button></div><div class="mb-info-sub"><span><i class="mb-honba-stick"></i>×${honba}</span><span><i class="mb-kyotaku-stick"></i>×${kyotaku}</span></div></div>`;
 }
 
 function myHandHtml(v, req,S) {
@@ -148,7 +149,7 @@ function myHandHtml(v, req,S) {
 }
 
 export function newControls(){
- return {auto:{win:false,noCall:false,tsumogiri:false},selected:null,riichiMode:false,diff:false,closed:false};
+ return {codes:{},alerts:{},frames:[],delay:1200,auto:{win:false,noCall:false,tsumogiri:false},selected:null,riichiMode:false,diff:false,closed:false};
 }
 
 export function autoIndex(req,choices,state){
@@ -167,8 +168,15 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   return control(command,i,text+tiles,['tsumo','ron'].includes(a.type)?'ron big':a.type==='pass'?'skip':'chi');
  }).join('');
  const reach=choices.some(a=>a.riichi)?control('board-reach','',state.riichiMode?'取消':'リーチ','riichi'):'';
- const auto=autoIndex(q,choices,state);
- const hint=locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップか上へスワイプで打牌':'';
+ const watching=q.type==='watch',actor=watching||q.type==='call'?q.from:0;
+ const auto=watching?-1:autoIndex(q,choices,state);
+ const event=watching&&q.tile!=null?v.discards[actor].at(-1):null;
+ const number=q.number??state.number;
+ const wallCode=state.codes[number];
+ if(!locked)announce(state,q,number);
+ const clock=watching||locked?null:startClock(state,number);
+ const countdown=clock?`<div class="decision" data-start="${clock.start}" data-bank="${clock.bank}" data-fallback="${timeoutIndex(q,choices)}" aria-label="持ち時間"><b>5</b><span>＋</span><em>${Math.ceil(clock.bank/1000)}</em></div>`:'';
+ const hint=watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップか上へスワイプで打牌':'';
  const toggles=Object.entries({win:'自動和了',noCall:'鳴きなし',tsumogiri:'ツモ切り'}).map(([key,name])=>
   `<button class="mb-auto ${state.auto[key]?'on':''}" data-cmd="board-auto" data-n="${key}" aria-pressed="${state.auto[key]}"><i></i>${name}</button>`).join('');
  const roundName=WIND[Math.floor(v.round/4)] + NUM[v.round%4]+'局';
@@ -177,17 +185,17 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   if(i<0)return 'aria-disabled="true"';
   return `data-tile="${id}" data-cmd="${formal?'formal-tile':'board-tile'}" data-n="${i}" aria-pressed="${state.selected===Number(id)}"`;
  });
- return `<east-board data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
+ return `<east-board data-pace="${watching?(event?state.delay:Math.round(state.delay*.65)):0}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
  <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
  <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
- <div class="mb-exit">${title}<button data-cmd="board-close">中断</button></div>
- ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:q.type==='call'?q.from:0,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
- ${v.discards.map((ds,i)=>riverHtml(i,ds,q.type==='call'&&q.from===i?q.tile:null)).join('')}
- ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b></span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds">${meldsHtml(v.melds[i])}</div></div>`).join('')}
+ <div class="mb-exit"><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
+ ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
+ ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:null)).join('')}
+ ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds">${meldsHtml(v.melds[i])}</div></div>`).join('')}
  <div class="mb-my-rank r${ranks[0]}">${ranks[0]}位</div><div class="mb-autos">${toggles}</div>
- <div class="mb-me active">${hands}</div>
+ ${countdown}<small class="table-name">${title}</small><div class="mb-me ${watching?'':'active'}">${hands}</div>
  <div class="mb-actions">${hint?`<div class="mb-hint">${hint}</div>`:''}<div class="mb-btns">${options}${reach}</div></div>
- </section></div></east-board>`;
+ </section></div>${wallDialog(wallCode,state.alerts[number])}</east-board>`;
 }
 
 if(globalThis.customElements&&!customElements.get('east-board')){
@@ -246,16 +254,19 @@ if(globalThis.customElements&&!customElements.get('east-board')){
      if(e.type==='pointerup'&&y-e.clientY>45&&Math.abs(e.clientX-x)<y-e.clientY)send(this.dataset.move,el.dataset.n);
     };
     root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
-    if(Number(this.dataset.auto)>=0)this.timer=setTimeout(()=>{
-     if(!document.hidden&&!drag&&frame.clientWidth)send(this.dataset.move,this.dataset.auto);
-    },680);
+    connectTable(this,root,send,()=>!!drag);
    });
   }
-  disconnectedCallback(){cancelAnimationFrame(this.frame);clearTimeout(this.timer);this.observer?.disconnect();}
+  disconnectedCallback(){clearInterval(this.clockTimer);cancelAnimationFrame(this.frame);clearTimeout(this.timer);this.observer?.disconnect();}
  });
 }
 
-export function resultBoard(r,names,done,escape){
+export function resultBoard(r,names,done,escape,state={}){
+ const review=state.review;
+ if(state.announced!==r.number){
+  state.announced=r.number;
+  say(r.tenpai?'リュウキョク':r.tsumo?'ツモ':'ロン',r.winner);
+ }
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
  const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${meldsHtml(r.melds)}</div>`;
  const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
@@ -264,6 +275,29 @@ export function resultBoard(r,names,done,escape){
  <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">東${NUM[r.round]}局　${+r.honba}本場</p>
  ${tiles}<p style="font-size:25px">${r.tenpai&&r.tenpai.some(Boolean)?'テンパイ　':''}${details}</p>
  <div class="mb-deltas">${r.delta.map((d,i)=>`<div class="mb-delta me"><span>${names[i]}</span><b class="${d>0?'plus':'minus'}">${d>0?'+':''}${Number(d).toLocaleString()}</b></div>`).join('')}</div>
+ ${review?`<button class="mb-btn proof-result" data-wall>牌山を確認　${proofStatus(review)}</button>`:''}
  <button type="button" class="mb-btn ron mb-next" data-cmd="board-next">${done?'最終結果へ':'次の局へ'}</button>
- </div></div></section></div></east-board>`;
+ </div></div></section></div>${wallDialog(review?.code,state.alerts?.[r.number],review)}</east-board>`;
+}
+
+function proofStatus(review){
+ return !review.code?'事前記録なし':review.code===review.actual?'一致':'不一致';
+}
+function wallDialog(code,changed,review){
+ const valid=value=>/^[a-f0-9]{64}$/.test(value);
+ const show=(a,b)=>review.order.slice(a,b).map(id=>tileHtml(id,{cls:'mini'})).join('');
+ return `<dialog class="wall-check" aria-label="牌山コード">
+ <button type="button" data-dismiss>閉じる</button>
+ <h2>牌山コード</h2>
+ ${changed?'<strong>注意　局の途中でコードが変わりました</strong>':''}
+ ${valid(code)?`<small>事前に記録した SHA-256</small><code>${code}</code><button data-copy>コードをコピー</button>`:'事前コードを取得できませんでした。'}
+ ${review?`<h3>照合結果　${proofStatus(review)}</h3>
+ <small>公開牌山から再計算した SHA-256</small><code>${valid(review.actual)?review.actual:'計算不可'}</code>
+ <details><summary>牌山136枚を順に見る</summary>
+ ${[[0,52,'配牌'],[52,122,'ツモ順（未使用分を含む）'],[122,126,'嶺上牌'],[126,131,'ドラ表示牌'],[131,136,'裏ドラ表示牌']].map(([a,b,label])=>`<h4>${label}</h4><div class="wall-tiles">${show(a,b)}</div>`).join('')}
+ <p>牌IDを順に1バイトずつ並べた136バイトのSHA-256です。</p>
+ <code>${review.order.map(n=>n.toString(16).padStart(2,'0')).join('')}</code></details>`:
+ '<p>この局の牌山136枚の並びを記録したコードです。局終了後、結果画面で牌山を公開し、同じコードになるか照合します。</p>'}
+ <p>一致は事前のコードと公開した並びが対応することを示します。抽選の偏りや配牌処理の正しさまでは判定できません。</p>
+ </dialog>`;
 }
