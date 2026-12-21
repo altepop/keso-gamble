@@ -1,3 +1,4 @@
+import {V8,unratedV8} from './unrated-v8.ts';
 import {ensureDirectiveLifecycle,completeDirectiveMatch} from './kp-directive-lifecycle.ts';
 import type {EscalationPowerProof} from './escalation-rating.ts';
 import {ensureEscalationRating,escalationPowerProof,escalationPowerStatement,syncEscalationPower,invalidateEscalationBoard,ESCALATION_RATING_POLICY} from './escalation-rating.ts';
@@ -151,7 +152,7 @@ export async function syncKpAccounts(env:KpEnv,mapping:KpMapping){
 interface KpEvent {id:string;guild:string;user:string;puuid:string;match:string;mode:string;outcome:string|null;amount:number;policy:string;at:number;penalty?:number;note?:string;kind?:'spikerush-growth';spike?:SpikeMatch;jackpot?:number;lottery?:number;escalation?:EscalationSpin;rating?:EscalationPowerProof}
 /** The unrated lottery draw of an event, any size. Events queued before `lottery` existed hold only the big prizes in `jackpot`. */
 // V7 jackpot is the full award, not a separate lottery subtraction. Old inbox receipts retain their original split.
-const lotteryOf=(e:{lottery?:number;jackpot?:number;policy?:string})=>e.policy===UNRATED_REWARD_VERSION?0:Number.isSafeInteger(e.lottery)?e.lottery!:Number.isSafeInteger(e.jackpot)?e.jackpot!:0;
+const lotteryOf=(e:{lottery?:number;jackpot?:number;policy?:string})=>(e.policy===V8||e.policy===UNRATED_REWARD_VERSION)?0:Number.isSafeInteger(e.lottery)?e.lottery!:Number.isSafeInteger(e.jackpot)?e.jackpot!:0;
 export function kpEventId(guild:string,match:string,puuid:string){return ['match',guild,match,puuid].map(encodeURIComponent).join(':');}
 export async function drainKpInbox(env:KpEnv){
  const rows=(await env.DB.prepare('SELECT id,payload FROM kp_inbox ORDER BY at,id LIMIT 20').all<{id:string;payload:string}>()).results;
@@ -182,7 +183,7 @@ export async function drainKpInbox(env:KpEnv){
    catch { console.warn('relic_match_bonus_pending'); }
   // A big unrated lottery prize is announced once in 稼ぎch; the post never holds up the credit.
   if(e.mode==='unrated'&&Number.isSafeInteger(e.jackpot)&&e.jackpot!>=UNRATED_JACKPOT&&await env.DB.prepare('SELECT 1 AS n FROM kp_events WHERE id=?').bind(e.id).first()){
-   try{await ensurePosts(env);await enqueue(env,'jackpot:'+e.id,jackpotPost(e.user,e.jackpot!),Date.now());}catch{console.warn('jackpot_post_pending');}
+   try{await ensurePosts(env);await enqueue(env,'jackpot:'+e.id,jackpotPost(e.user,e.jackpot!,e.policy===V8),Date.now());}catch{console.warn('jackpot_post_pending');}
   }
   // A loss costs a separate debit, never more than the balance (wallets cannot go below 0); the rest becomes 借KP.
   if(e.penalty)await env.DB.prepare(`INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,-MIN(?,balance),'match',? FROM kp_wallets WHERE guild=? AND user=? AND EXISTS(SELECT 1 FROM kp_events WHERE id=?)`).bind('penalty:'+e.id,e.guild,e.user,e.penalty,Date.now(),e.guild,e.user,e.id).run();
@@ -328,8 +329,8 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const spike=status.mode==='spikerush'?spikeMatch(raw,puuid):null;
  if(status.mode==='spikerush'&&!spike)return null;
  const modeStart=await env.DB.prepare(['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)
-  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at FROM kp_settings WHERE key='mode_rewards_started_at'"
-  :"SELECT value FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string}>();
+  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at,(SELECT value FROM kp_settings WHERE key='unrated_v8_started_at') AS v8 FROM kp_settings WHERE key='mode_rewards_started_at'"
+  :"SELECT value FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string;v8?:string}>();
  const modern=start>=Number(modeStart?.value??Infinity);
  const modeV7=modern&&['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)&&start>=Number(modeStart?.valo_v7_started_at??Infinity);
  const unratedV7=status.mode==='unrated'&&modeV7;
@@ -344,12 +345,13 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const cutoff=(key:string)=>Number(escalationStarts.find(x=>x.key===key)?.value??Infinity);
  const escalationV5=status.mode!=='escalation'||start>=cutoff('escalation_v5_started_at');
  const escalationV6=status.mode!=='escalation'||start>=cutoff('escalation_v6_started_at');
- const {net,note:rewardNote,lottery,escalation}=modern?valoKp(raw,puuid,status.mode,status.outcome,escalationV5,escalationV6,unratedV7,modeV7):{...legacyValoKp(raw,puuid,status.mode,status.outcome),lottery:undefined,escalation:undefined};
+ const v8=unratedV7&&start>=Number(modeStart?.v8??Infinity)?unratedV8(raw,puuid,status.outcome):null;
+ const {net,note:rewardNote,lottery,escalation}=v8?{...v8,lottery:undefined,escalation:undefined}:modern?valoKp(raw,puuid,status.mode,status.outcome,escalationV5,escalationV6,unratedV7,modeV7):{...legacyValoKp(raw,puuid,status.mode,status.outcome),lottery:undefined,escalation:undefined};
  const rankedEsc=modeV7&&status.mode==='escalation'&&['win','loss'].includes(status.outcome??'');
  const rating=rankedEsc?escalationPowerProof(raw,puuid):null;
  const note=rewardNote+(rankedEsc?(rating?`（エスカランク：${status.outcome==='win'?'勝利':'敗北'}・毎試合評価・成績補正${(rating.rrPerformance??0)>=0?'+':''}${rating.rrPerformance??0}）`:'（エスカランク：ACT・エピソード情報取得待ち）'):'');
  // Events hold the earned part (never negative); a cost is a separate debit capped at the balance.
- const e:KpEvent={id,guild:mapping.guildId,user:link.user,puuid,match:raw.metadata.match_id,mode:status.mode,outcome:status.outcome,amount:Math.max(0,net),policy:unratedV7?UNRATED_REWARD_VERSION:modeV7&&status.mode==='escalation'?ESCALATION_RATING_POLICY:modeV7?TEAM_SWIFT_REWARD_VERSION:modern?(status.mode==='escalation'&&!escalationV5?'mode-rewards-v4':status.mode==='escalation'&&!escalationV6?'mode-rewards-v5':MODE_REWARD_VERSION):policy.version,at:Date.now(),...net<0?{penalty:-net}:{},...note?{note}:{},...(unratedV7&&net>=UNRATED_JACKPOT)?{jackpot:net}:lottery!==undefined&&lottery>=UNRATED_JACKPOT?{jackpot:lottery}:{},...lottery!==undefined?{lottery}:{},...(spike?{kind:'spikerush-growth' as const,spike,policy:SPIKE_POLICY}:{}),...(escalation?{escalation}:{}),...(rating?{rating}:{})};
+ const e:KpEvent={id,guild:mapping.guildId,user:link.user,puuid,match:raw.metadata.match_id,mode:status.mode,outcome:status.outcome,amount:Math.max(0,net),policy:v8?V8:unratedV7?UNRATED_REWARD_VERSION:modeV7&&status.mode==='escalation'?ESCALATION_RATING_POLICY:modeV7?TEAM_SWIFT_REWARD_VERSION:modern?(status.mode==='escalation'&&!escalationV5?'mode-rewards-v4':status.mode==='escalation'&&!escalationV6?'mode-rewards-v5':MODE_REWARD_VERSION):policy.version,at:Date.now(),...net<0?{penalty:-net}:{},...note?{note}:{},...(unratedV7&&(v8?.picked??net)>=UNRATED_JACKPOT)?{jackpot:v8?.picked??net}:lottery!==undefined&&lottery>=UNRATED_JACKPOT?{jackpot:lottery}:{},...lottery!==undefined?{lottery}:{},...(spike?{kind:'spikerush-growth' as const,spike,policy:SPIKE_POLICY}:{}),...(escalation?{escalation}:{}),...(rating?{rating}:{})};
  await env.DB.prepare('INSERT OR IGNORE INTO kp_inbox VALUES(?,?,?)').bind(id,JSON.stringify(e),Date.now()).run();
  await drainKpInbox(env);
  return kpMatchNet(env,id);
@@ -383,7 +385,7 @@ export async function flushKpDirectives(env:KpEnv & {DISCORD_WEBHOOK_URL:string;
  for(const d of rows){
   const name=(user:string)=>{const a=mapping.accounts.find(a=>a.discordUserId===user);return (configuredPlayers.find(p=>p.riotId.toLowerCase()===a?.riotId.toLowerCase())?.name??'メンバー').replace(/[@`*_~<>]/g,'');};
   const task=d.task==='competitive'?'コンペ':d.task==='unrated'?'アンレ':d.task==='solo_competitive'?'ソロコンペ':d.task==='solo_death_unrated'?'ソロデスアンレ':'実績';
-  const content=d.status==='completed'?`✅ ${name(d.target)}、${task}の指令達成！おつかれ！`:`⚑ <@${d.target}>、次は${task}やで！\n${name(d.issuer)}が${d.cost.toLocaleString('ja-JP')} KPで指名。${d.task==='solo_death_unrated'?'指名後に /death start でアンレを予約してから、ソロで挑戦や。':`次の${task}完了で達成や。`}`;
+  const content=d.status==='exempted'?`🎟️ ${name(d.target)}が指名免除券で${task}を免除。発行者への追加返金なし。`:d.status==='completed'?`✅ ${name(d.target)}、${task}の指令達成！おつかれ！`:`⚑ <@${d.target}>、次は${task}やで！\n${name(d.issuer)}が${d.cost.toLocaleString('ja-JP')} KPで指名。${d.task==='solo_death_unrated'?'指名後に /death start でアンレを予約してから、ソロで挑戦や。':`次の${task}完了で達成や。`}`;
   const res=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({content,allowed_mentions:{parse:[],users:d.status==='active'?[d.target]:[]}}),signal:AbortSignal.timeout(10000)});
   if(!res.ok){console.warn('kp_directive_delivery_pending');break;}
   await env.DB.prepare('INSERT INTO kp_directive_deliveries VALUES(?,?) ON CONFLICT(id) DO UPDATE SET status=excluded.status').bind(d.id,d.delivery_status).run();

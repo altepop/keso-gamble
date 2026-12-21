@@ -11,7 +11,7 @@ export const ORDERS=[
   {id:'solo_competitive',name:'ソロコンペ',cost:250000},
   {id:'solo_death_unrated',name:'ソロデスアンレ',cost:300000},
   {id:'competitive',name:'コンペを1試合プレイさせる',cost:40000},
-  {id:'unrated',name:'アンレを1試合プレイさせる',cost:12500},
+  {id:'unrated',name:'アンレを1試合プレイさせる',cost:20000},
   {id:'steam',name:'指定のSteam実績を解除させる',cost:17500},
 ];
 export function createProgress(){return {claims:[],directives:[],progressSeq:0};}
@@ -62,7 +62,7 @@ export function hydrateProgress(raw){
  for(const d of (Array.isArray(raw.directives)?raw.directives:[]).slice(0,500-result.claims.length)){
   try{if(!d||!int(d.id)||d.id===0||ids.has(d.id)||!int(d.time)||!['active','completed'].includes(d.status))continue;
    const temp={...createProgress(),cash:Number.MAX_SAFE_INTEGER};const checked=issueDirective(temp,d,d.time);
-   if((d.cost!==checked.cost&&!({competitive:8000,unrated:2500,solo_competitive:50000,solo_death_unrated:60000,steam:3500}[d.task]===d.cost))||(d.status==='completed'&&!int(d.completedAt)))continue;
+   if((d.cost!==checked.cost&&!(d.task==='unrated'&&d.cost===12500)&&!({competitive:8000,unrated:2500,solo_competitive:50000,solo_death_unrated:60000,steam:3500}[d.task]===d.cost))||(d.status==='completed'&&!int(d.completedAt)))continue;
    if(d.status==='active'&&result.directives.filter(x=>x.target===d.target&&x.status==='active').length>=2)continue;
    const record={...checked,id:d.id,status:d.status,cost:d.cost};if(d.status==='completed')record.completedAt=d.completedAt;
    result.directives.push(record);ids.add(d.id);

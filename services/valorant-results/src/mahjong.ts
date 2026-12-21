@@ -1,9 +1,10 @@
 import sealed from '../mahjong-bootstrap.encrypted.json' with {type:'json'};
 import taunts from '../mahjong-taunts.json' with {type:'json'};
 import {decryptKpMapping} from './kp.ts';
+import {rankNoticeCandidate,sendRankNotice,type DailySlice} from './mahjong-daily.ts';
 
 export interface MahjongConfig {enabled:boolean;startedAt:number;players:Array<{id:number;name:string}>;modes:number[]}
-export interface MahjongEnv {DB:D1Database;DISCORD_WEBHOOK_URL?:string;KP_BOOTSTRAP_PRIVATE_KEY?:string;AMAE_KOROMO_TOKEN?:string;PAIPU_DISPATCH_TOKEN?:string}
+export interface MahjongEnv {DB:D1Database;DISCORD_WEBHOOK_URL?:string;KP_BOOTSTRAP_PRIVATE_KEY?:string;AMAE_KOROMO_TOKEN?:string;PAIPU_DISPATCH_TOKEN?:string;KESO_COACH_WEBHOOK_URL?:string;MAHJONG_DAILY_OPT_IN?:string}
 interface Member {accountId:number;nickname:string;score:number}
 export interface MahjongRecord {_id:string;uuid?:string;modeId:number;startTime:number;endTime:number;players:Member[]}
 /** The game's own paipu id (not the provider's _id); only this form is passed on to the paipu fetcher. */
@@ -66,6 +67,27 @@ export function mahjongScoreLine(record:MahjongRecord,player:number):string{
  const index=sorted.findIndex(p=>p.accountId===player);
  if(index<0)throw Error('mahjong_player_absent');
  const p=sorted[index]!,num=(n:number)=>Math.abs(n).toLocaleString('ja-JP');
+ if(record.players.length===4){
+  if(p.score<0)return `最終${num(p.score)}点のマイナス。4麻を選んだ結果がこの赤字かい。`;
+  if(index===0){
+   const gap=p.score-sorted[1]!.score;
+   if(gap===0)return '2着と同点でトップ。接戦の栄冠に全世界から拍手を贈りたいわ！！！';
+   if(gap<=2000)return `2着と${num(gap)}点差のトップ。僅差を制した栄光に万歳三唱やあああ！！！`;
+   if(gap<12000)return `2着に${num(gap)}点差。見事な勝利や！！！ 王者に盛大なファンファーレを！！！`;
+   if(gap<30000)return `2着に${num(gap)}点差。堂々たる勝利に最大級の賛辞を送るでえええ！！！`;
+   return `2着に${num(gap)}点差。規格外の栄光や！！！！ 銀河規模の祝賀会を開きたい！！！`;
+  }
+  if(index===3){
+   const gap=sorted[index-1]!.score-p.score;
+   if(gap===0)return 'ひとつ上と同点でラス。点差ゼロでも着順だけはきっちり最下位や。';
+   return `ひとつ上まで${num(gap)}点差。まず最下位以外の席に座るところからやな。`;
+  }
+  const gap=sorted[0]!.score-p.score;
+  if(gap===0)return 'トップと同点やのに順位は下。公式の順位表に自称一着の欄はないで。';
+  if(gap<=2000)return `トップまで${num(gap)}点。惜しかったという称号には点棒も付かへんぞ。`;
+  if(gap<12000)return `トップまで${num(gap)}点。勝者の顔をするには数字が足りてへんな。`;
+  return `トップまで${num(gap)}点。口で差を埋めることはできません。`;
+ }
  if(p.score<0)return `最終${num(p.score)}点のマイナス。スコア欄にまで借金作らんといてくれ。`;
  if(index===0){
   const gap=p.score-sorted[1]!.score;
@@ -91,11 +113,12 @@ export function mahjongRoast(record:MahjongRecord,player:number,previousRoast=''
  const p=record.players.find(p=>p.accountId===player);if(!p)throw Error('mahjong_player_absent');
  const rank=mahjongRank(record,player);
  const group=p.score<0?'bust':rank===1?'first':rank===record.players.length?'last':rank===2?'second':'third';
- // Three-player games add their own lines (北抜き, two opponents) to the shared ones.
+ // Four-player results celebrate first place and use dedicated banter for other outcomes.
+ // Keep the existing three-player selection and its ordering exactly unchanged.
  const all=taunts as Record<string,string[][]>;
- // Legacy shared sets that explicitly name three opponents belong to four-player tables only.
- const shared=record.players.length===3?all[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))):all[group];
- const pool=[...shared,...record.players.length===3?all[group+'3']??[]:[]];
+ const pool=record.players.length===4
+  ? all[group+'4']??all[group]
+  : [...all[group].filter(lines=>!lines.some(line=>/他の3人|4人おって/.test(line))),...all[group+'3']??[]];
  const selected=pick(pool,record._id+':'+player);
  // Verified scoreboard facts only; the paipu has not been decoded yet.
  const fact=mahjongScoreLine(record,player);
@@ -193,7 +216,9 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
   const headers:Record<string,string>=env.AMAE_KOROMO_TOKEN?{Authorization:'Bearer '+env.AMAE_KOROMO_TOKEN}:{};
   let first=true;
   for(const p of [...config.players.map(p=>({...p,since})),...await linkedPlayers(env,config,Math.max(since,now-AUTO_PAIPU_AGE))]){
-   for(const table of ['pl4','pl3']){
+   const rankNotice=rankNoticeCandidate(env,p.id,now);
+   const slices:Partial<Record<'pl4'|'pl3',DailySlice>>={};
+   for(const table of ['pl4','pl3'] as const){
     const modes=WATCHED.filter(m=>(m<20)===(table==='pl4'));
     const url=new URL(API+table+'/player_records/'+p.id+'/'+to+'/'+p.since);url.searchParams.set('mode',modes.join(','));url.searchParams.set('limit','100');url.searchParams.set('descending','true');
     if(!first)await pacing.wait(PROVIDER_GAP);first=false;
@@ -204,7 +229,9 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
      const delay=response.status===429?Math.max(3600_000,Number(response.headers.get('Retry-After'))*1000||0):15*60_000;
      await save(env,'next_poll_at',now+Math.min(24*3600_000,delay));return;
     }
-    const records=parseMahjongRecords(await response.json(),p.id,modes,p.since,now);
+    const raw:unknown=await response.json();
+    const records=parseMahjongRecords(raw,p.id,modes,p.since,now);
+    if(rankNotice&&Array.isArray(raw))slices[table]={records,rawCount:raw.length,since:p.since};
     for(const record of records){
      const id='mahjong:'+p.id+':'+record._id;
      // Only fresh games: a first successful poll returns a week of history, which must not flood the channel.
@@ -228,6 +255,11 @@ export async function monitorMahjong(env:MahjongEnv,now=Date.now(),override?:Mah
      // How long after the game ended it was first seen (provider delay plus the poll gap), for diagnosis.
      if(added.meta.changes&&record.endTime*1000>now-AUTO_PAIPU_AGE){await save(env,'found_delay_seconds',Math.round((now-record.endTime*1000)/1000));await save(env,'found_game_end_at',record.endTime*1000);}
     }
+   }
+   if(rankNotice){
+    const name=p.name||slices.pl4?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||slices.pl3?.records.at(-1)?.players.find(m=>m.accountId===p.id)?.nickname||'参加者';
+    try{await sendRankNotice(env,p.id,name,request,now);}
+    catch{console.warn('mahjong_rank_notice_unavailable');}
    }
   }
   await save(env,'last_success_at',now);await save(env,'error','');

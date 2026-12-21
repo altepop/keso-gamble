@@ -40,3 +40,55 @@ test('アリマスカ・アポフェニアは採用音源1本をWeb・Voice・�
   'a5beedd9334dcc2f84bbb4b0cef16f212d67cf82cdc15aa693494c502d477cba',
   '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
 });
+
+test('正真正銘ダイヤモンドは採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/正真正銘ダイヤモンド.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='diamond'),
+  [{id:'diamond',title:'正真正銘ダイヤモンド',file:'正真正銘ダイヤモンド.mp3'}]);
+ assert.ok(browser.includes('id:"diamond",title:"正真正銘ダイヤモンド",src:"music/assets/正真正銘ダイヤモンド.mp3"'));
+ assert.ok(lyrics.includes('"diamond":'));
+ assert.ok(existsSync(recording),'採用音源 正真正銘ダイヤモンド.mp3 が未配置');
+ assert.equal(statSync(recording).size,6605183,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  '9dfb6bfd30d9e21e0d7374311bd0efebc16f66369220a210d696cd19fc256bbc',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});
+
+test('言い訳は聞きたくないは採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/言い訳は聞きたくない.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='iiwake'),
+  [{id:'iiwake',title:'言い訳は聞きたくない',file:'言い訳は聞きたくない.mp3'}]);
+ assert.ok(browser.includes('id:"iiwake",title:"言い訳は聞きたくない",src:"music/assets/言い訳は聞きたくない.mp3"'));
+ assert.ok(lyrics.includes('"iiwake":'));
+ assert.ok(existsSync(recording),'採用音源 言い訳は聞きたくない.mp3 が未配置');
+ assert.equal(statSync(recording).size,7664075,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  'b0ad663f07bbe308a94e0000493e66cbb9b89e4be25e93302fc7e8fba36e2d19',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});
+
+test('岩に謝れ‼️は採用音源1本をWeb・Voice・歌詞に同期する',()=>{
+ const recording=new URL('../music/assets/岩に謝れ.mp3',import.meta.url);
+ assert.deepEqual(catalog.filter(t=>t.id==='iwa'),
+  [{id:'iwa',title:'岩に謝れ‼️',file:'岩に謝れ.mp3'}]);
+ assert.ok(browser.includes('id:"iwa",title:"岩に謝れ‼️",src:"music/assets/岩に謝れ.mp3"'));
+ assert.ok(lyrics.includes('"iwa":'));
+ assert.ok(existsSync(recording),'採用音源 岩に謝れ.mp3 が未配置');
+ assert.equal(statSync(recording).size,9375552,'採用音源のファイルサイズ不一致');
+ assert.equal(createHash('sha256').update(readFileSync(recording)).digest('hex'),
+  '4671a0f9202c0b783c69b8034ed6c715a4e5228a7f4d63655a30897818a5cc65',
+  '採用音源のSHA-256が違う。別テイクへの差し替えを検出');
+});
+
+for(const [id,title,file,sha256] of [
+ ['kiitenai','聞いてない！','kiitenai.mp3','398368d0100e7b2ec71824231afa0792393304b211f39426e938fdd53a242cbb'],
+ ['majika','まじか、それやれないか','majika.mp3','90a26dcbcb9b65793a126827b6100086363ca4bd2990aac1c813ea3111b74f38'],
+ ['kometen','コメ天','kometen.mp3','b139d04ef66e53d102a3a4a2865823025fb402329b72f3f692c597dba35d5804'],
+ ['meshiuma','メシウマ','meshiuma.mp3','260ab4df982fe85002f86f7aefa0918647a4bd94e7e876a76861e4296b352126'],
+ ['motodaiya','元ダイヤ','motodaiya.mp3','8d00710100e8cca85a23177dbb11469cdf6b8d8911967badb4b9504bc2306a1b']
+]) test(title+' web and voice use the adopted recording',()=>{
+ assert.deepEqual(catalog.filter(t=>t.id===id),[{id,title,file}]);
+ assert.ok(browser.includes(`id:"${id}",title:"${title}",src:"music/assets/${file}"`));
+ assert.ok(lyrics.includes('"'+id+'":'));
+ assert.equal(createHash('sha256').update(readFileSync(new URL('../music/assets/'+file,import.meta.url))).digest('hex'),sha256);
+});

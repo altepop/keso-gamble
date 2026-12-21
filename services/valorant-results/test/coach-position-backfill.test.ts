@@ -50,10 +50,10 @@ test('concurrent ticks claim once before the request; crash leases are bounded',
 test('the shared slot never adds a second detail request, and existing archive work has priority',async()=>{
  const f=fixture();try{
   let calls=0;const fetch=async()=>{calls++;return f.match();};
-  const used=await runCoachPositionArchiveSlot(f.db,fetch,now,async(db,request)=>{await request('ap','m1');return 'saved';});
+  const used=await runCoachPositionArchiveSlot(f.db,fetch,{now,archive:async(db,request)=>{await request('ap','m1');return 'saved';}});
   assert.equal(used.positions,null);assert.equal(calls,1);assert.equal(f.counts().writes,0);
-  const unused=await runCoachPositionArchiveSlot(f.db,fetch,now,async()=> 'idle');assert.equal(unused.positions,'saved');assert.equal(calls,2);
-  const disabled=await runCoachPositionArchiveSlot(f.db,fetch,now,async()=> 'disabled');assert.equal(disabled.positions,null);assert.equal(calls,2);
+  const unused=await runCoachPositionArchiveSlot(f.db,fetch,{now,archive:async()=> 'idle'});assert.equal(unused.positions,'saved');assert.equal(calls,2);
+  const disabled=await runCoachPositionArchiveSlot(f.db,fetch,{now,archive:async()=> 'disabled'});assert.equal(disabled.positions,null);assert.equal(calls,2);
  }finally{f.sql.close();}
 });
 
@@ -61,7 +61,7 @@ test('a member unavailable without an API request yields the shared slot to anot
  const f=fixture();try{
   let calls=0;
   const request=async(region:string,id:string)=>{calls++;assert.equal(region,'ap');assert.equal(id,'m1');return f.match();};
-  const result=await runCoachPositionArchiveSlot(f.db,request,now,async()=> 'unavailable');
+  const result=await runCoachPositionArchiveSlot(f.db,request,{now,archive:async()=> 'unavailable'});
   assert.equal(result.archive,'unavailable');
   assert.equal(result.positions,'saved');
   assert.equal(calls,1,'one Henrik detail request shared between the two collectors');
@@ -73,10 +73,10 @@ test('unavailable after an actual archive request never makes an additional posi
  const f=fixture();try{
   let calls=0;
   const request=async()=>{calls++;throw Error('API 404');};
-  const result=await runCoachPositionArchiveSlot(f.db,request,now,async(_db,fetch)=>{
+  const result=await runCoachPositionArchiveSlot(f.db,request,{now,archive:async(_db,fetch)=>{
    try{await fetch('ap','missing-match');}catch{}
    return 'unavailable';
-  });
+  }});
   assert.equal(result.archive,'unavailable');
   assert.equal(result.positions,null);
   assert.equal(calls,1);
@@ -89,7 +89,7 @@ test('unavailable without a request respects paused collection and global provid
    if(mode==='disabled')f.sql.exec("UPDATE monitor_state SET value='disabled' WHERE key='coach_all_members:enabled'");
    else f.sql.prepare('INSERT INTO monitor_state VALUES(?,?)').run('api_after',String(now+60000));
    let calls=0;
-   const result=await runCoachPositionArchiveSlot(f.db,async()=>{calls++;return f.match();},now,async()=> 'unavailable');
+   const result=await runCoachPositionArchiveSlot(f.db,async()=>{calls++;return f.match();},{now,archive:async()=> 'unavailable'});
    assert.equal(result.archive,'unavailable');
    assert.equal(result.positions,mode);
    assert.equal(calls,0);assert.equal(f.counts().writes,0);
@@ -262,4 +262,17 @@ test('local D1 measures actual selector rows_read on identical completed-history
  console.log('Position D1 rows_read',JSON.stringify({before:before.meta.rows_read,after:after.meta.rows_read}));
  assert.ok(after.meta.rows_read<before.meta.rows_read);
  }finally{await runtime.dispose();}
+});
+
+test('pausing position capture keeps member archival active without requesting position backfill',async()=>{
+ const f=fixture();try{
+  const result=await runCoachPositionArchiveSlot(f.db,async()=>{
+   assert.fail('an idle member archive must not trigger a position detail request');
+  },{now,capturePositions:false,archive:async(_db,_fetch,_now,capturePositions)=>{
+   assert.equal(capturePositions,false);
+   return 'idle';
+  }});
+  assert.deepEqual(result,{archive:'idle',positions:null});
+  assert.equal(f.counts().writes,0);
+ }finally{f.sql.close();}
 });

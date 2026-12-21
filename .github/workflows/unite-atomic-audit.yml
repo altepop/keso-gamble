@@ -1,0 +1,37 @@
+name: Unite atomic payout audit (read-only)
+on:
+  schedule:
+    - cron: '17 2 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: unite-atomic-audit
+  cancel-in-progress: false
+jobs:
+  audit:
+    if: github.repository == 'altepop/keso-gamble'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+      - name: Audit last 24 hours and pending observations
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import {mkdtempSync,writeFileSync,rmSync} from 'node:fs';
+          import {tmpdir} from 'node:os';
+          import {join} from 'node:path';
+          import {D1_PRODUCTION_ID} from './scripts/duel-d1-backup.mjs';
+          import {auditUniteSchema} from './services/valorant-results/scripts/ensure-unite-rewards.mjs';
+          const dir=mkdtempSync(join(tmpdir(),'unite-audit-'));
+          try{
+            writeFileSync(join(dir,'wrangler.jsonc'),JSON.stringify({name:'valorant-results',d1_databases:[{binding:'DB',database_id:D1_PRODUCTION_ID}]}));
+            await auditUniteSchema(dir);
+          }finally{rmSync(dir,{recursive:true,force:true});}
+          JS

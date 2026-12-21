@@ -1,3 +1,4 @@
+import {escaTicket} from './esca-ticket.ts';
 import {escalationRankReply,isEscalationRanking} from './escalation-rank-command.ts';
 // @ts-expect-error Shared festival rules.
 import {festivalRace,FESTIVAL_PRICE,RUN_MS} from '../../../js/racing.js';
@@ -17,7 +18,7 @@ import {ensureMahjongClaims} from './mahjong-claims.ts';
 import {ensureUnite,uniteUid} from './unite.ts';
 import {nameGiftHorse,decideEntries} from './racing-horses.ts';
 import {crownFor} from './racing-crowns.ts';
-import {DEBT_INTEREST_TEXT,DEBT_MAX,debtOf,ensureDebt} from './kp-debt.ts';
+import {DEBT_INTEREST_TEXT,debtOf,ensureDebt} from './kp-debt.ts';
 // @ts-expect-error Shared browser engine.
 import {mlCard,mlOdds,mlOpen,mlClosesAt,mlStart,hydrateMleague} from '../../../js/mleague.js';
 // @ts-expect-error Shared browser engine.
@@ -192,6 +193,11 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
  const mapping=await initializeKp(env,override),user=interaction.member?.user?.id;
  if(!mapping||interaction.guild_id!==mapping.guildId||!user||!/^\d{15,22}$/.test(user))return 'このサーバーの本人の口座で利用してください。';
  const command=interaction.data?.name;if(!['esca','kp','spike','dm','keiba','bet','mleague','mbet','mclose','kpgrant','paifulink','unitelink','horsename','give'].includes(command??''))return '対応していないコマンドです。';
+ if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].name==='ticket'&&interaction.data.options[0].type===1){
+  const card=await escaTicket(env,mapping.guildId,user,interaction.id);
+  if(out)out.components=card.components;
+  return card.content;
+ }
  if(command==='esca'&&interaction.data?.options?.length===1&&interaction.data.options[0].type===1&&['rank','ranking'].includes(interaction.data.options[0].name)){
   const option=interaction.data.options[0],values=option.options as Array<{name?:string;type?:number;value?:unknown}>|undefined;
   let target=user;
@@ -200,7 +206,7 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
    if(values.length!==1||values[0].name!=='user'||values[0].type!==6||typeof values[0].value!=='string'||!/^\d{15,22}$/.test(values[0].value))return '/esca rank の user でメンバーを選んでな。';
    target=values[0].value;
   }
-  const reply=await escalationRankReply(env,mapping.guildId,target,option.name==='ranking');if(out)out.embeds=reply.embeds;return reply.content;
+  const reply=await escalationRankReply(env,mapping.guildId,target,option.name==='ranking');if(out)out.embeds=reply.embeds;return reply.content+(target===user&&option.name==='rank'?'\n🎟️ プラチナⅠから指名免除券 → /esca ticket':'');
  }
  if(command==='esca')return '/esca rank か /esca ranking を選んでな。';
  if(command==='kp'&&interaction.data?.options?.some(o=>['rank','ranks'].includes(o.name)))return 'エスカランクは /esca rank、エスカ順位は /esca ranking に移動したで。';
@@ -253,7 +259,7 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
   const rows=(await env.DB.prepare('SELECT delta,kind,at FROM kp_ledger WHERE guild=? AND user=? ORDER BY at DESC,id DESC LIMIT 5').bind(mapping.guildId,user).all<{delta:number;kind:string;at:number}>()).results;
   const kinds:Record<string,string>={skirmish:'スカーミッシュの受取',dividend:'株配当','stock-migration':'株の移行端数',voice:'通話',quiz:'QUIZ',match:'試合',operation:'購入・取引',prize:'競馬賞金',mahjong:'雀魂',grant:'手動調整',pvp:'直接対決・キルKP移動',duel:'決闘・賭けKP',unite:'ユナイト',debt:'借KP返済',gift:'プレゼント'};
   const challenge=await skirmishState(env,mapping.guildId,user);const prompt=challenge?skirmishPrompt(challenge):null;if(prompt&&out)out.components=prompt.components;
-  return (prompt?prompt.content+'\n\n':'')+'🪙 あなたの残高：**'+money(await balance())+'**\n'+(owed?`💸 借KP：**${money(owed)}**（${DEBT_INTEREST_TEXT}、上限${money(DEBT_MAX)}。入ったKPから自動で返済。返し終わるまで株・馬・馬券・カジノ・高級品・指名は使えません）\n`:'')+(rows.length?'最近の入出金\n'+rows.map(r=>`${clock(r.at)} ${kinds[r.kind]??'口座'} ${r.delta>=0?'+':''}${money(r.delta)}`).join('\n'):'まだ入出金はありません。通話やQUIZで貯められます。')+'\n/keiba で出走表、/bet で馬券を買えます。';
+  return (prompt?prompt.content+'\n\n':'')+'🪙 あなたの残高：**'+money(await balance())+'**\n'+(owed?`💸 借KP：**${money(owed)}**（${DEBT_INTEREST_TEXT}、上限なし。入ったKPから自動で返済。返し終わるまで株・馬・馬券・カジノ・高級品・指名は使えません）\n`:'')+(rows.length?'最近の入出金\n'+rows.map(r=>`${clock(r.at)} ${kinds[r.kind]??'口座'} ${r.delta>=0?'+':''}${money(r.delta)}`).join('\n'):'まだ入出金はありません。通話やQUIZで貯められます。')+'\n/keiba で出走表、/bet で馬券を買えます。';
  }
  if(command==='mleague')return mleagueView(env,Date.now());
  if(command==='horsename'){

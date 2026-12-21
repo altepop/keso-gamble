@@ -7,6 +7,7 @@ import {
   PREDICTION_BUTTON, PREDICTION_MODAL, predictionAmount, predictionModal, predictionCard,
   predictionOdds, openPrediction, buyPrediction, settlePredictions, expirePredictions,
   predictionWasAccepted, predictionBetAnnouncement, reconcilePredictionPosts, recoverPendingPredictions,
+  linkPredictionMessage, predictionCardsDue, syncPredictionCards,
 } from '../src/valo-predictions.ts';
 import { initializeKp } from '../src/kp.ts';
 import type { KpEnv, KpMapping } from '../src/kp.ts';
@@ -311,4 +312,50 @@ test('match finished before card was opened is never selected for settlement',as
   assert.equal(await settlePredictions(f.env,f.match(start-700000,false),'One#JP1',start+1000000,mapping),0);
   assert.equal((f.sqlite.prepare('SELECT status FROM vp_tickets').get() as {status:string}).status,'pending');
   assert.equal(f.balance(),99000);
+});
+
+test('90-minute expiry requires fresh post-deadline monitoring and no saved result',async()=>{
+  const f=await fixture();await f.open();await f.buy();
+  const due=start+90*60000;
+  assert.equal(await expirePredictions(f.env,due),0);
+  f.sqlite.prepare("INSERT INTO monitor_state(key,value) VALUES(?,?)").run('checked:One#JP1',String(due-1));
+  assert.equal(await expirePredictions(f.env,due),0);
+  f.sqlite.prepare("UPDATE monitor_state SET value=? WHERE key=?").run(String(due),'checked:One#JP1');
+  assert.equal(await expirePredictions(f.env,due),1);
+  assert.equal(await expirePredictions(f.env,due),0);
+  assert.equal(f.balance(),100000);
+});
+test('observed results and legacy cards cannot expire at 90 minutes',async()=>{
+  for(const legacy of [false,true]){
+    const f=await fixture();await f.open();await f.buy();
+    const due=start+90*60000;
+    f.sqlite.prepare("INSERT INTO monitor_state(key,value) VALUES(?,?)").run('checked:One#JP1',String(due));
+    if(legacy)f.sqlite.prepare('DELETE FROM vp_lifecycle').run();
+    else f.sqlite.prepare('INSERT INTO notifications(riot_id,match_id,message,ended_at,mode,act_id,act_name,outcome,sent) VALUES(?,?,?,?,?,?,?,?,1)')
+      .run('One#JP1','m1','test',start+600000,'competitive','act','E9A1','win');
+    assert.equal(await expirePredictions(f.env,due),0);
+    assert.equal(f.balance(),99000);
+  }
+});
+test('linked card closes, retries and displays terminal refund without changing KP',async()=>{
+  const f=await fixture();await f.open();await f.buy();
+  const id='100000000000001001',channel='100000000000001002',message='100000000000001003';
+  assert.equal(await linkPredictionMessage(f.env.DB,id,guild,channel,message,start),true);
+  assert.equal(await predictionCardsDue(f.env.DB,start+599999),false);
+  const close=start+600000,seen:string[]=[];
+  assert.equal(await syncPredictionCards(f.env.DB,guild,async()=>{throw Error('temporary');},close),0);
+  assert.equal(await predictionCardsDue(f.env.DB,close),false);
+  const edit=async(c:string,m:string,card:ReturnType<typeof predictionCard>)=>{
+    assert.equal(c,channel);assert.equal(m,message);seen.push(JSON.stringify(card));
+    assert.match(JSON.stringify(card),/"disabled":true/);
+  };
+  assert.equal(await syncPredictionCards(f.env.DB,guild,edit,close+300000),1);
+  assert.match(seen[0],/受付終了/);
+  assert.equal(await predictionCardsDue(f.env.DB,close+300000),false);
+  const refund=start+6*3600000+1;
+  assert.equal(await expirePredictions(f.env,refund),1);
+  assert.equal(await syncPredictionCards(f.env.DB,guild,edit,refund),1);
+  assert.match(seen[1],/全額返金/);
+  assert.equal(f.balance(),100000);
+  assert.equal(await syncPredictionCards(f.env.DB,guild,edit,refund),0);
 });

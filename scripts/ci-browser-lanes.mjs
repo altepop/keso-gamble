@@ -10,12 +10,15 @@ const lanes={
     "hoyo-browser-check",
     "browser-check",
     "music-layout-browser-check",
-    "casino-browser-check"
+    "casino-browser-check",
+    "sfx-browser-check",
+    "casino-more-browser-check",
+    "relic-summon-stress-browser-check",
+    "stock-browser-check",
+    "activity-live-browser-check"
   ],
   "extended": [
-    "coach-browser-check",
-    "mobile-startup-browser-check",
-    "trend-browser-check"
+    "coach-browser-check"
   ]
 };
 function expand(name,seen=[]){

@@ -11,6 +11,7 @@ export const PREDICTION_BUTTON = /^vp:bet:(\d{15,22}):(win|loss)$/;
 export const PREDICTION_MODAL = /^vp:submit:(\d{15,22}):(win|loss)$/;
 const VALID_ID = /^\d{15,22}$/;
 const MIN = 100, MAX = 100000, WINDOW = 10 * 60000, EXPIRY = 6 * 3600000;
+const EARLY_EXPIRY = 90 * 60000, CARD_RETRY = 5 * 60000;
 // Discord-confirmed purchase timestamps at or before the actual match kickoff are valid.
 // Bets placed after kickoff are refunded when the verified match result arrives.
 export const PREDICTION_ACCEPTED = '🎫 **予想を受け付けました**';
@@ -42,6 +43,8 @@ export async function ensurePredictions(db: D1Database) {
     db.prepare('CREATE INDEX IF NOT EXISTS vp_expire ON vp_events(created_at) WHERE status=\'open\''),
     db.prepare("CREATE INDEX IF NOT EXISTS vp_post_recovery ON vp_events(created_at DESC) WHERE status IN ('resolved','cancelled')"),
     db.prepare('CREATE TABLE IF NOT EXISTS vp_tickets(event_id TEXT NOT NULL,user TEXT NOT NULL,side TEXT NOT NULL CHECK(side IN (\'win\',\'loss\')),stake INTEGER NOT NULL CHECK(stake BETWEEN 100 AND 100000),odds INTEGER NOT NULL CHECK(odds BETWEEN 110 AND 500),purchased_at INTEGER NOT NULL,status TEXT NOT NULL DEFAULT \'pending\' CHECK(status IN (\'pending\',\'won\',\'lost\',\'refunded\')),payout INTEGER NOT NULL DEFAULT 0 CHECK(payout BETWEEN 0 AND 500000),PRIMARY KEY(event_id,user),FOREIGN KEY(event_id) REFERENCES vp_events(id))'),
+    db.prepare("CREATE TABLE IF NOT EXISTS vp_lifecycle(event_id TEXT PRIMARY KEY REFERENCES vp_events(id),channel_id TEXT,message_id TEXT UNIQUE,next_at INTEGER)"),
+    db.prepare("CREATE INDEX IF NOT EXISTS vp_lifecycle_due ON vp_lifecycle(next_at) WHERE next_at IS NOT NULL AND channel_id IS NOT NULL"),
     db.prepare('CREATE TRIGGER IF NOT EXISTS vp_debit AFTER INSERT ON vp_tickets BEGIN INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT \'vp:stake:\'||NEW.event_id||\':\'||NEW.user,e.guild,NEW.user,-NEW.stake,\'valorant_prediction\',NEW.purchased_at FROM vp_events e WHERE e.id=NEW.event_id; END'),
     db.prepare('CREATE TRIGGER IF NOT EXISTS vp_credit AFTER UPDATE OF status ON vp_tickets WHEN OLD.status=\'pending\' AND NEW.status!=\'pending\' AND NEW.payout>0 BEGIN INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT \'vp:pay:\'||NEW.event_id||\':\'||NEW.user,e.guild,NEW.user,NEW.payout,\'valorant_prediction\',CAST(strftime(\'%s\',\'now\') AS INTEGER)*1000 FROM vp_events e WHERE e.id=NEW.event_id; END'),
   ]).then(() => {});
@@ -57,20 +60,25 @@ export function predictionOdds(wins: number, losses: number) {
   const quote = (chance: number) => Math.max(125, Math.min(500, Math.floor(105 / chance + 1e-9)));
   return { win: quote(p), loss: quote(1 - p) };
 }
-export function predictionCard(e: Event) {
+type CardPhase = 'open'|'closed'|'resolved'|'cancelled';
+export function predictionCard(e: Event,phase:CardPhase='open',outcome?:string|null,total?:PredictionPostTotals) {
   const until = new Date(e.closes_at + 9*3600000).toISOString().slice(11,16);
   const caption = [modeLabel(e.mode), e.act_name ? 'ACT ' + safe(e.act_name) : 'ACT未取得',
     '記録 ' + e.wins + '勝' + e.losses + '敗'].join(' · ');
+  const status=phase==='closed'?'🔒 **受付終了・試合結果待ち**':
+    phase==='cancelled'?'↩️ **対象試合を確定できず終了・全額返金**':
+    phase==='resolved'?'✅ **結果確定：'+(outcome==='win'?'勝利':outcome==='loss'?'敗北':'引き分け')+'**':'';
+  const summary=total?'\n予想 '+total.entries+'件｜'+(phase==='cancelled'?'返金':'払戻')+'合計 '+money(total.payouts):'';
   return { flags: 32768, components: [{
     type: 17, accent_color: 0x5865f2,
     components: [
       {type:10,content:'## 🎯 ' + safe(e.name) + ' の次の1試合\n' + caption},
-      {type:10,content:'### 🟢 勝利　' + oddsText(e.win_odds) + '　　🔴 敗北　' + oddsText(e.loss_odds)},
+      {type:10,content:status?status+summary:'### 🟢 勝利　' + oddsText(e.win_odds) + '　　🔴 敗北　' + oddsText(e.loss_odds)},
       {type:1,components:[
-        {type:2,style:3,label:'勝利を予想',custom_id:'vp:bet:' + e.id + ':win'},
-        {type:2,style:4,label:'敗北を予想',custom_id:'vp:bet:' + e.id + ':loss'},
+        {type:2,style:3,label:'勝利を予想',disabled:phase!=='open',custom_id:'vp:bet:' + e.id + ':win'},
+        {type:2,style:4,label:'敗北を予想',disabled:phase!=='open',custom_id:'vp:bet:' + e.id + ':loss'},
       ]},
-      {type:10,content:'-# 受付 ' + until + ' JSTまで · 100〜100,000 KP · 1人1回\n-# 試合開始時刻までの賭けが有効。開始後の賭けは判定後に全額返金。倍率は固定。'},
+      {type:10,content:phase==='open'?'-# 受付 ' + until + ' JSTまで · 100〜100,000 KP · 1人1回\n-# 試合開始後の賭けは全額返金。90分以降、正常な履歴監視でも対象試合を確認できない場合は期限切れ返金。監視障害時は6時間を目安に保留。':phase==='closed'?'-# 新規予想は受け付けません。結果確定または期限切れまでお待ちください。':'-# 精算済み。再度KPが差し引かれることはありません。'},
     ],
   }] };
 }
@@ -106,6 +114,7 @@ export async function openPrediction(env:KpEnv,id:string,guild:string,riot:strin
     const retired=await env.DB.prepare("UPDATE vp_events SET status='cancelled' WHERE id=? AND status='open' AND closes_at<? AND NOT EXISTS(SELECT 1 FROM vp_tickets WHERE event_id=?)")
       .bind(old.id,now,old.id).run();
     if(!retired.meta.changes)throw Error('この対象者・モードは受付中です。既存のカードを使用してください。');
+    await env.DB.prepare('UPDATE vp_lifecycle SET next_at=? WHERE event_id=? AND channel_id IS NOT NULL').bind(now,old.id).run();
   }
   const act=await env.DB.prepare('SELECT act_id,act_name FROM notifications WHERE riot_id=? AND mode=? AND act_id IS NOT NULL AND outcome IN (\'win\',\'loss\') ORDER BY ended_at DESC,match_id DESC LIMIT 1')
     .bind(riot,mode).first<{act_id:string;act_name:string|null}>();
@@ -117,6 +126,7 @@ export async function openPrediction(env:KpEnv,id:string,guild:string,riot:strin
   const [inserted]=await env.DB.batch([
     env.DB.prepare('INSERT OR IGNORE INTO vp_events(id,guild,riot,mode,name,created_at,closes_at,win_odds,loss_odds,wins,losses,act_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
       .bind(id,guild,riot,mode,e.name,now,e.closes_at,odds.win,odds.loss,wins,losses,e.act_name),
+    env.DB.prepare("INSERT OR IGNORE INTO vp_lifecycle(event_id) SELECT id FROM vp_events WHERE id=? AND status='open'").bind(id),
     // One indexed monitoring marker avoids reading prediction tables for ordinary matches.
     env.DB.prepare("INSERT INTO monitor_state(key,value) VALUES('vp_open','1') ON CONFLICT(key) DO NOTHING"),
   ]);
@@ -194,6 +204,8 @@ export async function settlePredictions(env:KpEnv,match:Match,riot:string,now=Da
         .bind(match.metadata.match_id,outcome,e.id,ended),
       env.DB.prepare('UPDATE vp_tickets SET status=CASE WHEN purchased_at>? OR ?=\'draw\' THEN \'refunded\' WHEN side=? THEN \'won\' ELSE \'lost\' END,payout=CASE WHEN purchased_at>? OR ?=\'draw\' THEN stake WHEN side=? THEN CAST(stake*odds/100 AS INTEGER) ELSE 0 END WHERE event_id=? AND status=\'pending\' AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status=\'resolved\' AND match_id=?)')
         .bind(payoutCutoff,outcome,outcome,payoutCutoff,outcome,outcome,e.id,e.id,match.metadata.match_id),
+      env.DB.prepare("UPDATE vp_lifecycle SET next_at=? WHERE event_id=? AND channel_id IS NOT NULL AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status='resolved' AND match_id=?)")
+        .bind(now,e.id,e.id,match.metadata.match_id),
     ]);
     if(done[0].meta.changes){
       console.info('vp_settled',{event:e.id,match:match.metadata.match_id,outcome,at:now});
@@ -214,7 +226,7 @@ export async function settlePredictions(env:KpEnv,match:Match,riot:string,now=Da
 interface PredictionPostTotals {entries:number;stakes:number;hits:number;payouts:number}
 function predictionResultPost(e:Pick<Event,'name'|'mode'>,outcome:string|null,total:PredictionPostTotals,expired=false) {
   const heading='🎯 **勝敗予想の結果**｜'+safe(e.name)+'（'+modeLabel(e.mode)+'）\n';
-  if(expired)return heading+'受付から6時間が経過し、対象試合を確定できなかったため全額返金。'
+  if(expired)return heading+'精算期限までに対象試合を確定できなかったため全額返金。'
     +'\n予想 '+total.entries+'件｜返金合計 '+money(total.payouts);
   return heading+'試合結果：**'+(outcome==='win'?'勝利':outcome==='loss'?'敗北':'引き分け')+'**'
     +'｜予想 '+total.entries+'件／的中 '+total.hits+'件\n'
@@ -278,15 +290,73 @@ export async function recoverPendingPredictions(env:KpEnv,
   return settlePredictions(env,match,row.riot,now,override);
 }
 
+// 90 minutes is a contractual result deadline, not proof of no live match.
+// Require a fresh post-deadline successful history check and no observed result.
+// Legacy cards and unavailable history retain the six-hour fallback.
+const expiryGate = `(vp_events.created_at<? OR (
+  vp_events.created_at<=? AND EXISTS(SELECT 1 FROM vp_lifecycle l WHERE l.event_id=vp_events.id)
+  AND EXISTS(SELECT 1 FROM monitor_state s WHERE s.key='checked:'||vp_events.riot
+    AND CAST(s.value AS INTEGER)>=vp_events.created_at+5400000 AND CAST(s.value AS INTEGER)>=? AND CAST(s.value AS INTEGER)<=?)
+  AND NOT EXISTS(SELECT 1 FROM notifications n WHERE n.riot_id=vp_events.riot AND n.mode=vp_events.mode AND n.ended_at>=vp_events.created_at)
+))`;
 export async function expirePredictions(env:Pick<KpEnv,'DB'>,now=Date.now()) {
   await ensurePredictions(env.DB);
-  const events=(await env.DB.prepare('SELECT id FROM vp_events WHERE status=\'open\' AND created_at<? ORDER BY created_at LIMIT 10')
-    .bind(now-EXPIRY).all<{id:string}>()).results;
-  for(const e of events)await env.DB.batch([
-    env.DB.prepare('UPDATE vp_events SET status=\'cancelled\' WHERE id=? AND status=\'open\'').bind(e.id),
-    env.DB.prepare('UPDATE vp_tickets SET status=\'refunded\',payout=stake WHERE event_id=? AND status=\'pending\' AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status=\'cancelled\')').bind(e.id,e.id),
+  const args=[now-EXPIRY,now-EARLY_EXPIRY,now-CARD_RETRY,now];
+  const events=(await env.DB.prepare("SELECT id FROM vp_events WHERE status='open' AND created_at<=? AND "+expiryGate+" ORDER BY created_at LIMIT 10")
+    .bind(now-EARLY_EXPIRY,...args).all<{id:string}>()).results;
+  let count=0;
+  for(const e of events){
+    const done=await env.DB.batch([
+      env.DB.prepare("UPDATE vp_events SET status='cancelled' WHERE id=? AND status='open' AND "+expiryGate).bind(e.id,...args),
+      env.DB.prepare("UPDATE vp_tickets SET status='refunded',payout=stake WHERE event_id=? AND status='pending' AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status='cancelled')").bind(e.id,e.id),
+      env.DB.prepare("UPDATE vp_lifecycle SET next_at=? WHERE event_id=? AND channel_id IS NOT NULL AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status='cancelled')").bind(now,e.id,e.id),
+    ]);
+    if(done[0].meta.changes)count++;
+  }
+  await env.DB.prepare("DELETE FROM monitor_state WHERE key='vp_open' AND NOT EXISTS(SELECT 1 FROM vp_events WHERE status='open' LIMIT 1) AND NOT EXISTS(SELECT 1 FROM vp_lifecycle WHERE next_at IS NOT NULL AND channel_id IS NOT NULL LIMIT 1)").run();
+  return count;
+}
+// Store only Discord-confirmed IDs; never persist interaction tokens.
+export async function linkPredictionMessage(db:D1Database,id:string,guild:string,channel:string,message:string,now=Date.now()){
+  if(![id,guild,channel,message].every(x=>VALID_ID.test(x)))return false;
+  await ensurePredictions(db);
+  const [result]=await db.batch([
+    db.prepare(`UPDATE vp_lifecycle SET channel_id=?,message_id=?,next_at=(
+      SELECT CASE WHEN status='open' THEN closes_at ELSE ? END FROM vp_events WHERE id=?)
+      WHERE event_id=? AND (message_id IS NULL OR (message_id=? AND channel_id=?))
+      AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND guild=?)`)
+      .bind(channel,message,now,id,id,message,channel,id,guild),
+    db.prepare("INSERT OR IGNORE INTO monitor_state(key,value) SELECT 'vp_open','1' WHERE EXISTS(SELECT 1 FROM vp_lifecycle WHERE event_id=? AND channel_id=? AND message_id=? AND next_at IS NOT NULL)").bind(id,channel,message),
   ]);
-  // Retire the marker if every card has been resolved or cancelled.
-  await env.DB.prepare("DELETE FROM monitor_state WHERE key='vp_open' AND NOT EXISTS(SELECT 1 FROM vp_events WHERE status='open' LIMIT 1)").run();
-  return events.length;
+  return result.meta.changes===1;
+}
+export async function predictionCardsDue(db:D1Database,now=Date.now()){
+  return Boolean(await db.prepare('SELECT 1 FROM vp_lifecycle WHERE next_at IS NOT NULL AND channel_id IS NOT NULL AND next_at<=? LIMIT 1').bind(now).first());
+}
+export async function syncPredictionCards(db:D1Database,guild:string,edit:(channel:string,message:string,card:ReturnType<typeof predictionCard>)=>Promise<unknown>,now=Date.now()){
+  await ensurePredictions(db);
+  const due=(await db.prepare(`SELECT e.*,l.channel_id,l.message_id,e.outcome FROM vp_lifecycle l JOIN vp_events e ON e.id=l.event_id
+    WHERE l.next_at IS NOT NULL AND l.channel_id IS NOT NULL AND l.next_at<=? AND e.guild=?
+    ORDER BY l.next_at LIMIT 3`).bind(now,guild).all<Event&{channel_id:string;message_id:string;outcome:string|null}>()).results;
+  let count=0;
+  for(const e of due){
+    const phase:CardPhase=e.status==='resolved'?'resolved':e.status==='cancelled'?'cancelled':now>=e.closes_at?'closed':'open';
+    if(phase==='open')continue;
+    try{
+      const total=phase==='closed'?undefined:(await db.prepare("SELECT COUNT(*) AS entries,COALESCE(SUM(stake),0) AS stakes,COALESCE(SUM(CASE WHEN status='won' THEN 1 ELSE 0 END),0) AS hits,COALESCE(SUM(payout),0) AS payouts FROM vp_tickets WHERE event_id=?").bind(e.id).first<PredictionPostTotals>())??undefined;
+      await edit(e.channel_id,e.message_id,predictionCard(e,phase,e.outcome,total));
+      // Never clear a terminal update queued during a concurrent closing PATCH.
+      if(phase==='closed')await db.prepare("UPDATE vp_lifecycle SET next_at=NULL WHERE event_id=? AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status='open')").bind(e.id,e.id).run();
+      else await db.prepare("DELETE FROM vp_lifecycle WHERE event_id=? AND EXISTS(SELECT 1 FROM vp_events WHERE id=? AND status=?)").bind(e.id,e.id,phase).run();
+      count++;
+    }catch(error){
+      if(error instanceof Error&&error.message==='discord_http_404'){
+        await db.prepare('UPDATE vp_lifecycle SET channel_id=NULL,message_id=NULL,next_at=NULL WHERE event_id=?').bind(e.id).run();
+      }else{
+        await db.prepare('UPDATE vp_lifecycle SET next_at=? WHERE event_id=?').bind(now+CARD_RETRY,e.id).run();
+        console.warn('prediction_card_update_pending');
+      }
+    }
+  }
+  return count;
 }

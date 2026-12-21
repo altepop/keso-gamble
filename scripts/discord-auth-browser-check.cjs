@@ -4,7 +4,7 @@ let browser;
 (async()=>{
  const{createInitialState}=await import('../js/engine.js');
  browser=await engine.launch(engineName==='chromium'?{executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox']}:{});
- for(const scenario of (process.argv[2]?[process.argv[2]]:['success','dm-touch','dm-refresh-touch','guild-touch','guild-refresh-touch','cancel','cancel-saved','unconfigured','different-user'])){
+ for(const scenario of (process.argv[2]?[process.argv[2]]:['success','dm-touch','dm-refresh-touch','guild-touch','guild-refresh-touch','cancel','cancel-saved','unconfigured','different-user','sdk-ready-failure'])){
   const errors=[],ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:engineName==='webkit'||scenario.includes('touch'),hasTouch:engineName==='webkit'||scenario.includes('touch')});let exchanges=0,challenge,operations=0,stateReads=0,failedModule=scenario==='module-failure',failedBootstrap=scenario==='bootstrap-failure';const bareModules=[];let releaseApp;const appGate=scenario==='stalled-module'?new Promise(resolve=>{releaseApp=resolve;}):null;let releaseConfig;const configGate=new Promise(resolve=>{releaseConfig=resolve;});
   await ctx.addInitScript(({scenario})=>{
    if(scenario==='stalled-module')window.kesoBootWatchdogMs=1500;
@@ -50,7 +50,7 @@ let browser;
     let result;
     if(path.endsWith('/activity/config')){
      if(scenario==='slow-config')await configGate;
-     if(scenario==='config-failure'){await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'接続設定を確認できませんでした。'})});return;}
+     if(scenario==='config-failure'||scenario==='sdk-ready-failure'){await route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'接続設定を確認できませんでした。'})});return;}
      result={available:scenario!=='unconfigured',applicationId:'100000000000000000'};
     }
     else if(path.endsWith('/activity/challenge')){challenge=route.request().postDataJSON().codeChallenge;result={nonce:'a'.repeat(48)};}
@@ -66,6 +66,14 @@ let browser;
    const file=resolve(__dirname,'..','.'+(path==='/'?'/index.html':path));assert.ok(file.startsWith(resolve(__dirname,'..')+'/'));
    if(path.endsWith('.js')&&!new URL(route.request().url()).search)bareModules.push(path);
    if(path==='/js/casino-more.js'&&failedModule){await route.abort('failed');return;}
+   if(path==='/js/discord-activity-auth.js'&&scenario==='sdk-ready-failure'){
+    // Simulate the exact preflight failure without delaying CI for a 15s SDK timeout.
+    const module=readFileSync(file,'utf8');
+    const handshake='await deadline(sdk.ready(),15000);';
+    assert.ok(module.includes(handshake));
+    await route.fulfill({status:200,contentType:'text/javascript',body:module.replace(handshake,"await deadline(Promise.reject(Error('Simulated SDK READY failure')),15000);")});
+    return;
+   }
    if(path==='/js/discord-activity-auth.js'&&failedBootstrap){await route.abort('failed');return;}
    if(path==='/js/app.js'&&appGate)await appGate;
    const legacy=process.env.KESO_MIXED_CASINO&&path==='/js/casino.js'&&!new URL(route.request().url()).search;
@@ -135,8 +143,15 @@ let browser;
    await page.reload();await page.locator('.title-start').filter({hasText:'900'}).waitFor();assert.equal(exchanges,2);assert.equal(operations,0);
    for(const width of[320,390,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);}
   }else{
-   await page.locator('#kp-connect-code').waitFor();assert.equal(await page.locator('.kp-connection').count(),0);assert.equal(operations,0);
+   await page.locator('#kp-connect-code').waitFor();assert.equal(await page.locator('.kp-connection').count(),scenario==='different-user'?1:0);assert.equal(await page.locator('[data-action=retry-kp]').count(),0);assert.equal(operations,0);
    if(scenario==='unconfigured'||scenario==='config-failure'){assert.deepEqual(await page.evaluate(()=>window.__sdkCommands),['READY']);assert.equal(exchanges,0);}
+   if(scenario==='sdk-ready-failure'){
+    assert.deepEqual(await page.evaluate(()=>window.__sdkCommands),['READY'],'SDK startup attempted once without identity exchange');
+    assert.equal(await page.getByRole('alert').filter({hasText:'画面を開けませんでした'}).count(),0,'SDK failure must not trap users on retry-only screen');
+    assert.equal(await page.locator('[data-action=auto-connect-kp]').count(),1,'manual/retry login remains available');
+    assert.equal(exchanges,0,'SDK initialization failure must not exchange identity');
+    assert.equal(operations,0,'no KP operations from startup recovery');
+   }
    if(scenario==='cancel'||scenario==='cancel-saved'){assert.equal(exchanges,0);await page.locator('[data-action=auto-connect-kp]').waitFor();}
    if(scenario==='cancel-saved'){
     await page.locator('[data-action=restore-kp]').click();
@@ -144,7 +159,7 @@ let browser;
     assert.equal(exchanges,0,'recovery must not repeat Discord authorization');
     assert.equal(operations,0,'recovery must never reissue a casino charge');
    }
-   if(scenario==='different-user'){assert.equal(await page.evaluate(()=>localStorage.getItem('keso-kp-session-v1')),'old-wallet-token');assert.match(await page.locator('#app').innerText(),/別の口座/);}
+   if(scenario==='different-user'){assert.equal(await page.evaluate(()=>localStorage.getItem('keso-kp-session-v1')),'old-wallet-token');assert.match(await page.locator('#app').innerText(),/別の口座/);assert.match(await page.locator('.kp-connection').innerText(),/未確認の操作は保存/);assert.equal(await page.evaluate(()=>JSON.parse(sessionStorage.getItem('keso-kp-pending-v1')).owner),'old-user');}
   }
   assert.deepEqual(errors,[]);console.log('Passed Activity scenario: '+engineName+' '+scenario);await ctx.close();
  }

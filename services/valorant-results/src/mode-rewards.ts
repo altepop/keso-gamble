@@ -65,8 +65,8 @@ export function swiftSpecialFor(id:string,outcome:string|null):EscalationSpin|nu
 const stat=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>=0;
 /** Lottery prizes from this size up get their own post in 稼ぎch. */
 export const UNRATED_JACKPOT=10000;
-export function jackpotPost(user:string,amount:number){
- return amount>=100000?`🚨🎰🚨 <@${user}> アンレ勝利の抽選で **+${amount.toLocaleString('ja-JP')} KP**！！ 0.03%を引きよった、とんでもないことになっとる！`
+export function jackpotPost(user:string,amount:number,v8=false){
+ return amount>=100000?`🚨🎰🚨 <@${user}> アンレ勝利の抽選で **+${amount.toLocaleString('ja-JP')} KP**！！ ${v8?'0.1':'0.03'}%を引きよった、とんでもないことになっとる！`
   :`🎰💥 <@${user}> アンレ勝利の抽選で **+${amount.toLocaleString('ja-JP')} KP** の大当たりや！`;
 }
 /** Party proof must be complete on the own team; a missing party ID is not a solo ID. */
@@ -161,7 +161,7 @@ export async function ensureModeRewards(env:KpEnv){
     VALUES('esc-extra:'||NEW.id,NEW.guild,NEW.user,NEW.balance_after-NEW.balance_before,'match',NEW.at);
     END`),
   ]);
-  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now())).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?),('unrated_v8_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now())).run();
   if(active)return;
   await env.DB.batch([
    env.DB.prepare('CREATE TABLE IF NOT EXISTS kp_reward_notes(id TEXT PRIMARY KEY,note TEXT NOT NULL)'),

@@ -1,4 +1,5 @@
 /** Owner-authorized, finite historical repair. No balances or equipment are inferred from Discord text. */
+import {readSnapshot} from './kp-snapshot.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 import {kpCreditLine,kpMatchNet,kpRelicBonus,kpEventId} from './kp.ts';
 import {evaluateRelicBonus,relicFlags,relicWinFactor,winLoadout,type RelicCollection} from './relics.ts';
@@ -42,8 +43,10 @@ async function snapshot(env:Env,e:Receipt,base:number,gamesBefore:number){
  // Everything which acquires, mutates or equips a relic is preserved in the immutable operation state.
  // Current inventory would let equipment acquired later earn KP for an earlier match, so never use it.
  const rows=(await env.DB.prepare('SELECT state,at FROM kp_operations WHERE guild=? AND user=? AND at<=? ORDER BY at DESC LIMIT 2').bind(e.guild,e.user,e.at).all<{state:string;at:number}>()).results;
- if(!rows.length||(rows.length>1&&rows[0].at===rows[1].at&&rows[0].state!==rows[1].state))return null;
- const c=(parse(rows[0].state) as {relics?:RelicCollection}).relics;
+ if(!rows.length)return null;
+ const original=await readSnapshot(rows[0].state);
+ if(rows.length>1&&rows[0].at===rows[1].at&&original!==await readSnapshot(rows[1].state))return null;
+ const c=(parse(original) as {relics?:RelicCollection}).relics;
  if(!c)return 0;
  const loadout=winLoadout(c,'spikerush',base,e.at,{spikeGamesBefore:gamesBefore});
  const result=evaluateRelicBonus(loadout,'spikerush',{amount:base,win:e.outcome==='win',spikeGamesBefore:gamesBefore});

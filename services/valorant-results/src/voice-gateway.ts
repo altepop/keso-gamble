@@ -4,6 +4,7 @@ import {VoiceClock,eligibleVoice,creditVoiceSlot} from './voice-rewards.ts';
 import type {KpEnv} from './kp.ts';
 import {reactionRecruit} from './game-recruit.ts';
 import {recruitCard} from './game-center.ts';
+import {syncPredictionCards} from './valo-predictions.ts';
 export interface VoiceEnv extends KpEnv {KP_BOOTSTRAP_PRIVATE_KEY?:string;VOICE_GATEWAY?:DurableObjectNamespace}
 interface Packet {op:number;s?:number|null;t?:string;d?:any}
 const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
@@ -165,7 +166,13 @@ export class VoiceGateway {
    await this.ctx.storage.put('config',{encryptedToken:this.encrypted,guildId:this.guild});await this.ctx.storage.setAlarm(Date.now()+1000);
    return Response.json({accepted:true});
   }
-  if(url.pathname==='/recruit/register'&&request.method==='POST'){
+  if(url.pathname==='/predict/sync'&&request.method==='POST'){
+     if(!this.token||this.stopped)return new Response('Bot unavailable',{status:503});
+     const count=await syncPredictionCards(this.env.DB,this.guild,(channel,message,card)=>
+       this.api('/channels/'+channel+'/messages/'+message,this.token,'PATCH',{components:card.components,allowed_mentions:{parse:[]}}));
+     return Response.json({count});
+   }
+   if(url.pathname==='/recruit/register'&&request.method==='POST'){
     if(!this.token)return new Response('Bot unavailable',{status:503});
     const raw=await request.text();if(raw.length>512)return new Response('Too large',{status:413});
     let body:{guild?:string;channel?:string;message?:string};

@@ -1,8 +1,8 @@
 // Public ordinary live-slot odds. No player, balance, bet or history-dependent adjustment.
-// Preserve natural jackpot and Golden Temple frequencies; reduce other hits by 6%.
+// Preserve natural jackpot and Golden Temple frequencies; reduce other hits by 10%.
 // The first three draws are the existing weighted 21-stop reel contract.
 type Rand=(n:number)=>number;
-export const SLOT_ORDINARY_HIT_REDUCTION_PERCENT=6;
+export const SLOT_ORDINARY_HIT_REDUCTION_PERCENT=10;
 const STOPS=21;
 const symbol=(v:number)=>v<6?0:v<11?1:v<15?2:v<18?3:v<20?4:5;
 function classify(reels:readonly number[]){

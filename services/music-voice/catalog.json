@@ -53,5 +53,45 @@
     "id": "arimasuka",
     "title": "アリマスカ・アポフェニア",
     "file": "arimasuka-apophenia.mp3"
+  },
+  {
+    "id": "diamond",
+    "title": "正真正銘ダイヤモンド",
+    "file": "正真正銘ダイヤモンド.mp3"
+  },
+  {
+    "id": "iiwake",
+    "title": "言い訳は聞きたくない",
+    "file": "言い訳は聞きたくない.mp3"
+  },
+  {
+    "id": "iwa",
+    "title": "岩に謝れ‼️",
+    "file": "岩に謝れ.mp3"
+  },
+  {
+    "id": "kiitenai",
+    "title": "聞いてない！",
+    "file": "kiitenai.mp3"
+  },
+  {
+    "id": "majika",
+    "title": "まじか、それやれないか",
+    "file": "majika.mp3"
+  },
+  {
+    "id": "kometen",
+    "title": "コメ天",
+    "file": "kometen.mp3"
+  },
+  {
+    "id": "meshiuma",
+    "title": "メシウマ",
+    "file": "meshiuma.mp3"
+  },
+  {
+    "id": "motodaiya",
+    "title": "元ダイヤ",
+    "file": "motodaiya.mp3"
   }
 ]

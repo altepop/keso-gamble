@@ -18,9 +18,18 @@ test('never removes live credentials or KP ledger, and removes at most 200 rows 
  const old=now-8*86400000,live=now+86400000;
  for(let i=0;i<210;i++)sql.prepare('INSERT INTO kp_codes(hash,guild,user,expires) VALUES(?,?,?,?)').run('code-'+i,'g','u',old);
  sql.prepare('INSERT INTO kp_codes(hash,guild,user,expires) VALUES(?,?,?,?)').run('live','g','u',live);
+ // -1 is the sentinel for a valid, explicitly revocable session, not an expired date.
+ for(let i=0;i<210;i++)sql.prepare('INSERT INTO kp_sessions(hash,guild,user,expires) VALUES(?,?,?,?)').run('session-'+i,'g','u',old);
+ for(const [hash,expires] of [['permanent',-1],['future',live],['recently-expired',now-86400000]] as const)
+  sql.prepare('INSERT INTO kp_sessions(hash,guild,user,expires) VALUES(?,?,?,?)').run(hash,'g','u',expires);
  const v=await cleanupExpiredCredentials(env,now);
  assert.equal(v.codes,200);
+ assert.equal(v.sessions,200);
+ assert.equal(sql.prepare("SELECT COUNT(*) n FROM kp_sessions WHERE expires=-1").get()?.n,1);
+ assert.equal(sql.prepare('SELECT COUNT(*) n FROM kp_sessions').get()?.n,13);
  assert.equal(sql.prepare("SELECT COUNT(*) n FROM kp_codes WHERE hash='live'").get()?.n,1);
  assert.equal(sql.prepare('SELECT COUNT(*) n FROM kp_codes').get()?.n,11);
- assert.equal((await cleanupExpiredCredentials(env,now)).codes,10);
+ const second=await cleanupExpiredCredentials(env,now);
+ assert.deepEqual(second,{codes:10,sessions:10});
+ assert.deepEqual(sql.prepare('SELECT hash FROM kp_sessions ORDER BY hash').all().map(row=>row.hash),['future','permanent','recently-expired']);
 });

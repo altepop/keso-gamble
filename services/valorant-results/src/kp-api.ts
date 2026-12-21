@@ -1,3 +1,4 @@
+import {V8,bands} from './unrated-v8.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
 import {readPrivateRecords,savePrivateRecord,readPrivateBody,privatePracticeState,PrivateRecordError} from './coach-private-records.ts';
@@ -87,7 +88,7 @@ import {mahjongEastApi,mahjongEastAvailable} from './mahjong-east-api.js';
 import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
-import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,DEBT_MAX,debtOf} from './kp-debt.ts';
+import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
 /** A few tiny reads that change whenever the full state would: the wallet and saved state versions (every ledger
@@ -143,7 +144,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  // The Mリーグ screen; a failure here never blocks the wallet.
  try{state.mleague=await mlActivityView(env);}catch{console.warn('ml_view_pending');state.mleague=null;}
  if(await privateCasinoAllowed(env,mapping.guildId,user)){state.privateCasino=true;state.marketEvents=await guerrillaSettings(env,mapping.guildId);}else{delete state.privateCasino;delete state.marketEvents;}
- state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:modeRewards.unrated.win}};state.modeRewards=modeRewards;state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:DEBT_MAX};return state;
+ state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:null};return state;
 }
 // Big casino moments go to the earnings channel so others can watch (a ピンゾロ either way, a natural, or ±5,000 KP).
 const yen=(n:number)=>Math.abs(n).toLocaleString('ja-JP')+' KP';
@@ -235,7 +236,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   else if(action==='spin')result=args.type==='numbers'?spinNumbers(state,args.bets,cryptoRouletteNumber()):spin(state,args.type,args.amount,args.choice??0,cryptoRouletteNumber());
   else if(action==='directive-transfer')result=await directiveTransferResult(env,mapping,user,args);
   else if(action==='directive'){
-   const costs:Record<string,number>={competitive:40000,unrated:12500,solo_competitive:250000,solo_death_unrated:300000},task=String(args.task),target=String(args.target),base=Object.hasOwn(costs,task)?costs[task]:0;
+   const costs:Record<string,number>={competitive:40000,unrated:20000,solo_competitive:250000,solo_death_unrated:300000},task=String(args.task),target=String(args.target),base=Object.hasOwn(costs,task)?costs[task]:0;
    const discount=stockDiscount(base,state.stockBenefits.percent),cost=discount.paid;
    if(!cost||!mapping.accounts.some(a=>a.discordUserId===target)||target===user)throw Error('指名する相手と課題を選んでください。');
    if(state.cash<cost)throw Error('KPが足りません。');
@@ -756,9 +757,23 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   // 監視状態: members only, aggregates only.
   if(request.method==='GET'&&path==='/api/kp/health')return response(await healthReport(env,mapping.guildId));
   if(request.method==='GET'&&path==='/api/kp/pulse')return response({pulse:await kpPulse(env,mapping.guildId,owner.user)});
+  // A recovery check must not execute a previously submitted payment.
+  // A missing receipt is inconclusive (in-flight or a special operation); never treat it as a rejection.
+  if(request.method==='POST'&&path==='/api/kp/operation/receipt'){
+   const text=await request.text();if(text.length>4096)return response({error:'入力が長すぎます。'},400);
+   let body;try{body=JSON.parse(text);}catch{return response({error:'操作内容が不正です。'},400);}
+   if(!body||typeof body.id!=='string'||!(/^[a-zA-Z0-9-]{16,80}$/).test(body.id)||typeof body.action!=='string'||!body.args||typeof body.args!=='object'||Array.isArray(body.args))return response({error:'操作内容が不正です。'},400);
+   if(body.owner!=null&&body.owner!==owner.user)return response({status:'conflict'},409);
+   const prior=await env.DB.prepare('SELECT request_hash FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(mapping.guildId,owner.user,body.id).first<{request_hash:string}>();
+   if(!prior)return response({status:'unknown'});
+   const hash=await kpHash(JSON.stringify({action:body.action,args:body.args}));
+   if(prior.request_hash!==hash)return response({status:'conflict'},409);
+   return response({status:'committed'});
+  }
   if(request.method==='POST'&&path==='/api/kp/operation'){
    const text=await request.text();if(text.length>4096)return response({error:'入力が長すぎます。'},400);
    const body=JSON.parse(text);if(typeof body.id!=='string'||typeof body.action!=='string'||!body.args||typeof body.args!=='object'||Array.isArray(body.args))return response({error:'操作内容が不正です。'},400);
+   if(body.owner!=null&&body.owner!==owner.user)return response({error:'操作の口座が一致しません。'},409);
    if(!await allowedKpOperation(env,mapping.guildId,owner.user)){
     // Return the exact persisted receipt during a quota burst. This is a
     // read-only lookup; never reroll or charge a second time.

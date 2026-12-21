@@ -159,7 +159,7 @@ test('public command metadata contains definitions only and does not need or exp
  let queries=0;
  const response=await kpApi(new Request('https://worker/api/kp/commands'),{DB:{prepare(){queries++;throw Error('No DB reads');}},KP_BOOTSTRAP_PRIVATE_KEY:'fixture-secret-must-not-leak'} as unknown as KpEnv);
  const body=await response.json() as {version:string;commands:unknown[]};
- assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v28-esca-radio-album');assert.equal(body.commands.length,20);assert.equal(queries,0);
+ assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v30-esca-buttons');assert.equal(body.commands.length,20);assert.equal(queries,0);
  assert.equal(JSON.stringify(body).includes('fixture-secret'),false);assert.equal(response.headers.get('Cache-Control'),'no-store');
 });
 
@@ -408,7 +408,7 @@ test('only exact rank leaderboard is public; personal rank and malformed targets
 
 
 test('KP metadata keeps only finance subcommands while /esca owns rank and ranking; cached old rank commands migrate privately',async()=>{
- const esca=kpCommands.find(c=>c.name==='esca')!;assert.deepEqual(esca.options.map(o=>o.name),['rank','ranking']);
+ const esca=kpCommands.find(c=>c.name==='esca')!;assert.deepEqual(esca.options.map(o=>o.name),['rank','ranking','ticket']);
  assert.deepEqual(kpCommands[0].options.map(o=>o.name),['balance','ranking','bets']);
  const f=await fixture();const old={...interaction('kp'),data:{name:'kp',options:[{type:1,name:'rank'}]}};
  assert.match(await runKpCommand(f.env,old,mapping),/\/esca rank/);assert(!isKpRanking(old));

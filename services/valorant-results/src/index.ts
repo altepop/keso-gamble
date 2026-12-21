@@ -1,3 +1,4 @@
+import {notificationRoster,currentRiotId,subKey} from './riot-rename.ts';
 import {refundDueDirectives} from './kp-directive-lifecycle.ts';
 import {syncCoachProfiles} from './coach-identity.ts';
 import {provisionConfirmedCoachRosterConsents} from './coach-team-default-consents.ts';
@@ -13,7 +14,7 @@ import {approvedEscalationPress,escaPressActive,escalationPressStatus} from './e
 import {ensureRankCommand,rankRegistrationStatus} from './rank-command-registration.ts';
 import {ESCALATION_SHIELD_VERSION,ESCALATION_RR_VERSION,matchAct,observeEscalationAct,syncEscalationPower} from './escalation-rating.ts';
 import {runSpikeCompensation} from './spike-compensation.ts';
-import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPendingPredictions} from './valo-predictions.ts';
+import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPendingPredictions,predictionCardsDue} from './valo-predictions.ts';
 import {ensurePredictionCommand,predictionRegistrationStatus} from './predict-registration.ts';
 import {ensureGameCommands,gameCommandStatus} from './game-command-registration.ts';
 import {MUSIC_COMMAND_VERSION,MUSIC_COMMAND} from './music-command.ts';
@@ -51,6 +52,7 @@ import {prepareStocks,queueStockPosts} from './stock-market.ts';
 import {migrateSilentEntryPoint,silentEntryStatus} from './discord-silent-entry.ts';
 import {runGuerrillaMarket} from './stock-guerrilla.ts';
 import {monitorMahjong, mahjongStatus, flushMahjongPosts} from './mahjong.ts';
+import {sendLinkedReports} from './mahjong-daily.ts';
 import {monitorUnite} from './unite.ts';
 import {settleRankChange,rankChangeBlock,rankChangeFor} from './rank-change.ts';
 import type {RankChange} from './rank-change.ts';
@@ -107,6 +109,8 @@ export interface Env {
   DISCORD_WEBHOOK_URL: string;
   KP_EARNINGS_WEBHOOK_URL?: string;
   KESO_COACH_WEBHOOK_URL?: string;
+  MAHJONG_DAILY_OPT_IN?: string;
+  COACH_POSITION_CAPTURE_ENABLED?: string;
   MAHJONG_INGEST_KEY?: string;
   AMAE_KOROMO_TOKEN?: string;
   PAIPU_DISPATCH_TOKEN?: string;
@@ -332,7 +336,7 @@ async function saveMatch(env: Env, match: Match, player: Player, account: Accoun
     // never block notices or KP, and duplicates never incur extra writes.
     try { await recordCompetitiveRoster(env.DB,match); } catch { console.warn('match_roster_save_pending'); }
     try { await recordCompetitiveRoundEvents(env.DB,match); } catch { console.warn('round_event_save_pending'); }
-    await captureCompetitivePositions(env.DB,match,'history');
+    if(env.COACH_POSITION_CAPTURE_ENABLED==='true')await captureCompetitivePositions(env.DB,match,'history');
     if(mode==='competitive'&&kpRun&&env.KESO_COACH_WEBHOOK_URL){
       try{const status=await postCoachPersonalFeedback(env,kpRun.mapping,match.metadata.match_id,account.puuid,result.endedAt);
         if(status!=='suppressed'&&status!=='incomplete'&&status!=='duplicate')console.info('coach_personal_feedback',{status});
@@ -499,6 +503,7 @@ export async function flushNotifications(env: Env, players: Player[]): Promise<v
 
 export async function monitor(env: Env, players: Player[] = configuredPlayers): Promise<void> {
   validatePlayers(players);
+  players=notificationRoster(players);
   runApiBudget.delete(env);
   console.info('monitor_start', { players: players.length, time: new Date().toISOString() });
   const lease = Date.now() + 5 * 60_000;
@@ -552,9 +557,14 @@ export async function monitor(env: Env, players: Player[] = configuredPlayers): 
         let account = accounts.get(player.riotId);
         const newlyTracked=!account;
         if (!account) {
-          const [name, tag] = parseId(player.riotId);
+          const [name, tag] = parseId(currentRiotId(player.riotId));
           const found = await api<Account>(env, `/valorant/v2/account/${encodeURIComponent(name)}/${encodeURIComponent(tag)}`);
           if (!found.puuid || !['ap', 'na', 'eu', 'kr', 'br', 'latam'].includes(found.region)) throw new Error('Invalid account');
+          if(currentRiotId(player.riotId)!==player.riotId){
+            const prior=await env.DB.prepare('SELECT puuid FROM coach_member_sources WHERE riot_id=?').bind(subKey).first<{puuid:string|null}>();
+            if((prior?.puuid && prior.puuid!==found.puuid)||[...accounts.values()].some(a=>a.puuid===found.puuid))
+              throw Error('Conflicting sub-account PUUID');
+          }
           account = { puuid: found.puuid, region: found.region, since: Date.now() };
           await env.DB.prepare('INSERT INTO tracked_players(riot_id,puuid,region,since) VALUES(?,?,?,?)')
             .bind(player.riotId, account.puuid, account.region, account.since).run();
@@ -598,7 +608,7 @@ export async function monitor(env: Env, players: Player[] = configuredPlayers): 
           if(coachEvidenceBudget>0){
             coachEvidenceBudget--;
             try{if(await enrichExistingCoachEvidence(env.DB,match)==='skipped')coachEvidenceBudget++;
-              else await captureCompetitivePositions(env.DB,match,'history');}
+              else if(env.COACH_POSITION_CAPTURE_ENABLED==='true')await captureCompetitivePositions(env.DB,match,'history');}
             catch{console.warn('coach_evidence_enrichment_pending');}
           }
           if(kpRun&&match.metadata?.match_id&&!pvpSeen.has(match.metadata.match_id)){
@@ -723,6 +733,7 @@ export default {
           const account=await env.DB.prepare('SELECT puuid,region FROM tracked_players WHERE riot_id=?')
            .bind(riotId).first<{puuid:string;region:string}>();
           if(account?.puuid&&account?.region)return account;
+          riotId=currentRiotId(riotId);
           const at=riotId.lastIndexOf('#');
           if(at<=0)throw Error('Invalid Riot ID');
           return api<{puuid:string;region:string}>(env,
@@ -735,7 +746,8 @@ export default {
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===3)
       ctx.waitUntil(track(env,'coach_member_archive',async()=>{
         const step=await runCoachPositionArchiveSlot(env.DB,
-         (region,id)=>api<Match>(env,'/valorant/v4/match/'+encodeURIComponent(region)+'/'+encodeURIComponent(id)));
+         (region,id)=>api<Match>(env,'/valorant/v4/match/'+encodeURIComponent(region)+'/'+encodeURIComponent(id)),
+         {capturePositions:env.COACH_POSITION_CAPTURE_ENABLED==='true'});
         if(step.archive!=='disabled'&&step.archive!=='idle')console.info('coach_member_archive',{status:step.archive});
         if(step.positions&&step.positions!=='disabled'&&step.positions!=='idle')console.info('coach_position_backfill',{status:step.positions});
       }));
@@ -812,14 +824,24 @@ export default {
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
       ctx.waitUntil(track(env,'prediction_posts',()=>reconcilePredictionPosts(env)));
     // Expire unanswered prediction cards and refund reserved KP without another match API poll.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%30===0)
-      ctx.waitUntil(track(env,'prediction_expiry',()=>expirePredictions(env)));
+    if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
+      ctx.waitUntil(track(env,'prediction_expiry',async()=>{
+        if(!await env.DB.prepare("SELECT 1 FROM monitor_state WHERE key='vp_open' LIMIT 1").first())return;
+        await expirePredictions(env);
+        if(env.VOICE_GATEWAY&&await predictionCardsDue(env.DB)){
+          const stub=env.VOICE_GATEWAY.get(env.VOICE_GATEWAY.idFromName('guild:'+musicDiscord.guildId));
+          const updated=await stub.fetch('https://voice/predict/sync',{method:'POST'});
+          if(!updated.ok)throw Error('Prediction card sync pending');
+        }
+      }));
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%30===0)
       ctx.waitUntil(track(env,'game_recruit_cleanup',()=>pruneGameRecruits(env.DB)));
     // Every five minutes, finish abandoned KP board matches; indexed and skipped until first use.
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
       ctx.waitUntil(track(env,'board_duel_timeout',async()=>{const mapping=await initializeKp(env);if(mapping)await settleExpiredBoardDuels(env,mapping.guildId);}));
     ctx.waitUntil(track(env,'mahjong_watch',()=>monitorMahjong(env)));
+    // Independent of provider polling/backoff; disabled unless explicitly opted in.
+    if(env.KESO_COACH_WEBHOOK_URL)ctx.waitUntil(sendLinkedReports(env,musicDiscord.guildId).catch(()=>console.warn('mahjong_daily_saved_unavailable')));
     ctx.waitUntil(track(env,'unite_watch',()=>monitorUnite(env)));
     ctx.waitUntil(track(env,'voice',()=>ensureVoice(env)));
     ctx.waitUntil(track(env,'steam',async()=>{const mapping=await initializeKp(env);if(mapping)await monitorSteam(env,mapping.guildId);}));

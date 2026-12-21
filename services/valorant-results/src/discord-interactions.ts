@@ -1,6 +1,7 @@
+import {ticketButton,escaTicket} from './esca-ticket.ts';
 import {isEscalationRanking} from './escalation-rank-command.ts';
 import {SKIRMISH_BUTTON,decideSkirmish,withoutSkirmishButtons} from './skirmish.ts';
-import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement} from './valo-predictions.ts';
+import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement,linkPredictionMessage} from './valo-predictions.ts';
 import {activityLaunchComponents} from './activity-link.ts';
 import {MUSIC_BUTTON,runMusicDetails,musicPanel} from './music-command.ts';
 import {queueMusicRecovery} from './music-session.ts';
@@ -153,6 +154,8 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   }
   let permissions = 0n;
   try { permissions = BigInt(interaction.member?.permissions ?? '0'); } catch { /* Deny invalid permission fields. */ }
+  const ticketClick=interaction.type===3&&ticketButton.test(interaction.data?.custom_id??'');
+  if(ticketClick&&(!interaction.member?.user?.id||!((interaction.message?.flags??0)&64)))return respond('本人の /esca ticket から操作してください。');
   const deathSelect = interaction.type === 3 && /^death_mode:\d+$/.test(interaction.data?.custom_id ?? '');
   const paifuButton = interaction.type === 3 && PAIFU_BUTTON.test(interaction.data?.custom_id ?? '');
   const skirmishButton=interaction.type===3&&SKIRMISH_BUTTON.test(interaction.data?.custom_id??'');
@@ -166,7 +169,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   const musicButton=interaction.type===3&&MUSIC_BUTTON.test(interaction.data?.custom_id??'');
   if (['kpgrant','paifulink','unitelink'].includes(interaction.data?.name ?? '') && !(permissions & (8n | 32n))) return respond('このコマンドには「管理者」または「サーバー管理」権限が必要です。');
   if ((interaction.data?.name === 'death' || deathSelect) && !(permissions & (8n | 32n))) return respond('開始・終了・状態確認には「管理者」または「サーバー管理」権限が必要です。');
-  if (!deathSelect && !paifuButton && !mbetButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && (interaction.type !== 2 || !['music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
+  if (!ticketClick && !deathSelect && !paifuButton && !mbetButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && (interaction.type !== 2 || !['music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
   if (!/^\d+$/.test(interaction.id) || typeof interaction.token !== 'string' || !interaction.token.length || interaction.token.length > 4096) return new Response('Invalid interaction', { status: 400 });
   if(gcChoice){
     const game=CHOOSE_BUTTON.exec(interaction.data!.custom_id!)![1] as GameId;
@@ -204,6 +207,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
       allowed_mentions?: {parse:[];users?:string[]} }, notice: string | undefined;
     let recruitToLink: string|null=null;
     let predictionAnnouncementUser: string|null=null;
+    let predictionToLink=false;
     try {
       if(musicButton||interaction.data?.name==='music'){
         const origin=new URL(request.url).origin;
@@ -258,6 +262,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
         const mode=options.find(o=>o.name==='mode')?.value??'competitive';
         const payload=await openPrediction(env,interaction.id,config.guildId,riot,mode,configuredPlayers);
         result=payload;
+        predictionToLink=true;
       } else if(skirmishButton){
         if(!await initializeKp(env))throw Error('KP unavailable');
         const user=interaction.member!.user!.id,decided=await decideSkirmish(env,config.guildId,user,interaction.data!.custom_id!);
@@ -265,6 +270,10 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
         // (稼ぎch announces it). The private /kp balance reply is replaced as before.
         if(((interaction.message?.flags??0)&64)===0){result={components:withoutSkirmishButtons(interaction.message?.components,user)} as typeof result;notice=decided.content;}
         else result=decided;
+      } else if(ticketClick){
+        const mapping=await initializeKp(env);
+        if(!mapping||mapping.guildId!==config.guildId)throw Error('KP unavailable');
+        result=await escaTicket(env,mapping.guildId,interaction.member!.user!.id,interaction.id,interaction.data!.custom_id!);
       } else if (mbetButton) {
         const decided = await mbetDecide(env, interaction);
         if (!decided) return;
@@ -337,6 +346,11 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
           if(!posted.ok)console.warn('prediction_bet_announcement_pending',{status:posted.status});
         }catch{console.warn('prediction_bet_announcement_pending');}
       }
+      else if(predictionToLink){
+        const posted=await response.json() as {id?:string;channel_id?:string};
+        if(!posted.id||!posted.channel_id||!await linkPredictionMessage(env.DB,interaction.id,config.guildId,posted.channel_id,posted.id))
+          console.warn('prediction_card_link_pending');
+      }
       else if(recruitToLink){
         const posted=await response.json() as {id?:string;channel_id?:string};
         if(posted.id&&posted.channel_id&&await linkRecruitMessage(env.DB,recruitToLink,config.guildId,posted.channel_id,posted.id)){
@@ -352,5 +366,5 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
     } catch { console.warn('discord_command_reply_failed'); }
     if (notice) await whisper(notice);
   })());
-  return Response.json(deathSelect || paifuButton || mbetButton || skirmishButton || gcRecruit || gcDuel ? { type: 6 } : { type: 5, data: { flags: isKpRanking(interaction) || isEscalationRanking(interaction) || interaction.data?.name === 'paifu' || ['play','duel','recruit','predict'].includes(interaction.data?.name??'') ? 0 : 64 } });
+  return Response.json(ticketClick || deathSelect || paifuButton || mbetButton || skirmishButton || gcRecruit || gcDuel ? { type: 6 } : { type: 5, data: { flags: isKpRanking(interaction) || isEscalationRanking(interaction) || interaction.data?.name === 'paifu' || ['play','duel','recruit','predict'].includes(interaction.data?.name??'') ? 0 : 64 } });
 }

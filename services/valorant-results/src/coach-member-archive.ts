@@ -181,7 +181,7 @@ export async function discoverCoachMemberPage(db:D1Database,
 }
 
 export async function fetchNextCoachMemberMatch(db:D1Database,
- fetchDetail:(region:string,id:string)=>Promise<Match>,now=Date.now()):Promise<ArchiveStep>{
+ fetchDetail:(region:string,id:string)=>Promise<Match>,now=Date.now(),capturePositions=true):Promise<ArchiveStep>{
  if(!await getSwitch(db))return 'disabled';
  await upgradeCaptureQueue(db);
  // One candidate per tick. The unique match_id queue avoids duplicates across
@@ -253,7 +253,7 @@ export async function fetchNextCoachMemberMatch(db:D1Database,
   }
   await recordCompetitiveRoster(db,detail,now);
   await recordCompetitiveRoundEvents(db,detail,now);
-  await captureCompetitivePositions(db,detail,'detail',now);
+  if(capturePositions)await captureCompetitivePositions(db,detail,'detail',now);
   const saved=await db.prepare(`SELECT e.rounds_json,e.kills_json,
    (${ROSTER_SCHEMA_SQL}) AS roster_schema,(${ASSIST_SCHEMA_SQL}) AS assist_schema,(${CONTEXT_SCHEMA_SQL}) AS context_schema
    FROM valorant_match_round_events e LEFT JOIN valorant_match_rosters r ON r.match_id=e.match_id

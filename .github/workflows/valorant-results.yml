@@ -205,7 +205,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          fetch-depth: 0
+          fetch-depth: 1
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -216,6 +216,8 @@ jobs:
       - name: Trust only this checkout for historical browser fixtures
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          # Browser snapshots also read the legacy Activity. Pin the exact tree.
+          git fetch --no-tags --depth=1 origin 0bbf0af055b9b3ea527910c1cf5efffd0a97790a
           git cat-file -e '0bbf0af:index.html'
       - name: Verify pinned Playwright and preinstalled Chromium and WebKit
         timeout-minutes: 5
@@ -419,6 +421,13 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/coach-archive-audit.mjs
+      - name: Provision atomic Unite reward schema before Worker deployment
+        if: ${{ !contains(github.event.head_commit.message, '[pachinko-spec-only]') }}
+        working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ensure-unite-rewards.mjs
       - name: Deploy existing Bot (additive KP setup; existing commands retained)
         if: ${{ !contains(github.event.head_commit.message, '[pachinko-spec-only]') }}
         working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
@@ -458,6 +467,13 @@ jobs:
         env:
           KESO_SMOKE_WALLET_TOKEN: ${{ secrets.KESO_SMOKE_WALLET_TOKEN }}
         run: node scripts/post-deploy-smoke.mjs
+      - name: Verify recent atomic Unite payouts (read-only)
+        if: ${{ !contains(github.event.head_commit.message, '[pachinko-spec-only]') }}
+        working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/ensure-unite-rewards.mjs --audit
       - name: Observe fixed Henrik fields from normal requests (no added API calls)
         if: contains(github.event.head_commit.message, '[coach-performance-audit]')
         working-directory: ${{ runner.temp }}/kp-app/services/valorant-results
