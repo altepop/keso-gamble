@@ -188,6 +188,7 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 
 .mb-dora{align-items:center;padding:4px 7px;border-radius:7px;background:#163b5b;color:#aee2ff}
 .mb-dora b{font-size:16px!important;margin-left:5px}
+.mb-plate .mb-plate-name b{font-size:16px}.mb-portrait .mb-plate .mb-plate-name b{font-size:20px}
 .mb-plate-name .origin{font-size:16px;font-weight:800;color:#ffdb84}
 .mb-plate-name .origin.drawn{color:#a8d5fa}
 .throw-label{display:flex;gap:14px;align-items:center;font-size:24px;color:#ffe7a1}

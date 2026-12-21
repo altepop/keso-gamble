@@ -1,7 +1,7 @@
 // East-only adapter. Offline engine; not a wallet or live API.
-import {newHanchan,playRound} from './vendor/src/modeb/game.js?v=web-56526d431502dec7';
-import {scoreHanchan,leftoverKyotakuShares} from './vendor/src/engine/scoring.js?v=web-56526d431502dec7';
-import {createCommonAgent} from './vendor/src/modeb/legacy/ai-common-v108.js?v=web-56526d431502dec7';
+import {newHanchan,playRound} from './vendor/src/modeb/game.js?v=web-2835a6c58a851a97';
+import {scoreHanchan,leftoverKyotakuShares} from './vendor/src/engine/scoring.js?v=web-2835a6c58a851a97';
+import {createCommonAgent} from './vendor/src/modeb/legacy/ai-common-v108.js?v=web-2835a6c58a851a97';
 export const createBossAgent=()=>{const agent=createCommonAgent();return req=>agent({...req,view:{...req.view,lastRound:3}});};
 export function newEast(seed){
  if(!Number.isSafeInteger(seed)||seed<0)throw Error('invalid seed');
@@ -36,7 +36,7 @@ export function lastRound(game){
  if(!r)return null;
  const base={number:game.log.length,round:r.round,honba:r.honba,delta:r.delta.slice()};
  if(r.type==='draw')return {...base,tenpai:r.tenpai.map(Boolean)};
- return {...base,winner:r.winner,loser:r.loser,tsumo:r.tsumo,
+ return {...base,pao:!!r.pao,winner:r.winner,loser:r.loser,tsumo:r.tsumo,
   han:r.score.han,fu:r.score.fu,yakuman:r.score.yakuman,yaku:r.score.yaku.map(y=>y.name),
   tiles:r.hand.filter(id=>id!==r.winTile).sort((a,b)=>a-b),winTile:r.winTile,
   melds:r.melds.map(m=>({tiles:m.tiles.slice()}))};

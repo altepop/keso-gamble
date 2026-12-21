@@ -1,12 +1,12 @@
-import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-56526d431502dec7';
-import {present,finishClock} from './mahjong-east/table-controls.js?v=web-56526d431502dec7';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-56526d431502dec7';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-56526d431502dec7';
+import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-2835a6c58a851a97';
+import {present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-2835a6c58a851a97';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-2835a6c58a851a97';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-2835a6c58a851a97';
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
  let lastRound;
  let game=null,it=null,step=null,busy=false,error=false,actions=[],tileLabel=null,kindLabel=null,agent=null,steps=0,entry=ENTRY_OPTIONS[0];
- const names=['あなた','白虎','玄武','朱雀'];
+ const names=['あなた','松本等しい','元ダイヤVDK','ゆうやギー'];
  let formal=null,practice=newControls();
  const current=()=>{const c=context(),owner=c.live&&c.owner?c.owner:null;if(!formal||formal.owner!==owner)formal={board:newControls(),owner,loaded:false,canStart:false,session:null,busy:false,pending:null,selected:null,message:''};return formal;};
  const escape=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -61,7 +61,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-56526d431502dec7');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-2835a6c58a851a97');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
@@ -148,6 +148,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    render();return;
   }
   if(type==='board-next'){
+   stopVoices();
    const ui=current(),r=ui.session?.lastRound;
    if(r&&ui.board.seen!==r.number)ui.board.seen=r.number;
    else if(game)practice.seen=game.log.length;
@@ -160,7 +161,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='board-open'){st.closed=false;render();return;}
    if(st.closed)return;
    const list=live?ui.session.choices:actions.map(x=>x[1]);
-   if(type==='board-close'){Object.assign(st,{auto:newControls().auto,selected:null,riichiMode:false,closed:true});render();return;}
+   if(type==='board-close'){stopVoices();Object.assign(st,{auto:newControls().auto,selected:null,riichiMode:false,closed:true});render();return;}
    if(type==='board-auto'&&Object.hasOwn(st.auto,index)){st.auto[index]=!st.auto[index];render();return;}
    if(type==='board-diff'){st.diff=!st.diff;render();return;}
    if(type==='board-reach'&&list.some(a=>a.riichi)){st.riichiMode=!st.riichiMode;st.selected=null;render();return;}
@@ -179,7 +180,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-56526d431502dec7'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-56526d431502dec7')]);
+    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-2835a6c58a851a97'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-2835a6c58a851a97')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     lastRound=readRound;game=await secureEastGame(newEastSecret());it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{finishClock(practice);practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');step=it.next(actions[Number(index)][1]);}
