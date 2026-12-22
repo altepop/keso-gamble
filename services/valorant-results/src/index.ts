@@ -73,6 +73,7 @@ import { raceSeed,settleKpRaces } from './racing-kp.ts';
 import { queueRacePosts, flushRacePosts, enqueue, ensurePosts } from './racing-posts.ts';
 import { pollMlLineups, pollMlResults, refreshMlCards, settleMl, queueMlPosts, shouldRunMlCron } from './mleague.ts';
 import { scheduleCrowns } from './racing-crowns.ts';
+import {keepMiaiAwake} from './mahjong-east-api.js';
 import { ensureRaceField, maybeGiftHorse, settleHorsePrizes, shouldSettleHorsePrizes } from './racing-horses.ts';
 import { recordMastery } from './mastery.ts';
 import { roastLevelsOf } from './racing-posts.ts';
@@ -709,6 +710,7 @@ export default {
   async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
     if(escaPressActive(Date.now()))ctx.waitUntil(approvedEscalationPress(env).catch(()=>console.warn('approved_escalation_press_unknown')));
     if(env.KESO_COACH_WEBHOOK_URL)ctx.waitUntil(vdkRescuePress(env).catch(()=>console.warn('vdk_rescue_press_unknown')));
+    ctx.waitUntil(keepMiaiAwake(env,_event.scheduledTime??Date.now()));
     // Separate, idempotent identity provisioning from trusted KP links. Never
     // changes rewards or fails the monitor, and page reads remain read-only.
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)

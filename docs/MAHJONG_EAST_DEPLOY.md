@@ -40,3 +40,8 @@ Miai Mahjong by nanomena — https://riichi.miai.moe/
 - node scripts/mahjong-east-miai-match.mjs 1 で3席の推論、合法手、画面生成、途中復帰、精算を確認する。
 - node scripts/mahjong-east-miniflare-smoke.mjs --miai で隔離D1、Durable Object、障害時の再送、台帳保存を確認する。表示されるD1集計は対局アクター内のみ。認証分は含まない。
 - 牌画像はMマネBに収録されたFluffyStuffのriichi-mahjong-tiles（CC0）。卓のレイアウトと操作は同リポジトリのsrc/ui/views/modeb.jsとassets/style.cssから移植。
+
+## Miaiサーバーを眠らせない（2026-12-22 ユーザー指示）
+- Renderの無料プランは15分ほど通信がないと停止し、次の起動に約1分かかる。本番Workerの毎分の定期処理から、10分ごとに `/health` を1回呼んで停止を防ぐ。推論・KP・対局データには触れない。
+- 24時間動かすと31日の月で744時間になり、ワークスペースの無料枠750時間にほぼ達する。`keso-ai-miai` と同じワークスペースに別の無料サービスを追加しない。
+- 正式卓がOFFの環境や接続先の設定がない環境では呼ばない。
