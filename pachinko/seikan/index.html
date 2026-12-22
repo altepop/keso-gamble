@@ -6693,7 +6693,33 @@ function makeRng(seed){ let a = (seed>>>0) || 1; return function(){ a|=0; a=a+0x
 let rngLottery = makeRng((Date.now() % 2147483647) ^ 0x9E3779B9);
 let rngPhys = makeRng(0x2545F491 ^ (Date.now() % 65536));
 const rndPhys = (a,b) => a + rngPhys()*(b-a);   /* 【9.31 TD-58】発射物理は専用系列。衝突音等のMath.random消費が発射・抽選に影響しない */
-window.__rngSeed = function(seed){ rngLottery = makeRng(seed); rngPhys = makeRng(seed ^ 0x85EBCA6B); };
+/* 【9.36 TD-58】演出選びの専用系列。効果音・瞬き・粒子が使う Math.random とは混ざらない。
+   rngDir     : 1変動につき1回だけ引き、その変動の全系列の種にする（変動の長さや操作に影響されない）
+   rngHoldFx  : 保留ごとの合図・予告色
+   rngPerf    : 当落に応じた演出選択（プラン・停止図柄・復活）
+   rngShow    : 当落によらない見せ方（題名・間・接近の型）
+   セリフは場面ごとに独立の系列（待機中のセリフが重要セリフの順番を動かさない）
+   出現率はどれも従来と同一 */
+let rngDir = makeRng((Date.now() % 2147483647) ^ 0x51ED270B);
+let rngHoldFx = makeRng((Date.now() % 2147483647) ^ 0x2F9BE6CC);
+let rngPerf = makeRng(1), rngShow = makeRng(2), _talkSeed936 = 3, _talkRng936 = {};
+function beginShow936(){
+  const s = (rngDir()*4294967296)>>>0;
+  rngPerf = makeRng(s ^ 0x6C8E9CF5); rngShow = makeRng(s ^ 0x1B873593);
+  _talkSeed936 = (s ^ 0x7ED55D16)>>>0; _talkRng936 = {};
+}
+beginShow936();
+function talkRng936(key){
+  if(!_talkRng936[key]){ let h=_talkSeed936; for(const c of key) h = Math.imul(h ^ c.charCodeAt(0), 16777619)>>>0; _talkRng936[key]=makeRng(h); }
+  return _talkRng936[key];
+}
+const riPerf = (a,b) => a + Math.floor(rngPerf()*(b-a+1));
+const riShow = (a,b) => a + Math.floor(rngShow()*(b-a+1));
+const rndShow = (a,b) => a + rngShow()*(b-a);
+const pickShow = arr => arr[Math.floor(rngShow()*arr.length)];
+window.__rngSeed = function(seed){ rngLottery = makeRng(seed); rngPhys = makeRng(seed ^ 0x85EBCA6B);
+  rngDir = makeRng(seed ^ 0x51ED270B); rngHoldFx = makeRng(seed ^ 0x2F9BE6CC); beginShow936();
+  for(const k of Object.keys(_charLast)) delete _charLast[k]; };
 const ri = (a,b) => Math.floor(rnd(a,b+1));
 const pick = arr => arr[Math.floor(Math.random()*arr.length)];
 
@@ -10248,7 +10274,7 @@ const POSTERS = {
    - result＝大当たり成功時の結果カード背景のみ（§26） */
 /* 9.35: 軽量版（video60m）が同梱されていない素材。404 を出してから戻すと、同じ動画要素の
    再試行が1回きりのため2本目で失敗する。最初から標準版を指す */
-const NO_MOBILE935 = ["seira-g3-conclude-928","seira-revive-touch-928","seira-fever-hold-928","seira-fail-931"];
+const NO_MOBILE935 = [];   /* 9.36: 4本ともスマホ用サイズを追加済み */
 function mobileSrc935(src){ return NO_MOBILE935.some(n=>src.includes("/"+n+".")) ? src : src.replace("assets/video60s/", "assets/video60m/"); }
 const CLIPS2 = {
   orbitA:  "assets/video60s/amb-orbit-v2.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
@@ -12102,8 +12128,9 @@ const _charLast = {};
 function charLine(key){
   const arr = CHAR_LINES[key] || CHAR_LINES.greet;
   if(arr.length<=1) return arr[0];
-  let s = pick(arr), guard=0;
-  while(s===_charLast[key] && guard++<6) s = pick(arr);
+  const tr = talkRng936(key), one = ()=>arr[Math.floor(tr()*arr.length)];
+  let s = one(), guard=0;
+  while(s===_charLast[key] && guard++<6) s = one();
   _charLast[key]=s; return s;
 }
 function chainLine(){ return charLine("chain").replace("{n}", S.chain); }
@@ -14184,7 +14211,7 @@ const TELOPS = {
 };
 async function showTelop(grade){
   const el=$("telop");
-  $("telopText").textContent = pick(TELOPS[grade]||TELOPS.white);
+  $("telopText").textContent = pickShow(TELOPS[grade]||TELOPS.white);
   el.className = "telop show"+(grade==="red"?" red":grade==="gold"?" gold":"");
   if(grade==="gold"){ SE.upgrade(); safeFlash("#ffd76e"); }
   else if(grade==="red"){ SE.warn(); } else SE.tick();
@@ -14193,7 +14220,7 @@ async function showTelop(grade){
 }
 function showMini(num){
   $("miniFace").innerHTML = bigArt(num);
-  $("miniTitle").textContent = pick(["応答あり…！","同期率上昇","星が頷いた","結晶が瞬いた"]);
+  $("miniTitle").textContent = pickShow(["応答あり…！","同期率上昇","星が頷いた","結晶が瞬いた"]);
   const el=$("miniCutin"); el.classList.add("show"); SE.cutin();
   setTimeout(()=>el.classList.remove("show"), 1500);
 }
@@ -18606,14 +18633,14 @@ function drawHold(){
     const occB = S.mode==="st" && S.stNotice==="sakibare" ? 0.30 : 0.15;
     const RELB = 0.90;
     if(hit){
-      if(Math.random() < 0.02) bare = 2;
-      else if(Math.random() < occB) bare = 1;
+      if(rngHoldFx() < 0.02) bare = 2;
+      else if(rngHoldFx() < occB) bare = 1;
     } else {
       const pMissB = occB * prob * (1 - RELB) / (RELB * (1 - prob));
-      if(Math.random() < pMissB) bare = 1;
+      if(rngHoldFx() < pMissB) bare = 1;
     }
   }
-  return { hit:hit, lv:lv, bare:bare, hintRed: Math.random() < 0.4 };
+  return { hit:hit, lv:lv, bare:bare, hintRed: rngHoldFx() < 0.4 };
 }
 function addHold(h){
   let holdAdded = false;
@@ -18839,7 +18866,7 @@ async function commonApproach(level, hitNum, route){
   let base = Math.round(sc.pos);
   while(((base % 9) + 9) % 9 !== hIdx) base++;
   /* パターン符号：中間地点をどちら側に取るか（当落と独立に抽選） */
-  const pat = (window.__approachPat===1 || window.__approachPat===-1) ? window.__approachPat : (Math.random()<0.5 ? 1 : -1);
+  const pat = (window.__approachPat===1 || window.__approachPat===-1) ? window.__approachPat : (rngShow()<0.5 ? 1 : -1);
   const P = (rel)=> base + pat*rel;
   /* 干渉：中央図柄の一瞬の干渉（当落共通の味付け） */
   const interfere = ()=>{
@@ -18856,7 +18883,7 @@ async function commonApproach(level, hitNum, route){
      2026-12-08：停止図柄の表示が最初の当落分岐点）。最終位置の確定は
      lockReveal が遮蔽の下で行う */
   const style = (window.__approachStyle===0 || window.__approachStyle===1 || window.__approachStyle===2)
-    ? window.__approachStyle : rollFrom([[0,0.34],[1,0.33],[2,0.33]]);
+    ? window.__approachStyle : rollFrom([[0,0.34],[1,0.33],[2,0.33]], rngShow);
   if(style === 0){
     /* 型A「静かな帰還」：少し行き過ぎて、静かに戻り、中間へ滑り込む */
     await scTweenPos(2, P(0.42), T.pass + T.ret, easeOutCubic, "tick");
@@ -19168,7 +19195,7 @@ reachMark("finalReel.start", { level:level, route:route || null});
    isHit=sealed931.isHit; revive=sealed931.revive; firstStop=sealed931.stop2;
    /* 開示後にのみ計測時計へ当否を記録する(決着前マークへ漏らさない) */
    try{ if(window.__reachClock){ window.__reachClock.hit=!!isHit; window.__reachClock.revive=!!revive;}}catch(e){}
-   if(revive){ const off = Math.random()<0.5? 1: 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1;}
+   if(revive){ const off = rngPerf()<0.5? 1: 8; firstStop = ((stopNums[0] - 1 + off) % 9) + 1;}
 await lockReveal(firstStop, level, firstStop===stopNums[0]? "hit": "miss"); if(isHit &&!revive){
 settleMark("resultEffectAt");
 r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一致…！！");
@@ -19239,9 +19266,9 @@ await padPost("hit");flowLog("finalReel.end", "result=revive");
    落選時テーブルから演出を選ぶ。各演出の信頼度は出現率の比で
    事後確率として成立するよう占有率とガセ率を設計してある。
    ========================================================= */
-function rollFrom(pairs){ /* [[value, weight], ...] */
+function rollFrom(pairs, rng){ /* [[value, weight], ...] */
   let tot=0; for(const p of pairs) tot+=p[1];
-  let r=Math.random()*tot;
+  let r=(rng||rngPerf)()*tot;
   for(const p of pairs){ r-=p[1]; if(r<=0) return p[0]; }
   return pairs[pairs.length-1][0];
 }
@@ -19259,8 +19286,8 @@ function midYokoku(hit){
   return {
     telop: hit ? rollFrom([["gold",0.18],["red",0.30],["white",0.27],["none",0.25]])
                : rollFrom([["gold",0.002],["red",0.02],["white",0.23],["none",0.748]]),
-    mini: Math.random() < (hit?0.25:0.03),
-    fig: Math.random() < (hit?0.30:0.12),
+    mini: rngPerf() < (hit?0.25:0.03),
+    fig: rngPerf() < (hit?0.30:0.12),
     startPat: rollFrom([["normal",0.55],["slow",0.18],["fast",0.15],["stagger",0.12]]),
   };
 }
@@ -19268,8 +19295,8 @@ function designPerf(hit, fast){
   if(fast){
     /* ST/時短：告知配分は告知モードで変わる（テンポ最優先） */
     const fp = rollFrom([["fast",0.55],["normal",0.30],["stagger",0.15]]);
-    if(!hit) return { plan: Math.random()<0.10 ? "reachFast" : "missFast", pseudo:0, steps:0, cu:"white", route:"orbit", telop:"none", mini:false, fig:false, startPat:fp, full:false, fullKind:"movie" };
-    if(S.stNotice==="ippatsu" && Math.random()<0.5) return { plan:"ippatsuFast", pseudo:0, steps:0, cu:"gold", route:"orbit", telop:"none", mini:false, fig:false, startPat:fp, full:false, fullKind:"movie" };
+    if(!hit) return { plan: rngPerf()<0.10 ? "reachFast" : "missFast", pseudo:0, steps:0, cu:"white", route:"orbit", telop:"none", mini:false, fig:false, startPat:fp, full:false, fullKind:"movie" };
+    if(S.stNotice==="ippatsu" && rngPerf()<0.5) return { plan:"ippatsuFast", pseudo:0, steps:0, cu:"gold", route:"orbit", telop:"none", mini:false, fig:false, startPat:fp, full:false, fullKind:"movie" };
     return { plan:"hitFast", pseudo:0, steps:0, cu:"white", route:"orbit", telop:"none", mini:false, fig:false, startPat:fp, full:false, fullKind:"movie" };
   }
   if(hit){
@@ -19285,7 +19312,7 @@ function designPerf(hit, fast){
       cu: rollFrom([["rainbow",0.08],["gold",0.37],["red",0.35],["white",0.20]]),
       route: routeFor(true),
       telop: my.telop, mini: my.mini, fig: my.fig, startPat: my.startPat,
-      full: fullP>0 && Math.random()<fullP,
+      full: fullP>0 && rngPerf()<fullP,
       fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
     };
   }
@@ -19303,7 +19330,7 @@ function designPerf(hit, fast){
     cu: rollFrom([["gold",0.03],["red",0.18],["white",0.79]]),
     route: routeFor(false),
     telop: myM.telop, mini: myM.mini, fig: myM.fig, startPat: myM.startPat,
-    full: fullPM>0 && Math.random()<fullPM,
+    full: fullPM>0 && rngPerf()<fullPM,
     fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
   };
 }
@@ -19318,8 +19345,8 @@ async function pseudoRen(count, baseNum){
     /* 仮停止の数字は3つとも別々にする：2つ以上同じ数字が並ぶと「揃いかけた」
        姿に見え、再始動と合わさって「一度揃ってから外れた」という当落の
        漏れ方に読めてしまうため。停止も同時ではなく僅かにずらす */
-    const pn=[ri(1,9)];
-    while(pn.length<3){ const v=ri(1,9); if(!pn.includes(v)) pn.push(v); }
+    const pn=[riShow(1,9)];
+    while(pn.length<3){ const v=riShow(1,9); if(!pn.includes(v)) pn.push(v); }
     for(let i=0;i<3;i++){ const sc=scrollers[i]||scBuild(i); sc.pseudo=true; sc.lastBase=null; }
     await Promise.all([0,1,2].map(async i=>{ if(i) await sleep(i*110); await scMoveTo(i, pn[i], { dur:300, ease:easeOutCubic, minTravel:1.2, amp:4, land:"none" }); }));
     reelEls.forEach(r=>{ r.classList.remove("spinning"); r.classList.add("stopped","pseudo-stop"); });
@@ -19461,6 +19488,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   if(fast) flowLog("spin.start", "mode=" + S.mode + " left=" + S.modeLeft + " spin=" + S.spins + " hit=" + isHit);
 
   /* 演出プラン：信頼度テーブルから選ぶ（designPerf） */
+  beginShow936();
   const perf = designPerf(isHit, fast);
   let plan = perf.plan;
   if(SERVER_MODE && isHit && !fast){
@@ -19481,13 +19509,13 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
      補正は不要。到達した場合は上と同じ底上げだけが効く */
   /* 先読みゾーン：後ろの保留に当たりが控えている区間は背景が変わる */
   const zoneAhead = S.holds.some(h=>h.hit);
-  lcdEl.classList.toggle("zone", !fast && zoneAhead && Math.random()<0.6);
+  lcdEl.classList.toggle("zone", !fast && zoneAhead && rngShow()<0.6);
 
   /* 停止図柄（ハズレは毎回ランダム） */
-  const a=ri(1,9); let b=ri(1,9); if(b===a) b=(a%9)+1;
+  const a=riPerf(1,9); let b=riPerf(1,9); if(b===a) b=(a%9)+1;
   let stopNums;
-  if(isHit){ const n = Math.random()<0.3 ? 7 : ri(1,9); stopNums=[n,n,n]; }
-  else if(plan==="miss"||plan==="missFast"){ let c=ri(1,9); stopNums=[a,b,c]; }
+  if(isHit){ const n = rngPerf()<0.3 ? 7 : riPerf(1,9); stopNums=[n,n,n]; }
+  else if(plan==="miss"||plan==="missFast"){ let c=riPerf(1,9); stopNums=[a,b,c]; }
   else { /* リーチ外れ: 頭2つ同数。最終図柄は当選図柄の隣（±1）に大抵寄せ、
        たまに±2・±3へ。「あと少し」は止まり位置そのもので作る
        （表示の変更のみで、抽選・確率には一切触れない） */
@@ -19496,7 +19524,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     stopNums=[a,a,c]; }
 
   /* 復活演出の割り当て（当選変動の10〜15%・抽選結果と確率は不変） */
-  const revive = isHit && !fast && plan!=="zenkai" && plan!=="ippatsu" && Math.random()<0.13;
+  const revive = isHit && !fast && plan!=="zenkai" && plan!=="ippatsu" && rngPerf()<0.13;
   /* 検証ログ（19-15）：抽選結果・保留色・決定プラン・補正後プラン・表示演出を記録する。
      表示側の当落は補正後プランの種別から独立に導出し、抽選結果と突き合わせる */
   if(window.__recordSpinLog) window.__recordSpinLog({ spin:S.spins, mode:S.mode, hit:isHit, lv:preLv, bare:(hold?hold.bare:0), decided:perf.plan, corrected:plan, route:perf.route, pseudo:perf.pseudo, steps:perf.steps, full:perf.full, fullKind:perf.fullKind, telop:perf.telop, revive:revive });
@@ -19527,7 +19555,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   else if(plan==="ippatsu" || plan==="ippatsuFast"){
     /* ===== 一発告知：予告を経ず、確定音＋フラッシュだけで知らせる ===== */
     setMsg(fast ? "連星の刻 ― 高速巡航" : "星軌を巡る…");
-    await sleep(fast?500:rnd(900,1400));
+    await sleep(fast?500:rndShow(900,1400));
     clearInterval(spinIv);
     if(!alive()) return;
     confirmHitFX();
@@ -19536,8 +19564,8 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     await sleep(500);
   }
   else if(plan==="miss" || plan==="missFast"){
-    setMsg(fast ? "連星の刻 ― 高速巡航" : pick(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
-    const total = fast ? rnd(1000,1700) : rnd(2100,3400);
+    setMsg(fast ? "連星の刻 ― 高速巡航" : pickShow(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
+    const total = fast ? rndShow(1000,1700) : rndShow(2100,3400);
     if(!fast && perf.steps>0) await stepUp(Math.min(perf.steps,2));
     if(!fast && perf.telop!=="none") await showTelop(perf.telop);
     if(!fast && perf.fig) await figureAction();
@@ -19550,8 +19578,8 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     await stopReel(2, stopNums[2]);
     if(!fast) SE.miss();
     if(fast && S.mode==="st") seiraMiniShow("exasperated","stMiss");
-    else if(!fast && Math.random()<0.16) seiraMiniShow(Math.random()<0.22?"shy":(Math.random()<0.4?"joy":"main"),"mini");
-    setMsg(fast ? "" : pick(["…届かず","星はまだ遠い","軌道、逸れた"]));
+    else if(!fast && rngShow()<0.16) seiraMiniShow(rngShow()<0.22?"shy":(rngShow()<0.4?"joy":"main"),"mini");
+    setMsg(fast ? "" : pickShow(["…届かず","星はまだ遠い","軌道、逸れた"]));
     await sleep(fast?150:650);
   }
   else if(plan==="reachFast" || plan==="hitFast"){
@@ -19581,7 +19609,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     if(perf.steps>0) await stepUp(perf.steps);
     if(perf.telop!=="none") await showTelop(perf.telop);
     if(perf.fig) await figureAction();
-    if(perf.mini){ showMini(stopNums[0]); if(Math.random()<0.5) seiraMiniShow("main","mini"); }
+    if(perf.mini){ showMini(stopNums[0]); if(rngShow()<0.5) seiraMiniShow("main","mini"); }
     if(perf.pseudo>=2){ clearInterval(spinIv); await pseudoRen(perf.pseudo, stopNums[0]); }
     clearInterval(spinIv);
     await stopReel(0, stopNums[0]);
@@ -19613,7 +19641,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
          盤面のざわつき（予兆）を静かに畳み、最終図柄のスローへ直接渡す。
          最終図柄はスローで粘り、溜めを経て止まる */
       reachStageClear();
-      setMsg(pick(["あと一つ…！","決まれ…！","星環よ、応えろ"]),"hot");
+      setMsg(pickShow(["あと一つ…！","決まれ…！","星環よ、応えろ"]),"hot");
       setResCharge(42, "星環、静かに満ちていく…"); aoriShow("決まれ…星環よ…！", false);
       await sleep(550);
       await figureCrisis(0, stopNums[0]);
@@ -19665,7 +19693,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
         crystal:[["結晶共鳴","CRYSTAL RESONANCE"],["宝石の審判","GEM JUDGMENT"],["紫晶・完全結晶化","AMETHYST BLOOM"],["結晶核、応答","CRYSTAL CORE"]],
         voyage:[["艦隊、全速突入","FLEET FULL ADVANCE"],["航路確保 ― 突破せよ","ROUTE SECURED"],["星海横断","STARSEA CROSSING"],["全艦、砲門開け","ALL GUNS READY"]],
       };
-      const t=pick(ROUTE_TITLES[perf.route]||ROUTE_TITLES.orbit); $("cutinTitle").textContent=t[0]; $("cutinSub").textContent=t[1];
+      const t=pickShow(ROUTE_TITLES[perf.route]||ROUTE_TITLES.orbit); $("cutinTitle").textContent=t[0]; $("cutinSub").textContent=t[1];
       $("cutinFace").innerHTML=bigArt(stopNums[0]);
       safeFlash(routeColor, true); SE.cutin(); seLater(()=>SE.upgrade(),110);
       cutinEl.className="cutin show"+(stopNums[0]===7?" gold":"")+" cu-"+perf.cu; lampFlash(); burstFx("dust", [routeColor,"#fff6d8","#ffffff"], 64);
@@ -19702,7 +19730,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
           crystal:[["結晶核・臨界","CRYSTAL CORE CRITICAL"],["万華結晶","KALEIDO CRYSTAL"]],
           voyage:[["最終航行 ― 特攻突入","FINAL VOYAGE"],["星海の果てへ","TO THE FAR STARS"]],
         };
-        const h=pick(HYPER_TITLES[perf.route]||HYPER_TITLES.orbit); $("cutinTitle").textContent=h[0]; $("cutinSub").textContent=h[1];
+        const h=pickShow(HYPER_TITLES[perf.route]||HYPER_TITLES.orbit); $("cutinTitle").textContent=h[0]; $("cutinSub").textContent=h[1];
         $("cutinFace").innerHTML=bigArt(stopNums[0]);
         rainbowFlash(); SE.cutin(); seLater(()=>SE.hyper(),110);
         cutinEl.className="cutin show rainbow cu-"+perf.cu; lampFlash(); burstFx("dust", ["#ff8fa5","#ffd76e","#7dffce","#7fd4ff","#d3a6ff","#ffffff"], 140);
@@ -20022,7 +20050,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
      見せ方の配分だけを変える：成功の約10%は「失敗に見せてから
      エンディング昇格で拾う」形で告知する */
   const stEntry = SERVER_MODE ? !!S._curStEntry : (zenkai ? true : (rngLottery()<0.5));   /* 【第9次§73】ST突入判定：通常大当たりは50%。全回転（zenkai）は確定突入（仕様解釈は仕様書に明示） */
-  const fakeFail = stEntry && !zenkai && Math.random()<0.10;
+  const fakeFail = stEntry && !zenkai && rngPerf()<0.10;
   if(zenkai){
     await enterST("全回転 ― 確定突入");
   } else {
@@ -21358,11 +21386,12 @@ window.__openHelp=openHelp;
      ハイパー経路の前段も本編と同じく autoChargeScene の進行シーンでつなぐ */
   async function previewReach(){
     const tier=dbgSel.tier, route=dbgSel.route, result=dbgSel.result;
+    beginShow936();
     const level=tier==="hyper"?2:tier==="super"?1:0;
     const isHit=result!=="miss", revive=result==="revive";
-    const n=ri(1,9);
+    const n=riPerf(1,9);
     const stopNums=[n,n,n];
-    if(!isHit){ let c=ri(1,9); if(c===n) c=(n%9)+1; stopNums[2]=c; }
+    if(!isHit){ let c=riPerf(1,9); if(c===n) c=(n%9)+1; stopNums[2]=c; }
     setReachGrade(level+1);   /* 検証再生でも本編と同じく格でBGM場面を選ぶ（イントロのlayer1で通常曲が一瞬鳴らないよう先に確定） */
     await reachIntro(n);
     reachClockStart();
@@ -21445,7 +21474,7 @@ window.__openHelp=openHelp;
     if(isHit) await hitCoda(false); else await sleep(400);
   }
   async function previewRevive(){
-    const n=ri(1,9);
+    const n=riPerf(1,9);
     const stopNums=[n,n,n];
     await reachIntro(n);
     setReachGrade(2);   /* 復活プレビューはスーパー格の演出 */
@@ -21466,7 +21495,7 @@ window.__openHelp=openHelp;
     await sleep(600);
     clearInterval(iv);
     lcdEl.classList.add("zenkai");
-    const n=ri(1,9);
+    const n=riPerf(1,9);
     await zenkaiScene(n);
     reelEls.forEach(function(r){ r.classList.remove("spinning"); });
     await stopReel(0,n); await stopReel(1,n); await stopReel(2,n);
@@ -21482,7 +21511,7 @@ window.__openHelp=openHelp;
     clearInterval(iv);
     confirmHitFX();
     setMsg("一閃 ― 当選！！","max");
-    const n=ri(1,9);
+    const n=riPerf(1,9);
     await stopReel(0,n); await stopReel(1,n); await stopReel(2,n);
     await sleep(400);
     await hitCoda(true);
