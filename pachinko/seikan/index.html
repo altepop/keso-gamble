@@ -243,7 +243,7 @@
 .reel.tenpai.relic{box-shadow:0 0 0 2px rgba(255,215,110,.95),0 0 22px rgba(255,190,60,.85),0 0 44px rgba(255,160,40,.45);animation:tenpaipulse.7s ease-in-out infinite alternate;}
 /* 主軸接続後は液晶枠と盤面枠が同じ周期で連動発光し、
 筐体全体が一つの機構として駆動していることを示す */
-.machine.axis-linked927 #lcd{box-shadow:0 0 0 2px rgba(255,215,110,.55),0 0 18px rgba(255,190,60,.35);animation:axislink927 1.6s ease-in-out infinite alternate;}
+.machine.axis-linked927 #lcd{box-shadow:0 0 0 2px rgba(255,215,110,.55),0 0 18px rgba(255,190,60,.35);}   /* 9.35: 液晶全体への明滅フィルターは廃止（毎コマの全面再合成）。連動は主軸を流れる光で示す */
 .machine.axis-linked927.boardwrap{box-shadow:0 0 0 2px rgba(255,215,110,.45),0 0 16px rgba(255,190,60,.3);animation:axislink927 1.6s ease-in-out infinite alternate;}
 @keyframes axislink927{from{filter:brightness(1);}to{filter:brightness(1.12);}}
 body.reduce-flash .machine.axis-linked927 #lcd,body.reduce-flash .machine.axis-linked927 .boardwrap{animation:none;}
@@ -3860,6 +3860,9 @@ filter:drop-shadow(0 1px 1px rgba(0,0,0,.75)) drop-shadow(0 0 4px rgba(0,0,0,.45
   }
   body.entered .machine{animation:sceneEnter .72s var(--ease-scene) both;}
   body.entered .stats,body.entered .modebar,body.entered .databar{animation:sceneEnter .6s var(--ease-scene) both;}
+  /* 9.35: 入場は1回だけ。終わったら外す。残しておくと (1) 効果ゼロの filter が筐体全体に掛かり続け、
+     (2) 演出側の再始動でリーチ中に画面全体のフェードが再生され直す */
+  body.entered.entered-done935 .machine,body.entered.entered-done935 .stats,body.entered.entered-done935 .modebar,body.entered.entered-done935 .databar{animation:none;}
   /* --- 小さな帯の出入りもカットにしない --- */
   @keyframes bandIn{0%{opacity:0; transform:translateY(-6px);}100%{opacity:1; transform:none;}}
   .totalbar.show{animation:bandIn .45s var(--ease-scene) both;}
@@ -4426,6 +4429,66 @@ body .handle .h-dial::after{
 body.layout-d.d2-on .controls #fireBtn{font-size:17px !important; letter-spacing:.14em !important;}
 </style>
 
+<style id="line935">
+/* 【9.35】リーチ中のセリフは字幕帯 #cueLine935 に一本化する。
+   従来の吹き出しは幅77pxで文が途中で切れ、PUSH表示中と final/settle では非表示だった。
+   位置は段階ごとの空き帯（図柄・決着文字・PUSH・充填ゲージのどれとも重ならない） */
+#cueLine935{position:absolute;left:8px;right:8px;bottom:40px;z-index:9;display:none;justify-content:center;pointer-events:none;}
+#cueLine935.show{display:flex;}
+#cueLine935 .c9-in{display:flex;align-items:center;gap:7px;max-width:100%;box-sizing:border-box;padding:2px 11px 3px;border-radius:12px;border:1px solid rgba(230,200,119,.6);background:rgba(6,10,22,.9);}
+#cueLine935 img{display:none;width:20px;height:20px;border-radius:50%;object-fit:cover;object-position:50% 12%;}
+#cueLine935 .c9-t{color:#fff;font-family:var(--mincho);font-weight:700;font-size:12.5px;line-height:18px;letter-spacing:0;white-space:nowrap;text-shadow:0 1px 2px #000;}
+#cueLine935.face img{display:block;}
+.lcd.btn-on #cueLine935{bottom:76px;}
+body .machine[data-stage] .lcd .guide{display:none !important;}
+/* 煽り文字は .show の間だけ出す（段階用の display:flex が消灯を打ち消していた） */
+body .machine[data-stage] .lcd .aori:not(.show){display:none !important;}
+body .machine[data-stage] .lcd:has(.aori.show) .msg{visibility:hidden !important;}
+/* 見出しは煽り文字と同じ枠に置き、左上の金具に隠れないようにする */
+body .machine[data-stage] .lcd .msg{left:56px;padding:0 !important;font-size:10.5px !important;letter-spacing:0 !important;}
+body .machine.stage-seira .lcd .storycard .sc-big{font-size:12px !important;margin-top:1px;letter-spacing:0;}
+/* 決着後の反応（失敗・復活）：図柄の判読区間が終わって演技動画が出ている間だけ、図柄を
+   前髪の高さへ小さく寄せて顔と手を見せる。演技が終わると元の大きさへ戻る */
+body .machine[data-stage="settle"] .lcd .reels{transition:scale .35s ease,translate .35s ease !important;}
+body .machine[data-stage="settle"].c932-cause-on .lcd .reels{scale:.5;translate:0 -88px;}
+body .machine[data-stage="settle"] .lcd #finalPlate{transition:opacity .35s ease;}
+body .machine[data-stage="settle"].c932-cause-on .lcd #finalPlate{opacity:0 !important;}
+body .machine[data-stage="settle"].c932-cause-on .lcd #settleBanner{font-size:14px;}
+body .machine[data-stage="settle"].c932-cause-on #cueLine935.face img{display:none;}
+/* カットインの初回描画を軽くする。円形メダルの影と光は、ぼかしフィルターの代わりに
+   円形グラデーションで描く。全画面の明るさフィルターは重ねの閃光が担うので外す */
+.cutin .face{filter:none;position:relative;}
+.cutin .face::before{content:"";position:absolute;inset:-38px;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle closest-side at 50% 50%, rgba(255,190,60,.5) 52%, rgba(255,190,60,.16) 72%, rgba(255,190,60,0) 100%),radial-gradient(circle closest-side at 50% 56%, rgba(0,0,0,.55) 54%, rgba(0,0,0,0) 88%);}
+@keyframes awakenIn935{0%{opacity:0;transform:scale(1.1)}45%{opacity:1}100%{opacity:1;transform:none}}
+@keyframes cutinIn935{0%{transform:scale(1.35);opacity:0}55%{transform:scale(.98);opacity:1}100%{transform:none;opacity:1}}
+.charcut.awaken{animation-name:awakenIn935;}
+/* 覚醒カットインは全画面の層を何枚も重ねるため、見た目に効かない重ねを減らす。
+   無地の円は回しても見た目が変わらない／閃光は同時に出る flashfx に一本化／輪郭のぼかし影は背後の光へ */
+.charcut .cc-rings i:nth-child(n){animation:none;}
+.charcut.awaken .cc-flash{display:none;}
+.charcut.awaken .cc-img{filter:none;}
+.charcut.awaken .cc-shade{background:radial-gradient(58% 46% at 74% 40%, rgba(255,190,60,.34), rgba(255,190,60,0) 72%),linear-gradient(90deg, rgba(4,6,14,.82) 22%, rgba(4,6,14,.25) 60%, rgba(4,6,14,0));}
+.cutin.show{animation-name:cutinIn935;}
+/* 主軸：縞をやめ、金の縁の導光管の中を光が液晶から星核へ流れる。当否とは無関係に同じ動き */
+body .machine.grade-3[data-stage] .cabframe i.cf-axis{width:14px;overflow:hidden;border:0;border-radius:3px;box-shadow:0 0 0 1px #101827,0 0 8px rgba(255,205,110,.35);
+  background:linear-gradient(90deg,#8a6a2f,#f0d696 16%,#101a38 28%,#2c4a86 50%,#101a38 72%,#d6af68 84%,#6b5122);}
+body .machine.grade-3[data-stage] .cabframe i.cf-axis::after{content:"";position:absolute;left:4px;right:4px;top:0;height:44px;border-radius:3px;opacity:0;
+  background:linear-gradient(180deg,rgba(255,225,150,0),rgba(255,225,150,.75) 70%,#fffaf0 92%,rgba(255,250,240,0));}
+body .machine.grade-3[data-stage="mid"] .cabframe i.cf-axis::after,body .machine.grade-3[data-stage="final"] .cabframe i.cf-axis::after,body .machine.grade-3[data-stage="settle"] .cabframe i.cf-axis::after{opacity:1;animation:axisFlow935 1.3s linear infinite;}
+@keyframes axisFlow935{from{transform:translateY(-46px)}to{transform:translateY(98px)}}
+body.reduce-flash .machine.grade-3[data-stage] .cabframe i.cf-axis::after{animation:none;transform:translateY(28px);}
+/* 翼と液晶をつなぐ棒も、主軸と同じ導光管にそろえる */
+body .machine.grade-2[data-stage] .cabframe i.cf-linkr{width:9px;border:0;border-radius:3px;box-shadow:0 0 0 1px #101827,0 0 6px rgba(255,205,110,.3);
+  background:linear-gradient(90deg,#8a6a2f,#f0d696 18%,#101a38 30%,#2c4a86 50%,#101a38 70%,#d6af68 82%,#6b5122);}
+/* 液晶右端の無地の板も、盤面の翼と同じ羽根3枚にそろえる */
+body .machine.grade-2[data-stage] .cabframe i.cf-wing{width:40px;border:0;clip-path:none;box-shadow:none;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 140' preserveAspectRatio='none'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%2355658c'/%3E%3Cstop offset='1' stop-color='%23131c33'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cg fill='url(%23g)' stroke='%23b49a63' stroke-width='1.6' stroke-linejoin='round'%3E%3Cpath d='M12 134Q2 60 36 3Q38 70 24 134Z'/%3E%3Cpath d='M12 136Q0 84 32 42Q38 94 25 136Z'/%3E%3Cpath d='M12 138Q2 108 27 80Q36 112 26 138Z'/%3E%3C/g%3E%3Cg fill='none' stroke='%23dce5ee' stroke-opacity='.5'%3E%3Cpath d='M18 40Q24 20 34 8M17 76Q21 58 30 47M18 128Q18 104 25 86'/%3E%3C/g%3E%3C/svg%3E") center/100% 100% no-repeat;}
+/* 決着前の溜め：同じ絵の静止をやめ、寄り引きで見せる（当落に依らず同一） */
+body .machine[data-stage="mid"].pad935 .lcdvid.seira{transition:scale 2.1s cubic-bezier(.3,.1,.3,1),translate 2.1s cubic-bezier(.3,.1,.3,1);transform-origin:46% 42%;}
+body .machine[data-stage="mid"].pad935.p1 .lcdvid.seira{scale:1.14;}
+body .machine[data-stage="mid"].pad935.p2 .lcdvid.seira{scale:1.3;translate:3% 2%;}
+body .machine[data-stage="mid"].pad935.p3 .lcdvid.seira{scale:1.08;translate:-2% 0;}
+</style>
 <style id="kabd">
 /* ============================================================
    筐体D（layout-kabd）：港と星図・映像主役
@@ -5170,48 +5233,49 @@ body .machine.stage-settle.settle-miss .relic .dnum{opacity:1 !important;filter:
 body .machine.stage-settle.settle-miss .lcd::before{filter:saturate(.68) brightness(.88);}
 body .machine.stage-settle.settle-miss .lcdvid.fx{opacity:.32;filter:saturate(.7);}
 /* U-04 layered reach background: starfield + ring glow + grade color light; density/heat rises with grade. Static gradients + slow opacity pulse only */
+/* 9.35: 星1個ごとに全面を塗らず、周囲6pxだけを塗る（見た目は同じ） */
 body .machine[data-stage="develop"] .lcd::before,body .machine[data-stage="mid"] .lcd::before,body .machine[data-stage="final"] .lcd::before,body .machine[data-stage="settle"] .lcd::before{
   background:
-    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
-    radial-gradient(1px 1px at 84% 12%, #cfe4ff, transparent),
-    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
-    radial-gradient(1px 1px at 63% 26%, #9fd8ff, transparent),
-    radial-gradient(1px 1px at 24% 44%, #ffe9b0, transparent),
-    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
-    radial-gradient(1px 1px at 6% 68%, #cfe4ff, transparent),
-    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 12% 18%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #cfe4ff, transparent) 84% 12%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 38% 9%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #9fd8ff, transparent) 63% 26%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffe9b0, transparent) 24% 44%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 92% 52%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #cfe4ff, transparent) 6% 68%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 52% 78%/6px 6px no-repeat,
     radial-gradient(ellipse 62% 30% at 50% 16%, rgba(127,212,255,.16), transparent 70%),
     linear-gradient(180deg,#0b1531 0%,#070d22 55%,#05070f 100%);
 }
 body .machine.grade-2[data-stage="develop"] .lcd::before,body .machine.grade-2[data-stage="mid"] .lcd::before,body .machine.grade-2[data-stage="final"] .lcd::before,body .machine.grade-2[data-stage="settle"] .lcd::before{
   background:
-    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
-    radial-gradient(1px 1px at 84% 12%, #d8ccff, transparent),
-    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
-    radial-gradient(1px 1px at 63% 26%, #b9a7ff, transparent),
-    radial-gradient(1px 1px at 24% 44%, #ffe9b0, transparent),
-    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
-    radial-gradient(1px 1px at 6% 68%, #9fd8ff, transparent),
-    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
-    radial-gradient(1px 1px at 74% 66%, #d8ccff, transparent),
-    radial-gradient(1.5px 1.5px at 30% 84%, #ffffff, transparent),
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 12% 18%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #d8ccff, transparent) 84% 12%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 38% 9%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #b9a7ff, transparent) 63% 26%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffe9b0, transparent) 24% 44%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 92% 52%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #9fd8ff, transparent) 6% 68%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 52% 78%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #d8ccff, transparent) 74% 66%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 30% 84%/6px 6px no-repeat,
     radial-gradient(ellipse 46% 26% at 50% 34%, transparent 62%, rgba(150,140,255,.30) 78%, transparent 92%),
     radial-gradient(ellipse 70% 34% at 50% 12%, rgba(140,120,255,.22), transparent 70%),
     linear-gradient(180deg,#0d1233 0%,#090d26 55%,#05070f 100%);}
 body .machine.grade-3[data-stage="develop"] .lcd::before,body .machine.grade-3[data-stage="mid"] .lcd::before,body .machine.grade-3[data-stage="final"] .lcd::before,body .machine.grade-3[data-stage="settle"] .lcd::before{
   background:
-    radial-gradient(1px 1px at 12% 18%, #ffffff, transparent),
-    radial-gradient(1px 1px at 84% 12%, #ffe9b0, transparent),
-    radial-gradient(1.5px 1.5px at 38% 9%, #ffffff, transparent),
-    radial-gradient(1px 1px at 63% 26%, #ffd76e, transparent),
-    radial-gradient(1px 1px at 24% 44%, #ffb0c0, transparent),
-    radial-gradient(1.5px 1.5px at 92% 52%, #ffffff, transparent),
-    radial-gradient(1px 1px at 6% 68%, #ffe9b0, transparent),
-    radial-gradient(1px 1px at 52% 78%, #ffffff, transparent),
-    radial-gradient(1px 1px at 74% 66%, #ffd76e, transparent),
-    radial-gradient(1.5px 1.5px at 30% 84%, #ffffff, transparent),
-    radial-gradient(1px 1px at 44% 58%, #ffb0c0, transparent),
-    radial-gradient(1.5px 1.5px at 66% 40%, #ffffff, transparent),
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 12% 18%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffe9b0, transparent) 84% 12%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 38% 9%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffd76e, transparent) 63% 26%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffb0c0, transparent) 24% 44%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 92% 52%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffe9b0, transparent) 6% 68%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffffff, transparent) 52% 78%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffd76e, transparent) 74% 66%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 30% 84%/6px 6px no-repeat,
+    radial-gradient(1px 1px at 50% 50%, #ffb0c0, transparent) 44% 58%/6px 6px no-repeat,
+    radial-gradient(1.5px 1.5px at 50% 50%, #ffffff, transparent) 66% 40%/6px 6px no-repeat,
     radial-gradient(ellipse 50% 28% at 50% 32%, transparent 58%, rgba(255,200,90,.42) 76%, rgba(255,120,150,.18) 88%, transparent 96%),
     radial-gradient(ellipse 76% 38% at 50% 10%, rgba(255,170,90,.26), transparent 70%),
     radial-gradient(ellipse 90% 30% at 50% 96%, rgba(200,60,90,.20), transparent 70%),
@@ -5399,6 +5463,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <div class="minicutin" id="miniCutin"><div class="mc-face" id="miniFace"></div><div class="mc-t" id="miniTitle">応答あり</div></div>
       <div class="seiramini" id="seiraMini"><div class="sm-face" id="seiraMiniFaceWrap"><img id="seiraMiniFace" src="assets/char-main.webp" alt=""><span class="sm-lid" aria-hidden="true"></span></div><div class="sm-t" id="seiraMiniText">セイラです。見ていますよ。</div></div>
       <div class="shoot" id="shoot"></div>
+      <div id="cueLine935"><div class="c9-in"><img id="cueFace935" alt="" src="assets/char-main.webp"><span class="c9-t" id="cueText935"></span></div></div>
       <div class="guide" id="guide">
         <div class="g-face" id="guideFaceWrap"><img id="guideFace" src="assets/char-main.webp" alt="星環機関の専属秘書セイラ"><span class="g-lid" aria-hidden="true"></span></div>
         <div class="g-line" id="guideLine"><div class="g-name">セイラ<span class="gn-sub"> ― 星環機関・専属秘書</span></div><div class="g-text" id="guideText">お帰りなさいませ。秘書のセイラです。本日の巡航、ご一緒いたします。</div></div>
@@ -5476,7 +5541,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <div class="charcut" id="charCut">
       <div class="cc-shade"></div>
       <div class="cc-rings" aria-hidden="true"><i></i><i></i><i></i></div>
-      <img class="cc-img" id="charCutImg" src="assets/char-serious.webp" alt="">
+      <img class="cc-img" id="charCutImg" decoding="async" src="assets/char-serious.webp" alt="">
       <div class="cc-flash" aria-hidden="true"></div>
       <div class="cc-box">
         <div class="cc-name">セイラ ― 星環機関・専属秘書</div>
@@ -10181,6 +10246,10 @@ const POSTERS = {
    - cruise（修正版）＝通常巡航の背面／st-loop系＝STの導入とループ
    - awaken＝覚醒ステージ（縦型）／zenkai＝全回転シーンの背面
    - result＝大当たり成功時の結果カード背景のみ（§26） */
+/* 9.35: 軽量版（video60m）が同梱されていない素材。404 を出してから戻すと、同じ動画要素の
+   再試行が1回きりのため2本目で失敗する。最初から標準版を指す */
+const NO_MOBILE935 = ["seira-g3-conclude-928","seira-revive-touch-928","seira-fever-hold-928","seira-fail-931"];
+function mobileSrc935(src){ return NO_MOBILE935.some(n=>src.includes("/"+n+".")) ? src : src.replace("assets/video60s/", "assets/video60m/"); }
 const CLIPS2 = {
   orbitA:  "assets/video60s/amb-orbit-v2.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
   crystalA:"assets/video60s/amb-crystal-v2.mp4",   crystalS:"assets/video60s/seira-crystal.mp4",
@@ -10388,7 +10457,8 @@ const VQ_PHONE_TIER = (function(){ try{ return !!(window.matchMedia && matchMedi
 window.__vqPhoneTier = VQ_PHONE_TIER;
 function vqSdEntry(key, r){
   if(VQ_PHONE_TIER && r.sd.src.indexOf("assets/video60s/") === 0){
-    return { src:r.sd.src.replace("assets/video60s/", "assets/video60m/"), materialId:key + "@m" };
+    const m935 = mobileSrc935(r.sd.src); if(m935 === r.sd.src) return r.sd;
+    return { src:m935, materialId:key + "@m" };
   }
   return r.sd;
 }
@@ -10422,7 +10492,7 @@ function vqKeyOfSrc(src){
   for(let i = 0; i < keys.length; i++){
     const r = CLIP_REGISTRY[keys[i]];
     if(r.sd.src === src || src.slice(-(r.sd.src.length + 1)) === "/" + r.sd.src) return { key:keys[i], quality:"sd" };
-    const msrc = r.sd.src.replace("assets/video60s/", "assets/video60m/");
+    const msrc = mobileSrc935(r.sd.src);
     if(msrc !== r.sd.src && (msrc === src || src.slice(-(msrc.length + 1)) === "/" + msrc)) return { key:keys[i], quality:"m" };
     if(r.hq.src === src || src.slice(-(r.hq.src.length + 1)) === "/" + r.hq.src) return { key:keys[i], quality:"hq" };
   }
@@ -11219,6 +11289,9 @@ try{
        クロスフェード頭出しで顔を切らさない。それ以外は従来どおり loop */
  vidSeira.loop = true; /* CH-04 は安定区間の往復素材（継ぎ目なし）で通常ループできる */
 faceMediaStart(vidSeira); /* 通常プレイでも提示フレーム追跡を有効化する */
+    /* 9.35: 因果クリップの尾部を隠した inline 指定が残ると、次の環境動画が
+       透明のまま再生され、溜めの約10秒が静止画に見える。所有を移す時に必ず外す */
+    vidSeira.style.removeProperty("opacity"); vidSeira.style.removeProperty("visibility"); vidSeira.style.removeProperty("transition");
     vidSeira.classList.add("on");
     vidSeira._hk = layerKey;
     /* 【9.26 TD-05】再生開始時点でトークンを凍結し、終了ハンドラの
@@ -12041,6 +12114,8 @@ function fadeSwapImg(img, src){
   if(!img || !src) return;
   if(img.src && img.src.endsWith(src)) return;
   if(document.body.classList.contains("reduce-flash")){ img.src = src; return; }
+  /* 9.35: 表示の瞬間に展開を始めると描画が止まる。差し替えを待つ130msの間に展開を済ませる */
+  try{ const pre = new Image(); pre.src = src; if(pre.decode) pre.decode().catch(()=>{}); fadeSwapImg._pre = pre; }catch(e){}
   img.style.opacity = "0";
   setTimeout(()=>{ img.src = src; img.style.opacity = ""; }, 130);
 }
@@ -12155,7 +12230,7 @@ function __dlgActivePri933(){
 function __dlgGate933(pri, lineId, gen){
   const now = performance.now();
   const ap = __dlgActivePri933();
-  if(ap >= 0 && pri > ap && pri >= 2 && now < __dlgActive933.minUntil){ /* P1結果告知はP0最低表示で抑制しない(開示後にのみ来る) */
+  if(ap >= 0 && pri > ap && pri >= 2 && now < (ap===0 ? __dlgActive933.until : __dlgActive933.minUntil)){ /* P1結果告知はP0最低表示で抑制しない(開示後にのみ来る) */
     __dlgPush933({lineId:lineId||"-", gen:(gen!=null?gen:window.__reachGen), pri:pri,
       presented:false, reason:"suppressed-by-p"+ap, shownAt:null, hiddenAt:null});
     return false;
@@ -12200,9 +12275,9 @@ function dlgCueLine933(face, line, opts){
       return;
     }
     const ok = guideSay(face, line, lineMs, {pri:0, lineId:lineId, gen:gen, seq:seq, dlgSeq:mySeq});
-    const gt = $("guideText"), gl = $("guideLine");
-    const shown = !!(ok && gl && gl.classList.contains("show") && gt &&
-      gt.textContent.indexOf(line.slice(0,4)) >= 0);
+    /* 9.35: 途中のページでも先頭一致で確認し、実際に見える要素だけを提示とする */
+    const gt = $("cueLine935").classList.contains("show") ? $("cueText935") : $("guideText");
+    const shown = !!(ok && gt && gt.textContent && line.indexOf(gt.textContent) === 0 && dlgVisible935(gt));
     if(shown){
       const __shownAt933 = performance.now();
       __dlgPush933({lineId:lineId, gen:gen, seq:seq, pri:0, presented:true,
@@ -12220,6 +12295,43 @@ function dlgCueLine933(face, line, opts){
   attempt(0);
 }
 window.__dlgCueLine933 = dlgCueLine933;
+/* 【9.35】字幕帯。長い文は文末・読点の順に区切ってページに分け、表示時間を均等に割る */
+function cuePages935(text, max){
+  const pack=(parts)=>{ const o=[]; for(const p of parts){ if(o.length && (o[o.length-1]+p).length<=max) o[o.length-1]+=p; else o.push(p); } return o; };
+  const out=[];
+  for(const sent of String(text).match(/[^。！？]+[。！？]*|[。！？]+/g) || [String(text)]){
+    if(sent.length<=max){ out.push(sent); continue; }
+    for(let q of pack(sent.match(/[^、…―]+[、…―]*|[、…―]+/g) || [sent])){
+      while(q.length>max){ out.push(q.slice(0,max)); q=q.slice(max); }
+      if(q) out.push(q);
+    }
+  }
+  return pack(out);
+}
+function cueLineHide935(){
+  const el=$("cueLine935"); if(el) el.classList.remove("show");
+  clearTimeout(cueLineHide935._t); clearTimeout(cueLineHide935._p);
+}
+function cueLineShow935(face, text, ms, stage){
+  const el=$("cueLine935"), t=$("cueText935"), img=$("cueFace935"); if(!el||!t) return false;
+  clearTimeout(cueLineHide935._t); clearTimeout(cueLineHide935._p);
+  const l=$("guideLine"); if(l) l.classList.remove("show");
+  /* 決着前後は液晶にセイラの顔が無いため、表情を小さく添える */
+  const withFace = !!((stage==="final" || stage==="settle") && face && CHAR_FACE[face]);
+  if(withFace && img && !img.src.endsWith(CHAR_FACE[face])) img.src = CHAR_FACE[face];
+  el.classList.toggle("face", withFace);
+  const pages=cuePages935(text, withFace ? 17 : 19), step=ms/pages.length; let i=0;
+  const next=()=>{ t.textContent=pages[i++]; if(i<pages.length) cueLineHide935._p=setTimeout(next, step); };
+  next(); el.classList.add("show");
+  cueLineHide935._t=setTimeout(cueLineHide935, ms);
+  return true;
+}
+/* 祖先まで含めて実際に見えるか。クラスの有無だけで「提示済み」と記録しない */
+function dlgVisible935(el){
+  if(!el) return false;
+  for(let e=el; e && e.nodeType===1; e=e.parentElement){ const c=getComputedStyle(e); if(c.display==="none" || c.visibility==="hidden" || +c.opacity<0.05) return false; }
+  const b=el.getBoundingClientRect(); return b.width>1 && b.height>1;
+}
 function guideSay(face, text, ms, opts933){
   const f=$("guideFace"), t=$("guideText"), l=$("guideLine"), g=$("guide");
   if(!f||!t||!l) return false;
@@ -12233,6 +12345,16 @@ function guideSay(face, text, ms, opts933){
   const cc=$("charCut"); if(cc && cc.classList.contains("show")) return false;
   if(S.fever) return false;   /* FEVERの大文字・数字と重なるため台詞は出さない */
   if(face && window.__achFace) window.__achFace(face);   /* 図鑑：セイラ画廊の収集 */
+  const __stage935 = $("machine").getAttribute("data-stage");
+  if(__stage935){
+    /* 決着直前の場面文は図柄を主役にするため出さない（従来もCSSで不可視だった） */
+    if(__pri933 >= 2 && __stage935 === "final") return false;
+    if(!cueLineShow935(face, text, ms||3600, __stage935)) return false;
+    __dlgMark933(__pri933, (opts933&&opts933.lineId)||("guide:"+String(text).slice(0,12)),
+                 ms||3600, opts933&&opts933.gen, opts933&&opts933.seq);
+    return true;
+  }
+  cueLineHide935();
   if(face && CHAR_FACE[face]){ fadeSwapImg(f, CHAR_FACE[face]); f.dataset.face = face; }   /* 目の差分システムが「いまの表情」を知るための記録 */
   if(g){ g.classList.toggle("awaken", face==="serious"||face==="awaken"); g.classList.remove("pop"); requestAnimationFrame(function(){ g.classList.add("pop"); }); }   /* 【第9次§49】強制レイアウト回避 */
   t.textContent=text;
@@ -12456,6 +12578,7 @@ function charCutShow(kind, line, sub, ms, meta933){
   /* カットイン側にも台詞は1つだけ：左下の吹き出しと同時に文を出さない。
      カットイン表示中は吹き出しを畳み、その消去タイマーも止める */
   const gl=$("guideLine"); if(gl) gl.classList.remove("show");
+  cueLineHide935();
   clearTimeout(guideSay._t);
   const lcdG=$("lcd"); if(lcdG) lcdG.classList.remove("guide-on");
   if(window.__achFace) window.__achFace(kind);   /* 図鑑：セイラ画廊の収集 */
@@ -13803,7 +13926,12 @@ async function climaxBuild(level, route){
   reachStageSet(route, 4);   /* §14：第4段階「決着直前」――盤面が最大まで変形してから最終図柄へ渡す */
   const m=$("machine");
   /* 最終局面：ハイパーでは覚醒セイラ（専用ビジュアル）が大きく出て見届ける */
-  if(level>=2) charCutShow("awaken", charLine("climax"), "CLIMAX ― 覚醒", 1800);
+  /* 9.35: 直前の因果文を途中で切らない。待ち時間は後段の reachPad が吸収し、開示時刻は変わらない */
+  if(level>=2){
+    const lim=performance.now()+3000;
+    while(performance.now()<lim && __dlgActivePri933()===0) await sleep(40);
+    charCutShow("awaken", charLine("climax"), "CLIMAX ― 覚醒", 1800);
+  }
   startHeartbeat(level);
   setReachLayer(3); setResCharge(level>=2?96:93, "星環、臨界 ― 共鳴まで、あと僅か…！");
   routeProgSet(route, 90);
@@ -13931,7 +14059,8 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
     /* 【9.33】級2(level1)のmidカットインは専用固定文(P0)。級3は従来superプール */
     if(level===1) charCutShow("resolve", "傾き、抑えます！", "対決 ― セイラ", 1500,
       {pri:0, lineId:"cue:recover931:INTENT_VISIBLE:cutin"});
-    else charCutShow("serious", charLine("super"), "対決 ― セイラ", 1500);
+    else charCutShow("serious", "星環機関、完全同期に入る！", "対決 ― セイラ", 1250,
+      {pri:0, lineId:"cue:lock931:INTENT_VISIBLE:cutin"});   /* 9.35: 級3も因果文をカットインが担い、文の衝突をなくす */
   }
   /* 中盤の参加：充填は操作量だけで進む。連打／長押しした分だけ星環が満ち、
      目標（toPct）に届くまで場面は進まない。押すたび光と音が応える。
@@ -14282,7 +14411,20 @@ async function showStoryCard(cls, kick, big, sub, ms){
 /* 系統固有の進行表示：軌道＝衛星のずれ角／結晶＝結晶片の点灯／航行＝岩塊の突破 */
 const rpEl=$("routeProg"), rpVis=$("rpVisual"), rpCap=$("rpCap");
 let rpRoute=null;
+/* 9.35: 背景動画の読み込みと静止画の展開が、発展カットインと同じ瞬間に始まると止まる。
+   系統はこの時点で画面に出ているので、静かな間に用意だけ済ませる（再生と表示の時刻は変えない） */
+function warmReachMovie935(route){
+  const key=(route==="crystal"||route==="voyage")?route:"orbit", gen=window.__reachGen;
+  setTimeout(()=>{ try{
+    if(window.__reachGen!==gen || vidReach.classList.contains("on")) return;
+    const src=CLIPS2[key+"A"]; if(!src) return;
+    vidReach.poster=POSTERS[key]; vidReach.preload="auto";
+    if(vidReach.getAttribute("src")!==src) vidReach.src=src;
+    const im=new Image(); im.src=POSTERS[key]; if(im.decode) im.decode().catch(()=>{});
+  }catch(e){} }, 1500);
+}
 function routeProgShow(route){
+  warmReachMovie935(route);
   rpRoute=route;
   if(!rpEl) return;
   rpEl.className="routeprog show "+route;
@@ -15906,7 +16048,7 @@ lock931:{grade:3,role:"主機関制御者・完全締結",cues:[
 {e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.30,.62],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
 {e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.70,.62],line:"両側の制御を確保！",face:"serious",lineMs:1010,note:"左右差40ms"},
 {e:"TRANSFER_START",t:1.41,contactL:[.30,.62],contactR:[.70,.62]},
-{e:"CONSTRAINT_START",t:2.4,line:"締結！",face:"serious",lineMs:500},
+{e:"CONSTRAINT_START",t:2.4,line:"締結！",face:"serious",lineMs:780},
 {e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",face:"serious",lineMs:1600,holdMs:1633}]},
 recover931:{grade:2,role:"復旧操縦者・八角門化禁止",cues:[
 {e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文はmidカットイン専用文(傾き、抑えます！)が担う。吹き出し文は置かない(カットイン競合回避)"},
@@ -16046,7 +16188,10 @@ function c931Emit(st,cue,mediaTime){
       if(mark){ mark.className=""; mark.classList.add("open"); }
       if(st.key==="success931"){ window.__causeFlow928=1; GIM.phase="hold"; }
     }
-    if(cue.line && typeof dlgCueLine933==="function"){
+    const __cc935 = document.getElementById("charCut");
+    const __covered935 = cue.line && __cc935 && __cc935.classList.contains("show") &&
+      document.getElementById("charCutLine").textContent === cue.line;   /* カットインが同じ文を提示中 */
+    if(cue.line && !__covered935 && typeof dlgCueLine933==="function"){
       /* 【9.33】キュー固定文をスケジューラ経由で表示。lineMsは次キューまでの
          実間隔上限、再試行はgen/seq/期限を毎回再確認する。
          lineOnce(ST)は同一クリップ再生で一度だけ(ループ2周目以降は出さない) */
@@ -16059,7 +16204,7 @@ function c931Emit(st,cue,mediaTime){
           lineId:"cue:"+st.key+":"+cue.e,
           lineMs:cue.lineMs||1600,
           expiresInMs:(cue.lineMs||1600)+400,
-          seqCheck:()=> st._lineSeq===lineSeq /* 9.34案1: clipDone後も期限内は表示許可。開示前担保はgenチェック */
+          seqCheck:null /* 9.35: 後続キューが来ても捨てず、期限内に順番に出す。世代確認は維持 */
         });
       }
     }
@@ -17477,6 +17622,54 @@ function gimDrawSeg(c, cen, rad, pinFrac, gold, stMode){
     c.restore();
   }
 }
+/* 級2の翼：中心軸から後ろ上へ広がる羽根3枚と、星環をつかむ上下の爪 */
+function gimDrawWing935(c, wx, y, press, gold, stMode){
+  const hx = wx + 15;
+  c.save();
+  c.beginPath(); c.rect(0, 0, 384, 430); c.clip();   /* 盤面の右端より外へは描かない */
+  c.lineJoin = "round"; c.lineCap = "round";
+  /* 右壁から翼を支える腕 */
+  c.fillStyle = "#232c47"; c.fillRect(hx, y-4, 384-hx, 8);
+  c.strokeStyle = "rgba(" + gold + ",0.8)"; c.lineWidth = 1.2; c.strokeRect(hx, y-4, 384-hx, 8);
+  /* 羽根：奥（上）から手前（下）へ重ねる [先端x, 先端y, ふくらみ, 幅] */
+  for(const f of [[48,-84,-20,27],[62,-54,-20,25],[66,-23,-14,21]]){
+    /* 根元から先端への向き(ux,uy)と、それに直交する幅方向(nx,ny)で葉形に描く */
+    const tx = hx+f[0], ty = y+f[1], L = Math.hypot(f[0], f[1]), ux = f[0]/L, uy = f[1]/L, nx = -uy, ny = ux, w = f[3];
+    const P = (d, o)=>[hx+ux*L*d+nx*o, y+uy*L*d+ny*o];
+    const a1 = P(0.30,-w*0.62), a2 = P(0.78,-w*0.42), b1 = P(0.86,w*0.30), b2 = P(0.42,w*0.72), r0 = P(0,-5), r1 = P(0,6);
+    const mx = P(0.5,-w*0.05)[0], my = P(0.5,-w*0.05)[1];
+    c.beginPath(); c.moveTo(r0[0], r0[1]);
+    c.bezierCurveTo(a1[0], a1[1], a2[0], a2[1], tx, ty);
+    c.bezierCurveTo(b1[0], b1[1], b2[0], b2[1], r1[0], r1[1]);
+    c.closePath();
+    const fg = c.createLinearGradient(hx, y, tx, ty);
+    fg.addColorStop(0, stMode ? "#5a3044" : "#2b3658"); fg.addColorStop(0.55, stMode ? "#a0637a" : "#5d709c"); fg.addColorStop(1, stMode ? "#f0c0cc" : "#a9bbdc");
+    c.fillStyle = fg; c.fill();
+    c.strokeStyle = "rgba(6,9,18,0.9)"; c.lineWidth = 3; c.stroke();
+    c.strokeStyle = "rgba(" + gold + ",1)"; c.lineWidth = 1.7; c.stroke();
+    /* 羽軸 */
+    c.beginPath(); c.moveTo(hx+3, y-2); c.quadraticCurveTo(mx, my, tx-ux*7, ty-uy*7);
+    c.strokeStyle = "rgba(220,229,238,0.55)"; c.lineWidth = 1; c.stroke();
+  }
+  /* 爪：圧着で上下から閉じて環をつかむ */
+  for(const sgn of [-1, 1]){
+    c.save(); c.translate(hx-3, y+sgn*4); c.rotate(sgn*0.42*(1-press));
+    c.beginPath(); c.moveTo(3, 0);
+    c.quadraticCurveTo(0, sgn*17, -14, sgn*15);
+    c.quadraticCurveTo(-23, sgn*12, -25, sgn*3);
+    c.quadraticCurveTo(-17, sgn*9, -11, sgn*8);
+    c.quadraticCurveTo(-5, sgn*7, -4, 0);
+    c.closePath();
+    c.fillStyle = "#d6af68"; c.fill();
+    c.strokeStyle = "rgba(6,9,18,0.95)"; c.lineWidth = 1.2; c.stroke();
+    c.restore();
+  }
+  /* 中心軸 */
+  c.beginPath(); c.arc(hx, y, 9, 0, 7); c.fillStyle = "#39445e"; c.fill();
+  c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 2; c.stroke();
+  c.beginPath(); c.arc(hx, y, 3.4, 0, 7); c.fillStyle = "#fff1d0"; c.fill();
+  c.restore();
+}
 /* 可動層：移動する部品だけを描く */
 function gimDrawMoving(ps, rD, gapHalf, rot, stMode, gold, part){
   const c = part === "above" ? gimMoveTopX : gimMoveX;
@@ -17538,41 +17731,20 @@ for(let tx = x0+22; tx < x0+w-8; tx += 26){ c.beginPath(); c.moveTo(tx, GIM.y-22
   if(ps.wing > 0.01){
     const wx0 = 384, wx1 = GIM.x + rD + 34 + 2*ps.wingPress;
     const wx = wx0 + (wx1 - wx0) * ps.wing;
-    const wy0 = GIM.y - 64, wy1 = GIM.y + 30;
-    c.beginPath();
-    c.moveTo(384, wy0); c.lineTo(wx, wy0 + 14); c.lineTo(wx, wy1 - 10); c.lineTo(384, wy1); c.closePath();
-    c.fillStyle = gimMetalGrad(c, wy0, wy1, stMode); c.fill();
-    c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.stroke();
-    c.strokeStyle = "rgba(10,14,26,0.7)"; c.lineWidth = 1.2;
-    c.beginPath(); c.moveTo(384, GIM.y-20); c.lineTo(wx+6, GIM.y-12); c.moveTo(384, GIM.y+8); c.lineTo(wx+6, GIM.y+4); c.stroke();
- gimBolt(c, wx+12, GIM.y-30, 2.4, gold); gimBolt(c, wx+12, GIM.y+12, 2.4, gold);
-/* 翼先端は接続ソケット：二股の受け口が環側の接続点を
-掴む形状にし、板ではなく接続機構として読めるようにする */
-c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
-c.beginPath();
-c.moveTo(wx-4, GIM.y-16); c.lineTo(wx+14, GIM.y-16); c.lineTo(wx+14, GIM.y-6); c.lineTo(wx+2, GIM.y-6);
-c.lineTo(wx+2, GIM.y+6); c.lineTo(wx+14, GIM.y+6); c.lineTo(wx+14, GIM.y+16); c.lineTo(wx-4, GIM.y+16);
-c.closePath(); c.fill(); c.stroke();
-c.fillStyle = "#fff1d0"; c.beginPath(); c.arc(wx+8, GIM.y, 2.6, 0, 7); c.fill();
-    const clampH = 5 + 11*ps.wingPress;
-    c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
-    c.fillRect(wx-2, GIM.y-clampH-3, 9, clampH); c.strokeRect(wx-2, GIM.y-clampH-3, 9, clampH);
-    c.fillRect(wx-2, GIM.y+3, 9, clampH); c.strokeRect(wx-2, GIM.y+3, 9, clampH);
+    /* 9.35: 無地の台形は斧の刃に見えたため、羽根3枚＋環をつかむ爪に描き替える。
+       位置(wx)・展開(wing)・圧着(wingPress)の時刻と、玉の当たり判定は変えない */
+    gimDrawWing935(c, wx, GIM.y, ps.wingPress, gold, stMode);
   }
   /* 中央主軸：液晶と盤面を結ぶ明確な主軸（シャフト＋両端ハウジング） */
  if(ps.linkT > 0.01){
 const yTop = GIM.y - OR + 4, yNow = yTop + (14 - yTop) * ps.linkT;
-/* 主軸は梯子状の線ではなく、重量物を結ぶ太い梁：
-面取り面を持つシャフト＋等間隔のカラー環で描く */
-c.fillStyle = gimMetalGrad(c, yNow, yTop, stMode);
-c.fillRect(GIM.x-15, yNow, 30, yTop-yNow);
-c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.8; c.strokeRect(GIM.x-15, yNow, 30, yTop-yNow);
-c.fillStyle = "rgba(220,229,238,0.18)"; c.fillRect(GIM.x-15, yNow, 8, yTop-yNow);
-c.fillStyle = "rgba(0,0,0,0.35)"; c.fillRect(GIM.x+7, yNow, 8, yTop-yNow);
-for(let yy = yTop-16; yy > yNow+10; yy -= 26){
-c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.9)"; c.lineWidth = 1;
-c.fillRect(GIM.x-19, yy-3, 38, 6); c.strokeRect(GIM.x-19, yy-3, 38, 6);
-gimBolt(c, GIM.x, yy, 1.8, gold);
+/* 9.35: 等間隔のカラー環は工事用の縞に見えたため、金の縁を持つ細い導光管に描き替える */
+{
+const g935 = c.createLinearGradient(GIM.x-8, 0, GIM.x+8, 0);
+g935.addColorStop(0, "#8a6a2f"); g935.addColorStop(0.16, "#f0d696"); g935.addColorStop(0.28, "#101a38");
+g935.addColorStop(0.5, "#2c4a86"); g935.addColorStop(0.72, "#101a38"); g935.addColorStop(0.84, "#d6af68"); g935.addColorStop(1, "#6b5122");
+c.fillStyle = g935; c.fillRect(GIM.x-8, yNow, 16, yTop-yNow);
+c.strokeStyle = "rgba(6,9,18,0.9)"; c.lineWidth = 1; c.strokeRect(GIM.x-8, yNow, 16, yTop-yNow);
 }
     /* 下端ハウジングと圧着クランプ */
  c.fillStyle = "#39445e"; c.strokeStyle = "rgba(" + gold + ",0.95)"; c.lineWidth = 1.2;
@@ -18675,7 +18847,7 @@ async function commonApproach(level, hitNum, route){
     const fl = document.createElement("div"); fl.className = "reel-flash";
     reelEls[2].appendChild(fl); setTimeout(()=>fl.remove(), 260);
     setResCharge(98, "星環、干渉中……");
-    aoriShow("interfere");
+    aoriShow("最後の星が、揺れる…！");
   };
   /* 接近の型（当落と独立に抽選。総時間は型によらず T の総和と一致）。
      どの型も最後は「当選図柄と隣図柄の中間地点」（±0.50）で止まる。
@@ -18870,11 +19042,41 @@ function preloadSettleVideos931(){
     const gen = window.__reachGen || 0;
     if(window.__preload931Gen === gen) return;
     window.__preload931Gen = gen;
-    ["jackpotS","jackpotA","result","concludeS","retouchS","holdS","lock931","recover931","adjust931","fail931","revive931","stsearch931","success931","fever931"].forEach(k=>{ const src=(typeof CLIPS2!=="undefined"&&CLIPS2[k])||null; if(src){ const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },60000); } });
+    /* 9.35: 14本を同じフレームで読み始めると、発展の入り口が毎回60〜100ms止まる。
+       使う順に1本ずつ始める。順序と間隔は固定で、当否には依存しない */
+    ["adjust931","recover931","lock931","fail931","revive931","success931","result","concludeS","retouchS","holdS","jackpotS","jackpotA","stsearch931","fever931"].forEach((k,i)=>{ const src=(typeof CLIPS2!=="undefined"&&CLIPS2[k])||null; if(!src) return;
+      setTimeout(()=>{ if((window.__reachGen||0)!==gen) return;
+        const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },60000); }, 700+i*330); });
   }catch(e){}
 }
 function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0, marks: [], pushSegs: [], gen: window.__reachGen, level: null, route: null, hit: null, revive: null, causality932: null}; reachMark("T1.reachStart"); preloadSettleVideos931(); try{ const lcd=$("lcd"); if(lcd) lcd.style.setProperty("--lcdH", lcd.offsetHeight+"px"); }catch(e){} setReachStage("develop", window.__reachGen, "reachClockStart"); }
 async function reachPushWait(fn){ const t0 = performance.now(); reachMark("pushWait.start"); const r = await fn(); const d = performance.now() - t0; if(window.__reachClock){ window.__reachClock.pushWait += d; window.__reachClock.pushSegs.push(Math.round(d)); } reachMark("pushWait.end", { dur: Math.round(d) }); return r; }
+/* 【9.35】決着前の溜め（約10秒）を、寄り引きと短い言葉でつなぐ。
+   入力は級と残り時間だけで当否を渡さない。総時間は pad のまま変えない */
+async function padBeats935(level, pad){
+  const end=performance.now()+pad, gen=window.__reachGen, m=$("machine");
+  const say=(face,text)=>guideSay(face, text, 1900, {pri:2, lineId:"guide:pad935", gen:gen});
+  const beats=[
+    ()=>aoriShow("決まれ…決まれ…！！", level>=2),
+    ()=>{ say("resolve", level>=2 ? "この星環は、離しません。" : "もう少し……支えます。"); },
+    ()=>aoriShow("星環、限界まで高まる…！", level>=2),
+    ()=>{ say("serious", "次が、最後の星です。"); lampFlash(); },
+    ()=>aoriShow("最後の星へ――！", level>=2)
+  ];
+  const n=Math.max(1, Math.min(beats.length, Math.floor(pad/2000)));
+  const pickBeat=i=> n===1 ? 0 : Math.round(i*(beats.length-1)/(n-1));
+  const cam=level>=1 && !fxReduced();
+  if(cam) m.classList.add("pad935");
+  for(let i=0;i<n;i++){
+    if(gen!==window.__reachGen) break;
+    beats[pickBeat(i)]();
+    if(cam){ m.classList.remove("p1","p2","p3"); m.classList.add("p"+(1+i%3)); }
+    const until=end-pad*(n-1-i)/n;
+    await sleep(Math.max(0, until-performance.now()));
+  }
+  await sleep(Math.max(0, end-performance.now()));
+  m.classList.remove("pad935","p1","p2","p3");
+}
 async function reachPad(level){
   const c = window.__reachClock; if(!c) return;
   const TARGET = level===2 ? 44000 : level===1 ? 27000 : 8800;
@@ -18884,8 +19086,7 @@ async function reachPad(level){
   reachMark("reachPad", { level:level, target:TARGET, elapsedSys: Math.round(elapsed), pad: Math.round(pad) });
   if(pad > 30){
     setResCharge(97, "星環、限界まで満ちていく…！");
-    aoriShow("決まれ…決まれ…！！", level>=2);
-    await sleep(pad);
+    await padBeats935(level, pad);
   }
   reachMark("reachPad.end");
 }
@@ -20036,6 +20237,7 @@ function dismissSplash(){
   sexPlay("titleLogo");   /* EX-01：タイトルロゴの音 */
   setTimeout(function(){
     sp.classList.add("hide");
+    setTimeout(()=>document.body.classList.add("entered-done935"), 1100);
     document.body.classList.add("entered");   /* 画面遷移：タイトルの退場フェードに続けて、遊技画面（筐体・情報帯）がイージング付きで立ち上がる */
   }, 500);   /* 起動音とロゴ音を聞かせつつ、反応の遅さで二度押しを招かない間隔 */
   /* 次場面の映像をアイドル時に先読みしてHTTPキャッシュへ載せる。
@@ -20182,6 +20384,7 @@ $("resetBtn").addEventListener("click", ()=>{
   const zkR=$("zenkaiScene"); if(zkR) zkR.classList.remove("show","converge");
   burstPs.length=0;
   const gl=$("guideLine"); if(gl) gl.classList.remove("show");
+  cueLineHide935();
   clearTimeout(guideSay._t); clearTimeout(seiraMiniShow._t); clearTimeout(aoriShow._t); clearTimeout(lampFlash._rt);
   const cb=$("chanceBtn");
   cb.classList.remove("show"); cb.textContent="PUSH"; cb.onpointerdown=null; cb.onpointerup=null; cb.onpointerleave=null; cb.onclick=null;
