@@ -22,7 +22,10 @@ export function legalActions(q){
 export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  entry=entryKP(entry);
  if(typeof chooseCpu!=='function')throw Error('configured CPU required');
- const game=typeof seed==='string'?await secureEastGame(seed):newEast(seed),iterator=playEast(game);
+ // Unversioned checkpoints must reconstruct the original, unadjusted deal.
+ const dealVersion=checkpoint?(checkpoint.dealVersion??0):1;
+ if(![0,1].includes(dealVersion))throw Error('invalid deal version');
+ const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed),iterator=playEast(game);
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
  let frames=[],proof=null;
@@ -76,7 +79,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
    last={sequence:previous.sequence,choice:previous.choice,response:snapshot()};
   }
  }else{await advance();proof=await receipt(game,step.done);}
- const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
+ const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
  return {snapshot,move,exportCheckpoint};
 }
 export const baselineEastCpu=()=>{const agent=createBossAgent();return req=>agent(req);};

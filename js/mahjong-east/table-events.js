@@ -1,8 +1,9 @@
 // AES-256-CTR stream keyed by a unique server-only seed. No external dependencies.
-import {newEast} from './east.js?v=web-013135371535c112';
+import {newEast} from './east.js?v=web-7eac6b089638eb84';
+import {kishinDeal} from './kishin-deal.js?v=web-7eac6b089638eb84';
 const ROUNDS=64,WORDS=256;
 export const newEastSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
-export async function secureEastGame(secret){
+export async function secureEastGame(secret,boost=false){
  if(typeof secret!=='string'||!/^[a-f0-9]{64}$/.test(secret))throw Error('invalid secure seed');
  const raw=Uint8Array.from(secret.match(/../g),b=>parseInt(b,16));
  const key=await crypto.subtle.importKey('raw',raw,{name:'AES-CTR'},false,['encrypt']);
@@ -17,6 +18,7 @@ export async function secureEastGame(secret){
    do{if(word>=WORDS)throw Error('secure random exhausted');x=stream.getUint32((index*WORDS+word++)*4,false);}while(x>=limit);
    const j=x%n;[tiles[i],tiles[j]]=[tiles[j],tiles[i]];
   }
+  if(boost)kishinDeal(tiles,g.round%4,stream.getUint32((index*WORDS+WORDS-1)*4,false)%3);
   walls[index]=tiles.slice();
   const dead=tiles.slice(122);
   return {live:tiles.slice(0,122),rinshan:dead.slice(0,4),doraIndicators:dead.slice(4,9),uraIndicators:dead.slice(9,14)};

@@ -1,7 +1,7 @@
-import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-013135371535c112';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-013135371535c112';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-013135371535c112';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-013135371535c112';
+import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-7eac6b089638eb84';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-7eac6b089638eb84';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-7eac6b089638eb84';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-7eac6b089638eb84';
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
  let lastRound;
@@ -61,7 +61,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-013135371535c112');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-7eac6b089638eb84');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
@@ -182,9 +182,9 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-013135371535c112'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-013135371535c112')]);
+    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-7eac6b089638eb84'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-7eac6b089638eb84')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
-    lastRound=readRound;game=await secureEastGame(newEastSecret());it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
+    lastRound=readRound;game=await secureEastGame(newEastSecret(),true);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{finishClock(practice);practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');const move=actions[Number(index)][1];step=it.next(move);if(move.type==='discard')tileClack(0,move.id);}
    await advance();
   }catch{error=true;game=null;it=null;step=null;actions=[];}
