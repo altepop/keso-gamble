@@ -100,6 +100,8 @@ try{
   if(!midFailureChecked){
    offline=true;
    const r=await req(move);offline=false;
+   // Miai has a built-in stand-in, so an outage never blocks the move. C3 (test only) keeps failing closed.
+   if(miai){assert.equal(r.status,200);s=(await r.json()).session;midFailureChecked=true;continue;}
    if(r.status===503){assert.deepEqual((await ok()).session,s);assert.equal(await balance(),entry);midFailureChecked=true;}
    else{assert.equal(r.status,200);s=(await r.json()).session;continue;}
   }

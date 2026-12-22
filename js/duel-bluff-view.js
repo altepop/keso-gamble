@@ -1,5 +1,5 @@
 // Pure, server-authoritative Bluff Dice view. No API or private opponent hand.
-import {nextBluffBid,bluffBidEvidence,validBluffBid} from './duel-mini-games.js?v=web-639fc59e9d7ac96d';
+import {nextBluffBid,bluffBidEvidence,validBluffBid} from './duel-mini-games.js?v=web-5eba9a5c4294fcf7';
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pips=Array.from({length:9},()=>'<span class="duel-bluff-pip"></span>').join('');
 export function bluffDie(value,{revealed=false}={}){

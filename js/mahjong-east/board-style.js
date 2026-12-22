@@ -142,7 +142,7 @@ export const boardStyle = String.raw`
 *{box-sizing:border-box}
 button{cursor:pointer;font:inherit;color:inherit;border:0}
 [hidden]{display:none!important}
-.frame{position:absolute;inset:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.frame{position:absolute;inset:var(--activity-top-inset,env(safe-area-inset-top)) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 .mb-btns{flex-wrap:wrap;justify-content:flex-end;max-width:760px}
 .mb-portrait .mb-btns{max-width:840px}
 .mb-portrait .mb-my-rank{bottom:42px}
@@ -230,4 +230,15 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .wall-check [data-dismiss]{float:right}
 .wall-check summary{color:#ffe2a0;cursor:pointer;padding:10px 0}
 .wall-tiles{display:flex;flex-wrap:wrap;gap:4px}
+/* Finger-sized controls: the stage is scaled to about 0.42-0.48 on phones, so sizes here are over twice the pixels on screen. */
+.mb-exit button{min-height:62px;padding:0 13px;white-space:nowrap}
+.mb-dora{min-height:58px}
+.mb-auto{min-height:58px}
+.mb-portrait .mb-exit{top:10px;right:10px;padding:5px}
+.mb-portrait .mb-exit button{min-height:86px;padding:0 14px}
+.mb-portrait .mb-info{top:10px;left:10px}
+.mb-portrait .mb-dora{min-height:72px}
+.mb-portrait .mb-autos{top:148px;left:10px;right:10px;grid-template-columns:repeat(3,1fr)}
+.mb-portrait .mb-actions{bottom:300px}
+.mb-portrait .mb-auto{width:auto;min-height:84px;justify-content:center}
 `;

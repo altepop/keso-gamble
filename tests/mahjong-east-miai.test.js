@@ -135,3 +135,42 @@ test('a definitive rejection is not resent and a long outage still offers the ma
   assert.equal(n,count);assert.match(ui.display(),text);
  }
 });
+
+test('a slow or stopped Miai uses up one bounded wait per move, then the built-in CPU finishes that move',async()=>{
+ let now=0,calls=0,mode='slow';const waits=[];
+ const cpu=createMiaiEastCpu(async(_input,left)=>{
+  calls++;waits.push(left);
+  if(mode==='slow'){now+=left;throw Object.assign(Error('t'),{name:'TimeoutError'});}
+  throw Error('AI unavailable');
+ },{budget:8000,clock:()=>now});
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:cpu});
+ for(let i=0;i<6&&s.snapshot().status==='playing';i++){
+  if(i===3)mode='down';
+  const before=now,asked=calls,q=s.snapshot();
+  cpu.begin();await s.move({sequence:q.seq,choice:0});
+  assert.ok(now-before<=8000);assert.ok(calls-asked<=1);
+ }
+ assert.ok(calls>=3);assert.ok(waits.every(w=>w>0&&w<=8000));
+});
+
+test('while a reply is pending the player can leave the table and come back, but cannot play',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'};let reply,writes=0;
+ const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:op=>{writes++;return new Promise(r=>{reply=async()=>r({session:structuredClone({matchId:'sample',...await s.move(op)})});});}};
+ const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
+ await ui.action('formal-refresh');const move=ui.action('formal-move','0');
+ while(!reply)await new Promise(r=>setTimeout(r,0));
+ await ui.action('board-close');
+ assert.doesNotMatch(ui.display(),/<east-board/);assert.match(ui.display(),/data-action="mahjong-board-open"[^>]*(?<!disabled)>正式卓を再開/);
+ await ui.action('board-open');assert.match(ui.display(),/<east-board/);
+ await ui.action('formal-tile','1');await ui.action('formal-move','1');assert.equal(writes,1);
+ await reply();await move;assert.doesNotMatch(ui.display(),/data-locked/);
+});
+
+test('the table shows the entry fee, not the engine name',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'};
+ const ui=createMahjongPanel({wallet:{mahjongEastState:async()=>({session})},context:()=>({live:true,owner:'a'}),render:()=>{}});
+ await ui.action('formal-refresh');
+ assert.match(ui.display(),/class="table-name">参加費 100 KP</);
+});
