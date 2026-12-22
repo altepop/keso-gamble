@@ -198,6 +198,8 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .mb-opp.pos-top{left:716px}
 .mb-portrait .mb-exit{font-size:23px}
 .mb-portrait .mb-plate-name .origin{font-size:21px}
+.throw-label.waiting{animation:table-wait 1.1s ease-in-out infinite alternate}
+@keyframes table-wait{from{opacity:.45}to{opacity:1}}
 .mb-portrait .throw-label{font-size:31px}
 .mb-portrait .mb-info-top{gap:4px}
 .table-name{position:absolute;left:16px;bottom:90px;font-size:16px;color:#c1d9ec}
