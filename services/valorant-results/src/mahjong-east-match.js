@@ -7,11 +7,11 @@ import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export class MahjongEastMatch{
  constructor(ctx,env){
   this.ctx=ctx;this.env=env;
-  this.match=createDurableEast({storage:ctx.storage,escrow:createEastEscrow(env.DB),chooseCpu:boundCpu(env),ready:()=>requireReadyC3(env),canStart:()=>env.KP_MAHJONG_EAST_MODE==='durable-isolated'});
+  this.match=createDurableEast({storage:ctx.storage,escrow:createEastEscrow(env.DB),chooseCpu:boundCpu(env),ready:()=>requireReadyC3(env),canStart:()=>['durable-isolated','durable-live'].includes(env.KP_MAHJONG_EAST_MODE)});
  }
  async fetch(request){
   const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
-  if(!['durable-isolated','durable-drain'].includes(this.env.KP_MAHJONG_EAST_MODE)||request.method!=='POST'||new URL(request.url).pathname!=='/command')return reply({error:'not found'},404);
+  if(!['durable-isolated','durable-live','durable-drain'].includes(this.env.KP_MAHJONG_EAST_MODE)||request.method!=='POST'||new URL(request.url).pathname!=='/command')return reply({error:'not found'},404);
   try{
    const text=await request.text();if(text.length>4096)return reply({error:'invalid request'},400);
    const {owner,cmd}=JSON.parse(text);
@@ -19,7 +19,7 @@ export class MahjongEastMatch{
    const expected=this.env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user);
    if(String(expected)!==String(this.ctx.id))return reply({error:'not found'},404);
    const action=cmd.action;
-   if(action==='get')return reply({session:await this.match.get(owner),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:true,canStart:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated'});
+   if(action==='get')return reply({session:await this.match.get(owner),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
    const session=await this.match[action](owner,cmd);
    return reply({session});

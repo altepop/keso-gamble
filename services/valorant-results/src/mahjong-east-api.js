@@ -13,7 +13,7 @@ const version=env=>env.EAST_C3_TEST_ONLY==='1'?C3_VERSION:MIAI_VERSION;
 class ApiError extends Error{constructor(status,message){super(message);this.status=status;}}
 const bad=()=>new ApiError(400,'麻雀の操作が不正です。');
 const stale=()=>new ApiError(409,'対局の状態を更新してください。');
-export const mahjongEastAvailable=env=>Boolean(c3Transport(env))&&(env.KP_MAHJONG_EAST_MODE==='isolated'||(['durable-isolated','durable-drain'].includes(env.KP_MAHJONG_EAST_MODE)&&typeof env.MAHJONG_EAST_MATCH?.idFromName==='function'));
+export const mahjongEastAvailable=env=>Boolean(c3Transport(env))&&(env.KP_MAHJONG_EAST_MODE==='isolated'||(['durable-isolated','durable-live','durable-drain'].includes(env.KP_MAHJONG_EAST_MODE)&&typeof env.MAHJONG_EAST_MATCH?.idFromName==='function'));
 function exact(input,keys){if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==keys.length||keys.some(k=>!Object.hasOwn(input,k)))throw bad();}
 async function command(request,durable=false){
  const reader=request.body?.getReader();if(!reader)throw bad();
@@ -54,7 +54,7 @@ export function boundCpu(env){
 export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date.now()}={}){
  try{
   if(!mahjongEastAvailable(env))return reply({error:'麻雀の正式卓は準備中です。'},404);
-  if(['durable-isolated','durable-drain'].includes(env.KP_MAHJONG_EAST_MODE)){
+  if(['durable-isolated','durable-live','durable-drain'].includes(env.KP_MAHJONG_EAST_MODE)){
    if(request.method!=='GET'&&request.method!=='POST')throw new ApiError(405,'操作できません。');
    const cmd=request.method==='GET'?{action:'get'}:await command(request,true);
    const stub=env.MAHJONG_EAST_MATCH.get(env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user));
