@@ -159,7 +159,7 @@ test('public command metadata contains definitions only and does not need or exp
  let queries=0;
  const response=await kpApi(new Request('https://worker/api/kp/commands'),{DB:{prepare(){queries++;throw Error('No DB reads');}},KP_BOOTSTRAP_PRIVATE_KEY:'fixture-secret-must-not-leak'} as unknown as KpEnv);
  const body=await response.json() as {version:string;commands:unknown[]};
- assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v30-esca-buttons');assert.equal(body.commands.length,20);assert.equal(queries,0);
+ assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v31-give-no-cap');assert.equal(body.commands.length,20);assert.equal(queries,0);
  assert.equal(JSON.stringify(body).includes('fixture-secret'),false);assert.equal(response.headers.get('Cache-Control'),'no-store');
 });
 
@@ -292,13 +292,18 @@ test('/give moves KP to another member once per interaction, posts to 稼ぎch, 
  assert.equal(f.sql.prepare("SELECT kind FROM kp_ledger WHERE user=? AND delta=1500").get(two)?.kind,'gift');
  assert.match(await give([{name:'user',value:one},{name:'amount',value:100}],2),/自分以外/);
  assert.match(await give([{name:'user',value:'100000000000000199'},{name:'amount',value:100}],3),/自分以外/,'not a member');
- assert.match(await give([{name:'user',value:two},{name:'amount',value:10001}],4),/1〜10,000/);
+ assert.match(await give([{name:'user',value:two},{name:'amount',value:10001}],4),/足りません/,'only the balance limits a gift');
+ for(const bad of [0,-5,1.5])assert.match(await give([{name:'user',value:two},{name:'amount',value:bad}],8),/1 KP以上/);
  assert.match(await give([{name:'user',value:two},{name:'amount',value:9000}],5),/足りません/);
  assert.match(await give([{name:'user',value:one},{name:'amount',value:1000}],6,two),/プレゼントしました/,'the receiver can give it on');
  assert.equal(bal(one),9500);assert.equal(bal(two),500);
+ // No fixed cap: more than the former 10,000 KP goes through in one gift.
+ f.sql.prepare("INSERT INTO kp_ledger(id,guild,user,delta,kind,at) VALUES('seed-big',?,?,250000,'grant',0)").run(guild,one);
+ assert.match(await give([{name:'user',value:two},{name:'amount',value:250000}],9),/250,000 KP/);
+ assert.equal(bal(one),9500);assert.equal(bal(two),250500);
  // 借KP: the giver cannot give while owing.
  f.sql.prepare('INSERT INTO kp_debts(guild,user,amount,since) VALUES(?,?,300,0)').run(guild,one);
- assert.match(await give([{name:'user',value:two},{name:'amount',value:100}],7),/借KP/);assert.equal(bal(two),500);
+ assert.match(await give([{name:'user',value:two},{name:'amount',value:100}],7),/借KP/);assert.equal(bal(two),250500);
 });
 
 test('private /spike status and /spike hint select the requested role and charge exactly once',async()=>{
