@@ -1,4 +1,4 @@
-import {wallCode} from './table-events.js?v=web-a9bb0f8ac0cbb8c8';
+import {wallCode} from './table-events.js?v=web-013135371535c112';
 
 export async function present(st,proof,frames){
  st.frames=frames||[];
@@ -32,10 +32,14 @@ export function timeoutIndex(q,list){
  return i>=0?i:list.findLastIndex(plain);
 }
 
-import {warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-a9bb0f8ac0cbb8c8';
-export {voiceOn,announceResult,stopVoices,scoreText} from './voices.js?v=web-a9bb0f8ac0cbb8c8';
+import {tileClack,toggleTiles,warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-013135371535c112';
+export {tileClack,tileSoundOn,voiceOn,announceResult,stopVoices,scoreText} from './voices.js?v=web-013135371535c112';
 export function announce(st,q,number){
  if(st.spokenRound!==number){stopVoices();st.spokenRound=number;st.spoken=new Set();}
+ if(q.type==='watch'&&q.tile!=null){
+  const key='discard:'+q.from+':'+q.tile;
+  if(!st.spoken.has(key)){st.spoken.add(key);tileClack(q.from,q.tile);}
+ }
  const once=(key,label,seat)=>{
   if(st.spoken.has(key))return;
   st.spoken.add(key);callVoice(label,seat);
@@ -70,6 +74,12 @@ export function connectTable(host,root,send,dragging){
  root.addEventListener('click',async e=>{
   const sample=e.target.closest('[data-sample]');
   if(sample){dialog.dataset.audition='1';previewVoice(Number(sample.dataset.sample),sample.dataset.kind||dialog.querySelector('[data-phrase]').value);return;}
+  const tiles=e.target.closest('[data-tile-sound]');
+  if(tiles){
+   const on=toggleTiles();
+   tiles.setAttribute('aria-pressed',String(on));tiles.textContent=on?'牌音 ON':'牌音 OFF';
+   return;
+  }
   const b=e.target.closest('[data-voice]');
   if(b){
    const sound=toggleVoice();

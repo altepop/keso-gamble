@@ -1,5 +1,5 @@
-import { escapeHTML } from './progression-views.js?v=web-a9bb0f8ac0cbb8c8';
-import { payoutFor } from './racing.js?v=web-a9bb0f8ac0cbb8c8';
+import { escapeHTML } from './progression-views.js?v=web-013135371535c112';
+import { payoutFor } from './racing.js?v=web-013135371535c112';
 // The Activity's Mリーグ screen: today's (or the next) games from the server, a last-place prediction with a
 // confirmation step, and the member's own predictions. Buying is the wallet operation 'ml-bet' with the shown odds,
 // so a changed price is refused by the server instead of bought.

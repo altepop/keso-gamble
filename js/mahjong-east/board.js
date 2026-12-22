@@ -1,9 +1,9 @@
-import {announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-a9bb0f8ac0cbb8c8';
-import {boardStyle} from './board-style.js?v=web-a9bb0f8ac0cbb8c8';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-013135371535c112';
+import {boardStyle} from './board-style.js?v=web-013135371535c112';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-a9bb0f8ac0cbb8c8';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-a9bb0f8ac0cbb8c8';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-a9bb0f8ac0cbb8c8';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-013135371535c112';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-013135371535c112';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-013135371535c112';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -188,7 +188,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  return `<east-board data-pace="${watching?(event?state.delay:Math.round(state.delay*.65)):0}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
  <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
  <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
- <div class="mb-exit"><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
+ <div class="mb-exit"><button type="button" data-tile-sound aria-pressed="${tileSoundOn()}">牌音 ${tileSoundOn()?'ON':'OFF'}</button><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
  ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
  ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:null)).join('')}
  ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds">${meldsHtml(v.melds[i])}</div></div>`).join('')}

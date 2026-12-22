@@ -1,4 +1,4 @@
-import {clips,packs} from './voice-index.js?v=web-a9bb0f8ac0cbb8c8';
+import {clips,packs} from './voice-index.js?v=web-013135371535c112';
 
 let sound=true,ctx,buffers=[],epoch=0,playing=[];
 export const voiceOn=()=>sound;
@@ -8,10 +8,11 @@ export function stopVoices(){
  playing=[];
 }
 export function warm(){
- if(!sound||!globalThis.AudioContext)return;
+ if((!sound&&!clicks)||!globalThis.AudioContext)return;
  try{
   ctx??=new AudioContext();
   if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+  if(!sound)return;
   packs.forEach((pack,i)=>{
    buffers[i]??=fetch(new URL(pack,import.meta.url)).then(r=>r.arrayBuffer())
      .then(b=>ctx.decodeAudioData(b)).catch(()=>{buffers[i]=null;});
@@ -121,4 +122,48 @@ export const announceResult=r=>play(r.tenpai?0:r.winner,resultKeys(r));
 export function previewVoice(seat,kind){
  if(![0,1,2,3].includes(seat)||kind==='hit'&&!seat)return;
  if(['tsumo1000to1200','child2','ron2','iro','hit'].includes(kind))void play(seat,[kind],true);
+}
+
+// Short felt impact followed by a smaller edge contact. Keep separate from speech.
+let clicks=true,impacts=[];
+export const tileSoundOn=()=>clicks;
+export function toggleTiles(){
+ clicks=!clicks;
+ if(clicks)warm();
+ return clicks;
+}
+function impact(variant){
+ const hz=ctx.sampleRate,b=ctx.createBuffer(1,Math.ceil(hz*.105),hz),x=b.getChannelData(0);
+ let seed=8129+variant,low=0;
+ for(let n=0;n<x.length;n++){
+  const t=n/hz;
+  seed=(Math.imul(1664525,seed)+1013904223)>>>0;
+  const noise=seed/2147483648-1;
+  low+=.36*(noise-low);
+  const knock=u=>u<0?0:Math.min(1,u*6000)*(
+   .46*low*Math.exp(-u*340)+.16*(noise-low)*Math.exp(-u*850)
+   +.20*Math.sin(2*Math.PI*316*u)*Math.exp(-u*105)
+   +.19*Math.sin(2*Math.PI*(1780+variant*51)*u)*Math.exp(-u*220)
+   +.14*Math.sin(2*Math.PI*(3330-variant*75)*u)*Math.exp(-u*300));
+  x[n]=knock(t)+.33*knock(t-.010-variant*.001);
+ }
+ return b;
+}
+export function tileClack(seat,id){
+ if(!clicks||globalThis.document?.hidden||!Number.isInteger(id))return;
+ warm();
+ if(ctx?.state!=='running')return;
+ try{
+  const source=ctx.createBufferSource(),v=id%3;
+  source.buffer=impacts[v]??=impact(v);
+  const gain=ctx.createGain();
+  gain.gain.value=[.79,.67,.61,.67][seat];
+  source.connect(gain);
+  if(ctx.createStereoPanner){
+   const pan=ctx.createStereoPanner();
+   pan.pan.value=[0,.45,0,-.45][seat];
+   gain.connect(pan);pan.connect(ctx.destination);
+  }else gain.connect(ctx.destination);
+  source.start();
+ }catch{}
 }
