@@ -89,6 +89,7 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
    const session=hot?.matchId===matchId&&hot.seq===sequence?hot.session:await restore(s);
    // A failed inference or write leaves this game ahead of storage, so forget it until the save succeeds.
    hot=null;
+   chooseCpu.begin?.();
    const snapshot=await session.move({sequence,choice});
    const finished=snapshot.status==='finished';
    s=await save({...s,checkpoint:session.exportCheckpoint(),snapshot,last:{id:operationId,command:[sequence,choice]},phase:finished?'settling':'playing',...(finished?{closedAt:clock()}: {})});

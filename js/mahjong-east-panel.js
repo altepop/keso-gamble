@@ -1,7 +1,7 @@
-import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-639fc59e9d7ac96d';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-639fc59e9d7ac96d';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-639fc59e9d7ac96d';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-639fc59e9d7ac96d';
+import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-5eba9a5c4294fcf7';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-5eba9a5c4294fcf7';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-5eba9a5c4294fcf7';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-5eba9a5c4294fcf7';
 const RETRY_WAITS=[500,1500,3000];
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -70,14 +70,14 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-639fc59e9d7ac96d');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-5eba9a5c4294fcf7');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
   const ui=current(),s=ui.session;
   if(!ui.owner)return '<section class="asset-card"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">口座接続後に利用状況を確認できます。</p></section>';
   const btn=(name,title,n='',off=false)=>'<button type="button" class="action-btn" data-action="mahjong-'+name+'" data-mahjong-choice="'+escape(n)+'"'+(ui.busy||off?' disabled':'')+'>'+escape(title)+'</button>';
-  let h='<section class="asset-card" aria-label="正式卓・鬼神卓"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">最大参加費5,000KP・Miai 3席。ルール確認後に開始します。</p>';
+  let h='<section class="asset-card" aria-label="正式卓・鬼神卓"><h2 class="panel-title">正式卓・鬼神卓</h2><p class="helper">最大参加費5,000KP・Miai 3席。ルール確認後に開始します。AIの応答が遅いときは、その手番だけ内蔵CPUが代わりに打ちます。</p>';
   h+=btn('formal-refresh','利用状況・対局を確認','',Boolean(ui.pending));
   if(ui.loaded&&!ui.canStart)h+='<p class="helper">新規参加停止中。進行中の対局は再開できます。</p>';
   if(ui.loaded&&ui.canStart&&!ui.pending&&s?.status!=='playing'){
@@ -87,12 +87,12 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     h+='<p>参加費 '+format(n)+' KP ／ 最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p>'+btn('formal-start','条件を確認して開始',n)+btn('formal-cancel','キャンセル');
    }
   }
-  const show=playback(ui.board,s?.lastRound,'Miai',true);
+  const show=playback(ui.board,s?.lastRound,s?.entry?'参加費 '+format(s.entry)+' KP':'',true);
   if(show&&!ui.pending&&!ui.busy)return show;
   if(s?.lastRound&&ui.board.seen!==s.lastRound.number&&!ui.pending&&!ui.busy)return resultBoard(s.lastRound,names,s.status==='finished',escape,ui.board);
   if(s?.status==='playing'&&tileLabel){
    if(ui.busy||(!ui.pending&&!ui.message.includes('再試行'))){
-    h+=ui.board.closed?btn('board-open','正式卓を再開'):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,'Miai ／ '+format(s.entry)+' KP',true,ui.busy);
+    h+=ui.board.closed?btn('board-open','正式卓を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,'参加費 '+format(s.entry)+' KP',true,ui.busy);
    }
   }else if(s?.status==='finished'){
    h+='<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('');
@@ -182,6 +182,12 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   }
   if(type.startsWith('board-')||type==='formal-tile'){
    const ui=current(),live=ui.session?.status==='playing',st=live?ui.board:practice;
+   // Leaving the table (or the score view) only changes the display, so a pending reply must not block it.
+   if(live&&ui.busy&&['board-close','board-open','board-diff'].includes(type)){
+    if(type==='board-diff')st.diff=!st.diff;
+    else{st.closed=type==='board-close';if(st.closed)stopVoices();}
+    render();return;
+   }
    if(busy||ui.busy||ui.pending||(!live&&(!step||step.done)))return;
    if(st.frames.length&&type!=='board-close'&&type!=='board-open')return;
    if(type==='board-open'){st.closed=false;render();return;}
@@ -206,7 +212,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-639fc59e9d7ac96d'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-639fc59e9d7ac96d')]);
+    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-5eba9a5c4294fcf7'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-5eba9a5c4294fcf7')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     lastRound=readRound;game=await secureEastGame(newEastSecret(),true);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{finishClock(practice);practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');const move=actions[Number(index)][1];step=it.next(move);if(move.type==='discard')tileClack(0,move.id);}

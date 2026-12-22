@@ -1,4 +1,4 @@
-import {createMiaiEastCpu,MIAI_VERSION} from './mahjong-east-miai.js';
+import {createMiaiEastCpu,MIAI_MOVE_BUDGET_MS,MIAI_VERSION} from './mahjong-east-miai.js';
 // Isolated prototype. Production deploy guard rejects this mode and binding.
 // Authenticated owner comes only from kpApi. No client seed, rank, score, payout or checkpoint.
 import {createEastSession} from './mahjong-east-session.js';
@@ -43,13 +43,13 @@ export async function requireReadyC3(env){
 }
 export function boundCpu(env){
  const create=version(env)===MIAI_VERSION?createMiaiEastCpu:createC3EastCpu;
- return create(async input=>{
-  const response=await c3Transport(env)('/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(15000)});
+ return create(async (input,left=15000)=>{
+  const response=await c3Transport(env)('/infer',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(input),signal:AbortSignal.timeout(Math.max(1,left))});
   if(!response.ok)throw Error('AI unavailable');
   const result=await response.json();
   if(result.version!==version(env))throw Error('AI version mismatch');
   return result.result;
- });
+ },{budget:MIAI_MOVE_BUDGET_MS});
 }
 export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date.now()}={}){
  try{
