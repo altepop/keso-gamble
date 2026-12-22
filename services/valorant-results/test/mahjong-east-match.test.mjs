@@ -7,7 +7,7 @@ import {mahjongEastApi} from '../src/mahjong-east-api.js';
 const owner={guild:'100000000000000100',user:'100000000000000101'};
 const schema=readFileSync(new URL('../schema/mahjong-east-isolated.sql',import.meta.url),'utf8');
 const reply=(x,status=200)=>Response.json(x,{status});
-const start={action:'start',operationId:'start-op-0000000001',entry:5000,terms:'east-miai-v2'};
+const start={action:'start',operationId:'start-op-0000000001',entry:5000,terms:'east-miai-v3'};
 test('durable actor route binds owner and keeps GET/retry off D1',async()=>{
  const sql=new DatabaseSync(':memory:');
  sql.exec("CREATE TABLE kp_wallets(guild TEXT,user TEXT,balance INTEGER CHECK(balance>=0),PRIMARY KEY(guild,user));CREATE TABLE kp_debts(guild TEXT,user TEXT,amount INTEGER);CREATE TABLE kp_ledger(id TEXT PRIMARY KEY,guild TEXT,user TEXT,delta INTEGER,kind TEXT,at INTEGER);CREATE TRIGGER kp_ledger_apply AFTER INSERT ON kp_ledger BEGIN UPDATE kp_wallets SET balance=balance+NEW.delta WHERE guild=NEW.guild AND user=NEW.user;SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'missing wallet') END;END;");

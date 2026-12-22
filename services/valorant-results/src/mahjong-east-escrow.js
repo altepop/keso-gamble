@@ -1,5 +1,5 @@
 // Internal D1 adapter only. Never register an HTTP action directly against commit().
-import {entryKP,payoutFor} from '../../../js/mahjong-east/terms.js';
+import {entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 function id(v){if(typeof v!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(v))throw Error('invalid id');return v;}
 function subject(s){if(!/^\d{15,22}$/.test(s?.guild)||!/^\d{15,22}$/.test(s?.user))throw Error('invalid owner');return s;}
 export function createEastEscrow(db){
@@ -13,7 +13,7 @@ export function createEastEscrow(db){
   const prior=()=>db.prepare('SELECT match_id,action,entry,rank FROM mahjong_east_ops WHERE guild=? AND user=? AND id=?').bind(s.guild,s.user,operationId).first();
   let row=await prior();
   if(!row){
-   try{await db.prepare('INSERT INTO mahjong_east_ops(guild,user,id,match_id,action,entry,rank,at) VALUES(?,?,?,?,?,?,?,?) ON CONFLICT(guild,user,id) DO NOTHING').bind(s.guild,s.user,operationId,matchId,action,entry,rank,at).run();}
+   try{await db.prepare('INSERT INTO mahjong_east_ops(terms,guild,user,id,match_id,action,entry,rank,at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(guild,user,id) DO NOTHING').bind(TERMS_VERSION,s.guild,s.user,operationId,matchId,action,entry,rank,at).run();}
    catch(e){row=await prior();if(!row)throw e;}
    row=await prior();
   }

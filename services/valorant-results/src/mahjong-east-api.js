@@ -100,7 +100,7 @@ export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date
   const result={session:{matchId,...snap}};
   const rank=snap.status==='finished'?snap.settlement.rank:null;
   try{
-   await db.prepare('INSERT INTO mahjong_east_commands(guild,user,id,match_id,action,expected_seq,entry,rank,request_hash,checkpoint,response,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)').bind(guild,user,cmd.operationId,matchId,cmd.action,expectedSeq,snap.entry,rank,requestHash,JSON.stringify(checkpoint),JSON.stringify(result),now).run();
+   await db.prepare('INSERT INTO mahjong_east_commands(terms,guild,user,id,match_id,action,expected_seq,entry,rank,request_hash,checkpoint,response,at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)').bind(TERMS_VERSION,guild,user,cmd.operationId,matchId,cmd.action,expectedSeq,snap.entry,rank,requestHash,JSON.stringify(checkpoint),JSON.stringify(result),now).run();
   }catch(error){
    const committed=await receipt();if(committed)return replay(committed);
    const msg=String(error?.message??error);

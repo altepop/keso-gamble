@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createDurableEast} from '../services/valorant-results/src/mahjong-east-durable.js';
 import {baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
 const owner={guild:'100000000000000100',user:'100000000000000101'};
-const start={operationId:'start-op-0000000001',entry:5000,terms:'east-miai-v2'};
+const start={operationId:'start-op-0000000001',entry:5000,terms:'east-miai-v3'};
 function fixture(){
  const data=new Map(),matches=new Map();
  let starts=0,settles=0,failSave=false,allowStart=true;

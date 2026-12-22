@@ -24,7 +24,7 @@ test('escrow once, owner isolation, refund once and no point creation',async()=>
   const start={operationId:'operation-00000001',matchId,entry,at:1};
   assert.equal((await escrow.start(subject,start)).status,'open');
   await escrow.start(subject,start);
-  assert.equal(balance(),entry);assert.equal(pool(),entry);
+  assert.equal(balance(),entry);assert.equal(pool(),0);
   assert.equal(await escrow.read({...subject,user:'100000000000000102'},matchId),null);
   await assert.rejects(escrow.start(subject,{...start,operationId:'operation-00000002',matchId:'match-000000000002'}));
   const refund={operationId:'operation-00000003',matchId,entry,at:2};
@@ -43,9 +43,10 @@ test('pool funded and exact rank payouts conserve points',async()=>{
    const session={snapshot:()=>({status:'finished',entry,scores})};
    const args={operationId:'operation-00000002',matchId,session,at:2};
    const end=await escrow.settle(subject,args);
-   assert.equal(end.payout,[2,1.25,.75,0][rank-1]*entry);
+   assert.equal(end.payout,[3,1.5,0.75,0][rank-1]*entry);
    await escrow.settle(subject,args);
    assert.equal(balance()+pool(),4*entry);
+   assert.equal(balance()-2*entry,[10000,2500,-1250,-5000][rank-1]);
    await assert.rejects(escrow.settle(subject,{...args,operationId:'operation-00000003'}));
   }finally{db.close();}
  }
@@ -59,4 +60,20 @@ test('checkpoint restores without calling CPU and resends previous move',async()
  assert.deepEqual(await t.move({sequence:0,choice:0}),response);
  const broken=structuredClone(checkpoint);broken.journal[0].seat=3;
  await assert.rejects(createEastSession({seed:17,entry,chooseCpu:baselineEastCpu(),checkpoint:broken}));
+});
+test('v3 commands reject old terms and underfunding, then settle third place',()=>{
+ const {db,balance,pool}=fixture();
+ try{
+  const insert=db.prepare('INSERT INTO mahjong_east_commands(terms,guild,user,id,match_id,action,expected_seq,entry,rank,request_hash,checkpoint,response,at) VALUES(?,?,?,?,?,?,0,?,?,?,?,?,1)');
+  const run=(terms,action,rank=null)=>insert.run(terms,subject.guild,subject.user,'command-0000000'+action,matchId,action,entry,rank,'hash','{}','{}');
+  assert.throws(()=>run('east-miai-v2','start'));
+  db.exec('UPDATE mahjong_east_pool SET available=9999');
+  assert.throws(()=>run('east-miai-v3','start'));
+  assert.deepEqual([balance(),pool()],[10000,9999]);
+  db.exec('UPDATE mahjong_east_pool SET available=10000');
+  run('east-miai-v3','start');
+  assert.deepEqual([balance(),pool()],[5000,0]);
+  run('east-miai-v3','move',3);
+  assert.deepEqual([balance(),pool()],[8750,11250]);
+ }finally{db.close();}
 });

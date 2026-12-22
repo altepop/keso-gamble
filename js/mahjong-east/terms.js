@@ -1,9 +1,9 @@
 // Fixed, account-independent play-point terms. No wallet side effects.
 export const MAX_ENTRY_KP=5_000;
 export const ENTRY_OPTIONS=Object.freeze([100,500,1_000,MAX_ENTRY_KP]);
-export const TERMS_VERSION='east-miai-v2';
-// Entry escrow is maximum loss. Net: +100%, +25%, -25%, -100%.
-const PAYOUT_NUMERATORS=Object.freeze([8,5,3,0]);
+export const TERMS_VERSION='east-miai-v3';
+// Entry escrow is maximum loss. Net: +200%, +50%, -25%, -100%.
+const PAYOUT_NUMERATORS=Object.freeze([12,6,3,0]);
 export function entryKP(value){
  if(!Number.isSafeInteger(value)||!ENTRY_OPTIONS.includes(value))throw Error('invalid mahjong entry');
  return value;

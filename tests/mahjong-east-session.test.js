@@ -9,8 +9,8 @@ test('entry and rank payout cap: net loss never exceeds 5000 KP',()=>{
  for(const entry of ENTRY_OPTIONS){
   const scores=[40000,30000,20000,10000];
   const results=scores.map((_,i)=>payoutFor(entry,scores,i));
-  assert.deepEqual(results.map(r=>r.net),[entry,entry/4,-entry/4,-entry]);
-  assert.equal(results.reduce((s,r)=>s+r.net,0),0);
+  assert.deepEqual(results.map(r=>r.net),[2*entry,entry/2,-entry/4,-entry]);
+  assert.equal(results.reduce((s,r)=>s+r.net,0),5*entry/4);
  }
  assert.deepEqual([0,1,2,3].map(i=>payoutFor(5000,[25000,25000,25000,25000],i).rank),[1,2,3,4]);
 });

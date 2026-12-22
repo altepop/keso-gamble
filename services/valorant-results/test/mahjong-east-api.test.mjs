@@ -35,7 +35,7 @@ test('isolated Miniflare: auth, atomic start, restore, owner and stale move chec
   assert.equal((await kpApi(authenticated,env,mapping)).status,200);
   const req=(body,subject=owner,query='')=>mahjongEastApi(new Request(endpoint+query,body?{method:'POST',body:JSON.stringify(body)}:{}),env,subject,reply,{chooseCpu:baselineEastCpu(),now:1});
   const balance=async()=>(await DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(guild,user).first()).balance;
-  const start={action:'start',operationId:op(1),entry:5000,terms:'east-miai-v2'};
+  const start={action:'start',operationId:op(1),entry:5000,terms:'east-miai-v3'};
   assert.equal((await req({...start,seed:1})).status,400);
   // Use the real binding path, not the injected CPU: unavailable and wrong-version services must never charge.
   const actualStart=()=>mahjongEastApi(new Request(endpoint,{method:'POST',body:JSON.stringify(start)}),env,owner,reply);

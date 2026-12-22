@@ -83,7 +83,7 @@ try{
  const pool=async()=>(await DB.prepare('SELECT available FROM mahjong_east_pool WHERE guild=?').bind(owner.guild).first()).available;
  assert.equal((await req(null,false)).status,401);
  console.log('MAHJONG_EAST_MF5_AUTH_OK');
- const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-miai-v2'};
+ const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-miai-v3'};
  offline=true;
  assert.equal((await req(start)).status,503);assert.equal(await balance(),2*entry);
  offline=false;

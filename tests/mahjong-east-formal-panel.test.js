@@ -11,6 +11,7 @@ test('formal lobby remains off until explicit authenticated refresh, confirms ca
  await ui.action('formal-start','5000');assert.equal(writes.length,0);
  await ui.action('formal-refresh');assert.equal(reads,1);await ui.action('formal-select','1000001');assert.doesNotMatch(ui.display(),/条件を確認して開始/);
  await ui.action('formal-select','5000');assert.match(ui.display(),/最大損失 5,000 KP/);
+ assert.match(ui.display(),/1位 ＋10,000、2位 ＋2,500、3位 −1,250、4位 −5,000/);
  await ui.action('formal-start','5000');assert.match(ui.display(),/同じ操作の結果を再確認/);
  await ui.action('formal-start','5000');assert.equal(writes.length,1);
  await ui.action('formal-retry');assert.deepEqual(writes[0],writes[1]);assert.equal(refreshes,1);

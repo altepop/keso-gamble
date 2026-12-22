@@ -1,7 +1,7 @@
-import {duelLegalMoves} from './duel-rules.js?v=web-7eac6b089638eb84';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-7eac6b089638eb84';
-import {bluffDie} from './duel-bluff-view.js?v=web-7eac6b089638eb84';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-7eac6b089638eb84';
+import {duelLegalMoves} from './duel-rules.js?v=web-d99162281d46dae7';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-d99162281d46dae7';
+import {bluffDie} from './duel-bluff-view.js?v=web-d99162281d46dae7';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-d99162281d46dae7';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP.
  */
