@@ -62,3 +62,18 @@ test('isolated Miniflare: auth, atomic start, restore, owner and stale move chec
   assert.equal((await DB.prepare("SELECT COUNT(*) n FROM kp_ledger WHERE kind='mahjong-east-entry'").first()).n,1);
  }finally{await mf.dispose();}
 });
+
+test('the scheduled wake-up calls only /health, every 10 minutes, and never throws',async()=>{
+ const {keepMiaiAwake}=await import('../src/mahjong-east-api.js');
+ const calls=[];let reply=async()=>Response.json({ready:true});
+ const env={KP_MAHJONG_EAST_MODE:'durable-live',MAHJONG_EAST_MATCH:{idFromName(){}},MAHJONG_EAST_C3:{fetch:async(url,init)=>{calls.push([new URL(url).pathname,init.method]);return reply();}}};
+ const results=[];for(let m=0;m<60;m++)results.push(await keepMiaiAwake(env,m*60000));
+ assert.deepEqual(calls,Array.from({length:6},()=>['/health','GET']));
+ assert.equal(results.filter(r=>r==='awake').length,6);
+ reply=async()=>new Response(null,{status:502});assert.equal(await keepMiaiAwake(env,6*60000),'waking');
+ reply=async()=>{throw Object.assign(Error('t'),{name:'TimeoutError'});};assert.equal(await keepMiaiAwake(env,6*60000),'waking');
+ calls.length=0;
+ assert.equal(await keepMiaiAwake({...env,KP_MAHJONG_EAST_MODE:'off'},6*60000),'skipped');
+ assert.equal(await keepMiaiAwake({KP_MAHJONG_EAST_MODE:'durable-live',MAHJONG_EAST_MATCH:env.MAHJONG_EAST_MATCH},6*60000),'skipped');
+ assert.equal(calls.length,0);
+});

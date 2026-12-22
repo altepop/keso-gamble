@@ -41,6 +41,20 @@ export async function requireReadyC3(env){
   if(body?.ready!==true||body.version!==version(env))throw unavailable();
  }catch{throw unavailable();}
 }
+// Render's free plan stops a service after 15 minutes without traffic and needs about a minute to start it again.
+// One readiness request every 10 minutes keeps Miai awake (up to 744 of the workspace's 750 free hours a month).
+export const MIAI_WAKE_MINUTES=10;
+export async function keepMiaiAwake(env,scheduledTime=Date.now()){
+ if(Math.floor(scheduledTime/60000)%MIAI_WAKE_MINUTES!==6||!mahjongEastAvailable(env))return 'skipped';
+ try{
+  const response=await c3Transport(env)('/health',{method:'GET',signal:AbortSignal.timeout(25000)});
+  await response.body?.cancel();
+  if(response.ok)return 'awake';
+  console.warn('miai_wake_status',response.status);
+ }catch(error){console.warn('miai_wake_pending',String(error?.name??'Error'));}
+ // The request itself starts a sleeping service, so the next one normally finds it ready.
+ return 'waking';
+}
 export function boundCpu(env){
  const create=version(env)===MIAI_VERSION?createMiaiEastCpu:createC3EastCpu;
  return create(async (input,left=15000)=>{
