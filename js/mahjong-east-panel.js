@@ -1,7 +1,8 @@
-import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-b381951acca31231';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-b381951acca31231';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-b381951acca31231';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-b381951acca31231';
+import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-639fc59e9d7ac96d';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-639fc59e9d7ac96d';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-639fc59e9d7ac96d';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-639fc59e9d7ac96d';
+const RETRY_WAITS=[500,1500,3000];
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
  let lastRound;
@@ -69,7 +70,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-b381951acca31231');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-639fc59e9d7ac96d');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
@@ -100,6 +101,19 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   if(ui.pending)h+=btn('formal-retry','同じ操作の結果を再確認');
   return h+'<p class="helper" role="status">'+escape(ui.busy?'確認中です。':ui.message)+'</p></section>';
  }
+ // A slow or briefly failing AI must not end the hand on screen. The server recognizes the same operationId,
+ // so sending the identical move again returns its stored result or continues it, never a second move.
+ async function sendOperation(ui,pending){
+  for(let attempt=1;;attempt++){
+   try{return await wallet.mahjongEastOperation(pending);}
+   catch(e){
+    if(pending.action!=='move'||attempt>=RETRY_WAITS.length+1||(Number.isInteger(e.status)&&e.status<500)||current()!==ui)throw e;
+    ui.board.retrying=true;render();
+    await new Promise(resolve=>setTimeout(resolve,RETRY_WAITS[attempt-1]));
+    if(current()!==ui)throw e;
+   }
+  }
+ }
  async function formalAction(type,index){
   const ui=current();
   if(!ui.owner||!wallet||ui.busy)return;
@@ -126,7 +140,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
     ui.message=response.isolated?'隔離検証用の正式卓です。':'';
    }else{
-    const pending=ui.pending,waited=performance.now(),own=thrown(ui),response=await wallet.mahjongEastOperation(pending);if(current()!==ui)return;
+    const pending=ui.pending,waited=performance.now(),own=thrown(ui),response=await sendOperation(ui,pending);if(current()!==ui)return;
     if(pending.action==='start')ui.board=newControls();
     const frames=response.session?.frames,first=frames?.[0];
     // The wait for the reply already served as the first opponent's thinking pause.
@@ -143,7 +157,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     if(e.status===423){ui.canStart=false;ui.selected=null;}
     ui.message=ui.pending?'通信結果が未確認です。同じ操作で確認してください。':'状態を確認して再試行してください。';
    }
-  }finally{ui.busy=false;if(current()===ui)render();}
+  }finally{ui.busy=false;ui.board.retrying=false;if(current()===ui)render();}
  }
  function display(){
   const ui=current();
@@ -192,7 +206,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-b381951acca31231'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-b381951acca31231')]);
+    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-639fc59e9d7ac96d'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-639fc59e9d7ac96d')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     lastRound=readRound;game=await secureEastGame(newEastSecret(),true);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{finishClock(practice);practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');const move=actions[Number(index)][1];step=it.next(move);if(move.type==='discard')tileClack(0,move.id);}

@@ -105,3 +105,33 @@ test('the reply wait replaces the first thinking pause only within the same hand
   assert.equal(/思考中/.test(ui.display()),thinking);
  }
 });
+
+test('a slow or failing reply keeps the table open and resends the identical move until it succeeds',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'},writes=[],screens=[];
+ const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:async op=>{
+  writes.push(structuredClone(op));
+  if(writes.length===1)throw Error('timeout');
+  if(writes.length===2)throw Object.assign(Error('AI'),{status:503});
+  return {session:structuredClone({matchId:'sample',...await s.move(op)})};
+ }};
+ const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>screens.push(ui.display())});
+ await ui.action('formal-refresh');screens.length=0;
+ await ui.action('formal-move','0');
+ assert.equal(writes.length,3);assert.deepEqual(writes[1],writes[0]);assert.deepEqual(writes[2],writes[0]);
+ assert.ok(screens.every(h=>/<east-board/.test(h)));
+ assert.match(screens[0],/相手が考えています/);assert.match(screens[1],/自動で再確認中/);
+ assert.doesNotMatch(ui.display(),/data-locked|同じ操作の結果を再確認/);
+});
+
+test('a definitive rejection is not resent and a long outage still offers the manual check',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'};
+ for(const [status,count,text] of [[409,1,/状態を確認して再試行/],[503,4,/同じ操作の結果を再確認/]]){
+  let n=0;
+  const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:async()=>{n++;throw Object.assign(Error('x'),{status});}};
+  const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
+  await ui.action('formal-refresh');await ui.action('formal-move','0');
+  assert.equal(n,count);assert.match(ui.display(),text);
+ }
+});
