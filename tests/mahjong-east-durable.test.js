@@ -64,3 +64,19 @@ test('drain rejects new entries, preserves existing start receipt and legal move
  const next=await service.move(owner,{operationId:'move-op-000000000001',matchId:s.matchId,sequence:0,choice:0});
  assert.equal(next.seq,1);assert.deepEqual(f.counts(),{starts:1,settles:0});
 });
+
+test('consecutive moves reuse the live game, match a cold replay, and a failed save falls back to storage',async()=>{
+ const f=fixture(),warm=f.open(),g=fixture();let s=await warm.start(owner,start);
+ g.storage.put('match',await f.storage.get('match'));
+ g.matches.set(s.matchId,{status:'open',entry:s.entry});
+ for(let i=1;i<=12&&s.status==='playing';i++){
+  const cmd={operationId:'move-op-'+String(i).padStart(12,'0'),matchId:s.matchId,sequence:s.seq,choice:0};
+  if(i===6){
+   f.fail();await assert.rejects(warm.move(owner,cmd),/simulated storage outage/);
+   assert.deepEqual(await warm.get(owner),s);
+  }
+  s=await warm.move(owner,cmd);
+  assert.deepEqual(s,await g.open().move(owner,cmd));
+  assert.deepEqual(await f.storage.get('match'),await g.storage.get('match'));
+ }
+});
