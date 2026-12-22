@@ -11,6 +11,8 @@ async function matchKey(owner,id){
 }
 export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},canStart=()=>true,clock=Date.now}){
  let tail=Promise.resolve();
+ // The live game of the last durable move. Only an in-memory shortcut for replaying the journal: storage stays the authority.
+ let hot=null;
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next;};
  const save=async s=>{await storage.put('match',structuredClone(s));return s;};
  const read=async owner=>{
@@ -84,11 +86,14 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
     return result(s);
    }
    if(s.phase!=='playing'||sequence!==s.snapshot.seq||!s.snapshot.choices?.[choice])throw Error('stale or invalid move');
-   const session=await restore(s);
+   const session=hot?.matchId===matchId&&hot.seq===sequence?hot.session:await restore(s);
+   // A failed inference or write leaves this game ahead of storage, so forget it until the save succeeds.
+   hot=null;
    const snapshot=await session.move({sequence,choice});
    const finished=snapshot.status==='finished';
    s=await save({...s,checkpoint:session.exportCheckpoint(),snapshot,last:{id:operationId,command:[sequence,choice]},phase:finished?'settling':'playing',...(finished?{closedAt:clock()}: {})});
    if(finished)s=await recover(owner,s);
+   else hot={matchId,seq:snapshot.seq,session};
    return result(s);
   });}
  };

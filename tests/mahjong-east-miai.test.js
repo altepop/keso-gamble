@@ -62,3 +62,46 @@ test('riichi selection restricts the hand to declaration choices',()=>{
  assert.equal(html.match(/data-tile=/g).length,1);
  assert.match(html,/data-cmd="formal-tile" data-n="1"/);
 });
+
+test('a forced action never waits for the model',async()=>{
+ const g=newEast(17),q=playEast(g).next().value;let calls=0;
+ const cpu=createMiaiEastCpu(async()=>{calls++;throw Error('offline');});
+ const forced={...q,options:{discard:[q.drawn],riichi:[],ankan:[],kakan:[],tsumo:null}};
+ assert.deepEqual(await cpu(forced,g.current),{type:'discard',id:q.drawn});assert.equal(calls,0);
+ await assert.rejects(cpu({...forced,options:{...forced.options,tsumo:{}}},g.current),/offline/);assert.equal(calls,1);
+});
+
+test('own discard reaches the river before the server answers, stays locked, and is undone on rejection',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'};
+ let fail;
+ const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:()=>new Promise((_,reject)=>{fail=reject;})};
+ const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
+ const river=()=>ui.display().match(/mb-river pos-self"[^>]*>(.*?)<\/div>/)[1];
+ const hand=()=>ui.display().match(/mahjong-hand">(.*?)<\/div>/s)[1].match(/class="tile/g).length;
+ await ui.action('formal-refresh');
+ assert.equal(river(),'');assert.equal(hand(),14);
+ const move=ui.action('formal-move','0');
+ assert.match(river(),/class="tile/);assert.equal(hand(),13);assert.match(ui.display(),/data-locked/);
+ while(!fail)await new Promise(r=>setTimeout(r,0));
+ fail(Object.assign(Error('stale'),{status:409}));await move;
+ await ui.action('formal-refresh');
+ assert.equal(river(),'');assert.equal(hand(),14);
+});
+
+test('the reply wait replaces the first thinking pause only within the same hand',async()=>{
+ for(const [honba,thinking] of [[0,false],[1,true]]){
+  const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+  const session={...s.snapshot(),matchId:'sample'};
+  const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:async op=>{
+   const next=structuredClone({matchId:'sample',...await s.move(op)});
+   assert.equal(next.frames[0].tile,undefined);
+   for(const f of next.frames)f.view.honba=honba;
+   await new Promise(r=>setTimeout(r,900));
+   return {session:next};
+  }};
+  const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
+  await ui.action('formal-refresh');await ui.action('formal-move','0');
+  assert.equal(/思考中/.test(ui.display()),thinking);
+ }
+});
