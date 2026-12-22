@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-d99162281d46dae7';
-import {boardStyle} from './board-style.js?v=web-d99162281d46dae7';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-64aad5db24d3d1df';
+import {boardStyle} from './board-style.js?v=web-64aad5db24d3d1df';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-d99162281d46dae7';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-d99162281d46dae7';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-d99162281d46dae7';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-64aad5db24d3d1df';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-64aad5db24d3d1df';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-64aad5db24d3d1df';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -176,7 +176,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  if(!locked)announce(state,q,number);
  const clock=watching||locked?null:startClock(state,number);
  const countdown=clock?`<div class="decision" data-start="${clock.start}" data-bank="${clock.bank}" data-fallback="${timeoutIndex(q,choices)}" aria-label="持ち時間"><b>5</b><span>＋</span><em>${Math.ceil(clock.bank/1000)}</em></div>`:'';
- const hint=watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップか上へスワイプで打牌':'';
+ const hint=locked&&watching?'打牌を送信中…':watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップか上へスワイプで打牌':'';
  const toggles=Object.entries({win:'自動和了',noCall:'鳴きなし',tsumogiri:'ツモ切り'}).map(([key,name])=>
   `<button class="mb-auto ${state.auto[key]?'on':''}" data-cmd="board-auto" data-n="${key}" aria-pressed="${state.auto[key]}"><i></i>${name}</button>`).join('');
  const roundName=WIND[Math.floor(v.round/4)] + NUM[v.round%4]+'局';
@@ -185,7 +185,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   if(i<0)return 'aria-disabled="true"';
   return `data-tile="${id}" data-cmd="${formal?'formal-tile':'board-tile'}" data-n="${i}" aria-pressed="${state.selected===Number(id)}"`;
  });
- return `<east-board data-pace="${watching?(event?state.delay:Math.round(state.delay*.65)):0}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
+ return `<east-board data-pace="${watching&&!locked?(event?state.delay:Math.round(state.delay*.65)):0}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
  <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
  <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
  <div class="mb-exit"><button type="button" data-tile-sound aria-pressed="${tileSoundOn()}">牌音 ${tileSoundOn()?'ON':'OFF'}</button><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>

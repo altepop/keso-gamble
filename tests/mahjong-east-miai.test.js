@@ -62,3 +62,25 @@ test('riichi selection restricts the hand to declaration choices',()=>{
  assert.equal(html.match(/data-tile=/g).length,1);
  assert.match(html,/data-cmd="formal-tile" data-n="1"/);
 });
+test('discard is visible and locked while the server is thinking; no practice or duplicate move',async()=>{
+ const table=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...table.snapshot(),matchId:'fixture'};
+ const snapshot=JSON.stringify(session);
+ let release,writes=0;
+ const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:()=>{writes++;return new Promise(resolve=>{release=resolve;});}};
+ const ui=createMahjongPanel({render(){},wallet,context:()=>({live:true,owner:'a'})});
+ assert.doesNotMatch(ui.display(),/練習|mahjong-start/);
+ await ui.action('start',100);
+ await ui.action('formal-refresh');
+ const i=session.choices.findIndex(a=>a.type==='discard'&&!a.riichi);
+ const move=ui.action('formal-move',i);
+ const html=ui.display();
+ assert.match(html,/打牌を送信中/);
+ assert.match(html,/data-pace="0".*data-locked/);
+ assert.doesNotMatch(html,/class="decision"/);
+ assert.equal(JSON.stringify(session),snapshot);
+ await ui.action('formal-move',i);
+ assert.equal(writes,1);
+ release({session});await move;
+ assert.doesNotMatch(ui.display(),/打牌を送信中/);
+});

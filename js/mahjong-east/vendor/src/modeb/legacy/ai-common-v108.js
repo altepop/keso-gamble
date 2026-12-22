@@ -1,13 +1,13 @@
 // モードB共通AI。要求のviewと合法手だけを使用する決定的なヒューリスティック。
 // 危険度は相対的な目安であり、放銃確率や実在プロの判断を再現した値ではない。
-import { kindOf, toCounts, isHonor, isRed, isYaochu, doraFromIndicator } from '../tiles.js?v=web-d99162281d46dae7';
-import { shanten, ukeire, waits } from '../shanten.js?v=web-d99162281d46dae7';
-import { scoreHand } from '../score.js?v=web-d99162281d46dae7';
-import { twoDrawShape } from '../hand-efficiency.js?v=web-d99162281d46dae7';
-import { chooseAddedKan } from '../added-kan.js?v=web-d99162281d46dae7';
-import { projectedHandValue, tenpaiAccess } from '../hand-value.js?v=web-d99162281d46dae7';
+import { kindOf, toCounts, isHonor, isRed, isYaochu, doraFromIndicator } from '../tiles.js?v=web-64aad5db24d3d1df';
+import { shanten, ukeire, waits } from '../shanten.js?v=web-64aad5db24d3d1df';
+import { scoreHand } from '../score.js?v=web-64aad5db24d3d1df';
+import { twoDrawShape } from '../hand-efficiency.js?v=web-64aad5db24d3d1df';
+import { chooseAddedKan } from '../added-kan.js?v=web-64aad5db24d3d1df';
+import { projectedHandValue, tenpaiAccess } from '../hand-value.js?v=web-64aad5db24d3d1df';
 
-import { chooseTerminalEV } from '../terminal-ev.js?v=web-d99162281d46dae7';
+import { chooseTerminalEV } from '../terminal-ev.js?v=web-64aad5db24d3d1df';
 
 export const COMMON_AI_VERSION = 'common-ai/1.0.8';
 const ownMelds = (v) => v.melds[v.seat];

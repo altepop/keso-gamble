@@ -27,6 +27,18 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   }
   await page.setViewportSize({width:390,height:844});
  };
+ // Use an isolated formal session so the browser checks never spend KP.
+ const {createEastSession,baselineEastCpu}=await import('../services/valorant-results/src/mahjong-east-session.js');
+ const table=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ await page.route('**/mahjong-east-panel.js*',async route=>{
+  const res=await route.fetch(),src=await res.text();
+  const fixture=JSON.stringify({...table.snapshot(),matchId:'fixture'});
+  await route.fulfill({response:res,body:src.replace(' const names=',`
+   context=()=>({live:true,owner:'fixture'});
+   const session=${fixture};
+   wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:async()=>({session})};
+   const names=`)});
+ });
  await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').click();
  await page.locator('.nav-btn[data-screen=race]').click();await page.locator('.sub-tab[data-screen=casino]').click();
  assert.deepEqual(await page.locator('.casino-games [data-casino-game]').evaluateAll(tabs=>tabs.map(t=>t.dataset.casinoGame)),
@@ -113,14 +125,15 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   };
   window.watchTiles();
  });
- await page.locator('[data-action=mahjong-start][data-mahjong-choice="5000"]').click();
+ await page.locator('.mahjong-hand').waitFor();
+ await count('[data-action=mahjong-start]',0);
  await page.locator("[data-n=win]").click(); await page.locator(".mb-auto.on").waitFor();
  await page.locator("[data-n=win]").click(); await page.locator(".mb-center").click(); await page.locator(".mb-cs .diff").first().waitFor();
  await page.locator('.mahjong-hand').waitFor();
  await page.locator(".mb-hand .pick").first().click(); await page.locator(".mb-hand .selected").click();
  await page.locator('.mahjong-hand').waitFor();
  await cashIs(before);
- await noOverflow('mahjong practice');
+ await noOverflow('mahjong formal');
  const frames=await page.evaluate(()=>{cancelAnimationFrame(window.tileWatch);return window.tileFrames;});
  assert.ok(frames.visible>0);assert.equal(frames.oversized,0);
  console.log('Mahjong tile samples',frames);
