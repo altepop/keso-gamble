@@ -104,7 +104,7 @@ export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date
   }catch(error){
    const committed=await receipt();if(committed)return replay(committed);
    const msg=String(error?.message??error);
-   if(/mahjong stale move|mahjong_east_matches.guild|mahjong pool insufficient|mahjong debt|CHECK constraint failed/.test(msg))throw stale();
+   if(/mahjong stale move|mahjong_east_matches.guild|mahjong debt|CHECK constraint failed/.test(msg))throw stale();
    throw error;
   }
   return reply(result);

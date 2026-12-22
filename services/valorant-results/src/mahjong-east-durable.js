@@ -27,7 +27,7 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
    try{row=await escrow.start(owner,{operationId:'start-'+s.matchId,matchId:s.matchId,entry:s.entry,at:s.createdAt});}
    catch(error){
     // An ambiguous network failure preserves the intent. Only a definitive atomic SQL rejection can clear it.
-    if(/mahjong pool insufficient|mahjong debt|CHECK constraint failed|mahjong_east_matches.guild/.test(String(error?.message??error))&&typeof escrow.read==='function'&&!await escrow.read(owner,s.matchId)){
+    if(/mahjong debt|CHECK constraint failed|mahjong_east_matches.guild/.test(String(error?.message??error))&&typeof escrow.read==='function'&&!await escrow.read(owner,s.matchId)){
      return save({...s,phase:'closed',checkpoint:null,snapshot:{status:'rejected',entry:s.entry,seq:0,version:TERMS_VERSION}});
     }
     throw error;

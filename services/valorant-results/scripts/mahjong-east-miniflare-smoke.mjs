@@ -75,12 +75,10 @@ try{
   for(const {sql} of sqlite.prepare('SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid').all())await DB.prepare(sql).run();
  }finally{sqlite.close();}
  await DB.prepare('UPDATE kp_wallets SET balance=? WHERE guild=? AND user=?').bind(2*entry,owner.guild,owner.user).run();
- await DB.prepare('INSERT INTO mahjong_east_pool VALUES(?,?)').bind(owner.guild,2*entry).run();
  const token=await createKpSession(env,owner.guild,owner.user);
  const req=(body,auth=true)=>kpApi(new Request(base,{headers:{...(auth?{Authorization:'Bearer '+token}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{method:'POST',body:JSON.stringify(body)}:{})}),env,mapping);
  const ok=async(body)=>{const r=await req(body),v=await r.json();assert.equal(r.status,200,JSON.stringify(v));return v;};
  const balance=async()=>(await DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(owner.guild,owner.user).first()).balance;
- const pool=async()=>(await DB.prepare('SELECT available FROM mahjong_east_pool WHERE guild=?').bind(owner.guild).first()).available;
  assert.equal((await req(null,false)).status,401);
  console.log('MAHJONG_EAST_MF5_AUTH_OK');
  const start={action:'start',operationId:'east-real-start-00001',entry,terms:'east-miai-v3'};
@@ -113,7 +111,6 @@ try{
  assert.equal(s.status,'finished');assert.ok(midFailureChecked);assert.ok(inferences>0);
  assert.equal(s.scores.reduce((x,y)=>x+y,0),100000);
  assert.equal(await balance(),entry+s.settlement.payout);
- assert.equal(await balance()+await pool(),4*entry);
  const ledger=await DB.prepare("SELECT kind,COUNT(*) n FROM kp_ledger WHERE kind IN ('mahjong-east-entry','mahjong-east-settle') GROUP BY kind").all();
  assert.equal(ledger.results.find(x=>x.kind==='mahjong-east-entry')?.n,1);
  assert.equal(ledger.results.find(x=>x.kind==='mahjong-east-settle')?.n??0,s.settlement.payout>0?1:0);

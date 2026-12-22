@@ -28,7 +28,6 @@ test('isolated Miniflare: auth, atomic start, restore, owner and stale move chec
    for(const {sql} of sqlite.prepare('SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY rowid').all())await DB.prepare(sql).run();
   }finally{sqlite.close();}
   await DB.prepare('UPDATE kp_wallets SET balance=10000 WHERE guild=? AND user=?').bind(guild,user).run();
-  await DB.prepare('INSERT INTO mahjong_east_pool VALUES(?,10000)').bind(guild).run();
   assert.equal((await kpApi(new Request(endpoint),env,mapping)).status,401);
   const token=await createKpSession(env,guild,user);
   const authenticated=new Request(endpoint,{headers:{Authorization:'Bearer '+token}});
@@ -44,7 +43,6 @@ test('isolated Miniflare: auth, atomic start, restore, owner and stale move chec
   assert.equal((await actualStart()).status,503);
   assert.equal(await balance(),10000);
   assert.equal((await DB.prepare("SELECT COUNT(*) n FROM mahjong_east_matches").first()).n,0);
-  assert.equal((await DB.prepare("SELECT available FROM mahjong_east_pool WHERE guild=?").bind(guild).first()).available,10000);
   const initial=await req(start);assert.equal(initial.status,200);
   const a=await initial.json(),id=a.session.matchId;
   assert.equal(a.session.status,'playing');assert.equal(a.session.seed,undefined);assert.equal(a.session.checkpoint,undefined);

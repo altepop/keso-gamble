@@ -1,8 +1,5 @@
 -- Isolated provisioning only. Do not put in automatic production migrations.
--- Pool holds already-funded KP. A seat reserves one entry from player and two from pool. Drain v2 matches before provisioning a fresh v3 database.
-CREATE TABLE IF NOT EXISTS mahjong_east_pool (
- guild TEXT PRIMARY KEY, available INTEGER NOT NULL CHECK(typeof(available)='integer' AND available BETWEEN 0 AND 9007199254740991)
-);
+-- System payouts use the KP ledger directly. Provision fresh after draining any pool-backed matches.
 CREATE TABLE IF NOT EXISTS mahjong_east_matches (
  id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,
  entry INTEGER NOT NULL CHECK(entry IN (100,500,1000,5000)),
@@ -25,8 +22,6 @@ CREATE TABLE IF NOT EXISTS mahjong_east_ops (
 CREATE TRIGGER IF NOT EXISTS mahjong_east_commit AFTER INSERT ON mahjong_east_ops
 BEGIN
  SELECT CASE WHEN NEW.action='start' AND EXISTS(SELECT 1 FROM kp_debts WHERE guild=NEW.guild AND user=NEW.user AND amount>0) THEN RAISE(ABORT,'mahjong debt') END;
- UPDATE mahjong_east_pool SET available=available-2*NEW.entry WHERE NEW.action='start' AND guild=NEW.guild AND available>=2*NEW.entry;
- SELECT CASE WHEN NEW.action='start' AND changes()!=1 THEN RAISE(ABORT,'mahjong pool insufficient') END;
  INSERT INTO mahjong_east_matches(id,guild,user,entry,terms,status,created_at)
  SELECT NEW.match_id,NEW.guild,NEW.user,NEW.entry,'east-miai-v3','open',NEW.at WHERE NEW.action='start';
  INSERT INTO kp_ledger(id,guild,user,delta,kind,at)
@@ -37,9 +32,6 @@ BEGIN
  closed_at=NEW.at
  WHERE NEW.action!='start' AND id=NEW.match_id AND guild=NEW.guild AND user=NEW.user AND entry=NEW.entry AND status='open';
  SELECT CASE WHEN NEW.action!='start' AND changes()!=1 THEN RAISE(ABORT,'mahjong match unavailable') END;
- UPDATE mahjong_east_pool SET available=available+3*NEW.entry-(SELECT payout FROM mahjong_east_matches WHERE id=NEW.match_id)
- WHERE NEW.action!='start' AND guild=NEW.guild;
- SELECT CASE WHEN NEW.action!='start' AND changes()!=1 THEN RAISE(ABORT,'mahjong pool missing') END;
  INSERT INTO kp_ledger(id,guild,user,delta,kind,at)
  SELECT 'mahjong-east:'||NEW.match_id||':close',NEW.guild,NEW.user,payout,'mahjong-east-'||NEW.action,NEW.at
  FROM mahjong_east_matches WHERE NEW.action!='start' AND id=NEW.match_id AND payout>0;
