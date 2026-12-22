@@ -516,6 +516,17 @@ export const TOPICS=[
     "game": "pachinko"
   },
   {
+    "id": "mahjong",
+    "title": "麻雀・鬼神卓",
+    "group": "casino",
+    "lead": "人間1人とCPU3人の四人東風戦を練習できます。",
+    "steps": ["カジノの麻雀を開く。","練習対局を開始する。","同じ牌を2回タップするか上へスワイプして打牌。リーチは宣言ボタンを押してから牌を選びます。"],
+    "tip": "持ち時間は毎回5秒＋各局20秒。右上で打牌速度と発声を変更。手出しは金色、ツモ切りは水色。ドラ表示で牌山コードを確認し、局終了後に照合できます。",
+    "cautions": ["練習のみ。KPは増減しません。","Miai 3席との正式卓は準備中です。"],
+    "screen": "casino",
+    "game": "mahjong"
+  },
+  {
     "id": "market",
     "title": "株：架空銘柄の売買",
     "group": "play",
@@ -656,7 +667,7 @@ export const TOUR=[
   }
 ];
 
-export const CASINO_GAME_IDS = ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko'];
+export const CASINO_GAME_IDS = ['roulette','chinchiro','blackjack','mines','slot','poker','baccarat','pachinko','mahjong'];
 export function topicById(id){return TOPICS.find(t=>t.id===id)||TOPICS[0];}
 export function guideTopicForScreen(screen,casinoGame='roulette'){
  if(screen==='casino')return CASINO_GAME_IDS.includes(casinoGame)?casinoGame:'casino';

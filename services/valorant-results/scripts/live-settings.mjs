@@ -52,7 +52,18 @@ export function deploymentConfig(settings,schedules,worker) {
   const databases=[],vars={};
   const bindings=settings.bindings;
   if (!Array.isArray(bindings)) throw Error('Missing live bindings');
+  const kishin=worker==='valorant-results';
+  const origin='https://keso-ai-miai.onrender.com';
   for (const binding of bindings) {
+    if(kishin){
+      if(binding.name==='MAHJONG_C3_SERVICE_TOKEN'&&binding.type==='secret_text')continue;
+      if(binding.name==='MAHJONG_C3_ORIGIN'&&binding.type==='plain_text'&&binding.text===origin)continue;
+      if(binding.name==='MAHJONG_EAST_MATCH'&&binding.type==='durable_object_namespace'&&binding.class_name==='MahjongEastMatch'&&(!binding.script_name||binding.script_name===worker))continue;
+      if(binding.name==='KP_MAHJONG_EAST_MODE'&&binding.type==='plain_text'&&['durable-live','durable-drain'].includes(binding.text)){vars[binding.name]=binding.text;continue;}
+      if(binding.name==='EAST_C3_TEST_ONLY')throw Error('Test inference prohibited');
+    }
+    if (binding.name==='KP_MAHJONG_EAST_MODE' && (binding.type!=='plain_text' || !['','off'].includes(binding.text))) throw Error('Mahjong east must remain OFF for production deployment');
+    if (['MAHJONG_EAST_C3','MAHJONG_EAST_MATCH','MAHJONG_C3_ORIGIN','MAHJONG_C3_SERVICE_TOKEN'].includes(binding.name)) throw Error('Mahjong inference binding requires isolated provisioning');
     if (binding.name==='KP_PACHINKO_MODE'
       && (binding.type!=='plain_text' || !['', 'off'].includes(binding.text))) {
       throw Error('Pachinko must remain OFF for the production deployment');
@@ -71,9 +82,13 @@ export function deploymentConfig(settings,schedules,worker) {
   for (const name of ['HENRIK_API_KEY','DISCORD_WEBHOOK_URL']) if (!bindings.some(b=>b.name===name && b.type==='secret_text')) throw Error('Existing Bot secret binding is missing');
   if (!Array.isArray(schedules) || schedules.some(s=>typeof s.cron!=='string')) throw Error('Cannot recover live schedule');
   if (schedules.length!==1 || schedules[0].cron!=='* * * * *') throw Error('Live schedule differs from the handoff; refusing to overwrite it');
+  if(kishin){
+    vars.MAHJONG_C3_ORIGIN=origin;
+    vars.KP_MAHJONG_EAST_MODE??='durable-live'; // API also requires the separately provisioned Worker secret.
+  }
   return {name:worker,main:'src/index.ts',compatibility_date:settings.compatibility_date,
     compatibility_flags:settings.compatibility_flags??[],keep_vars:true,vars,
-    durable_objects:{bindings:[{name:'VOICE_GATEWAY',class_name:'VoiceGateway'},{name:'RACE_BROADCAST',class_name:'RaceBroadcaster'},{name:'MUSIC_SESSION',class_name:'MusicSession'}]},migrations:[{tag:'voice-v1',new_sqlite_classes:['VoiceGateway']},{tag:'race-broadcast-v1',new_sqlite_classes:['RaceBroadcaster']},{tag:'music-session-v1',new_sqlite_classes:['MusicSession']}],
+    durable_objects:{bindings:[{name:'VOICE_GATEWAY',class_name:'VoiceGateway'},{name:'RACE_BROADCAST',class_name:'RaceBroadcaster'},{name:'MUSIC_SESSION',class_name:'MusicSession'},...(kishin?[{name:'MAHJONG_EAST_MATCH',class_name:'MahjongEastMatch'}]:[])]},migrations:[{tag:'voice-v1',new_sqlite_classes:['VoiceGateway']},{tag:'race-broadcast-v1',new_sqlite_classes:['RaceBroadcaster']},{tag:'music-session-v1',new_sqlite_classes:['MusicSession']},...(kishin?[{tag:'kishin-v1',new_sqlite_classes:['MahjongEastMatch']}]:[])],
     d1_databases:databases,triggers:{crons:schedules.map(s=>s.cron)},
     ...(settings.observability?{observability:settings.observability}:{})};
 }
