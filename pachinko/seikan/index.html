@@ -4575,6 +4575,55 @@ body .machine[data-stage] .cabframe, #starMark928{display:none !important;}
 }
 @media (min-width:900px){ #detailBtn942{display:none;} }
 #zenkaiScene:not(.show) *, #fullVid:not(.show) *{animation:none !important;}
+/* 9.43: 演出の題字は数字メダルの上に置き、重ねない */
+.cutin{justify-content:flex-start !important;}
+.cutin .ct{order:-1;margin-top:44px !important;white-space:nowrap;letter-spacing:.04em;font-size:clamp(20px,7cqw,34px);}
+.cutin .cs{display:none;}
+.cutin .face{margin-top:12px;zoom:.8;}
+.lcd:has(#cutin.show) #routeProg, .lcd:has(#cutin.show) .routeprog{opacity:0 !important;transition:none !important;}
+@media (min-width:900px){
+  html body.layout-kabd .totalbar.totalbar{width:calc(var(--pcW,97vw) / var(--uiK,1) * .86) !important;padding-left:96px;padding-right:96px;}
+  /* 図柄はセイラの顔の下へ。台詞は左上 */
+  html body.layout-kabd .machine.machine:not([data-stage]) .lcd .reels{position:absolute;left:0;right:0;top:auto;bottom:14px;margin:0 !important;transform:scale(.8) !important;transform-origin:50% 100% !important;}
+  html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide{left:12px;top:60px;bottom:auto;width:auto;max-width:36%;}
+  html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide .g-face{display:none;}
+  html body.layout-kabd .machine.machine:not([data-stage]) .stagebar,html body.layout-kabd .machine.machine:not([data-stage]) .resgauge{display:none;}
+}
+/* カットインのセイラの後ろに、題字や玉数を透かさない */
+body:has(#charCut.show) #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
+@media (min-width:900px){
+  body.layout-kabd .machine:not([data-stage]) .charcut .cc-box{left:6%;right:auto;max-width:44%;}
+  .cruisefb .cf-cap{display:none !important;}
+  body.layout-kabd .totalbar.show{animation:none !important;}
+}
+@media (max-width:899px){
+  .cutin .ct{margin-top:32px !important;font-size:24px;}
+  .cutin .face{zoom:.62;margin-top:10px;}
+  .lcd:has(#cutin.show) #cueLine935{bottom:6px;}
+  .lcd.btn-on #cueLine935{bottom:98px;}
+  .fullvid .fs-big{font-size:52px;}
+  .fullvid .fs-big{white-space:pre;}
+  /* 予告の札は、顔の台詞と図柄の間に置く */
+  body .machine:not([data-stage]) .stepup{top:66px;}
+  body .machine:not([data-stage]) .stepup .badge{font-size:17px !important;padding-top:3px;padding-bottom:4px;}
+  body .machine:not([data-stage]) .stepup .cap{margin-top:3px;font-size:12px;}
+  body .machine:not([data-stage]) .telop{bottom:82px;}
+  .lcd:has(#stepup.show) .guide, .lcd:has(#telop.show) .guide{opacity:0 !important;}
+  body.layout-kabd .machine[data-stage] .lcd-head .holds, body.layout-kabd .machine[data-stage] .holds{opacity:0 !important;transition:none !important;}
+  /* 連星の累計は、液晶と帯にかぶせず盤面の上端に小さく出す */
+  html body.layout-kabd .totalbar.totalbar{top:var(--tb943,330px);left:50%;right:auto;width:auto;transform:translateX(-50%);animation:none !important;padding:1px 14px !important;margin:0;gap:12px;font-size:12px;min-height:0;height:24px;background:rgba(20,6,14,.86) !important;border:1px solid rgba(255,150,170,.6) !important;border-radius:12px !important;white-space:nowrap;}
+  html body.layout-kabd .totalbar.totalbar .tv{font-size:15px;}
+  body:has(#overlay.show) .totalbar, body:has(#resultCard.show) .totalbar, body:has(#charCut.show) .totalbar{visibility:hidden;}
+  body.layout-kabd .modebar *{white-space:nowrap;}
+  .stagecard .sg-big{font-size:22px !important;letter-spacing:.02em !important;white-space:nowrap;}
+  .stagecard .sg-kick{white-space:nowrap;letter-spacing:.06em !important;font-size:10px !important;}
+}
+#renderFail928{display:none !important;}
+#rot943{display:none;}
+@media (orientation:landscape) and (max-height:480px){
+  #rot943{display:flex;position:fixed;inset:0;z-index:2147483000;background:#070b18;color:#f6e6b8;font:700 20px/1.8 var(--mincho,serif);align-items:center;justify-content:center;text-align:center;}
+}
+@media (min-width:900px){ html body.layout-kabd .totalbar.totalbar{padding:4px 96px 5px !important;} html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide{left:6px;top:56px;max-width:27%;} }
 body.sheet941 .machine{visibility:hidden !important;}
 body.sheet941 .machine *{visibility:hidden !important;}
 body.sheet941 #setModal{background:#04070f !important;}
@@ -5605,6 +5654,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <span>累計 <span class="tv" id="totalWon">0</span> 玉</span>
   </div>
 
+  <div id="rot943">スマホを縦にしてください<br>発射は止めています</div>
   <div class="machine" id="machine">
     <div class="xring" id="xring"></div>
     <span class="screw tl"></span><span class="screw tr"></span><span class="screw bl"></span><span class="screw br"></span>
@@ -6688,7 +6738,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <button class="btn sub sm-close" id="setClose" type="button">閉じる</button>
     </div>
 
-    <h3>音 ― 音量は BGM／SE／物理音／環境音 で別々に調整できます</h3>
+    <h3>音</h3>
     <button class="btn sub sm-wide" id="soundBtn" type="button">音 ON</button>
     <div class="volrow">
       <label for="seVol">効果音（SE）</label>
@@ -6716,7 +6766,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <p>効果音も BGM と同じ差し替え方式になりました。<b>assets/audio/</b> に音源ファイル（se-*.mp3／amb-*.mp3）を置けば、その音はファイル再生に切り替わり、無い音は今まで通りの合成音（環境音は無音）で鳴ります。ファイルが1つも無くても、デモは今まで通り動作します。</p>
     <button class="btn sub sm-wide" id="audioTableBtn" type="button">音源対応表（全83種）を開く</button>
 
-    <h3>レイアウト体系（第5次監査・第1弾／概念分離）</h3>
+    <h3 id="devLay943">レイアウト体系（第5次監査・第1弾／概念分離）</h3>
     <p>第5次監査の設計図に基づき、A／B／C／D を排他モードとして扱う構造をやめ、概念を分離しました。<b>基盤A（固定領域管理）</b>は全レイアウト共通の土台です。その上で<b>筐体／画面構造</b>（スマートフォン筐体 C1・C2／PC画面構造 D2）を選び、<b>映像演出B</b>は独立したトグルとして、どの構造でも働きます。選んだ状態はこのページを開いている間のみ有効です。実寸の測定は検証メニューの「レイアウト実寸測定」で行えます。</p>
     <div class="sm-sub">筐体／画面構造（基盤Aの上で切り替え）</div>
     <div class="sm-grid">
@@ -6762,7 +6812,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <p>全画面フィルターの上限：液晶全体は通常リーチで彩度 1.16／明度 1.05、クライマックスでも彩度 1.26／明度 1.16 まで。カットイン・覚醒などの出現系は明度 1.6、その他の要素フィルターも彩度 1.34 以下に抑えています。画面全体のフラッシュは発火間隔 340ms 以上（最大で約 2.9 回／秒）に制限済みです。演出の強さはフィルターの倍率ではなく、粒子と光の量と密度で見せます。</p>
     <p>保留（星玉）は色だけでなく形でも見分けられます：青＝丸／白＝ひし形／緑＝三角／赤＝四角／金＝六角／虹＝星。</p>
 
-    <h3>映像の画質（第7次監査・第6弾 §14）</h3>
+    <h3>映像の画質</h3>
     <div class="sm-grid">
       <button class="btn sub sm-on" id="vqAutoBtn" type="button">自動（端末性能で判定）</button>
       <button class="btn sub" id="vqSdBtn" type="button">標準（960×540・60fps）</button>
@@ -7298,7 +7348,7 @@ let _drawChain = Promise.resolve();
 function _idemKey(){ return "seikan-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10); }
 function _serverPost(path, body){
   return fetch(SEIKAN_API+path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})})
-    .then(r=>{ if(!r.ok) throw new Error("api "+r.status); return r.json(); });
+    .then(r=>{ if(!r.ok) throw new Error("api "+r.status); window.__halt943 = false; return r.json(); });
 }
 /* 冪等キー付き再送：同一操作の再送は同じ idem キーを使う（サーバーは重複実行しない） */
 function _serverCall(path, body, idem){
@@ -7311,28 +7361,36 @@ function _serverCall(path, body, idem){
   });
   return tryOnce();
 }
+window.__run943 = Math.random().toString(36).slice(2,12);
 function _serverHalt(msg){
+  window.__halt943 = true;
   stopFiring();
   setMsg(msg || "サーバーと通信できません ― 遊技を停止しました", "max");
   if(window.__seikanServerError) window.__seikanServerError(msg||"server halt");
 }
+window.__flush943 = function(){
+  while((window.__wait943|0)>0 && (window.__credit943|0)>=5){
+    window.__wait943--; window.__credit943-=5; window.__drawing943=(window.__drawing943|0)+1;
+    serverDraw().then(()=>{ window.__drawing943--; });
+  }
+};
 function serverDraw(){
-  const fired = _firedSinceDraw; _firedSinceDraw = 0;
+  const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
   const idem = _idemKey();
-  _drawChain = _drawChain.then(()=>_serverCall("/draw",{fired:fired}, idem)).then(res=>{
+  _drawChain = _drawChain.then(()=>window.__ssP943).then(()=>_serverCall("/draw",{fired:fired}, idem)).then(res=>{
     if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
     const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed,
       zenkai:!!res.zenkai, stEntry: res.stEntry, seq: res.seq, mode: res.mode, modeLeft: res.modeLeft };
-    /* 変動開始の確定は入賞時に先行取得し、変動開始を通信待ちで止めない */
-    h._ssP = serverSpinStartFetch(res.seq); h._ssP.catch(()=>{});
+    /* 9.43: 変動開始の確定は runSpin の開始時に並行で取る。入賞時に先に聞くと、前の変動が
+       当たりの時だけ「払い出し前」と断られ、遊技が止まる（＝当たりが漏れる）ため */
     addHold(h);
-  }).catch(err=>{ _firedSinceDraw += fired; _serverHalt("抽選サーバーと通信できません ― 遊技を停止しました"); });
+  }).catch(err=>{ _firedSinceDraw += fired; _serverHalt("通信が切れました ― 発射を停止"); });
   return _drawChain;
 }
 /* 発射分の確定：定期syncと精算・払い出し時に未確定の発射分を必ず送る */
 function serverSync(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
-  const fired = _firedSinceDraw; _firedSinceDraw = 0;
+  const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
   return _serverCall("/sync",{fired:fired}).then(res=>{
     if(typeof res.balls==="number"){ S.balls = res.balls; }
     if(typeof res.allowance==="number"){ _allowance = res.allowance; }
@@ -7343,16 +7401,20 @@ function serverSync(){
 let _allowance = 0;
 let _reserveChain = Promise.resolve();
 function serverReserve(amount){
+  if(window.__resBusy943) return _reserveChain;
+  window.__resBusy943 = true;
   _reserveChain = _reserveChain.then(()=>_serverCall("/reserve",{amount: amount||100})).then(res=>{
     if(typeof res.balls==="number"){ S.balls = res.balls; }
     if(typeof res.allowance==="number"){ _allowance = res.allowance; }
     refreshStats();
-  }).catch(()=>{ _serverHalt("玉の確保サーバーと通信できません ― 遊技を停止しました"); });
+  }).catch(()=>{ _serverHalt("通信が切れました ― 発射を停止"); }).then(()=>{ window.__resBusy943 = false; });
   return _reserveChain;
 }
 function serverSpinStartFetch(seq){
-  return _serverCall("/spin-start",{seq:seq}).then(res=>res)
-  .catch(()=>{ _serverHalt("変動開始の同期に失敗しました ― 遊技を停止しました"); throw new Error("spin-start failed"); });
+  const p943 = _serverCall("/spin-start",{seq:seq}, "ss-"+window.__run943+"-"+seq).then(res=>res)   /* 同じ変動の聞き直しは同じ番号で（二重に始めない） */
+  .catch(()=>{ _serverHalt("通信が切れました ― 再接続中"); throw new Error("spin-start failed"); });
+  window.__ssP943 = p943.catch(()=>{});
+  return p943;
 }
 function serverSpinStartApply(res){
   if(!res) return;
@@ -7366,6 +7428,8 @@ function serverSpinStart(seq){
 if(SERVER_MODE){ setInterval(()=>{ if(_firedSinceDraw>0) serverSync().catch(()=>{}); }, 5000); }
 window.__seikanSettle = function(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
+  if(!window.__halt943 && (S.spinning || S.inBonus || S.fever || S.holds.length)) return Promise.reject(new Error("保留の変動がすべて終わってから精算できます。発射は止めました。"));
+  if(_firedSinceDraw>40) return serverSync().then(()=>window.__seikanSettle());
   const fired = _firedSinceDraw; _firedSinceDraw = 0;
   return _serverCall("/settle",{fired:fired}).then(res=>{ if(typeof res.balls==="number"){ S.balls=res.balls; refreshStats(); } return S.balls; })
     .catch(err=>{ _firedSinceDraw += fired; _serverHalt("精算サーバーと通信できません"); throw err; });
@@ -10194,6 +10258,16 @@ setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise"))
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
 try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
+addEventListener("load",function(){
+  if(!document.body.classList.contains("server-mode")) return;
+  const h=document.getElementById("devLay943");
+  [h].concat([...document.querySelectorAll("h3")].filter(x=>/^BGM差し替え/.test(x.textContent.trim()))).forEach(function(t){ let e=t; while(e && (e===t || e.tagName!=="H3")){ e.style.display="none"; e=e.nextElementSibling; } });
+  const p=h && h.parentElement; if(!p) return;
+  const st=document.createElement("style"); p.classList.add("set943");
+  st.textContent=".set943 #settingsDevFold,.set943 #audioTableBtn,.set943 p:not([id]){display:none !important;}"; document.head.appendChild(st);
+});
+(function(){ const q=matchMedia("(orientation:landscape) and (max-height:480px)"); const f=function(){ if(q.matches && S.firing) stopFiring(); }; q.addEventListener("change",f); setInterval(f,1000); })();
+addEventListener("DOMContentLoaded",function(){ const l=document.getElementById("lcd"); if(!l) return; const f=function(){ const b=l.getBoundingClientRect().bottom+scrollY; if(b>0) document.documentElement.style.setProperty("--tb943",Math.round(b+6)+"px"); }; f(); new ResizeObserver(f).observe(l); addEventListener("resize",f); document.addEventListener("click",function(){ setTimeout(f,900); }); });
 /* 9.42: 250ms以上止まった時の様子（2秒に1回・最大30件） */
 (function(){ let last=0, prev=0, n=0; requestAnimationFrame(function f(t){ requestAnimationFrame(f); const dt=t-prev; prev=t;
   if(dt<250 || dt===t || document.hidden || n>=30 || t-last<2000) return; last=t; n++;
@@ -10375,7 +10449,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.42",
+    batch: "9.43",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -10508,7 +10582,7 @@ const CLIPS2 = {
   cruiseSpaceC:"assets/video60s/seira-cruise-space-c3.mp4", cruiseTrainC2:"assets/video60s/seira-cruise-train-c3.mp4", cruiseObsB2:"assets/video60s/seira-cruise-obs-b3.mp4", cruiseObsC2:"assets/video60s/seira-cruise-obs-c3.mp4", cruiseCityB2:"assets/video60s/seira-cruise-city-b3.mp4",
   cruiseSpaceW:"assets/video60s/seira-wide-space.mp4", cruiseTrainW:"assets/video60s/seira-wide-train.mp4", cruiseObsW:"assets/video60s/seira-wide-obs.mp4", cruiseCityW:"assets/video60s/seira-wide-city.mp4",
   cruiseSpaceV:"assets/video60s/seira-vista-space.mp4", cruiseTrainV:"assets/video60s/seira-vista-train.mp4", cruiseObsV:"assets/video60s/seira-vista-obs.mp4", cruiseCityV:"assets/video60s/seira-vista-city.mp4",
-  cruiseCatSpace:"assets/video60s/seira-cruise-cat-space-v2.mp4", cruiseCatTrain:"assets/video60s/seira-cruise-cat-train-v2.mp4", cruiseCatObs:"assets/video60s/seira-cruise-cat-obs-v2.mp4", cruiseCatCity:"assets/video60s/seira-cruise-cat-city-v2.mp4",
+  cruiseCatSpace:"assets/video60s/seira-cruise-cat-space-v2.mp4", cruiseCatTrain:"assets/video60s/seira-cruise-cat-train-v4.mp4", cruiseCatObs:"assets/video60s/seira-cruise-cat-obs-v2.mp4", cruiseCatCity:"assets/video60s/seira-cruise-cat-city-v2.mp4",
   awaken:  "assets/video60s/seira-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4",
@@ -10538,7 +10612,7 @@ const POSTERS2 = {
   cruiseSpaceC:"assets/video-poster-cruise-space-c3.webp", cruiseTrainC2:"assets/video-poster-cruise-train-c3.webp", cruiseObsB2:"assets/video-poster-cruise-obs-b3.webp", cruiseObsC2:"assets/video-poster-cruise-obs-c3.webp", cruiseCityB2:"assets/video-poster-cruise-city-b3.webp",
   cruiseSpaceW:"assets/video-poster-seira-wide-space.webp", cruiseTrainW:"assets/video-poster-seira-wide-train.webp", cruiseObsW:"assets/video-poster-seira-wide-obs.webp", cruiseCityW:"assets/video-poster-seira-wide-city.webp",
   cruiseSpaceV:"assets/video-poster-seira-vista-space.webp", cruiseTrainV:"assets/video-poster-seira-vista-train.webp", cruiseObsV:"assets/video-poster-seira-vista-obs.webp", cruiseCityV:"assets/video-poster-seira-vista-city.webp",
-  cruiseCatSpace:"assets/video-poster-cruise-cat-space.webp", cruiseCatTrain:"assets/video-poster-cruise-cat-train.webp", cruiseCatObs:"assets/video-poster-cruise-cat-obs.webp", cruiseCatCity:"assets/video-poster-cruise-cat-city.webp",
+  cruiseCatSpace:"assets/video-poster-cruise-cat-space.webp", cruiseCatTrain:"assets/video-poster-cruise-cat-train-v4.webp", cruiseCatObs:"assets/video-poster-cruise-cat-obs.webp", cruiseCatCity:"assets/video-poster-cruise-cat-city.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
   voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
@@ -10630,7 +10704,7 @@ const CLIP_REGISTRY = {
      HQ は単一実体（SD と同一ファイル）のため、画質解決では SD へ
      フォールバックする既存の扱いに乗る */
   cruiseCatSpace:{ sd:{src:"assets/video60s/seira-cruise-cat-space-v2.mp4",sha256:"e53a98aafbf4993d0bb353d6c0f6ef88cc7fe852e4c560980775fcbf2ec21fee",w:880,h:960,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-space-v2.mp4",sha256:"4f012026433b8f11b0eed995b08bff425a785783ed1efbdb9715428904c36841",w:880,h:960,aspect:"11:12",fps:60.0,dur:30.7,codec:"h264"} },
-  cruiseCatTrain:{ sd:{src:"assets/video60s/seira-cruise-cat-train-v2.mp4",sha256:"2439faf7d0eeb656c04b1883561d79067ff5822579b67cc5308fdbb07a066557",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-train-v3.mp4",sha256:"456e87847b7b5881e7c43c7c86e8713453065f72427271eb030f6cdc15f484d0",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
+  cruiseCatTrain:{ sd:{src:"assets/video60s/seira-cruise-cat-train-v4.mp4",sha256:"d99e1545658e8e235eabecff334f17b4cf97b67d082a8dcd2489281ecda2887d",w:1280,h:720,aspect:"16:9",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-train-v4.mp4",sha256:"f23ae2864ffa610af3de00380cf8377c9ecdedcc726b50893f3a2f9e53bfc1f5",w:1280,h:720,aspect:"16:9",fps:60.0,dur:7.4,codec:"h264"} },
   cruiseCatObs:{ sd:{src:"assets/video60s/seira-cruise-cat-obs-v2.mp4",sha256:"7999a8914f6152eeac1be640e5f10aa283ef10ff7a3120d7dba3bfa864d436d3",w:880,h:960,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-obs-v2.mp4",sha256:"9e6186f16b930d17b7718dc99f4bf7ed7b944542d33084d8c7714c9cbb2d6001",w:880,h:960,aspect:"11:12",fps:60.0,dur:26.6,codec:"h264"} },
   cruiseCatCity:{ sd:{src:"assets/video60s/seira-cruise-cat-city-v2.mp4",sha256:"ede5687a3154172e7ade76922c45059215988b76365c317f108252250f9c0aad",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-cat-city-v2.mp4",sha256:"4a3ceadae7ba523db350aec3afe9e079f1532e63e78dd6309166391b68b3d7dc",w:880,h:960,aspect:"11:12",fps:60.0,dur:24.9,codec:"h264"} },
   cruiseSpaceV:{ sd:{src:"assets/video60s/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-space.mp4",sha256:"74f2270bdd27fcda89d69f9f05c571061da6ca3b7fa330d5b1e7438d856c6697",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
@@ -12097,7 +12171,7 @@ function fsShow(kind, route, level){
   fsEl.className="fullvid show "+kind;
   fsKick.textContent = kind==="finale" ? "この画面のまま、決着する…！"
     : kind==="engulf" ? "画面全て、光に呑まれる…！！" : "映像、画面全域へ！！";
-  fsBig.textContent = meta.name+" ― 共鳴まで、あと1つ！！";
+  fsBig.textContent = innerWidth>=900 ? meta.name+" ― 共鳴まで、あと1つ！！" : meta.name+"\n共鳴まで、\nあと1つ！！";
   restartAnim929(fsBig);
   fsSub.textContent = "稀なる兆し ― 星環の合図";
   fsNum.style.display="none";
@@ -12178,7 +12252,7 @@ function refreshStats(){
     $("dbMaxChain").textContent=S.maxChain;
   }
   const names={normal:"巡航中", st:"連星の刻", jitan:"残響の刻", zan:"残星の刻"};
-  $("modeName").textContent = (S.mode==="st" && S.lastZone) ? "連星の刻 ― 終幕接近" : names[S.mode];
+  $("modeName").textContent = (S.mode==="st" && S.lastZone) ? (innerWidth<900 ? "終幕接近" : "連星の刻 ― 終幕接近") : names[S.mode];
   /* 打ち方表示（12章）：実効の打ち方を常時表示し、盤面挙動と一致させる。
      大当たり・ST・時短で自動的に右打ちになる間は、その旨も併せて示す */
   const es=effSide();
@@ -15381,7 +15455,7 @@ function launchBall(){
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
   if(SERVER_MODE){
     if(_allowance<=0){ stopFiring(); serverReserve(100); return; }
-    _allowance--; _firedSinceDraw++;
+    _allowance--; _firedSinceDraw++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
     if(_allowance<30) serverReserve(100);
     S.balls--; refreshStats(); SE.launch(); handleFx();
   } else {
@@ -19020,7 +19094,7 @@ function addHold(h){
 function onPocket(kind){
   SE.pocket();
   if(SERVER_MODE){
-    if(S.holds.length<4) serverDraw();
+    if(S.holds.length+(window.__drawing943|0)+(window.__wait943|0)<4){ window.__wait943=(window.__wait943|0)+1; window.__flush943(); }
     return;
   }
   S.balls += 3; /* 賞球 */
@@ -19036,6 +19110,10 @@ function showOverlay(big, sub, sub2, cls){
   $("ovBig").textContent=big; $("ovSub").textContent=sub||""; $("ovSub2").textContent=sub2||"";
   $("ovPay").style.display="none"; $("ovRound").textContent="";
   ov.className="overlay show"+(cls?" "+cls:"");
+  /* 9.43: 題字が画面の幅を超えたら、入る大きさまで縮める */
+  const b943=$("ovBig"); b943.style.fontSize="";
+  const w943=b943.scrollWidth, m943=ov.clientWidth*.92;
+  if(w943>m943 && m943>0) b943.style.fontSize=Math.floor(parseFloat(getComputedStyle(b943).fontSize)*m943/w943)+"px";
 }
 function hideOverlay(){ ov.className="overlay"; stopOverlayMovie(); }
 
@@ -20146,7 +20224,10 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   if(!alive()) return;   /* 初期化済みなら、大当たり処理・モード遷移へ進まない */
   if(SERVER_MODE && hold && hold._ssP){
     /* モード終了判定の前にサーバー確定を必ず受ける（通常は変動中に到着済み） */
-    try{ serverSpinStartApply(await hold._ssP); }catch(e){ return; }
+    for(;;){
+      try{ serverSpinStartApply(await hold._ssP); break; }
+      catch(e){ if(!alive()) return; await sleep(2500); if(!alive()) return; hold._ssP = serverSpinStartFetch(hold.seq); hold._ssP.catch(()=>{}); }
+    }
     if(!alive()) return;
   }
   if(isHit){
@@ -20395,12 +20476,13 @@ async function jackpotSequence(zenkai, fromZan, sess){
   }
   $("ovSub").textContent="星玉360、獲得";
   if(SERVER_MODE){
-    const firedP = _firedSinceDraw; _firedSinceDraw = 0;
-    try{
-      const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:firedP});
+    const firedP = Math.min(40,_firedSinceDraw); _firedSinceDraw -= firedP;
+    const poKey943 = "po-"+window.__run943+"-"+S._curSeq;
+    for(;;) try{
+      const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:firedP}, poKey943);
       if(typeof pr.balls==="number"){ S.balls = pr.balls - 360; }
-      S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft;
-    }catch(e){ _firedSinceDraw += firedP; _serverHalt("払い出しサーバーと通信できません ― 遊技を停止しました"); return; }
+      S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft; break;
+    }catch(e){ _serverHalt("通信が切れました ― 発射を停止"); await sleep(2500); if(!aliveJ()) return; }
   }
   $("ovRound").textContent="累計 "+S.totalWon+" 玉";
   await sleep(1100);
@@ -20563,7 +20645,7 @@ function startFiring(){
   $("fireBtn").textContent="■ 巡航停止"; $("fireBtn").classList.add("firing"); $("fireBtn").classList.remove("waiting");   /* §4：入力待ち→通常（発射中）へ */
   $("handleBtn").classList.add("firing");
   ac(); if(S.sound) startBGM();
-  startLaunch(); setMsg("出発 ― 始動口を狙え");
+  startLaunch(); if(!S.spinning && !S.inBonus && !S.fever && !S.holds.length) setMsg("出発 ― 始動口を狙え");
   guidePick("main","greet",3600);
 }
 let lastRecordSpins = 0;   /* 巡航記録を出した時点の総巡航（第7段） */
