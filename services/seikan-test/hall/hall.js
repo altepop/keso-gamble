@@ -78,12 +78,16 @@ async function status() {
   const interrupted=state.playing&&!frame.hasAttribute('src');
   recoveryQuote=interrupted?state.recovery:null;
   byId('recovery').hidden=!interrupted;
-  byId('recover').disabled=!recoveryQuote;
+  byId('recover').disabled=byId('resume').disabled=!recoveryQuote;
   if(interrupted){
     byId('recoveryQuote').textContent=recoveryQuote?
-      '確定持ち玉 '+fmt(recoveryQuote.balls)+'発 ／ 未払い当たり '+fmt(recoveryQuote.pendingPayout)+'発 ／ 精算予定 '+fmt(recoveryQuote.balls+recoveryQuote.pendingPayout)+'発':
+      '確定持ち玉 '+fmt(recoveryQuote.balls)+'発 ／ 未払い当たり '+fmt(recoveryQuote.pendingPayout)+'発 ／ 合計 '+fmt(recoveryQuote.balls+recoveryQuote.pendingPayout)+'発 ／ '+tableName(state.table):
       '精算情報を取得できません。最新状態を確認してください。';
   }
+}
+function tableName(table){
+  const name={st:'連星の刻',jitan:'残響の刻'}[table?.mode];
+  return name?name+' 残り'+table.modeLeft+'巡':'通常';
 }
 async function act(fn) {
   if(busy)return;
@@ -96,13 +100,16 @@ async function act(fn) {
 for(const [id,direction] of [['buy','buy'],['sell','sell']]) {
   byId(id).onclick=()=>act(async()=>{await api('exchange',{direction,pack:byId('pack').value});await status();});
 }
+function openTable(machine,query){
+  showPlay(true);showCover();
+  frame.src=machine.path+'?'+new URLSearchParams({server:'1',...query});
+}
 for(const machine of catalog) {
   const button=document.createElement('button');
   button.textContent=machine.name;
   button.onclick=()=>act(async()=>{
     const {balls}=await api('open');
-    showPlay(true);showCover();
-    frame.src=machine.path+'?'+new URLSearchParams({server:'1',balls:String(balls)});
+    openTable(machine,{balls:String(balls)});
     await status();
   });
   byId('machines').append(button);
@@ -117,6 +124,12 @@ byId('settle').onclick=()=>act(async()=>{
   await status();
 });
 byId('refreshRecovery').onclick=()=>act(status);
+byId('resume').onclick=()=>act(async()=>{
+  if(!recoveryQuote||frame.hasAttribute('src'))return;
+  const {balls,mode,modeLeft,recoveredPayout}=await api('resume',{...recoveryQuote});
+  openTable(catalog[0],{balls:String(balls),resume:mode,left:String(modeLeft),won:String(recoveredPayout)});
+  await status();
+});
 byId('recover').onclick=()=>act(async()=>{
   if(!recoveryQuote||frame.hasAttribute('src'))return;
   const quote={...recoveryQuote};

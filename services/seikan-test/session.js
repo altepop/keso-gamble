@@ -93,12 +93,18 @@ function spin(s, random) {
 function recoveryQuote(s){
   return {generation:s.generation??0,balls:s.balls,reserved:s.reserved,pendingPayout:Object.keys(s.pending).length*360};
 }
+// The table a returning player finds: queued losing spins are already counted, and
+// the short chance after the last ST spin ends with its queue.
+function tableState(s){
+  return s.left>0 && (s.mode==='st'||s.mode==='jitan') ? {mode:s.mode,modeLeft:s.left} : {mode:'normal',modeLeft:0};
+}
 export function operationInput(action, supplied) {
   requireState(supplied && typeof supplied === 'object' && !Array.isArray(supplied) &&
     keyPattern.test(supplied.idem??''),'invalid_idem',400);
   switch(action) {
     case 'status': return {};
     case 'recover': return {generation:supplied.generation,balls:supplied.balls,reserved:supplied.reserved,pendingPayout:supplied.pendingPayout};
+    case 'resume': return {generation:supplied.generation,balls:supplied.balls,reserved:supplied.reserved,pendingPayout:supplied.pendingPayout,run:supplied.run};
     case 'open': return {run:supplied.run};
     case 'spin-start': return {seq:supplied.seq};
     case 'reserve': return {amount:supplied.amount};
@@ -116,7 +122,7 @@ export function applyOperation(prior, action, input, now, random) {
   advanceClock(s,now);
   let result;
   if (action === 'status') {
-    result = {balls:s.balls,testKp:s.testKp,playing:s.playing,...(s.playing?{recovery:recoveryQuote(s)}:{})};
+    result = {balls:s.balls,testKp:s.testKp,playing:s.playing,...(s.playing?{recovery:recoveryQuote(s),table:tableState(s)}:{})};
   } else if (action === 'exchange') {
     requireState(!s.playing,'settle_first');
     const {direction,pack} = input;
@@ -130,7 +136,7 @@ export function applyOperation(prior, action, input, now, random) {
     s.balls += buying ? count : -count;
     s.testKp += buying ? -price*count : price*count;
     result = {balls:s.balls,testKp:s.testKp};
-  } else if(action==='recover'){
+  } else if(action==='recover'||action==='resume'){
     requireState(s.playing,'session_closed');
     const quote=recoveryQuote(s);
     requireState(Object.keys(quote).every(k=>validCount(input[k])&&input[k]===quote[k]),'recovery_changed');
@@ -138,6 +144,14 @@ export function applyOperation(prior, action, input, now, random) {
     // Pay only committed, unpaid server outcomes; never redraw or reset KP.
     // Releasing the unused/unreported reservation is a test-only policy.
     s.balls+=quote.pendingPayout;
+    if(action==='resume'){
+      // Like a real machine, the table keeps its mode while nobody is sitting at it.
+      const table=tableState(s);
+      Object.assign(s,{generation:(s.generation??0)+1,run:input.run,holds:[],active:null,pending:{},reserved:0,credits:0,stBoundary:null,
+        mode:table.mode,left:table.modeLeft,firingBudget:Math.min(5,s.firingBudget??0),firingAt:now});
+      result={balls:s.balls,...table,recoveredPayout:quote.pendingPayout};
+      return {state:s,result};
+    }
     Object.assign(s,{playing:false,run:null,holds:[],active:null,pending:{},reserved:0,credits:0,stBoundary:null,mode:'normal',left:0});
     result={balls:s.balls,testKp:s.testKp,recoveredPayout:quote.pendingPayout};
   } else if (action === 'open') {

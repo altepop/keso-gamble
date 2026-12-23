@@ -199,3 +199,30 @@ test('no hold colour is certain: the server lottery matches the published reliab
   for(let i=0;i<400000;i++){const a=probEffects(prob,true,random).lv;seen[a]+=prob;won[a]+=prob;seen[probEffects(prob,false,random).lv]+=1-prob;}
   for(const [level,want] of [[1,.12],[2,.55],[3,.9],[4,.95]])assert.ok(Math.abs(won[level]/seen[level]-want)<.03,level+': '+won[level]/seen[level]);
 });
+
+test('a returning player continues the same table: mode and spins kept, unpaid hit paid once, old page shut out',()=>{
+  let now=time,state=initialState(now),randoms=[0,.5,.1];
+  const act=(action,input={},step=3000)=>{now+=step;const out=applyOperation(state,action,input,now,()=>randoms.shift()??.99);state=out.state;return out.result;};
+  act('exchange',{direction:'buy',pack:'1000'});act('open',{run:'a'});act('reserve',{amount:100});
+  const hit=act('draw',{fired:5});assert.equal(hit.stEntry,true);
+  for(let i=0;i<3;i++)act('draw',{fired:5});
+  const status=act('status');assert.deepEqual(status.table,{mode:'st',modeLeft:57});
+  assert.throws(()=>act('resume',{...status.recovery,balls:9999,run:'b'}),/recovery_changed/);
+  const back=act('resume',{...status.recovery,run:'b'});
+  assert.deepEqual(back,{balls:status.recovery.balls+360,mode:'st',modeLeft:57,recoveredPayout:360});
+  assert.equal(state.run,'b');assert.equal(state.testKp,status.testKp);
+  assert.throws(()=>act('resume',{...status.recovery,run:'c'}),/recovery_changed/);
+  assert.throws(()=>act('spin-start',{seq:hit.seq}),/hold_sequence/);
+  assert.throws(()=>act('payout',{type:'jackpot',seq:hit.seq,fired:0}),/payout_unavailable/);
+  act('reserve',{amount:100});
+  const next=act('draw',{fired:5});assert.equal(next.mode,'st');assert.equal(next.modeLeft,56);
+  assert.deepEqual(act('spin-start',{seq:next.seq}),{mode:'st',modeLeft:56,balls:state.balls});
+  act('settle',{fired:0});assert.throws(()=>act('resume',{...status.recovery,run:'d'}),/session_closed/);
+});
+
+test('resume does not extend the short chance after the last ST spin',()=>{
+  let now=time,state={...initialState(time),playing:true,run:'a',balls:500,mode:'zan',left:2,stBoundary:9,holds:[{seq:9,mode:'st',modeLeft:0}],seq:9};
+  const act=(action,input={})=>{now+=3000;const out=applyOperation(state,action,input,now,()=>.99);state=out.state;return out.result;};
+  const {recovery,table}=act('status');assert.deepEqual(table,{mode:'normal',modeLeft:0});
+  assert.equal(act('resume',{...recovery,run:'b'}).mode,'normal');assert.equal(state.stBoundary,null);
+});
