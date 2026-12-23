@@ -190,3 +190,12 @@ test('legacy stranded run can be settled without old browser cookie; receipts pr
     assert.equal((await send('payout',{idem:'old-payout-2',type:'jackpot',seq:7,fired:0},'lost-run')).status,404);
   }finally{db.close();}
 });
+
+test('no hold colour is certain: the server lottery matches the published reliabilities',async()=>{
+  const {probEffects}=await import('./session.js');
+  let seed=20261223;const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  const prob=1/99,seen=[0,0,0,0,0],won=[0,0,0,0,0];
+  // Weighted halves give the same ratio as drawing 1/99 without needing millions of spins.
+  for(let i=0;i<400000;i++){const a=probEffects(prob,true,random).lv;seen[a]+=prob;won[a]+=prob;seen[probEffects(prob,false,random).lv]+=1-prob;}
+  for(const [level,want] of [[1,.12],[2,.55],[3,.9],[4,.95]])assert.ok(Math.abs(won[level]/seen[level]-want)<.03,level+': '+won[level]/seen[level]);
+});

@@ -88,7 +88,7 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
     {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
   assert.equal(media.status,206);
   assert.equal(await media.text(),'unmodified-fixture');
-  assert.match(calls.at(-1)[0],/29ce09de1ae5b9b542cc8ee6ef46dd4f01b344be/);
+  assert.match(calls.at(-1)[0],/9a2d8340288fbc3d4ae5f405429bde2ee7123190/);
 });
 
 test('OAuth callback exceptions are contained and report only the failed stage',async t=>{
@@ -138,4 +138,46 @@ test('Safari callback failures return a renderable HTML document, not a download
   }
   const r=await worker.fetch(new Request(origin+'/seikan-auth'),{...env,SEIKAN_DISCORD_CLIENT_SECRET:undefined});
   assert.equal(r.status,503);assert.match(await r.text(),/SEIKAN-CONFIG/);
+});
+
+async function signedIn(t,upstreamReply,hall) {
+  const calls=[];
+  t.mock.method(globalThis,'fetch',async(target,init)=>{calls.push([String(target),init]);return upstreamReply(calls.length);});
+  const value='606119536697278464.9999999999999.'+'a'.repeat(32);
+  const session='__Host-seikan='+value+'.'+createHmac('sha256',env.SEIKAN_COOKIE_SECRET).update(value).digest('hex');
+  const get=(path,extra={})=>worker.fetch(new Request(origin+'/pachinko/seikan/'+path,
+    {headers:{Cookie:session+'; __Host-seikan-run=r',...extra}}),{...env,HALL:{fetch:hall}});
+  return {calls,get};
+}
+test('pictures come from the Worker bundle and may be kept by the browser',async t=>{
+  const asked=[];
+  const {calls,get}=await signedIn(t,()=>new Response('upstream'),async r=>{asked.push(new URL(r.url).pathname);
+    return new Response('picture',{headers:{'Content-Type':'image/webp'}});});
+  const res=await get('assets/medal-7.webp');
+  assert.equal(await res.text(),'picture');
+  assert.deepEqual(asked,['/machine/assets/medal-7.webp']);
+  assert.equal(calls.length,0);
+  assert.equal(res.headers.get('Cache-Control'),'private, max-age=86400');
+});
+test('a picture absent from the bundle falls back to the pinned commit',async t=>{
+  const {calls,get}=await signedIn(t,()=>new Response('upstream'),async()=>new Response(null,{status:404}));
+  assert.equal(await (await get('assets/new.webp')).text(),'upstream');
+  assert.equal(calls.length,1);
+});
+test('a rate limited upstream is retried, and a lasting refusal is an uncached 503',async t=>{
+  const hall=async()=>new Response(null,{status:404});
+  const once=await signedIn(t,n=>n<3?new Response('slow down',{status:429}):new Response('song'),hall);
+  const ok=await once.get('assets/audio/song.mp3');
+  assert.equal(ok.status,200);assert.equal(await ok.text(),'song');assert.equal(once.calls.length,3);
+  t.mock.restoreAll();
+  const never=await signedIn(t,()=>new Response('slow down',{status:429}),hall);
+  const bad=await never.get('assets/audio/song.mp3');
+  assert.equal(bad.status,503);assert.match(bad.headers.get('Cache-Control'),/no-store/);assert.equal(never.calls.length,3);
+});
+test('a missing file is still an uncached 404 and the page itself is never stored',async t=>{
+  const {get}=await signedIn(t,n=>n===1?new Response('no',{status:404}):new Response('<!doctype html>'),async()=>new Response(null,{status:404}));
+  const gone=await get('assets/audio/none.mp3');
+  assert.equal(gone.status,404);assert.match(gone.headers.get('Cache-Control'),/no-store/);
+  const page=await get('?server=1');
+  assert.equal(page.status,200);assert.match(page.headers.get('Cache-Control'),/no-store/);
 });

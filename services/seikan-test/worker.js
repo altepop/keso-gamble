@@ -1,7 +1,7 @@
 export {SeikanTestRoom} from './room.js';
 
 const owner = '606119536697278464';
-const sha = '29ce09de1ae5b9b542cc8ee6ef46dd4f01b344be';
+const sha = '9a2d8340288fbc3d4ae5f405429bde2ee7123190';
 const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
 const authPath = '/seikan-auth';
 const entryPages = new Set(['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html']);
@@ -107,17 +107,42 @@ function room(env, action,body,run) {
     headers:{'X-Seikan-Run':run??''},body:JSON.stringify(body)});
 }
 
-async function assets(request,url) {
+// Pictures and fonts ship with the Worker itself; audio, video and HTML come from the
+// immutable pinned commit. An upstream refusal (429/5xx) is retried and never cached.
+const bundled = /^assets\/(?:fonts\/)?[^/]+\.(?:webp|png|jpg|woff2)$/i;
+const mediaCache = 'private, max-age=86400';
+async function pinned(target,init) {
+  let response;
+  for (let attempt=0;attempt<3;attempt++) {
+    if (attempt) await new Promise(done=>setTimeout(done,250*attempt*attempt));
+    try { response=await fetch(target,init); } catch { response=null; }
+    if (response && response.status!==429 && response.status<500) return response;
+    if (response && attempt<2) await response.body?.cancel();
+  }
+  return response;
+}
+
+async function assets(request,url,env) {
   const incoming = url.pathname.slice('/pachinko/seikan/'.length);
   if (incoming && (!incoming.startsWith('assets/') || !incoming.split('/').every(segment=>{
     try { const decoded=decodeURIComponent(segment);return decoded && decoded!=='.' && decoded!=='..' && !/[\\/\u0000]/.test(decoded); }
     catch { return false; }
   }))) return notFound();
   const range=request.headers.get('Range');
-  const upstreamResponse=await fetch(upstream+(incoming||'index.html'),{method:request.method,redirect:'manual',
-    headers:range?{Range:range}:{},cf:{cacheTtl:0}});
+  let upstreamResponse=null;
+  if (bundled.test(incoming) && !range) {
+    const local=await env.HALL.fetch(new Request(new URL('/machine/'+incoming,url),{method:request.method}));
+    if (local.status===200 && !/^text\/html/i.test(local.headers.get('Content-Type')??'')) upstreamResponse=local;
+  }
+  upstreamResponse??=await pinned(upstream+(incoming||'index.html'),{method:request.method,redirect:'manual',
+    headers:range?{Range:range}:{},cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':2592000,'300-599':-1}}});
+  if (!upstreamResponse || upstreamResponse.status===429 || upstreamResponse.status>=500) {
+    console.warn('seikan_asset_upstream',upstreamResponse?.status??'network');
+    return new Response(null,{status:503,headers:{...headers,'Retry-After':'2'}});
+  }
   if (![200,206,416].includes(upstreamResponse.status)) return notFound();
   const out = new Headers(headers);
+  if (incoming && upstreamResponse.status!==416) out.set('Cache-Control',mediaCache);
   for(const name of ['Content-Type','Content-Length','Content-Range','Accept-Ranges']) {
     if(upstreamResponse.headers.has(name)) out.set(name,upstreamResponse.headers.get(name));
   }
@@ -159,7 +184,7 @@ export default {
     if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/pachinko/seikan/')) {
       if (!run || (url.pathname==='/pachinko/seikan/' &&
           (url.searchParams.get('server')!=='1' || url.searchParams.has('api')))) return notFound();
-      return assets(request,url);
+      return assets(request,url,env);
     }
     const action=url.pathname.slice('/pachinko/api/'.length);
     if (request.method!=='POST' || !url.pathname.startsWith('/pachinko/api/') || !api.has(action) ||
