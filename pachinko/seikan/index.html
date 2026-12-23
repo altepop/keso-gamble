@@ -4566,6 +4566,15 @@ body .machine[data-stage] .cabframe, #starMark928{display:none !important;}
   body.layout-kabd .machine[data-stage="mid"][data-stage] .lcd.btn-on .waitnote{left:0 !important;right:0;bottom:4px;transform:none !important;width:100% !important;max-width:none !important;text-align:center;background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;text-shadow:0 1px 4px #000,0 0 6px #000;}
   body.layout-kabd .boardframe, body.layout-kabd .boardwrap{background:radial-gradient(70% 60% at 50% 46%,#0c1736 0,#070d20 70%,#050914 100%) !important;}
 }
+@media (max-width:899px){
+  /* 9.42: 画面の下に続く長い説明文が、台と同じ大きな1枚として塗り直されていた。読む時だけ開く */
+  body:not(.detail942) #d2DetailPanel > :is(.note,.spec,.divider,.design,.credits){display:none !important;}
+  /* 9.42: 見えない演出の動きと、止めている間ずっと続くボタンの明滅を止める */
+  body.entered-done935 .splash.hide{display:none !important;}
+  .btn.waiting, #fireBtn{animation:none !important;}
+}
+@media (min-width:900px){ #detailBtn942{display:none;} }
+#zenkaiScene:not(.show) *, #fullVid:not(.show) *{animation:none !important;}
 body.sheet941 .machine{visibility:hidden !important;}
 body.sheet941 .machine *{visibility:hidden !important;}
 body.sheet941 #setModal{background:#04070f !important;}
@@ -5834,7 +5843,8 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <button class="btn sub" id="zukanBtn" type="button" style="flex:0 0 30%">図鑑</button>
   </div>
 
-  <button class="btn sub" id="debugToggle" type="button" style="width:100%;margin-top:8px">検証メニュー（デバッグ）を開く</button>
+  <button class="btn sub" id="detailBtn942" type="button" onclick="this.textContent=document.body.classList.toggle('detail942')?'説明とクレジットを閉じる':'説明とクレジットを読む'">説明とクレジットを読む</button>
+    <button class="btn sub" id="debugToggle" type="button" style="width:100%;margin-top:8px">検証メニュー（デバッグ）を開く</button>
   <div class="debugpanel" id="debugPanel" hidden>
     <div class="dbg-status" id="dbgStatus">待機中 ― ボタンを押すと、抽選を経ずに演出を再生します。</div>
     <div class="dbg-row" id="dbgAbortRow" hidden style="margin-top:6px">
@@ -10184,6 +10194,14 @@ setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise"))
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
 try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
+/* 9.42: 250ms以上止まった時の様子（2秒に1回・最大30件） */
+(function(){ let last=0, prev=0, n=0; requestAnimationFrame(function f(t){ requestAnimationFrame(f); const dt=t-prev; prev=t;
+  if(dt<250 || dt===t || document.hidden || n>=30 || t-last<2000) return; last=t; n++;
+  try{ perfEvent("slow", { dt:Math.round(dt), page:document.documentElement.scrollHeight, y:Math.round(scrollY), cls:document.body.className, lcd:document.getElementById("lcd").className,
+    msg:document.getElementById("msg").textContent.slice(0,20), nodes:document.getElementsByTagName("*").length,
+    vids:[...document.querySelectorAll("video")].filter(function(v){return !v.paused;}).map(function(v){return v.id;}),
+    anim:document.getAnimations().filter(function(a){return a.playState==="running";}).slice(0,16).map(function(a){ const e=a.effect.target; return (e.id||String(e.className).slice(0,16))+":"+(a.animationName||a.transitionProperty||""); }) }); }catch(e){}
+}); })();
 /* 【2026-12-08 動画切替の切り分け】reach/video場面の停止が動画の
    切替・デコード開始と重なるかを見るため、全動画要素の
    play/playing/waiting/canplay/pause を時刻付きで記録し、
@@ -10357,7 +10375,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.41",
+    batch: "9.42",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
