@@ -4623,7 +4623,7 @@ body:has(#charCut.show) #overlay.show > :not(video){opacity:0 !important;transit
 @media (orientation:landscape) and (max-height:480px){
   #rot943{display:flex;position:fixed;inset:0;z-index:2147483000;background:#070b18;color:#f6e6b8;font:700 20px/1.8 var(--mincho,serif);align-items:center;justify-content:center;text-align:center;}
 }
-@media (min-width:900px){ html body.layout-kabd .totalbar.totalbar{padding:4px 96px 5px !important;} html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide{left:6px;top:56px;max-width:27%;} }
+@media (min-width:900px){ html body.layout-kabd .totalbar.totalbar{padding:4px 96px 5px !important;} html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide{left:2%;right:2%;top:auto;bottom:138px;width:auto;max-width:none;align-items:center;} html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide .g-line{width:auto;max-width:100%;text-align:center;padding:5px 16px;} html body.layout-kabd .machine.machine:not([data-stage]) .lcd .guide .g-name{display:none;} }
 body.sheet941 .machine{visibility:hidden !important;}
 body.sheet941 .machine *{visibility:hidden !important;}
 body.sheet941 #setModal{background:#04070f !important;}
@@ -7346,9 +7346,19 @@ const SEIKAN_API = (()=>{ try{ return new URLSearchParams(location.search).get("
 let _firedSinceDraw = 0;
 let _drawChain = Promise.resolve();
 function _idemKey(){ return "seikan-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10); }
+let _post945 = 0, _done945 = 0;   /* 発射を伝える通信の、途中の数と終わった数 */
 function _serverPost(path, body){
+  const fired945 = (body && body.fired)|0, at945 = _done945;
+  if(fired945) _post945++;
   return fetch(SEIKAN_API+path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})})
-    .then(r=>{ if(!r.ok) throw new Error("api "+r.status); window.__halt943 = false; return r.json(); });
+    .then(r=>{ if(!r.ok) throw new Error("api "+r.status); window.__halt943 = false; return r.json(); })
+    .then(j=>{
+      /* 別の発射報告と行き違った返事の玉数は古いので使わない（次の返事で合う） */
+      if(_post945-(fired945?1:0)>0 || _done945!==at945) delete j.balls;
+      window.__unseen945 = Math.max(0, window.__unseen945-fired945);
+      return j;
+    })
+    .finally(()=>{ if(fired945){ _post945--; _done945++; } });
 }
 /* 冪等キー付き再送：同一操作の再送は同じ idem キーを使う（サーバーは重複実行しない） */
 function _serverCall(path, body, idem){
@@ -7374,11 +7384,14 @@ window.__flush943 = function(){
     serverDraw().then(()=>{ window.__drawing943--; });
   }
 };
+/* 9.45: 表示する玉数を一か所で決める。発射の報告待ちや払い出し中でも数が前後しない */
+window.__unseen945 = 0; window.__unpaid945 = 0;
+function serverBalls(n){ if(typeof n==="number") S.balls = Math.max(0, n - window.__unseen945 + window.__unpaid945); }
 function serverDraw(){
   const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
   const idem = _idemKey();
   _drawChain = _drawChain.then(()=>window.__ssP943).then(()=>_serverCall("/draw",{fired:fired}, idem)).then(res=>{
-    if(typeof res.balls==="number"){ S.balls = res.balls; refreshStats(); }
+    serverBalls(res.balls); refreshStats();
     const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed,
       zenkai:!!res.zenkai, stEntry: res.stEntry, seq: res.seq, mode: res.mode, modeLeft: res.modeLeft };
     /* 9.43: 変動開始の確定は runSpin の開始時に並行で取る。入賞時に先に聞くと、前の変動が
@@ -7392,7 +7405,7 @@ function serverSync(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
   const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
   return _serverCall("/sync",{fired:fired}).then(res=>{
-    if(typeof res.balls==="number"){ S.balls = res.balls; }
+    serverBalls(res.balls);
     if(typeof res.allowance==="number"){ _allowance = res.allowance; }
     refreshStats();
     return S.balls;
@@ -7404,7 +7417,7 @@ function serverReserve(amount){
   if(window.__resBusy943) return _reserveChain;
   window.__resBusy943 = true;
   _reserveChain = _reserveChain.then(()=>_serverCall("/reserve",{amount: amount||100})).then(res=>{
-    if(typeof res.balls==="number"){ S.balls = res.balls; }
+    serverBalls(res.balls);
     if(typeof res.allowance==="number"){ _allowance = res.allowance; }
     refreshStats();
   }).catch(()=>{ _serverHalt("通信が切れました ― 発射を停止"); }).then(()=>{ window.__resBusy943 = false; });
@@ -7419,7 +7432,6 @@ function serverSpinStartFetch(seq){
 function serverSpinStartApply(res){
   if(!res) return;
   if(res.mode!==undefined){ S.mode = res.mode; S.modeLeft = res.modeLeft|0; }
-  if(typeof res.balls==="number"){ S.balls = res.balls; }
   refreshStats();
 }
 function serverSpinStart(seq){
@@ -10258,6 +10270,25 @@ setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise"))
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
 try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
+(function(){
+  if(!SERVER_MODE) return;
+  const K="seikan-counter-945", N=["spins","hits","chain","maxChain","totalWon","totalGet","sinceHit","stEntries"], q=new URLSearchParams(location.search);
+  addEventListener("load",function(){
+    const mode=q.get("resume"), left=Math.min(60,parseInt(q.get("left"),10)||0), won=Math.floor((parseInt(q.get("won"),10)||0)/360);
+    if(["normal","st","jitan"].includes(mode)){
+      let c={}; try{ c=JSON.parse(localStorage.getItem(K))||{}; }catch(e){}
+      N.forEach(function(k){ if(Number.isInteger(c[k]) && c[k]>=0) S[k]=c[k]; });
+      const fresh=Math.max(0, won-(c.jack?1:0));   /* まだ画面で数えていない当たり */
+      S.hits+=fresh; S.chain+=fresh; const add=Math.max(0, won*360-(c.unpaid|0)); S.totalWon+=add; S.totalGet+=add;
+      if(won>0) S.sinceHit=0;
+      if(mode!=="normal" && left>0){ S.mode=mode; S.modeLeft=left; S.inChain=true; S.chain=Math.max(1,S.chain); try{ gimmickSet(mode); }catch(e){} }
+      else { S.chain=0; S.totalWon=0; S.inChain=false; }
+      S.maxChain=Math.max(S.maxChain,S.chain);
+      refreshStats(); setMsg(S.mode==="st" ? "続きから ― 残り "+left+" 巡" : "続きから再開");
+    }
+    setInterval(function(){ const c={jack:!!window.__jack945, unpaid:window.__unpaid945}; N.forEach(function(k){ c[k]=S[k]; }); try{ localStorage.setItem(K,JSON.stringify(c)); }catch(e){} },1000);
+  });
+})();
 addEventListener("load",function(){
   if(!document.body.classList.contains("server-mode")) return;
   const h=document.getElementById("devLay943");
@@ -10449,7 +10480,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.44",
+    batch: "9.45",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -15455,8 +15486,8 @@ function launchBall(){
   if(window.__stChallengePhase==="waiting" || window.__stChallengePhase==="charging") return;   /* 9.44: ボタン待ちの間は玉を使わない */
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
   if(SERVER_MODE){
-    if(_allowance<=0){ stopFiring(); serverReserve(100); return; }
-    _allowance--; _firedSinceDraw++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
+    if(_allowance<=0){ serverReserve(100).then(()=>{ if(_allowance<=0 && S.firing && !window.__halt943){ stopFiring(); setMsg("持ち玉がなくなりました"); } }); return; }   /* 確保を待つ間も発射状態は保つ */
+    _allowance--; _firedSinceDraw++; window.__unseen945++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
     if(_allowance<30) serverReserve(100);
     S.balls--; refreshStats(); SE.launch(); handleFx();
   } else {
@@ -19869,7 +19900,7 @@ const hold = S.holds.shift(); refreshHolds(); S._curStEntry = hold.stEntry; S._c
          警告の最中に次変動が始まるとメッセージ競合・演出重複が起きるため、
          spinning の解放は警告が終わってから（15-20／16章） */
       if(S.mode==="st" && S.modeLeft<=10 && S.modeLeft>0){
-        SE.warn(); setMsg("連星の刻、残り "+S.modeLeft+" 巡…！","warn");
+        SE.warn(); setMsg((innerWidth<900 ? "残り " : "連星の刻、残り ")+S.modeLeft+" 巡…！","warn");
         guidePick("main","stWarn",3000);
         if(S.modeLeft<=3) safeFlash("#ff8296");
         await sleep(560);
@@ -19993,7 +20024,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   }
   else if(plan==="ippatsu" || plan==="ippatsuFast"){
     /* ===== 一発告知：予告を経ず、確定音＋フラッシュだけで知らせる ===== */
-    setMsg(fast ? "連星の刻 ― 高速巡航" : "星軌を巡る…");
+    setMsg(fast ? (innerWidth<900 ? "高速巡航" : "連星の刻 ― 高速巡航") : "星軌を巡る…");
     await sleep(fast?500:rndShow(900,1400));
     clearInterval(spinIv);
     if(!alive()) return;
@@ -20003,7 +20034,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     await sleep(500);
   }
   else if(plan==="miss" || plan==="missFast"){
-    setMsg(fast ? "連星の刻 ― 高速巡航" : pickShow(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
+    setMsg(fast ? (innerWidth<900 ? "高速巡航" : "連星の刻 ― 高速巡航") : pickShow(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
     const total = fast ? rndShow(1000,1700) : rndShow(2100,3400);
     if(!fast && perf.steps>0) await stepUp(Math.min(perf.steps,2));
     if(!fast && perf.telop!=="none") await showTelop(perf.telop);
@@ -20411,7 +20442,7 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
 async function jackpotSequence(zenkai, fromZan, sess){
   const aliveJ = ()=> (sess===undefined || sess===sessionId);
   if(!aliveJ()) return;
-  S.hits++;
+  S.hits++; window.__jack945 = SERVER_MODE;
   S.sinceHit = 0;   /* データカウンター：当たり間隔をリセット */
   S.chain = S.inChain ? S.chain+1 : 1;
   if(S.chain > S.maxChain) S.maxChain = S.chain;
@@ -20465,7 +20496,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
     SE.step(round+1);
     for(let cnt=1; cnt<=10; cnt++){
       paid+=18; payEl.textContent=paid+" 玉";
-      S.balls+=18; S.totalWon+=18; S.totalGet+=18; refreshStats(); SE.pay();
+      S.balls+=18; if(SERVER_MODE) window.__unpaid945+=18; S.totalWon+=18; S.totalGet+=18; refreshStats(); SE.pay();
       /* 【第9次§31】0.731秒の払い出し音を150msごとに乱発しない。
          実際の加算（18玉）の節目（1/5/10回目）にだけ重ねる */
       if(cnt===1 || cnt===5 || cnt===10) playSfx("payoutS", 0.3, rnd(0.95,1.1));
@@ -20481,7 +20512,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
     const poKey943 = "po-"+window.__run943+"-"+S._curSeq;
     for(;;) try{
       const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:firedP}, poKey943);
-      if(typeof pr.balls==="number"){ S.balls = pr.balls - 360; }
+      window.__unpaid945 = 0; serverBalls(pr.balls); refreshStats(); window.__jack945 = false;
       S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft; break;
     }catch(e){ _serverHalt("通信が切れました ― 発射を停止"); await sleep(2500); if(!aliveJ()) return; }
   }
