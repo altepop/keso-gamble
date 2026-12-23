@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
 <title>星環機関 ― パチンコ演出デモ</title>
-<style>
+<style id="css939">
   @font-face{font-family:"Anton";src:url(assets/fonts/anton.woff2) format("woff2");font-weight:400;font-display:swap;}
   @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-400.woff2) format("woff2");font-weight:400;font-display:swap;}
   @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-500.woff2) format("woff2");font-weight:500;font-display:swap;}
@@ -3117,6 +3117,7 @@ filter:drop-shadow(0 1px 1px rgba(0,0,0,.75)) drop-shadow(0 0 4px rgba(0,0,0,.45
      ================================================================ */
   #bootVeil{position:fixed;inset:0;z-index:290;background:#000;display:flex;align-items:center;justify-content:center;pointer-events:none; /* 表示専用：タイトル操作を塞がない（実機で開始タップが吸われた） */
     transition:opacity .45s ease, visibility .45s;}
+  #bootVeil:has(#bootWarn[hidden]){display:none;}   /* 9.40: 問題が無い時は黒い確認画面で題字を隠さない */
   #bootVeil.done{opacity:0;visibility:hidden;pointer-events:none;}
   #bootVeil .bv-box{width:min(420px,86vw);text-align:center;padding:22px 20px;border:1px solid rgba(230,200,119,.45);border-radius:10px;
     background:linear-gradient(180deg, rgba(16,24,46,.92), rgba(4,6,13,.96));
@@ -3889,6 +3890,13 @@ filter:drop-shadow(0 1px 1px rgba(0,0,0,.75)) drop-shadow(0 0 4px rgba(0,0,0,.45
     .totalbar.show,.gauge.show{animation:none !important;}
   }
 </style>
+<script>
+/* 9.40 携帯：字体を9本(1.7MB)から3本へ。描画前に外すので要求自体が出ない */
+(function(){ try{ window.__phone940=matchMedia("(pointer:coarse)").matches && Math.min(screen.width,screen.height)<500;
+  if(!window.__phone940) return; var sh=document.getElementById("css939").sheet;
+  for(var i=sh.cssRules.length-1;i>=0;i--){ var x=sh.cssRules[i]; if(x.type===5 && /shippori-mincho-(400|500|600|800)|zenkaku-(500|900)/.test(x.cssText)) sh.deleteRule(i); }
+}catch(e){} })();
+</script>
 <style id="hsr-grade">
 /* ============================================================
    【HSRグレード・テーマレイヤー】崩壊：スターレイル級のUI文法へ全面統一。
@@ -4536,6 +4544,29 @@ body.layout-kabd .machine{
 /* 9.39: ブラウザの帯で短くなった画面では、液晶の上端（保留ランプ）がモード帯の裏に入っていた。足りない分だけ筐体を下げる */
 @media (max-width:899px){ body.layout-kabd .machine{margin-top:max(0px, calc((84px + env(safe-area-inset-top) - .124 * (100dvh - 79px)) / .876));} }
 @media (max-width:899px) and (max-height:600px){ .cruisefb .cf-cap{display:none !important;} }
+/* 9.40: リーチ中に重なっていた飾り（四隅の箱・羽根・留め具・棒）を外す */
+body .machine[data-stage] .cabframe, #starMark928{display:none !important;}
+@media (max-width:899px){
+  .cruisefb .cf-cap, #stageArt, #voidOmen, body.layout-kabd .voidmeter, .guide .g-face, body .machine[data-stage] .routeprog, body .machine[data-stage] .finallamps, body .machine[data-stage] .fp-bolt{display:none !important;}
+  body.layout-kabd .machine[data-stage] .lcd-head .holds{visibility:hidden !important;}
+  body.layout-kabd .machine[data-stage] .lcd .msg{white-space:nowrap !important;width:auto !important;max-width:none !important;}
+  /* 通常時：顔は上、図柄は下。重ねない */
+  .cruisefb img{object-position:50% 100% !important;}
+  .cruisefb::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,8,20,.6) 0,rgba(4,8,20,0) 26%,rgba(4,8,20,0) 52%,rgba(4,8,20,.82) 74%);}
+  body.layout-kabd .machine:not([data-stage]) .lcd .reels{position:absolute;left:0;right:0;top:auto;bottom:8px;margin:0 !important;transform:scale(.66) !important;transform-origin:50% 100% !important;}
+  body.layout-kabd .machine:not([data-stage]) .lcd .guide{left:8px;top:34px;bottom:auto;width:auto;max-width:44%;}
+  .lcdvid.cruise{object-position:50% 100% !important;}
+  body.layout-kabd .machine:not([data-stage]) .lcd .msg{position:absolute;left:10px;right:auto;top:9px;margin:0 !important;max-width:calc(100% - 130px) !important;font-size:14px !important;text-align:left;white-space:nowrap;z-index:6;}
+  body.layout-kabd .machine[data-stage][data-stage] .lcd .msg{left:6px !important;right:6px !important;text-align:center !important;font-size:14px !important;overflow:visible !important;display:flex;align-items:center;justify-content:center;}
+  body.layout-kabd .machine[data-stage="settle"] .lcd .msg{display:none !important;}
+  body.layout-kabd .machine[data-stage][data-stage] .lcd .aori{left:4px !important;right:4px !important;}
+  body.layout-kabd .machine[data-stage][data-stage] .lcd .aori span{font-size:13px !important;white-space:nowrap !important;max-width:100%;}
+  body.layout-kabd .machine[data-stage="settle"] #settleBanner{top:auto !important;bottom:10px !important;}
+  body.layout-kabd .machine[data-stage="mid"][data-stage] .lcd .chancebtn{--cbx:-50%;bottom:26px;}
+  body.layout-kabd .machine[data-stage="mid"][data-stage] .lcd.btn-on .waitnote{left:0 !important;right:0;bottom:4px;transform:none !important;width:100% !important;max-width:none !important;text-align:center;background:none !important;border:0 !important;box-shadow:none !important;padding:0 !important;text-shadow:0 1px 4px #000,0 0 6px #000;}
+  body.layout-kabd .boardframe, body.layout-kabd .boardwrap{background:radial-gradient(70% 60% at 50% 46%,#0c1736 0,#070d20 70%,#050914 100%) !important;}
+}
+body .handle.firing .h-dial{background-image:url(assets/btn-dial.webp) !important;background-size:cover !important;filter:brightness(1.12) !important;box-shadow:0 8px 20px rgba(0,0,0,.6),0 0 20px rgba(255,205,110,.75) !important;}
 body.layout-kabd .machine .screw,
 body.layout-kabd .machine .railbar,
 body.layout-kabd .machine .lamps,
@@ -5225,7 +5256,7 @@ body.st-mode #lblRight{color:#ffb3c0 !important; box-shadow:0 0 10px rgba(255,95
 /* ===== 9.27 U-01..U-05 device findings fix ===== */
 /* U-01 cruise poster dome residue: replace poster image with starfield gradient; hide poster in all reach stages */
 .cruisefb{background:radial-gradient(ellipse 120% 55% at 50% -12%, rgba(70,110,180,.38), transparent 60%),radial-gradient(1px 1px at 18% 22%, #ffffff, transparent),radial-gradient(1px 1px at 72% 14%, #cfe4ff, transparent),radial-gradient(1.5px 1.5px at 44% 30%, #ffffff, transparent),radial-gradient(1px 1px at 86% 38%, #ffe9b0, transparent),radial-gradient(1px 1px at 30% 52%, #9fd8ff, transparent),linear-gradient(180deg,#0a142e,#05070f);}
-.cruisefb img{display:none !important;}
+.cruisefb img{display:block !important;}   /* 9.40: 映像が来ない間も絵を出す */
 body .machine[data-stage] .cruisefb{opacity:0 !important;visibility:hidden !important;}
 /* U-02 dialogue clipping: name single line, body clamped at line boundary (3 lines cruise / 2 reach), no fixed-height cut */
 body.layout-kabd .lcd .guide .g-name,body .machine .lcd .guide .g-name{white-space:nowrap !important;overflow:hidden;text-overflow:ellipsis;letter-spacing:.08em !important;font-size:8.5px !important;}
@@ -5464,7 +5495,7 @@ body.reduce-flash #room938,body.reduce-flash #blast938 .b8-hole,body.reduce-flas
   var first=[bg,A+"title-unit-939.webp",A+"btn-pill.webp"];
   var need=["char-main.webp","stat-plate.webp","modebar-plate.webp","btn-dial.webp",(wide?"cabinet-pc":"cabinet-d")+".webp",
     "medal-7.webp","medal-1.webp","medal-2.webp","medal-3.webp","medal-4.webp","medal-5.webp","medal-6.webp","medal-8.webp","medal-9.webp",
-    "tex-frame.jpg","tex-blue.jpg","video-poster-cruise-cat-space.webp","ring-core.webp","ring-l.webp","ring-r.webp","seikan-bg.webp"].map(function(n){return A+n;});
+    "video-poster-cruise-cat-space.webp","tex-frame.jpg","tex-blue.jpg"].concat(wide?["ring-core.webp","ring-l.webp","ring-r.webp","seikan-bg.webp"]:[]).map(function(n){return A+n;});
   if(wide && port) need.push(A+"title-bg-pc-"+tone+".webp");
   var E=window.__load939={ready:false,done:0,total:first.length+need.length,failed:[],retried:0,q:[],t0:performance.now()};
   document.documentElement.classList.add("noart939");
@@ -5502,7 +5533,9 @@ body.reduce-flash #room938,body.reduce-flash #blast938 .b8-hole,body.reduce-flas
   function healCss(){ try{ var bad={}; performance.getEntriesByType("resource").forEach(function(e){ var m=/(assets\/[^?]+\.(?:webp|png|jpg))$/.exec(e.name); if(m && e.initiatorType==="css" && e.responseStatus>=400) bad[m[1]]=1; });
     Object.keys(bad).forEach(function(u){ if(E.failed.indexOf(u)<0) heal(u,u+"?r=9"); }); }catch(e){} }
   var sp=document.getElementById("splash"); if(sp){ sp.style.backgroundImage="url("+bg+")"; }
-  group(first,4,step,function(){ group(need,6,step,function(){ healCss(); E.ready=true; E.ms=Math.round(performance.now()-E.t0);
+  group(first,4,step,function(){ E.title=true; group(need,6,step,function(){ healCss(); E.ready=true; E.ms=Math.round(performance.now()-E.t0);
+    try{ var by=0,a=1e12,z=0; performance.getEntriesByType("resource").forEach(function(e){ if(e.transferSize>20000){ by+=e.transferSize; a=Math.min(a,e.startTime); z=Math.max(z,e.responseEnd); } });
+      if(by>8e5 && z>a) localStorage.setItem("seikan-net940", by*8/(z-a)/1000>20?"fast":"slow"); }catch(e){}
     if(!E.failed.length) document.documentElement.classList.remove("noart939");
     if(document.readyState==="complete"||window.__main939) lateGo(); else window.addEventListener("load",lateGo); setTimeout(lateGo,8000); }); });
 })();
@@ -10428,7 +10461,7 @@ const POSTERS = {
 /* 9.35: 軽量版（video60m）が同梱されていない素材。404 を出してから戻すと、同じ動画要素の
    再試行が1回きりのため2本目で失敗する。最初から標準版を指す */
 const NO_MOBILE935 = [];   /* 9.36: 4本ともスマホ用サイズを追加済み */
-function mobileSrc935(src){ return NO_MOBILE935.some(n=>src.includes("/"+n+".")) ? src : src.replace("assets/video60s/", "assets/video60m/"); }
+function mobileSrc935(src){ return NO_MOBILE935.some(n=>src.includes("/"+n+".")) ? src : src.replace("assets/video60s/", window.__slow940 ? "assets/video30m/" : "assets/video60m/"); }
 const CLIPS2 = {
   orbitA:  "assets/video60s/amb-orbit-v2.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
   crystalA:"assets/video60s/amb-crystal-v2.mp4",   crystalS:"assets/video60s/seira-crystal.mp4",
@@ -10632,6 +10665,8 @@ const VQ_BACKDROP_KEYS = { orbitA:1, crystalA:1, voyageA:1, jackpotA:1, stentryA
    60fps は維持し、解像度だけを落とす。自動／標準のときだけ効き、
    手動で高画質を選んだ場合は前景の意思を尊重する（背面は従来通り
    SD 側へ寄せるため、背面は軽量段階になる） */
+/* 9.40: 携帯は軽い映像（30fps・約1/3の容量）から始め、回線が十分速いと実測できた端末だけ次回から60fps版にする */
+window.__slow940 = (function(){ try{ return localStorage.getItem("seikan-net940")!=="fast"; }catch(e){ return true; } })();
 const VQ_PHONE_TIER = (function(){ try{ return !!(window.matchMedia && matchMedia("(pointer:coarse)").matches) && Math.min(screen.width || 9999, screen.height || 9999) < 500; }catch(e){ return false; } })();
 window.__vqPhoneTier = VQ_PHONE_TIER;
 function vqSdEntry(key, r){
@@ -11089,6 +11124,7 @@ function bootNoteMissing(url, detail){
   BootCheck.missing.push(url);
   BootCheck.details.push(Object.assign({ url:url, at:Math.round(performance.now()) }, detail || {}));
   const chip = document.getElementById("assetWarnChip");
+  if(detail && detail.kind==="video") return;   /* 9.40: 映像だけの失敗は絵で代替できている。記録だけ残す */
   if(chip){ chip.textContent = "素材不足：" + BootCheck.missing.length + "件（タップで詳細）"; chip.classList.add("show"); }
   const wf = document.getElementById("bootWarnFiles");
   if(wf) wf.textContent = BootCheck.missing.join(" ／ ");
@@ -12691,7 +12727,7 @@ setInterval(()=>{
    ・タブが隠れている間・光軽減・動き軽減時は行わない */
 const EYE_SRC = { mid:"assets/char-blink-mid.webp", closed:"assets/char-closed.webp",
                   gl:"assets/char-gaze-l.webp", gr:"assets/char-gaze-r.webp" };
-__after939(()=>Object.keys(EYE_SRC).forEach(k=>{ const i = new Image(); i.src = EYE_SRC[k]; }));   /* 先読みして差し替えで欠けないように */
+let eyesReady940 = 0; __after939(()=>Object.keys(EYE_SRC).forEach(k=>{ const i = new Image(); i.onload=()=>{ eyesReady940++; }; i.src = EYE_SRC[k]; }));   /* 先読みして差し替えで欠けないように */
 let eyeBusy = false;
 function eyeTargets(){
   const out = [];
@@ -12702,7 +12738,7 @@ function eyeTargets(){
 }
 function eyeStillMain(img){ return (img.dataset.face || "main") === "main"; }
 function seiraBlinkOnce(){
-  if(eyeBusy || document.hidden) return;
+  if(eyeBusy || document.hidden || eyesReady940<4) return;
   const ts = eyeTargets(); if(!ts.length) return;
   eyeBusy = true;
   /* 中間差分を挟む3段：通常 → 半眼(70ms) → 閉眼(90ms) → 半眼(60ms) → 通常。
@@ -12716,7 +12752,7 @@ function seiraBlinkOnce(){
   }, 225);
 }
 function seiraGazeOnce(){
-  if(eyeBusy || document.hidden) return;
+  if(eyeBusy || document.hidden || eyesReady940<4) return;
   if((window.__reachLayer || 0) > 0) return;   /* リーチ中は視線を動かさない */
   const ts = eyeTargets(); if(!ts.length) return;
   eyeBusy = true;
@@ -17916,6 +17952,7 @@ function gimDrawSeg(c, cen, rad, pinFrac, gold, stMode){
 }
 /* 級2の翼：中心軸から後ろ上へ広がる羽根3枚と、星環をつかむ上下の爪 */
 function gimDrawWing935(c, wx, y, press, gold, stMode){
+  if(window.__phone940) return;   /* 9.40: 携帯の小さな盤面では羽根を描かない */
   const hx = wx + 15;
   c.save();
   c.beginPath(); c.rect(0, 0, 384, 430); c.clip();   /* 盤面の右端より外へは描かない */

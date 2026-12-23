@@ -15,6 +15,7 @@ body.playing{max-width:none;width:100%;padding:0;margin:0}
 #play{position:fixed;inset:0;width:100%;height:100vh;height:100dvh;max-width:none;margin:0;padding:0;border:0;border-radius:0;background:#000;overflow:hidden;z-index:10}
 #play:fullscreen{width:100%;height:100%}
 #play iframe{display:block;width:100%;height:100%;border:0;margin:0;padding:0;background:#000}
+#cover{position:absolute;inset:0;z-index:1;background:#050a18 no-repeat;display:flex;align-items:flex-end;justify-content:center;padding-bottom:22%;color:#f3e7c3;font-size:14px;letter-spacing:.1em;text-shadow:0 1px 6px #000;pointer-events:none}
 #playMenu{position:absolute;top:max(4px,env(safe-area-inset-top));right:max(4px,env(safe-area-inset-right));z-index:2;color:#eef3f7;text-align:right}
 #playMenu summary{display:inline-flex;align-items:center;min-height:32px;padding:2px 8px;border:1px solid #8e97a5;border-radius:8px;background:rgba(4,8,16,.88);font-size:12px;cursor:pointer;list-style:none}
 #playMenu summary::-webkit-details-marker{display:none}
@@ -43,6 +44,7 @@ body.playing{max-width:none;width:100%;padding:0;margin:0}
 <p role="status" id="message"></p></main>
 <section id="play" aria-label="星環機関 遊技画面" hidden>
 <iframe title="星環機関" allow="autoplay; fullscreen" allowfullscreen></iframe>
+<div id="cover" role="status" hidden>台を開いています…</div>
 <details id="playMenu"><summary aria-label="ホール・全画面メニュー">ホール ▾</summary><div class="playActions">
 <button id="fullscreen" type="button" hidden>全画面表示</button>
 <button id="settle" type="button">精算してホールへ</button>

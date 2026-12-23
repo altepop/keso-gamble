@@ -26,13 +26,14 @@ jobs:
             pachinko/seikan/assets/*.png
             pachinko/seikan/assets/*.jpg
             pachinko/seikan/assets/fonts
+            pachinko/seikan/assets/m
           sparse-checkout-cone-mode: false
           fetch-depth: 1
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
       - run: |
-          echo 'b7418a9813136a392045a8697a1658521af91b53b0baf52dcdeb209c4c4f23a3  pachinko/seikan/index.html' | sha256sum -c
+          echo 'b81ed10fa2e261a3bc03b192648c2351ff352267c4c3c4aed4479997ae8e9349  pachinko/seikan/index.html' | sha256sum -c
           node --test services/seikan-test/*.test.js
 
       - name: Bundle the machine pictures and fonts
@@ -75,6 +76,7 @@ jobs:
             pachinko/seikan/assets/*.png
             pachinko/seikan/assets/*.jpg
             pachinko/seikan/assets/fonts
+            pachinko/seikan/assets/m
           sparse-checkout-cone-mode: false
           fetch-depth: 1
       - uses: actions/setup-node@v7
