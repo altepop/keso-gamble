@@ -5357,6 +5357,58 @@ body.layout-kabd .machine.stage-seira .guide{width:auto;max-width:27%;}
   body.oled937.playing .controls:hover, body.oled937.playing .controls:focus-within{opacity:1;}
   body.layout-kabd .splash-in, body.layout-kabd .setmodal>*, body.layout-kabd .helpmodal>*{zoom:var(--uiK,1);}
 }
+/* 【9.38】祝祭ムービーは全画面の背面に敷く。「.overlay>*」の position:relative に負けて帯になり、
+   FEVERの題字と出玉を画面外へ押し出していた。出玉は必ず1行に収める */
+.overlay>.ovvid{position:absolute;inset:0;width:100%;height:100%;z-index:0;}
+.overlay .big,.overlay .payout{white-space:nowrap;}
+.overlay.fever .payout{background:none;-webkit-text-fill-color:#fff;color:#fff;filter:none;text-shadow:0 0 5px #6a2100,0 0 10px #6a2100,0 4px 0 #7a2d00,0 0 34px #ffb020;}
+.overlay.fever .big{filter:drop-shadow(0 0 2px #40102a) drop-shadow(0 3px 0 rgba(40,10,60,.75)) drop-shadow(0 0 30px rgba(120,20,60,.8)) saturate(1.3);}
+.overlay.fever .sub,.overlay.fever .sub2{color:#fff;text-shadow:0 0 4px #4a1800,0 0 9px #4a1800,0 2px 3px #4a1800;}
+@media (max-width:899px){ .overlay.fever .payout{font-size:min(80px,20vw);} .overlay.fever .big{font-size:min(56px,14vw);} }
+/* 【9.38】スマホのカットイン台詞：液晶基準の座標のまま筐体全面へ置かれ、上部の情報バーの裏に隠れていた */
+@media (max-width:899px){
+  body .machine[data-stage] .charcut .cc-box{top:auto;bottom:40px;left:14px;right:14px;height:auto;max-height:none;padding:10px 13px;}
+  body .machine[data-stage] .charcut .cc-line{font-size:17px;}
+}
+@media (min-width:900px){ body.layout-kabd .machine[data-stage] .charcut .cc-line{font-size:17px;} body.layout-kabd .machine[data-stage] .charcut .cc-box{height:auto;max-height:none;top:auto;bottom:92px;} }
+.charcut[data-hot="1"] .cc-box{border-color:#ff5c7c !important;box-shadow:0 0 22px rgba(255,60,100,.75) !important;}
+.charcut[data-hot="2"] .cc-box{border-color:#ffd76e !important;box-shadow:0 0 28px rgba(255,205,80,.95) !important;}
+/* 【9.38】決着の静寂と当落の一撃 */
+#blast938{position:absolute;inset:0;z-index:19;pointer-events:none;overflow:hidden;border-radius:inherit;}
+#blast938 i,#blast938 canvas{position:absolute;display:block;opacity:0;}
+#blast938 .b8-dim{inset:0;background:radial-gradient(closest-side at 50% 38%,rgba(2,4,12,.25),rgba(2,4,12,.72));transition:opacity .8s;}
+#blast938.hush .b8-dim{opacity:1;transition:opacity .34s;}
+#blast938.go .b8-dim{transition:none;}
+#blast938 .b8-hole{position:absolute;inset:0;visibility:hidden;transition:visibility 0s .8s;}
+#blast938.hush .b8-hole{visibility:visible;transition:none;}
+#blast938.go .b8-hole{visibility:visible;transition:none;}
+#blast938 canvas{inset:0;width:100%;height:100%;opacity:1;}
+#blast938 .b8-rays{left:var(--cx);top:var(--cy);width:500px;height:500px;margin:-250px 0 0 -250px;border-radius:50%;will-change:transform,opacity;
+  background:repeating-conic-gradient(rgba(255,143,165,.62) 0 5deg,transparent 7deg 13deg,rgba(255,215,110,.72) 15deg 20deg,transparent 22deg 28deg,rgba(125,255,206,.5) 30deg 35deg,transparent 37deg 43deg,rgba(127,212,255,.62) 45deg 50deg,transparent 52deg 58deg,rgba(211,166,255,.62) 60deg 65deg,transparent 67deg 72deg);
+  -webkit-mask:radial-gradient(circle,#000 8%,transparent 66%);mask:radial-gradient(circle,#000 8%,transparent 66%);}
+#blast938.go .b8-rays{animation:b8rays 3.4s cubic-bezier(.12,.75,.3,1) both;}
+@keyframes b8rays{0%{opacity:0;transform:scale(.75) rotate(0)}7%{opacity:1}55%{opacity:.75}100%{opacity:0;transform:scale(3.45) rotate(62deg)}}
+#blast938 .b8-flash{inset:0;background:radial-gradient(circle at var(--cx) var(--cy),#fff 0%,rgba(255,244,205,.98) 26%,rgba(255,196,70,.6) 46%,rgba(255,120,150,.18) 70%,transparent 90%);}
+#blast938.go .b8-flash{animation:b8flash .42s ease-out both;}
+@keyframes b8flash{0%{opacity:var(--f8,0)}100%{opacity:0}}
+#blast938 .b8-wave{left:var(--cx);top:var(--cy);width:200px;height:200px;margin:-100px 0 0 -100px;border-radius:50%;border:5px solid #fff6d8;box-shadow:0 0 26px #ffd76e,inset 0 0 22px #ff9bd0;}
+#blast938.go .b8-wave{animation:b8wave .85s cubic-bezier(.1,.7,.3,1) both;}
+#blast938.go .b8-wave.w2{animation-delay:.16s;animation-duration:1.1s;}
+@keyframes b8wave{0%{opacity:1;transform:scale(.4)}100%{opacity:0;transform:scale(8)}}
+#blast938 .b8-frame{position:absolute;inset:0;opacity:0;visibility:hidden;border-radius:inherit;overflow:hidden;transition:opacity .5s,visibility 0s .5s;}
+#blast938.run .b8-frame{opacity:1;visibility:visible;transition:opacity .08s;}
+#blast938 .b8-frame i{left:50%;top:50%;width:240px;height:240px;margin:-120px 0 0 -120px;opacity:1;will-change:transform;background:conic-gradient(#ff5c7c,#ffd76e,#fff,#7dffce,#5cc4ff,#c08bff,#fff,#ff5c7c,#ffd76e,#7dffce,#fff,#5cc4ff,#c08bff,#ff5c7c);}
+#blast938.run .b8-frame i{animation:b8spin5 1.5s linear infinite;}
+@keyframes b8spin5{from{transform:scale(5) rotate(0)}to{transform:scale(5) rotate(360deg)}}
+body{isolation:isolate;}
+#room938{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s;}
+#room938.on{opacity:.85;visibility:visible;transition:opacity .08s;}
+#room938 i{position:absolute;left:50%;top:50%;width:30vmax;height:30vmax;margin:-15vmax 0 0 -15vmax;will-change:transform;background:conic-gradient(rgba(255,92,124,.6),rgba(255,215,110,.6),rgba(125,255,206,.5),rgba(92,196,255,.6),rgba(192,139,255,.6),rgba(255,92,124,.6));}
+#room938.on i{animation:b8spin5 4s linear infinite;}
+@media (min-width:900px){ body.layout-kabd #room938.on~* .machine,body.layout-kabd #room938.on~.machine{clip-path:inset(0 6.9% 2.2% round 10px);} body.layout-kabd #blast938 .b8-frame{inset:0 6.9% 2.2%;border-radius:10px;} }
+.charcut[data-hot="1"] .cc-line{color:#ffb0bd !important;text-shadow:0 2px 0 #3a0010,0 0 16px #ff3b62 !important;}
+.charcut[data-hot="2"] .cc-line{color:#ffe9a3 !important;text-shadow:0 2px 0 #3a2400,0 0 18px #ffc93c !important;}
+body.reduce-flash #room938,body.reduce-flash #blast938 .b8-hole,body.reduce-flash #blast938 .b8-frame{display:none;}
 /* (6) 始動口ラベル：右ラベルを左と同寸法へ揃え、影で盤面から分離する（位置は JS 側で口から離す） */
 .pocket-lbl{box-shadow:0 1px 4px rgba(0,0,0,.6);border-radius:3px;font-size:8px !important;line-height:1.15;padding:1px 5px !important;}
 #lblRight{font-size:8px !important;letter-spacing:.14em !important;padding:1px 5px !important;}
@@ -6417,7 +6469,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
   </p>
   <p class="note">
     <b>当選の仕組み：</b>当たるかどうかは、玉が入った瞬間に先に決まっています。画面の演出は、その結果を少しずつ漏らしていく仕組みです。
-    星玉の色は「その色が出たとき何割当たるか」から逆に決めていて、設計では 緑 約1割／赤 約半分／金 約9割／虹 は当たる時だけ現れます。
+    星玉の色は「その色が出たとき何割当たるか」から逆に決めていて、設計では 緑 約1割／赤 約半分／金 約9割／虹 は約9割5分です。どの色も、最後の図柄が止まるまで結果は決まって見えません。
     「星環の合図」は約9割当たるように出現を絞ってあります（当たる玉の約15%にだけ付き、外れの玉にはほぼ付きません）。ON/OFF は「設定」画面のボタンで切り替えられます。
     特別な音（鋭い一発の音）は、大当たりが決まった瞬間にしか鳴りません。
     「共鳴まで、あと1つ」の後の展開は3系統（黄金の環／結晶／艦隊）で、設計では約3割／約5割／約7割当たります。画面全体の映像は、その中でも特別な兆しで約8割当たります。
@@ -6505,7 +6557,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <p><b>ボタン操作について：</b>PUSHボタンの連打・長押しなどの操作は、<b>抽選結果を一切変えません</b>。結果は入賞時に確定済みで、ボタンは演出を盛り上げる参加のためのものです。</p>
       <p><b>充填率について：</b>リーチ中に表示される充填率（%）は<b>演出上の進捗</b>であり、当選確率ではありません。98%や99%まで満ちても、当落は入賞時の抽選結果どおりです。</p>
     </div>
-    <p>信頼度の目安：保留色は 緑 約12%／赤 約55%／金 約90%／虹 確定。「星環の合図」は約90%、全画面演出は約80%、リーチ系統は 軌道 約3割／結晶 約5割／航行 約7割 が設計値です。</p>
+    <p>信頼度の目安：保留色は 緑 約12%／赤 約55%／金 約90%／虹 約95%。「星環の合図」は約90%、全画面演出は約80%、セイラの台詞は 白 約27%／赤 約60%／金 約85%（スーパー以上）、リーチ系統は 軌道 約3割／結晶 約5割／航行 約7割 が設計値です。</p>
   </div>
 </div>
 
@@ -12172,6 +12224,18 @@ function charLine(key){
   while(s===_charLast[key] && guard++<6) s = one();
   _charLast[key]=s; return s;
 }
+/* 【9.38】熱いセリフ：普段は崩さないセイラが素を漏らすほど期待できる。
+   白=普段どおり（約27%）／赤=声が強まる（約60%）／金=感情が漏れる（約85%）。
+   どの段も外れることがある。段は変動開始時に決まり、文の尺と時刻は同じ */
+const HOT_LINES938 = {
+  1:["環の応えが、近い。目を逸らさないで。","この響き、記録にない強さです。","熱い。――環が、こちらを見ています。"],
+  2:["……手が、震えています。初めてです。","お願い。今だけは、名前を呼ばせて。","冷静では、いられません。――来て。"] };
+const say938 = window.__say938 = { v:0, shown:0 };
+function hotLine938(key){
+  const v = say938.v; say938.v = 0; say938.shown = v;
+  if(!v) return charLine(key);
+  const a = HOT_LINES938[v]; return a[Math.floor(talkRng936("hot")()*a.length)];
+}
 function chainLine(){ return charLine("chain").replace("{n}", S.chain); }
 /* §19：表情切り替えのクロスフェード。src を即時差し替えると表情が
    唐突に飛ぶため、短く（約130ms）暗転させてから差し替え、戻す。
@@ -12650,6 +12714,7 @@ function charCutShow(kind, line, sub, ms, meta933){
   if(window.__achFace) window.__achFace(kind);   /* 図鑑：セイラ画廊の収集 */
   fadeSwapImg($("charCutImg"), CHAR_FACE[kind]||CHAR_FACE.serious);
   $("charCutLine").innerHTML = seiraLineHTML(line);
+  el.dataset.hot = say938.shown||""; say938.shown = 0;
   $("charCutSub").textContent = sub||"SEIRA, KEEPER OF THE RING";
   const awaken = (kind==="serious"||kind==="awaken");
   el.className="charcut show "+kind+(awaken?" awaken":"");
@@ -12700,8 +12765,105 @@ function rainbowFlash(){
   f.classList.remove("go","go2","rainbowbg");
   requestAnimationFrame(function(){ f.classList.add("rainbowbg","go2"); });
 }
+/* 【9.38】決着の静寂と「当落の一撃」
+   hush: 表示の約0.5秒前から音と光を落とす。当否を受け取らない＝当落共通。
+   blast: 当否の開示後にだけ呼ぶ。数字の周りは mask で空け、図柄を隠さない。
+   全画面の明滅は1回だけ（毎秒3回の上限は flashGate で管理）。以降は連続運動で見せる */
+let blast938El = null, blast938At = -1e9;
+function blastLayer938(){
+  if(blast938El) return blast938El;
+  const el = document.createElement("div"); el.id = "blast938"; el.setAttribute("aria-hidden","true");
+  el.innerHTML = '<div class="b8-hole"><i class="b8-dim"></i><i class="b8-rays"></i><i class="b8-flash"></i><i class="b8-wave"></i><i class="b8-wave w2"></i><canvas></canvas></div><div class="b8-frame"><i></i></div>';
+  $("machine").appendChild(el); blast938El = el;
+  const room = document.createElement("div"); room.id = "room938"; room.setAttribute("aria-hidden","true"); room.innerHTML = "<i></i>"; document.body.prepend(room);
+  return el;
+}
+/* 光の層に、図柄と決着文字の形の穴を本当に開ける（数字の前には何も置かない） */
+function hole938(){
+  const el = blast938El, m = $("machine"), mr = m.getBoundingClientRect(), W = m.offsetWidth, H = m.offsetHeight, k = mr.width / W || 1;
+  const box = (e, p)=>{ const q = e.getBoundingClientRect(); if(!q.width) return ""; const x = (q.left-mr.left)/k-p, y = (q.top-mr.top)/k-p, w = q.width/k+p*2, h = q.height/k+p*2, c = 7;
+    return "M"+[x+c,y]+"h"+(w-2*c)+"q"+[c,0,c,c]+"v"+(h-2*c)+"q"+[0,c,-c,c]+"h"+(2*c-w)+"q"+[-c,0,-c,-c]+"v"+(2*c-h)+"q"+[0,-c,c,-c]+"z"; };
+  let d = "M-2000-2000H4000V4000H-2000z"; reelEls.forEach(e=>{ d += box(e, 2); }); d += box($("settleBanner"), 1);
+  el.querySelector(".b8-hole").style.clipPath = 'path(evenodd,"'+d+'")';
+  const fr = el.querySelector(".b8-frame"), a = fr.offsetWidth, b = fr.offsetHeight, t = W > 600 ? 6 : 8, z = 9;
+  fr.style.clipPath = 'path(evenodd,"M0 0H'+a+'V'+b+'H0zM'+[t+z,t]+'H'+(a-t-z)+'Q'+[a-t,t,a-t,t+z]+'V'+(b-t-z)+'Q'+[a-t,b-t,a-t-z,b-t]+'H'+(t+z)+'Q'+[t,b-t,t,b-t-z]+'V'+(t+z)+'Q'+[t,t,t+z,t]+'z")';
+}
+function hush938(on){
+  if(on && !hush938.armed) return;
+  hush938.armed = false;
+  if(!on && !hush938.on) return;
+  hush938.on = on;
+  blastLayer938(); if(on) hole938(); blast938El.classList.toggle("hush", on);
+  if(on) duckHeartbeat(900);
+  if(bgmMaster && AC){ try{
+    const g = bgmMaster.gain, t = AC.currentTime, v = S.sound ? bgmVol * BUS_TRIM.bgm : 0;
+    g.cancelScheduledValues(t); g.setTargetAtTime(on ? v * 0.06 : v, t, on ? 0.07 : 0.12);
+  }catch(e){} }
+}
+function frameRun938(ms){
+  if(fxReduced()) return;
+  const el = blastLayer938(); el.classList.add("run"); $("room938").classList.add("on");
+  clearTimeout(frameRun938.t); frameRun938.t = setTimeout(()=>{ el.classList.remove("run"); $("room938").classList.remove("on"); }, ms);
+}
+function hitBlast938(level){
+  const now = performance.now();
+  if(now - blast938At < 14000) return false;
+  blast938At = now;
+  SE.kakuteiOn(); SE.orchHit(2); lampFlash(); vibe([140,40,80,40,220]);
+  const el = blastLayer938(), m = $("machine"), reels = document.querySelector(".reels");
+  el.style.setProperty("--f8", "0");
+  if(fxReduced()) return true;
+  const mr = m.getBoundingClientRect(), W = m.offsetWidth, H = m.offsetHeight, k = mr.width / W || 1;
+  const rr = reels.getBoundingClientRect();
+  const cx = (rr.left + rr.width/2 - mr.left)/k, cy = (rr.top + rr.height/2 - mr.top)/k;
+  el.style.setProperty("--cx", cx.toFixed(1)+"px"); el.style.setProperty("--cy", cy.toFixed(1)+"px");
+  if(flashGate()) el.style.setProperty("--f8", "1");
+  el.classList.remove("go"); hole938(); requestAnimationFrame(()=>{ hole938(); el.classList.add("go"); });
+  clearTimeout(hitBlast938.t); hitBlast938.t = setTimeout(()=>el.classList.remove("go"), 3400);
+  frameRun938(3400);
+  if(reels.animate) reels.animate([{scale:"1"},{scale:"1.12",offset:.3},{scale:"1"}], {duration:420, easing:"cubic-bezier(.2,1.3,.4,1)"});
+  if(m.animate) m.animate([0,8,-7,6,-5,3,-2,0].map((v,i)=>({transform:"translate("+v+"px,"+(i%2?-v*.6:v*.4)+"px)"})), {duration:460});
+  sparks938(el.querySelector("canvas"), W, H, cx, cy, level);
+  return true;
+}
+function sparks938(cv, W, H, cx, cy, level){
+  const d = Math.min(1.5, window.devicePixelRatio || 1); cv.width = W*d; cv.height = H*d;
+  const x = cv.getContext("2d"), cols = ["#ffffff","#ffd76e","#ff8fa5","#7fd4ff","#7dffce","#d3a6ff"], ps = [];
+  const n = Math.min(particleCap(200), 110 + level*25 + Math.max(0, S.chain||0)*12);
+  const add = (c, X, Y, a0, a1, v0, v1)=>{ for(let i=0;i<c;i++){ const a = rnd(a0,a1), v = rnd(v0,v1); ps.push({x:X,y:Y,vx:Math.cos(a)*v,vy:Math.sin(a)*v,l:1,q:rnd(.011,.022),c:Math.floor(rnd(0,5.99)),w:rnd(2,4.6)}); } };
+  add(n, cx, cy, 0, 6.283, 4, 15);
+  const t0 = performance.now(); let last = t0, w = 0; const id = ++sparks938.id;
+  (function loop(){
+    if(id !== sparks938.id) return;
+    const now = performance.now(), s = Math.min(3, (now-last)/16.667); last = now;
+    if(w === 0 && now-t0 > 420){ w = 1; add(n>>1, 14, H-14, -1.45, -.75, 8, 17); add(n>>1, W-14, H-14, -2.39, -1.69, 8, 17); }
+    if(w === 1 && now-t0 > 1150){ w = 2; add(n>>1, cx, cy, 0, 6.283, 3, 12); }
+    x.setTransform(d,0,0,d,0,0); x.clearRect(0,0,W,H); x.globalCompositeOperation = "lighter"; x.lineCap = "round";
+    for(let i=ps.length-1;i>=0;i--){ const p = ps[i]; p.x += p.vx*s; p.y += p.vy*s; p.vx *= Math.pow(.985,s); p.vy = p.vy*Math.pow(.985,s) + .2*s; p.l -= p.q*s;
+      if(p.l <= 0 || p.y > H+30){ ps[i] = ps[ps.length-1]; ps.pop(); continue; }
+      x.globalAlpha = p.l; x.strokeStyle = cols[p.c]; x.lineWidth = p.w; x.beginPath(); x.moveTo(p.x-p.vx*3.4, p.y-p.vy*3.4); x.lineTo(p.x, p.y); x.stroke(); }
+    if(ps.length || w < 2) requestAnimationFrame(loop); else { x.clearRect(0,0,W,H); cv.width = cv.height = 1; }
+  })();
+}
+sparks938.id = 0;
+document.addEventListener("keydown", e=>{
+  if((e.code!=="Space" && e.code!=="Enter") || /^(INPUT|TEXTAREA|SELECT)$/.test((e.target||{}).tagName||"")) return;
+  const b = $("chanceBtn"); if(!b || !b.classList.contains("show")) return;
+  e.preventDefault(); if(e.repeat) return;
+  for(const t of ["pointerdown","pointerup"]) b.dispatchEvent(new PointerEvent(t,{bubbles:true}));
+  b.click();
+});
+/* 数字の駆け上がり：区切りを越えるたびに、音の高さと数字の弾みを一段ずつ上げる */
+function milestone938(el, val, total){
+  const step = Math.max(100, Math.ceil(total/800)*100), n = Math.floor(val/step);
+  if(n <= milestone938.n) return;
+  milestone938.n = n;
+  playSfx("payoutS", 0.34, Math.min(1.7, 1 + n*0.09)); lampRun(300);
+  if(!fxReduced() && el.animate) el.animate([{scale:String(1.12 + Math.min(.16, n*.03))},{scale:"1"}], {duration:240, easing:"ease-out"});
+}
+milestone938.n = 0;
 function confirmHitFX(){ /* 確定の瞬間のフルセット：確定音→虹フラッシュ→ランプ */
-  SE.kakuteiOn(); rainbowFlash(); lampFlash();
+  if(!hitBlast938(1)) return;   /* 9.38: 決着の瞬間に鳴らし済みなら二度は鳴らさない（祝祭の音へそのまま渡す） */
   vibe([40,40,80]);
 }
 const STEP_CAPS = ["","星が集まる…","星が騒ぎ出した！","星環が唸る…！！","全星が、応えた！！"];
@@ -13956,7 +14118,7 @@ function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(rea
   card.dataset.route = route;   /* 系統キービジュアル（3枚描き分け）の切り替え */
   /* 発展の要所でセイラが大きく姿を現す。ハイパーでは呼び出し側が先に
      危機→決意→覚醒（awakenSequence）を演じるため、ここでは出さない */
-  if(level<2) charCutShow("serious", charLine("super"),
+  if(level<2) charCutShow("serious", hotLine938("super"),
     (ROUTE_META[route]||ROUTE_META.orbit).name+" ― 発展", 2000);
   $("rcKicker").textContent = level>=2 ? "星環・完全共鳴" : "星環、共鳴開始";
   const big=$("rcBig");
@@ -13999,7 +14161,7 @@ async function climaxBuild(level, route){
   if(level>=2){
     const lim=performance.now()+3000;
     while(performance.now()<lim && __dlgActivePri933()===0) await sleep(40);
-    charCutShow("awaken", charLine("climax"), "CLIMAX ― 覚醒", 1800);
+    charCutShow("awaken", hotLine938("climax"), "CLIMAX ― 覚醒", 1800);
   }
   startHeartbeat(level);
   setReachLayer(3); setResCharge(level>=2?96:93, "星環、臨界 ― 共鳴まで、あと僅か…！");
@@ -18650,13 +18812,13 @@ drawBoard();
    (1)当落 (2)その保留で出す演出（保留色・先バレ等）を確定させ、
    変動側は結果を「段階的に漏らす」だけにする。
    保留色は信頼度から逆算する：P(色|ハズレ) = P(色|当たり) × p × (1-R) / (R × (1-p))
-   （R=目標信頼度, p=その状態の当選確率）。設計値: 緑R=12%・赤R=55%・金R=90%・虹=確定 */
+   （R=目標信頼度, p=その状態の当選確率）。設計値: 緑R=12%・赤R=55%・金R=90%・虹R=95% */
 const HOLD_DESIGN = [
   /* lv, 当選時の占有率, 目標信頼度 */
   {lv:1, occ:0.25, rel:0.12},   /* 緑 */
   {lv:2, occ:0.33, rel:0.55},   /* 赤 */
   {lv:3, occ:0.15, rel:0.90},   /* 金 */
-  {lv:4, occ:0.05, rel:1.00},   /* 虹＝確定級（ハズレでは出さない） */
+  {lv:4, occ:0.05, rel:0.95},   /* 虹＝最上位（9.38: 約95%。先に結果を確定させない） */
 ];
 function drawHold(){
   const prob = (S.mode==="st" || S.mode==="zan") ? PROB.st : PROB[S.mode] || PROB.normal;
@@ -18685,8 +18847,8 @@ function drawHold(){
      出現をぐっと絞り、信頼度 約90% で逆算する（抽選確率そのものは不変）：
      P(合図|ハズレ) = P(合図|当たり) × p × (1-R) / (R × (1-p))、R=0.90。
      当たりの約15%にだけ付き、外れにはほぼ付かない（体感 約700回転に1回）。
-     虹の合図は当たりのときだけ出る＝出たら確定 */
-  let bare = 0; /* 0=なし 1=合図 2=虹の合図（確定） */
+     虹の合図は R=0.95（9.38: 出ても確定ではない） */
+  let bare = 0; /* 0=なし 1=合図 2=虹の合図（約95%） */
   if(S.sakibare){
     const occB = S.mode==="st" && S.stNotice==="sakibare" ? 0.30 : 0.15;
     const RELB = 0.90;
@@ -18695,7 +18857,9 @@ function drawHold(){
       else if(rngHoldFx() < occB) bare = 1;
     } else {
       const pMissB = occB * prob * (1 - RELB) / (RELB * (1 - prob));
-      if(rngHoldFx() < pMissB) bare = 1;
+      const pMissR = 0.02 * prob * 0.05 / (0.95 * (1 - prob));   /* 9.38: 虹の合図 R=95% */
+      const rb = rngHoldFx();
+      if(rb < pMissR) bare = 2; else if(rb < pMissR + pMissB) bare = 1;
     }
   }
   return { hit:hit, lv:lv, bare:bare, hintRed: rngHoldFx() < 0.4 };
@@ -18705,7 +18869,7 @@ function addHold(h){
   if(S.holds.length<4){
     holdAdded = true;
     S.holds.push(h);
-    if(h.bare===2){ if(window.__achMark) window.__achMark("rainbow"); SE.sakibareRainbow(); rainbowFlash(); lampFlash(); setMsg("虹の兆し…！！ ― 確定","max"); guidePick("surprise","bare",4200); vibe([60,40,140]); }
+    if(h.bare===2){ if(window.__achMark) window.__achMark("rainbow"); SE.sakibareRainbow(); rainbowFlash(); lampFlash(); setMsg("虹の兆し…！！ ― 約9割5分","max"); guidePick("surprise","bare",4200); vibe([60,40,140]); }
     else if(h.bare===1){ SE.sakibare(); safeFlash("#ff4d6d", true); lampFlash(); $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),450); setMsg("星環の合図 ― 約9割、当たる","max"); guidePick("serious","bare",4200); vibe([50,40,50,40,150]); }
     else if(h.lv===1){ guidePick("main","holdMid",2200); }
     else if(h.lv===2){ setMsg("星玉、赤く燃ゆ…！","hot"); guidePick("main","holdRed",2600); }
@@ -19062,12 +19226,13 @@ window.__settleTimes = { lockStartAt:Math.round(lockT0), resultCommittedAt:null,
      保護窓を有効化し、図柄遷移・発光・色調変化が表示フレームへ入らない
      ようにする。readableStartAt は保護下で実際に提示されたフレームで刻む */
   settleProtectOn();
+  hush938(false);
   { const mm=$("machine"); if(mm) void mm.offsetWidth; }
   lockEl.classList.remove("on");
   window.__settleResult = resultKind || null;
  setReachStage("settle", window.__reachGen, "lockReveal");
 fault927("settle"); /* 故障注入点（決着中） */
-  if(window.__settleResult==="hit") setMsg("星環共鳴・成立","max");
+  if(window.__settleResult==="hit"){ hitBlast938(level); setMsg("星環共鳴・成立","max"); }
   else if(window.__settleResult==="miss") setMsg("……届かなかった","dead");
   await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
   /* 【9.26 P0-03】判読開始は「提示されたフレームが実際に読める」ことを
@@ -19212,7 +19377,7 @@ reachMark("finalReel.start", { level:level, route:route || null});
   /* 最初に表示される停止図柄を先に決める（復活は外れ目を先に表示）。
      共通接近はこの図柄そのものへ減速して止まる：遮蔽の下で位置を
      すり替えないため、止まった瞬間まで当落は動きから読めない */
-   let firstStop = stopNums[0]; /* 決着前は当否非依存。実停止図柄は開示点で封緘から決定 */
+   let firstStop = stopNums[0]; hush938.armed = true; /* 決着前は当否非依存。実停止図柄は開示点で封緘から決定 */
   /* 共通接近：当落・復活の別なく、型も時間も独立抽選の同一作法。中間地点で止まる */
   await commonApproach(level, stopNums[0], route);
   reachMark("approach.end");
@@ -19226,8 +19391,9 @@ reachMark("finalReel.start", { level:level, route:route || null});
     if(rest > 30){
       /* setTimeout の超過揺れが表示時刻へ伝播しないよう、末尾100msは rAF で締める */
       const deadline = performance.now() + rest;
-      while(true){ const rem = deadline - performance.now(); if(rem <= 0) break; await sleep(Math.min(rem, 10)); }
+      while(true){ const rem = deadline - performance.now(); if(rem <= 0) break; if(rem <= 520) hush938(true); await sleep(Math.min(rem, 10)); }
     }
+    hush938(true);   /* 余白が無い時も必ず通す（当落共通） */
   }
   /* 遮蔽下で最初の停止図柄を確定し、表示する（復活は外れ目を先に表示） */
    /* 因果完了の戻り値を必ず検査する。失敗時は開示を止め、
@@ -19268,9 +19434,11 @@ r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一�
     await sleep(1500);
     settleProtectOff();
     /* 当たり側の確定演出：外れ側の閉幕と同一秒数に揃える（スーパー以上は必殺技） */
-    if(level>=1) await skillSequence(route);
-    else { await sleep(900); settleMarkReadableEnd("g1-hit-burst"); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
-    await padPost("hit");
+    /* 9.38: 開示後なので外れ側と秒数を揃える必要はない。空白を挟まず、一撃の熱のまま大当たりへ渡す */
+    settleMarkReadableEnd("hit-burst");
+    if(level>=1){ if(window.__achMark) window.__achMark("skill"); sexPlay("staffImpact"); burstFx("shard", ["#ffd76e","#ffffff",(ROUTE_META[route]||{}).color||"#ffd76e"], 56); }
+    else burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70);
+    lampFlash(); await sleep(900);
     flowLog("finalReel.end", "result=hit");
     reachMark("T6.end", { result:"hit" }); reachTimingFinish("hit");
     return;
@@ -19309,13 +19477,13 @@ r2.classList.remove("spinning","slow"); r2.classList.add("stopped");
 settleProtectOn();
 await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
 for(let i926=0;i926<4;i926++){ if(r2.classList.contains("stopped")) break; await new Promise(r=>requestAnimationFrame(r)); }   /* 【9.26 P0-03】復活後も提示フレーム確認後に刻む */
-settleMark("reviveReadableStartAt"); syncSettleReadable();
+settleMark("reviveReadableStartAt"); syncSettleReadable(); hitBlast938(level);
 await renderIntegrityRetry928("revive");   /* 【9.28 P0-01】復活確定時点の描画自己検査（9.29: 上限付きリトライ） */
 if(window.__seiraCause928) __seiraCause928("open", window.__reachGrade||0);
 await sleep(1500); /* 【9.26 P0-03】復活後の確定図柄も提示遅延込みで実表示1000ms以上を確保する */
 settleProtectOff();
 settleMark("reviveReadableEndAt"); syncSettleReadable();
-await padPost("hit");flowLog("finalReel.end", "result=revive");
+flowLog("finalReel.end", "result=revive");
   reachMark("T6.end", { result:"revive" }); reachTimingFinish("revive");
 }
 
@@ -19369,6 +19537,7 @@ function designPerf(hit, fast){
       steps: rollFrom([[4,0.20],[3,0.30],[2,0.25],[1,0.15],[0,0.10]]),
       cu: rollFrom([["rainbow",0.08],["gold",0.37],["red",0.35],["white",0.20]]),
       route: routeFor(true),
+      say: rollFrom([[2,0.25],[1,0.35],[0,0.40]]),
       telop: my.telop, mini: my.mini, fig: my.fig, startPat: my.startPat,
       full: fullP>0 && rngPerf()<fullP,
       fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
@@ -19385,8 +19554,9 @@ function designPerf(hit, fast){
     pseudo: plan==="miss" ? rollFrom([[3,0.0015],[2,0.02],[1,0.10],[0,0.8785]])
                           : rollFrom([[3,0.06],[2,0.30],[1,0.34],[0,0.30]]),
     steps: rollFrom([[4,0.0005],[3,0.01],[2,0.06],[1,0.22],[0,0.7095]]),
-    cu: rollFrom([["gold",0.03],["red",0.18],["white",0.79]]),
+    cu: rollFrom([["rainbow",0.0031],["gold",0.03],["red",0.18],["white",0.7869]]),
     route: routeFor(false),
+    say: rollFrom([[2,0.0325],[1,0.1718],[0,0.7957]]),
     telop: myM.telop, mini: myM.mini, fig: myM.fig, startPat: myM.startPat,
     full: fullPM>0 && rngPerf()<fullPM,
     fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
@@ -19563,8 +19733,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
      側の値のまま使うため、底上げ後もプランと不整合にならない */
   if(preLv>=2 && plan==="miss") plan="normal";       /* 赤保留は最低リーチ */
   if(preLv>=3 && plan==="normal") plan="super";      /* 金保留はスーパー以上へ（底上げのみ） */
-  /* 虹保留は当選時にしか出現しない（信頼度100%設計）ため、落選側の
-     補正は不要。到達した場合は上と同じ底上げだけが効く */
+  /* 虹保留の外れ（約5%）も上と同じ底上げで必ずスーパー以上へ発展する */
   /* 先読みゾーン：後ろの保留に当たりが控えている区間は背景が変わる */
   const zoneAhead = S.holds.some(h=>h.hit);
   lcdEl.classList.toggle("zone", !fast && zoneAhead && rngShow()<0.6);
@@ -19694,6 +19863,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     aoriShow("星環、震えている…！", false);
     await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
 
+    say938.v = isSuper ? (perf.say||0) : 0;
     if(!isSuper){
       /* 【弱リーチ：予兆→決着の2段階】発展・対決の段階は踏まない。
          盤面のざわつき（予兆）を静かに畳み、最終図柄のスローへ直接渡す。
@@ -19965,7 +20135,7 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
   $("ovSub").textContent="獲得星玉 ― 総計";
   $("ovSub2").textContent="SEIKAN FEVER";
   $("ovRound").textContent="";
-  const payEl=$("ovPay"); payEl.style.display="block"; payEl.textContent="0 玉";
+  const payEl=$("ovPay"); payEl.style.display="block"; payEl.textContent="0 玉"; milestone938.n=0;
   feverSound();
   feverVibrate([90,50,90,50,240]);
   safeFlash("#ffffff", true); lampFlash();
@@ -20001,6 +20171,7 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
       const t=Math.min(1,(Date.now()-t0)/dur);
       payEl.textContent=Math.floor(projectedTotal*(1-Math.pow(1-t,3)))+" 玉";
       if(Math.random()<0.22) SE.pay();
+      milestone938(payEl, projectedTotal*(1-Math.pow(1-t,3)), projectedTotal);
       if(t>=1){ cancelAnimationFrame(rafId); res(); return; }
       rafId = requestAnimationFrame(stepFn);
     };
@@ -20032,7 +20203,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
   S.inChain = true;
   S.lastZone = false;
   refreshStats();
-  lampFlash(); safeFlash("#ffffff", true);
+  lampFlash(); safeFlash("#ffffff", true); frameRun938(13000);   /* 9.38: 一撃の光をFEVERの終わりまで切らさない */
   const premiumRound = (S.chain===5 || S.chain===10);
   if(window.__achMark){ if(premiumRound) window.__achMark("premium"); if(S.chain>=10) window.__achMark("chain10"); }   /* 図鑑：節目の連星の記録 */
   /* 大当たり演出のバリエーション：連チャン数で全画面の色・紙吹雪・ファンファーレが変わる */
@@ -21596,7 +21767,7 @@ window.__openHelp=openHelp;
     await hitCoda(true);
   }
   async function previewSakibare(rainbow){
-    if(rainbow){ SE.sakibareRainbow(); rainbowFlash(); lampFlash(); setMsg("虹の兆し…！！ ― 確定","max"); vibe([60,40,140]); }
+    if(rainbow){ SE.sakibareRainbow(); rainbowFlash(); lampFlash(); setMsg("虹の兆し…！！ ― 約9割5分","max"); vibe([60,40,140]); }
     else {
       SE.sakibare(); safeFlash("#ff4d6d",true); lampFlash();
       $("machine").classList.add("shake"); setTimeout(function(){ $("machine").classList.remove("shake"); },450);
@@ -22989,7 +23160,7 @@ const ACH_DEFS = [
   ["fever","星環FEVER","最大の祝祭が炸裂した","FEVER"],
   ["st","連星の刻 ― 突入","60巡の連星の刻へ足を踏み入れた","連星の刻"],
   ["premium","プレミアムラウンド","5連星／10連星の特別な大当たり","プレミアム"],
-  ["rainbow","虹の星玉","確定を告げる虹の保留が灯った","虹の星玉"],
+  ["rainbow","虹の星玉","最上位の虹の保留が灯った","虹の星玉"],
   ["chain10","10連星","連星が10を数えた","10連星"],
   ["void","虚蝕 ― 最深の影","虚蝕の影が最も濃い段階に到達した","虚蝕 最深"]
 ];
