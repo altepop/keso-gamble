@@ -33,7 +33,7 @@ jobs:
         with:
           node-version: '24'
       - run: |
-          echo 'b81ed10fa2e261a3bc03b192648c2351ff352267c4c3c4aed4479997ae8e9349  pachinko/seikan/index.html' | sha256sum -c
+          echo 'e5bc9698c440e51c1a71c8bd28c1d7b58f922557e80dcd1ca9d7daf1ab950531  pachinko/seikan/index.html' | sha256sum -c
           node --test services/seikan-test/*.test.js
 
       - name: Bundle the machine pictures and fonts
