@@ -35,10 +35,11 @@ body.playing{max-width:none;width:100%;padding:0;margin:0}
 <section id="machines"><h2>台を選ぶ</h2></section>
 <section id="recovery" aria-label="中断した遊技" hidden>
 <h2>中断した遊技が残っています</h2>
-<p>以前の台を閉じた、または再読み込みした場合は、ここから精算して再開できます。</p>
+<p>台を閉じる前の続きから打てます。連星の刻・時短の残りはそのままです。</p>
 <p id="recoveryQuote" role="status"></p>
-<p>サーバーで確定した持ち玉と未払いの当たりを精算します。通信前の発射分は復元できません。残りのST・時短・保留演出は終了します。</p>
-<button id="recover" type="button">中断した遊技を精算する</button>
+<p>未払いの当たりは持ち玉に入ります。残っていた保留の演出は省略します。</p>
+<button id="resume" type="button">続きから打つ</button>
+<button id="recover" type="button">やめて精算する</button>
 <button id="refreshRecovery" type="button">最新状態を確認</button>
 </section>
 <p role="status" id="message"></p></main>

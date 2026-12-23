@@ -1,7 +1,7 @@
 export {SeikanTestRoom} from './room.js';
 
 const owner = '606119536697278464';
-const sha = '86246a16f5a60a416f2f403b3d54f01737507450';
+const sha = '3d84afbda3b2b3e9c54cd9d48033a4181e3fe643';
 const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
 const authPath = '/seikan-auth';
 const entryPages = new Set(['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html']);
@@ -101,7 +101,7 @@ async function login(request,env,url) {
   }
 }
 
-const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle','recover']);
+const api = new Set(['status','exchange','open','reserve','draw','spin-start','sync','payout','settle','recover','resume']);
 function room(env, action,body,run) {
   return env.SEIKAN_ROOMS.getByName(owner).fetch('https://seikan-room.invalid/'+action,{method:'POST',
     headers:{'X-Seikan-Run':run??''},body:JSON.stringify(body)});
@@ -205,11 +205,12 @@ export default {
     let data;
     try { data=JSON.parse(raw); } catch { return Response.json({error:'invalid_request'},{status:400,headers}); }
     if (!data || typeof data!=='object' || Array.isArray(data)) return Response.json({error:'invalid_request'},{status:400,headers});
-    const nextRun=action==='open' ? hex(await crypto.subtle.sign('HMAC',await key(env),
+    const opening=action==='open'||action==='resume';
+    const nextRun=opening ? hex(await crypto.subtle.sign('HMAC',await key(env),
       encoder.encode('run:'+String(data.idem??'')))) : run;
-    const res=await room(env,action,{...data,run:action==='open'?nextRun:undefined},['open','recover'].includes(action)?null:run);
+    const res=await room(env,action,{...data,run:opening?nextRun:undefined},['open','recover','resume'].includes(action)?null:run);
     const out=new Headers(res.headers);
-    if (res.ok && action==='open') out.append('Set-Cookie',cookie(runName,nextRun,14400));
+    if (res.ok && opening) out.append('Set-Cookie',cookie(runName,nextRun,14400));
     if (res.ok && action==='settle') out.append('Set-Cookie',cookie(runName,'',0));
     return new Response(res.body,{status:res.status,headers:out});
   }

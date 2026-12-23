@@ -8,7 +8,7 @@ const env={SEIKAN_PUBLIC_ORIGIN:origin,SEIKAN_COOKIE_SECRET:'x'.repeat(44),
 const pages=['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html'];
 const forged='__Host-seikan=606119536697278464.9999999999999.'+'a'.repeat(32)+'.'+'b'.repeat(64);
 const contentAndApi=[['HEAD','/pachinko/seikan/'],['GET','/pachinko/hall.js'],
-  ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw'],['POST','/pachinko/api/recover']];
+  ['GET','/pachinko/seikan/assets/file.mp4'],['POST','/pachinko/api/draw'],['POST','/pachinko/api/recover'],['POST','/pachinko/api/resume']];
 
 test('anonymous and forged page GETs receive a renderable OAuth redirect',async()=>{
   for(const path of pages)for(const cookie of ['',forged]){
@@ -88,7 +88,7 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
     {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
   assert.equal(media.status,206);
   assert.equal(await media.text(),'unmodified-fixture');
-  assert.match(calls.at(-1)[0],/86246a16f5a60a416f2f403b3d54f01737507450/);
+  assert.match(calls.at(-1)[0],/3d84afbda3b2b3e9c54cd9d48033a4181e3fe643/);
 });
 
 test('OAuth callback exceptions are contained and report only the failed stage',async t=>{
