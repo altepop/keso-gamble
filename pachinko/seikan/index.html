@@ -19434,9 +19434,11 @@ r2.classList.remove("tremble");setResCharge(100, "共鳴 ― 星環、完全一�
     await sleep(1500);
     settleProtectOff();
     /* 当たり側の確定演出：外れ側の閉幕と同一秒数に揃える（スーパー以上は必殺技） */
-    if(level>=1) await skillSequence(route);
-    else { await sleep(900); settleMarkReadableEnd("g1-hit-burst"); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70); lampFlash(); }
-    await padPost("hit");
+    /* 9.38: 開示後なので外れ側と秒数を揃える必要はない。空白を挟まず、一撃の熱のまま大当たりへ渡す */
+    settleMarkReadableEnd("hit-burst");
+    if(level>=1){ if(window.__achMark) window.__achMark("skill"); sexPlay("staffImpact"); burstFx("shard", ["#ffd76e","#ffffff",(ROUTE_META[route]||{}).color||"#ffd76e"], 56); }
+    else burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 70);
+    lampFlash(); await sleep(900);
     flowLog("finalReel.end", "result=hit");
     reachMark("T6.end", { result:"hit" }); reachTimingFinish("hit");
     return;
@@ -19481,7 +19483,7 @@ if(window.__seiraCause928) __seiraCause928("open", window.__reachGrade||0);
 await sleep(1500); /* 【9.26 P0-03】復活後の確定図柄も提示遅延込みで実表示1000ms以上を確保する */
 settleProtectOff();
 settleMark("reviveReadableEndAt"); syncSettleReadable();
-await padPost("hit");flowLog("finalReel.end", "result=revive");
+flowLog("finalReel.end", "result=revive");
   reachMark("T6.end", { result:"revive" }); reachTimingFinish("revive");
 }
 
