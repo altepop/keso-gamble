@@ -4586,17 +4586,40 @@ body .machine[data-stage] .cabframe, #starMark928{display:none !important;}
 @media (min-width:900px){ #detailBtn942{display:none;} }
 body.server-mode #debugToggle{display:none !important;}
 body #flashfx.flashfx{-webkit-mask-image:none !important;mask-image:none !important;}
+/* 9.48: リーチ中の図柄は右上に3つ寄せて置く */
+html body .machine.machine.machine:is([data-stage="develop"],[data-stage="mid"]) .lcd .reels{left:auto !important;right:7px !important;top:36px !important;bottom:auto !important;width:auto !important;margin:0 !important;gap:3px !important;padding:5px 6px !important;border-radius:16px;background:rgba(6,10,22,.62) !important;transform:scale(.36) !important;transform-origin:100% 0 !important;translate:none !important;scale:none !important;}
+html body .machine.machine.machine:is([data-stage="develop"],[data-stage="mid"]) .lcd .reel{scale:1 !important;flex:none !important;margin:0 !important;}
+/* 9.48: 押した手応え */
+#pr948{position:fixed;left:0;top:0;width:0;height:0;z-index:9000;pointer-events:none;}
+#pr948 i,#pr948 b{position:absolute;display:block;opacity:0;}
+#pr948 i{border-radius:50%;border:4px solid #fff3c4;box-sizing:border-box;}
+#pr948 b{white-space:nowrap;font:900 26px/1 var(--mincho),serif;color:#fff;-webkit-text-stroke:5px #3a1c00;paint-order:stroke fill;transform:translate(-50%,-50%);}
+#pr948 .pr-ring{border:0;opacity:0;background:conic-gradient(#ffe28a var(--p,0%),rgba(8,12,26,.75) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));mask:radial-gradient(farthest-side,transparent calc(100% - 7px),#000 calc(100% - 6px));}
+#pr948.ring .pr-ring{opacity:1;}
+body.h-char #pr948 .pr-ring{opacity:0;}
+.chbtn.pr-hit,.chancebtn.pr-hit{filter:brightness(1.55) saturate(1.2) !important;}
+@media (max-width:899px){
+  /* 9.48: 動く図柄1枚ごとの影のぼかしが毎コマの負担になるので、スマホでは使わない */
+  .reel .relic:not(.pseudo) .rart,.reel .relic:not(.pseudo) .dnum{filter:none !important;}
+  .reel.trio .relic{animation-name:relicflare948 !important;}
+  .lcd .msg{filter:none !important;}
+  #room938{display:none !important;}
+  .machine[data-stage] #stars{display:none !important;}
+  .machine.seira948 #devStill,.machine.seira948 #vidReach{visibility:hidden !important;transition:none !important;}
+}
+@keyframes relicflare948{0%{transform:scale(1)}38%{transform:scale(1.17) rotate(-2deg)}100%{transform:scale(1)}}
+
 .storycard.stgate .sc-big{text-shadow:none !important;background:linear-gradient(180deg,#fff 20%,#ffd3dc 60%,#ff9db0) !important;-webkit-background-clip:text !important;background-clip:text !important;white-space:nowrap;}
 @media (max-width:899px){
   /* 9.47: 遊技中に指が滑っても台がずれない */
-  html:has(body.playing),html:has(.machine[data-stage]),body:has(.machine[data-stage]),body.playing{overflow:hidden !important;overscroll-behavior:none;}
-  body.playing,body:has(.machine[data-stage]){touch-action:none;}
+  html.play948,html.play948 body{overflow:hidden !important;overscroll-behavior:none;}
+  html.play948 body{touch-action:none;}
   .storycard.stgate{padding-top:44px !important;}
   .storycard.stgate .sc-big{font-size:26px !important;}
   .storycard.stgate .sc-sub{font-size:11.5px !important;letter-spacing:0 !important;white-space:nowrap !important;}
   body .machine[data-stage="settle"] #cueLine935{bottom:62px;}
 }
-body:has(#storyCard.show) #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
+body.h-story #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
 #zenkaiScene:not(.show) *, #fullVid:not(.show) *{animation:none !important;}
 /* 9.43: 演出の題字は数字メダルの上に置き、重ねない */
 .cutin{justify-content:flex-start !important;}
@@ -4613,7 +4636,7 @@ body:has(#storyCard.show) #overlay.show > :not(video){opacity:0 !important;trans
   html body.layout-kabd .machine.machine:not([data-stage]) .stagebar,html body.layout-kabd .machine.machine:not([data-stage]) .resgauge{display:none;}
 }
 /* カットインのセイラの後ろに、題字や玉数を透かさない */
-body:has(#charCut.show) #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
+body.h-char #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
 @media (min-width:900px){
   body.layout-kabd .machine:not([data-stage]) .charcut .cc-box{left:6%;right:auto;max-width:44%;}
   .cruisefb .cf-cap{display:none !important;}
@@ -4636,7 +4659,7 @@ body:has(#charCut.show) #overlay.show > :not(video){opacity:0 !important;transit
   /* 連星の累計は、液晶と帯にかぶせず盤面の上端に小さく出す */
   html body.layout-kabd .totalbar.totalbar{top:var(--tb943,330px);left:50%;right:auto;width:auto;transform:translateX(-50%);animation:none !important;padding:1px 14px !important;margin:0;gap:12px;font-size:12px;min-height:0;height:24px;background:rgba(20,6,14,.86) !important;border:1px solid rgba(255,150,170,.6) !important;border-radius:12px !important;white-space:nowrap;}
   html body.layout-kabd .totalbar.totalbar .tv{font-size:15px;}
-  body:has(#overlay.show) .totalbar, body:has(#resultCard.show) .totalbar, body:has(#charCut.show) .totalbar{visibility:hidden;}
+  body.h-ov .totalbar, body.h-res .totalbar, body.h-char .totalbar{visibility:hidden;}
   body.layout-kabd .modebar *{white-space:nowrap;}
   .stagecard .sg-big{font-size:22px !important;letter-spacing:.02em !important;white-space:nowrap;}
   .stagecard .sg-kick{white-space:nowrap;letter-spacing:.06em !important;font-size:10px !important;}
@@ -10503,7 +10526,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.47",
+    batch: "9.48",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -11902,7 +11925,7 @@ function playOverlayMovie(kind){
     if(overlaySeiraCancel){ overlaySeiraCancel("superseded（次のオーバーレイ開始で差し替え）"); overlaySeiraCancel = null; }
     if(!fxReduced()){
       overlaySeiraCancel = makeMovieCue(vidOverlay, key==="jackpot" ? 3.0 : 2.6,
-        ()=> seq===overlaySeq && !!overlayAmbKey && !fxReduced(),
+        ()=> seq===overlaySeq && !!overlayAmbKey && !fxReduced() && !(VQ_PHONE_TIER && vidSeira.classList.contains("on") && !vidSeira.paused),   /* 9.48: 上にセイラの映像が出ている間は、隠れる映像を足さない */
         ()=>{
           if(seq!==overlaySeq || !overlayAmbKey || fxReduced()) return;
           try{
@@ -12420,6 +12443,7 @@ let lampFx = null;   /* {until, t0} 実行中のチェイス */
 const lampLastCls = [], railLastBg = [], railLastSh = [];
 function lampSetCls(i, cls){ if(lampLastCls[i] !== cls){ lampLastCls[i] = cls; lampEls[i].className = cls; } }
 function lampPaint(phase){
+  if(document.body.classList.contains("layout-kabd")) return;   /* 9.48: この配置ではランプは表示されない */
   for(let i=0;i<lampEls.length;i++){
     let d = (phase - i) % lampEls.length; if(d<0) d += lampEls.length;
     lampSetCls(i, "lamp" + (d < 3.4 ? " on" + (1 + (i % 3)) : ""));
@@ -14634,7 +14658,7 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
     safeFlash(level>=2?"#ffd76e":"#ffffff");
     burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], isHold?4:8);
     vibe(22);
-    btn.style.transform="translateX(var(--cbx,-50%)) scale(0.93)"; setTimeout(()=>{ btn.style.transform="translateX(var(--cbx,-50%))"; },80);
+    pr948.hit(btn,isHold); pr948.ring(btn,fill);
   }
   let lastPtrDown=0;
   btn.onpointerdown=function(e){ e.preventDefault(); holding=true; btn.classList.add("pressed"); sexLoopStart("chargeLoop"); lastPtrDown=Date.now(); taps++; bonus=Math.min(4,bonus+0.5); fill=Math.min(1, fill+TAP_STEP); onTapFx(false); };   /* 【9.26 P1】入力状態を押し込み表示で区別する */
@@ -14650,6 +14674,8 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
     if(Date.now()-lastPtrDown<500) return;
     taps++; bonus=Math.min(4,bonus+0.5); fill=Math.min(1, fill+TAP_STEP); onTapFx(false);
   };
+  pr948.start(); requestAnimationFrame(()=>pr948.ring(btn,0));
+  const wideOff948=pr948.wide(btn, e=>{ if(btn.onpointerdown) btn.onpointerdown(e); }, ()=>{ if(btn.onpointerup) btn.onpointerup(); });
   let lastPhrase=-1;
   setResCharge(fromPct, "星環、充填中…連打／長押しで回せ！");
   if(route) routeProgSet(route, fromPct);
@@ -14672,6 +14698,7 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
       if(fill>=1){ clearInterval(iv); res(); }
     }, 100);
   });
+  wideOff948(); if(fill>=1) pr948.done(btn); else pr948.end();
   btn.onpointerdown=null; btn.onpointerup=null; btn.onpointerleave=null; btn.onclick=null;
   waitNoteHide();
   flowLog("charge.waitEnd", "taps=" + taps + " fill=" + Math.round(fill * 100) + "%");
@@ -14709,6 +14736,51 @@ async function cutinBarrage(route, level, targetNum){
     await sleep(95);
   }
 }
+
+/* 9.48: 表示状態を body の印にまとめる（全体を調べ直す指定を使わないため） */
+(function(){
+  const b=document.body, m=$("machine"), v=vidSeira;
+  const on=(el,c,q)=>{ if(el.classList.contains(c)!==!!q) el.classList.toggle(c,!!q); };
+  const upd=()=>{
+    [["storyCard","h-story"],["charCut","h-char"],["overlay","h-ov"],["resultCard","h-res"]].forEach(([i,c])=>{ const e=$(i); on(b,c,e && e.classList.contains("show")); });
+    on(document.documentElement,"play948",b.classList.contains("playing") || m.hasAttribute("data-stage"));
+  };
+  const o=new MutationObserver(upd);
+  ["storyCard","charCut","overlay","resultCard"].forEach(i=>{ const e=$(i); if(e) o.observe(e,{attributes:true,attributeFilter:["class"]}); });
+  o.observe(b,{attributes:true,attributeFilter:["class"]}); o.observe(m,{attributes:true,attributeFilter:["data-stage"]});
+  upd();
+  /* セイラの映像が画面を覆っている間は、下の絵を合成しない */
+  if(VQ_PHONE_TIER) setInterval(()=>{
+    const st=m.getAttribute("data-stage"), t=v.currentTime;
+    const live=st==="mid" && v.classList.contains("on") && !v.paused && v.readyState>=3 && t>.1 && +getComputedStyle(v).opacity>.98 && getComputedStyle(v).visibility==="visible";
+    on(m,"seira948",live);
+  },200);
+})();
+/* 9.48: 押した瞬間に、沈む・光る・輪が広がる・回数が出る */
+const pr948=(function(){
+  let el=null,n=0;
+  function box(){ if(el) return el; el=document.createElement("div"); el.id="pr948"; el.setAttribute("aria-hidden","true"); el.innerHTML='<i class="pr-ring"></i><i></i><i></i><i></i><b></b>'; document.body.appendChild(el); return el; }
+  function at(btn){ const r=btn.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height}; }
+  function text(p,t,big){ const e=box().querySelector("b"); e.textContent=t; const x=Math.min(innerWidth-46,Math.max(46,p.x)); e.style.left=x+"px"; e.style.top=(p.y-p.h/2-20)+"px";
+    e.getAnimations().forEach(a=>a.cancel()); e.animate([{opacity:1,scale:big?"1.9":"1.6"},{opacity:1,scale:"1",offset:.3},{opacity:1,scale:"1",offset:.75},{opacity:0,scale:"1"}],{duration:big?800:700,easing:"ease-out"}); }
+  return {
+    start(){ n=0; },
+    ring(btn,f){ const p=at(btn),k=box().querySelector(".pr-ring"),d=Math.max(p.w,p.h)+18; el.classList.add("ring"); k.style.cssText="left:"+(p.x-d/2)+"px;top:"+(p.y-d/2)+"px;width:"+d+"px;height:"+d+"px;--p:"+Math.round(f*100)+"%"; },
+    hit(btn,hold){ const p=at(btn),b=box(); n++;
+      if(btn.animate) btn.animate([{scale:"1"},{scale:hold?".92":".8",offset:.22},{scale:"1.07",offset:.6},{scale:"1"}],{duration:hold?180:230,easing:"ease-out"});
+      btn.classList.add("pr-hit"); clearTimeout(btn._pr); btn._pr=setTimeout(()=>btn.classList.remove("pr-hit"),110);
+      if(!hold && !fxReduced()){ const w=b.querySelectorAll("i:not(.pr-ring)")[n%3],d=p.h+10; w.style.cssText="left:"+(p.x-d/2)+"px;top:"+(p.y-d/2)+"px;width:"+d+"px;height:"+d+"px"; w.getAnimations().forEach(a=>a.cancel()); w.animate([{opacity:1,scale:".7"},{opacity:0,scale:"2.1"}],{duration:380,easing:"cubic-bezier(.1,.7,.3,1)"}); }
+      text(p,n+"連打",false); },
+    done(btn){ const p=at(btn); box().classList.remove("ring"); text(p,"MAX！",true); },
+    end(){ if(el) el.classList.remove("ring"); },
+    /* ボタンの周りでも、台の画面のどこを押しても反応する（実機の大きなボタンの代わり） */
+    wide(btn,down,up){
+      const d=e=>{ if(!e.isTrusted || btn.contains(e.target) || !e.target.closest || !e.target.closest("#machine,#overlay") || e.target.closest("button,input,a,select,#handleBtn")) return; down(e); };
+      document.addEventListener("pointerdown",d,true); window.addEventListener("pointerup",up); window.addEventListener("pointercancel",up);
+      return ()=>{ document.removeEventListener("pointerdown",d,true); window.removeEventListener("pointerup",up); window.removeEventListener("pointercancel",up); };
+    }
+  };
+})();
 /* ---------- 変動中予告のバリエーション ---------- */
 const TELOPS = {
   white:["星環、微かに共鳴","機関、通常巡航","星屑が静かに流れる","軌道、安定"],
@@ -18948,6 +19020,7 @@ function ballShadowSprite929(){
   _ballShadowSprite929 = cv;
   return cv;
 }
+const boardSkip948={ n:0, m:document.getElementById("machine"), stage(){ return this.m.hasAttribute("data-stage"); } };
 function drawBoard(now){
   requestAnimationFrame(drawBoard);
   now = now || performance.now();
@@ -18975,6 +19048,7 @@ function drawBoard(now){
      廃止した：役物の回転・入賞口の呼吸も 60fps で滑らかに見せる。
      盤面がタイトル裏に隠れている間とタブが隠れている間の描画停止は
      従来通り維持する（見えない盤面にフレーム予算を使わない） */
+  if(VQ_PHONE_TIER && boardSkip948.stage() && (boardSkip948.n ^= 1)) return;   /* 9.48: リーチ中、盤面の絵だけ1コマおきに描く（玉の動きの計算は毎コマ） */
   boardLastDraw = now;
   if(window.__raf928Tick) __raf928Tick(now);   /* 【9.28 P0-02】画素観測の時刻軸 */
   if(boardDirty || boardMode !== S.mode || boardSide !== effSide()){ boardSide = effSide();
@@ -20682,22 +20756,24 @@ async function stChallenge(stEntry, fakeFail, sess){
     const HOLD_RATE = 26;    /* 長押し：1秒あたりに溜まる量 */
     let lastPtrDown=0;
     const gain=(amt)=>{ if(power>0 || amt>0) window.__stChallengePhase = "charging"; power=Math.min(target, power+amt); fill.style.width=power+"%"; };
-    const onDown=(e)=>{ e.preventDefault(); holding=true; lastPtrDown=Date.now(); taps++; SE.tick(); gain(TAP_GAIN); };
+    const onDown=(e)=>{ e.preventDefault(); holding=true; lastPtrDown=Date.now(); taps++; SE.tick(); sexPlay("chargeTap"); vibe(18); pr948.hit(btn,false); gain(TAP_GAIN); };
     const onUp=()=>{ holding=false; };
     const onClick=()=>{ /* キーボード操作は pointerdown を伴わないので click でも溜める。マウス／タッチの click は直前の pointerdown で処理済みのため数えない */
       if(Date.now()-lastPtrDown<500) return;
-      taps++; SE.tick(); gain(TAP_GAIN);
+      taps++; SE.tick(); sexPlay("chargeTap"); pr948.hit(btn,false); gain(TAP_GAIN);
     };
+    pr948.start(); const wideOff948=pr948.wide(btn,onDown,onUp); let hold948=0;
     btn.addEventListener("pointerdown",onDown);
     window.addEventListener("pointerup",onUp);
     btn.addEventListener("pointerleave",onUp);
     btn.addEventListener("click",onClick);
     const iv=setInterval(()=>{
       if(sess!==undefined && sess!==sessionId){ stale=true; finish(); return; }   /* 初期化されたら中断 */
-      if(holding) gain(HOLD_RATE*0.12);
+      if(holding){ gain(HOLD_RATE*0.12); if(++hold948%2===0) pr948.hit(btn,true); }
       if(power>=target) finish();
     },120);
     function finish(){
+      wideOff948();
       if(done) return; done=true;
       waitNoteHide(); $("ovRound").textContent="";
       /* §17：確定の区別。成功確定の時だけ後段（enterST）が突入映像を
