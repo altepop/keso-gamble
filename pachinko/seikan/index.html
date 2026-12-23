@@ -10449,7 +10449,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.43",
+    batch: "9.44",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -15452,6 +15452,7 @@ function handleFx(){
   vibe(7);
 }
 function launchBall(){
+  if(window.__stChallengePhase==="waiting" || window.__stChallengePhase==="charging") return;   /* 9.44: ボタン待ちの間は玉を使わない */
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
   if(SERVER_MODE){
     if(_allowance<=0){ stopFiring(); serverReserve(100); return; }
@@ -20565,6 +20566,7 @@ async function stChallenge(stEntry, fakeFail, sess){
        成功映像は成功確定後、enterST 側でのみ使う。失敗確定時は
        突入映像を使わず、復活は復活として区別してから enterST へ進む */
     stopOverlayMovie();
+    $("ovRound").textContent="発射は一時停止中 ― 玉は減りません";
     window.__stChallengePhase = "waiting";   /* waiting / charging → success / fail / revival / entered は呼び出し側と finish で更新する */
     const gauge=$("chGauge"), fill=$("chFill"), btn=$("chBtn");
     gauge.classList.add("show"); btn.classList.add("show");
@@ -20593,7 +20595,7 @@ async function stChallenge(stEntry, fakeFail, sess){
     },120);
     function finish(){
       if(done) return; done=true;
-      waitNoteHide();
+      waitNoteHide(); $("ovRound").textContent="";
       /* §17：確定の区別。成功確定の時だけ後段（enterST）が突入映像を
          使う。失敗確定（寸止めの見せかけ失敗を含む）では突入映像を
          出さず、オーバーレイ映像が残っていればここで止める。復活は
