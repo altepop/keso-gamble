@@ -1,7 +1,7 @@
 const packs = Object.freeze({'100':100,'500':500,'1000':1000,'5000':5000});
 const price = 50;
 const modes = new Set(['normal','st','jitan','zan']);
-const holdColors = [[1,.25,.12],[2,.33,.55],[3,.15,.90],[4,.05,1]];
+const holdColors = [[1,.25,.12],[2,.33,.55],[3,.15,.90],[4,.05,.95]];
 const keyPattern = /^[a-zA-Z0-9_-]{8,100}$/;
 const dayOf = now => new Date(now + 9 * 3600000).toISOString().slice(0,10);
 const validCount = n => Number.isSafeInteger(n) && n >= 0;
@@ -44,7 +44,7 @@ function consumeShots(s, fired) {
   s.credits += fired;
 }
 
-function probEffects(prob, hit, random) {
+export function probEffects(prob, hit, random) {
   let roll = random(), lv = 0;
   for (const [level,share,reliability] of holdColors) {
     const chance = hit ? share : share * prob * (1-reliability) / (reliability*(1-prob));

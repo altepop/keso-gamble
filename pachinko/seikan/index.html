@@ -4533,6 +4533,9 @@ body.layout-kabd .machine{
   background:url(assets/cabinet-d.webp) center/100% 100% no-repeat;
   box-shadow:none;
 }
+/* 9.39: ブラウザの帯で短くなった画面では、液晶の上端（保留ランプ）がモード帯の裏に入っていた。足りない分だけ筐体を下げる */
+@media (max-width:899px){ body.layout-kabd .machine{margin-top:max(0px, calc((84px + env(safe-area-inset-top) - .124 * (100dvh - 79px)) / .876));} }
+@media (max-width:899px) and (max-height:600px){ .cruisefb .cf-cap{display:none !important;} }
 body.layout-kabd .machine .screw,
 body.layout-kabd .machine .railbar,
 body.layout-kabd .machine .lamps,
@@ -4961,6 +4964,13 @@ body.layout-kabd .waitnote{white-space:normal; width:calc(100% - 16px); max-widt
   background-image:linear-gradient(180deg, rgba(20,30,56,.88), rgba(8,12,24,.92)), url(assets/btn-pill.webp) !important;
   background-blend-mode:multiply;
 }
+html.noart939 #fireBtn:not(.firing), html.noart939 .controls .btn.sub, html.noart939 .splash .tap-start, html.noart939 .splash .help-btn, html.noart939 .setmodal .btn, html.noart939 .sm-close, html.noart939 .hm-close{background-color:#e9e2cc !important;}
+html.noart939 body .handle .h-dial{background-color:#b8923f !important;}
+html.noart939 body.layout-kabd .stats .stat, html.noart939 body.layout-kabd .modebar{background-color:#101c3a !important;}
+.splash .tap-start .ts-sub.wait939{letter-spacing:.04em;}
+.splash.starting:has(.wait939) .splash-in, .splash.starting:has(.wait939) .tap-start, .splash.starting:has(.wait939) .sp-unit{opacity:1 !important;animation:none !important;filter:none !important;}
+body:not(.entered) #assetWarnChip{display:none !important;}
+html.noart939 .splash .tap-start *{color:#1a2236 !important;text-shadow:none !important;-webkit-text-fill-color:#1a2236 !important;background:none !important;}
 body .handle .h-dial{
   background-image:url(assets/btn-dial.webp) !important; background-size:cover !important; background-position:center !important; background-repeat:no-repeat !important;
   box-shadow:0 8px 20px rgba(0,0,0,.6) !important;
@@ -5439,11 +5449,64 @@ body.reduce-flash #room938,body.reduce-flash #blast938 .b8-hole,body.reduce-flas
 <div class="splash" id="splash">
   <button class="help-btn" id="splashHelpBtn" type="button">世界・用語・遊技仕様</button>
   <div class="splash-in">
-    <img class="sp-unit" src="assets/title-unit.png" alt="星環機関 STELLAR RING INSTITUTE">
+    <img class="sp-unit" src="assets/title-unit-939.webp" fetchpriority="high" alt="星環機関 STELLAR RING INSTITUTE">
     <button class="tap-start" id="splashStartBtn" type="button"><span class="ts-main">TAP TO START</span><span class="ts-sub">巡航を開始する</span></button>
     <div class="sp-note">タップでタイトル音楽が流れます（音量10%）<br>調整は遊技画面の「設定」から</div>
   </div>
 </div>
+<script>
+/* 9.39 起動の順番：①タイトルの絵 ②台の絵（図柄・筐体・ボタン・セイラ） ③それ以外の絵・映像・音。
+   以前は約40MBを一斉に要求しており、携帯回線では絵だけが後回しになって素の画面で遊技に入れてしまった。
+   失敗した絵は間隔を空けて取り直し、②が揃うまで台へは入らない（最長30秒。届かない時は理由を出す）。 */
+(function(){
+  var A="assets/", h=new Date().getHours(), port=matchMedia("(orientation: portrait)").matches, wide=matchMedia("(min-width:900px)").matches;
+  var tone=(h>=6&&h<18)?"dawn":"night", bg=A+"title-bg-"+(port?"sp":"pc")+"-"+tone+".webp";
+  var first=[bg,A+"title-unit-939.webp",A+"btn-pill.webp"];
+  var need=["char-main.webp","stat-plate.webp","modebar-plate.webp","btn-dial.webp",(wide?"cabinet-pc":"cabinet-d")+".webp",
+    "medal-7.webp","medal-1.webp","medal-2.webp","medal-3.webp","medal-4.webp","medal-5.webp","medal-6.webp","medal-8.webp","medal-9.webp",
+    "tex-frame.jpg","tex-blue.jpg","video-poster-cruise-cat-space.webp","ring-core.webp","ring-l.webp","ring-r.webp","seikan-bg.webp"].map(function(n){return A+n;});
+  if(wide && port) need.push(A+"title-bg-pc-"+tone+".webp");
+  var E=window.__load939={ready:false,done:0,total:first.length+need.length,failed:[],retried:0,q:[],t0:performance.now()};
+  document.documentElement.classList.add("noart939");
+  /* 一度失敗した絵は、同じ住所のままでは再描画されないことがあるため、取り直した住所へ差し替える */
+  function heal(u,nu){
+    document.querySelectorAll("img").forEach(function(i){ if(i.getAttribute("src")===u) i.src=nu; });
+    var walk=function(rs){ for(var i=0;i<rs.length;i++){ var x=rs[i];
+      if(x.style && x.style.cssText.indexOf(u)>=0) x.style.cssText=x.style.cssText.split(u).join(nu);
+      if(x.cssRules && x.cssRules.length) walk(x.cssRules); } };
+    for(var k=0;k<document.styleSheets.length;k++){ try{ walk(document.styleSheets[k].cssRules); }catch(e){} }
+    var sp=document.getElementById("splash"); if(sp && sp.style.backgroundImage.indexOf(u)>=0) sp.style.backgroundImage="url("+nu+")";
+  }
+  function get(u,cb,pri){ var n=0;
+    (function go(){ var i=new Image(), over=false; if(pri) i.fetchPriority="high";
+      var bad=function(){ if(over) return; over=true; clearTimeout(tm); if(n++<(E.failed.length>=3?1:4)){ E.retried++; setTimeout(go,500*Math.pow(2,n-1)); } else { E.failed.push(u); cb(false); } };
+      var tm=setTimeout(bad,20000), nu=n?u+"?r="+n:u;
+      i.onload=function(){ if(over) return; over=true; clearTimeout(tm); if(n) heal(u,nu); cb(true); };
+      i.onerror=bad; i.src=nu; })(); }
+  E.get=get;
+  function group(list,par,each,end){ var i=0,run=0,left=list.length; if(!left) return end();
+    (function fill(){ while(run<par && i<list.length){ run++; get(list[i++],function(){ run--; left--; each(); if(left) fill(); else end(); },par>3); } })(); }
+  function step(){ E.done++; }
+  window.__after939=function(fn){ if(E.late) { try{ fn(); }catch(e){} } else E.q.push(fn); };
+  function lateGo(){ if(E.late) return; E.late=true;
+    var l=[]; document.querySelectorAll("[data-late939]").forEach(function(x){ var u=x.getAttribute("data-late939"); x.removeAttribute("data-late939"); if(!x.getAttribute("src")) x.src=u; l.push(u); });
+    document.querySelectorAll("[data-poster939]").forEach(function(x){ var u=x.getAttribute("data-poster939"); x.removeAttribute("data-poster939"); if(!x.getAttribute("poster")) x.setAttribute("poster",u); });
+    group(l,2,function(){},function(){ var q=E.q.splice(0); (function nx(){ var fn=q.shift(); if(!fn) return; try{ fn(); }catch(e){} setTimeout(nx,120); })(); }); }
+  E.release=lateGo;
+  /* 後から作られる図柄や顔の絵も、失敗したら同じように取り直す */
+  document.addEventListener("error",function(ev){ var t=ev.target; if(!t||t.tagName!=="IMG") return;
+    var u=(t.getAttribute("src")||""), m=/^(assets\/[^?]+)(?:\?r=(\d+))?$/.exec(u); if(!m) return;
+    var n=(+m[2]||0)+1; if(n>4) return; E.retried++;
+    setTimeout(function(){ if(t.getAttribute("src")===u) t.src=m[1]+"?r="+n; },400*n); },true);
+  /* CSS の背景だけが失敗していた場合 */
+  function healCss(){ try{ var bad={}; performance.getEntriesByType("resource").forEach(function(e){ var m=/(assets\/[^?]+\.(?:webp|png|jpg))$/.exec(e.name); if(m && e.initiatorType==="css" && e.responseStatus>=400) bad[m[1]]=1; });
+    Object.keys(bad).forEach(function(u){ if(E.failed.indexOf(u)<0) heal(u,u+"?r=9"); }); }catch(e){} }
+  var sp=document.getElementById("splash"); if(sp){ sp.style.backgroundImage="url("+bg+")"; }
+  group(first,4,step,function(){ group(need,6,step,function(){ healCss(); E.ready=true; E.ms=Math.round(performance.now()-E.t0);
+    if(!E.failed.length) document.documentElement.classList.remove("noart939");
+    if(document.readyState==="complete"||window.__main939) lateGo(); else window.addEventListener("load",lateGo); setTimeout(lateGo,8000); }); });
+})();
+</script>
 <script>/* 本体スクリプト読込前のタップを記録し、初期化時に再生する（開いてすぐの開始タップを取りこぼさない） */
 document.addEventListener("pointerdown",function __et(e){var sp=document.getElementById("splash");if(!sp||sp.classList.contains("hide"))return;window.__earlyTap={btn:!!(e.target.closest&&e.target.closest("#splashStartBtn")),help:e.target.id==="splashHelpBtn",t:Date.now()};},true);
 </script>
@@ -5508,11 +5571,11 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <div class="voidveil" id="voidVeil" aria-hidden="true"></div>
       <div class="voidmeter" id="voidMeter" aria-hidden="true"><div class="vm-lab" id="voidLvLab">虚蝕 微弱</div><div class="vm-pips" id="voidPips"><i></i><i></i><i></i><i></i></div></div>
       <!-- 液晶ムービー層：ST中アンビエント（背面ループ）／リーチ発展クリップ（前面） -->
-      <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" poster="assets/video-poster-st-ambient.webp"></video>
-      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="metadata" poster="assets/video-poster-cruise-v5.webp"></video>
+      <video class="lcdvid ambient" id="vidAmbient" muted playsinline preload="none" data-poster939="assets/video-poster-st-ambient.webp"></video>
+      <video class="lcdvid cruise" id="vidCruise" muted playsinline preload="none" poster="assets/video-poster-cruise-cat-space.webp"></video>
       <video id="vidCruisePre" muted playsinline preload="metadata" style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none"></video>
       <div class="cruisefb" id="cruiseFb" aria-hidden="true"><img id="cruiseFbImg" src="assets/video-poster-cruise-cat-space.webp" alt=""><div class="cf-cap">航路計算中</div></div>
-      <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
+      <video class="lcdvid fx" id="vidReach" muted playsinline preload="none" data-poster939="assets/video-poster-reach-orbit.webp"></video>
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 【9.25 P0-01】発展専用静止素材：develop（全格）と格1 mid は巡航静止顔を
            流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
@@ -5629,7 +5692,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <div class="charcut" id="charCut">
       <div class="cc-shade"></div>
       <div class="cc-rings" aria-hidden="true"><i></i><i></i><i></i></div>
-      <img class="cc-img" id="charCutImg" decoding="async" src="assets/char-serious.webp" alt="">
+      <img class="cc-img" id="charCutImg" decoding="async" data-late939="assets/char-serious.webp" alt="">
       <div class="cc-flash" aria-hidden="true"></div>
       <div class="cc-box">
         <div class="cc-name">セイラ ― 星環機関・専属秘書</div>
@@ -5658,14 +5721,14 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     </div>
 
     <div class="zenkai-scene" id="zenkaiScene">
-      <video class="zk-vid" id="vidZenkai" muted playsinline preload="none" poster="assets/video-poster-seira-success-932.webp"></video>
+      <video class="zk-vid" id="vidZenkai" muted playsinline preload="none" data-poster939="assets/video-poster-seira-success-932.webp"></video>
       <div class="zk-ring" id="zkRing"></div>
-      <div class="zk-center"><img src="assets/char-awaken.webp" alt="覚醒したセイラ"></div>
+      <div class="zk-center"><img data-late939="assets/char-awaken.webp" alt="覚醒したセイラ"></div>
       <div class="zk-txt"><div class="zk-big">星輪斉一</div><div class="zk-sub">九つの星、ひとつの環へ</div></div>
     </div>
 
     <div class="overlay" id="overlay">
-      <video class="ovvid" id="vidOverlay" muted playsinline preload="none" poster="assets/video-poster-jackpot.webp"></video>
+      <video class="ovvid" id="vidOverlay" muted playsinline preload="none" data-poster939="assets/video-poster-jackpot.webp"></video>
       <video class="ovvid ovvid2" id="vidOverlay2" muted playsinline preload="none"></video>
       <div class="big" id="ovBig">大当たり</div>
       <div class="payout" id="ovPay" style="display:none">0</div>
@@ -5677,9 +5740,9 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     </div>
 
     <div class="resultcard" id="resultCard" role="dialog" aria-label="遊技結果">
-      <video class="rs-vid" id="vidResult" muted playsinline preload="none" poster="assets/video-poster-result.webp"></video>
+      <video class="rs-vid" id="vidResult" muted playsinline preload="none" data-poster939="assets/video-poster-result.webp"></video>
       <div class="rs-stars" id="rsStars" aria-hidden="true"></div>
-      <img class="rs-face" id="rsFace" src="assets/char-victory.webp" alt="結果を報告するセイラ">
+      <img class="rs-face" id="rsFace" data-late939="assets/char-victory.webp" alt="結果を報告するセイラ">
       <div class="rs-kick" id="rsKick">大当たり ― 結果</div>
       <div class="rs-big" id="rsBig">360 玉 獲得</div>
       <div class="rs-feat" id="rsFeat"></div>
@@ -6744,7 +6807,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     <div class="aw-row"><span>環の回転</span><b>同期</b></div>
     <div class="aw-note">星環が臨界を超え、秘書の礼装が顕現しています。機関はセイラの制御下にあります。</div>
   </div>
-  <div class="aw-main"><video id="vidAwaken" muted playsinline preload="none" poster="assets/video-poster-awaken.webp"></video></div>
+  <div class="aw-main"><video id="vidAwaken" muted playsinline preload="none" data-poster939="assets/video-poster-awaken.webp"></video></div>
   <div class="aw-side aw-right">
     <div class="aw-cap">SEIRA ― STATUS</div>
     <div class="aw-row"><span>形態</span><b class="gold">星環礼装</b></div>
@@ -6757,7 +6820,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
 
 <!-- 全画面映像オーバーレイ：あと1つの場面で、たまに映像が画面全体に広がる -->
 <div class="fullvid" id="fullVid">
-  <video id="fsVideo" muted playsinline preload="none" poster="assets/video-poster-reach-orbit.webp"></video>
+  <video id="fsVideo" muted playsinline preload="none" data-poster939="assets/video-poster-reach-orbit.webp"></video>
   <div class="fs-shade"></div>
   <div class="fs-particles" id="fsParticles"></div>
   <div class="fs-inner">
@@ -9578,7 +9641,7 @@ try{
   if(BGM_FILES.normal && !bgmSlots.normal){
     bgmSlots.normal = BGM_FILES.normal; bgmFileState.normal = "ready";
     const d0 = bgmDecks[0];
-    d0.el.preload = "auto"; d0.el.src = BGM_FILES.normal; d0.el.load();
+    d0.el.preload = "none"; d0.el.src = BGM_FILES.normal; __after939(function(){ if(d0.el.paused){ d0.el.preload = "auto"; } });
     bgmMarkSlot("normal");
   }
 }catch(e){}
@@ -11087,11 +11150,9 @@ function bootOne(kind, url){
     if(veil){ veil.classList.remove("done"); setTimeout(function(){ veil.classList.add("done"); }, 3600); }
   });
   ["assets/seikan-bg.webp","assets/tex-frame.jpg","assets/tex-blue.jpg",
-   "assets/char-main.webp","assets/video-poster-cruise-v5.webp","assets/video-poster-st-ambient.webp"
+   "assets/char-main.webp"
   ].forEach(function(u){ bootOne("img", u); });
-  bootOne("video", CLIPS2.cruise);
-  bootOne("video", CLIPS2.stloopA);
-  bootOne("audio", "assets/audio/bgm-normal.mp3");
+  __after939(function(){ bootOne("video", CLIPS2.cruise); bootOne("video", CLIPS2.stloopA); });
   bootProgress();
   /* 遊技中の素材エラーも不足として記録する（動画要素の error は
      バブルしないため capture で拾う） */
@@ -12630,7 +12691,7 @@ setInterval(()=>{
    ・タブが隠れている間・光軽減・動き軽減時は行わない */
 const EYE_SRC = { mid:"assets/char-blink-mid.webp", closed:"assets/char-closed.webp",
                   gl:"assets/char-gaze-l.webp", gr:"assets/char-gaze-r.webp" };
-Object.keys(EYE_SRC).forEach(k=>{ const i = new Image(); i.src = EYE_SRC[k]; });   /* 先読みして差し替えで欠けないように */
+__after939(()=>Object.keys(EYE_SRC).forEach(k=>{ const i = new Image(); i.src = EYE_SRC[k]; }));   /* 先読みして差し替えで欠けないように */
 let eyeBusy = false;
 function eyeTargets(){
   const out = [];
@@ -13205,7 +13266,7 @@ window.__maskState927 = window.__maskState926;
 }
 window.__updateFaceMask926 = updateFaceMask926;
 /* 【9.25】発展専用静止素材は起動時に先読みし、develop 開始時点で描画可能にする */
-["assets/char-serious.webp","assets/char-resolve.webp","assets/char-awaken.webp"].forEach(u=>{ const im=new Image(); im.src=u; });
+__after939(()=>["assets/char-serious.webp","assets/char-resolve.webp","assets/char-awaken.webp"].forEach(u=>{ const im=new Image(); im.src=u; }));
 window.addEventListener("resize", ()=>{ if(window.__reachPhase) applyProductLayout(); });
 /* 【9.21】顔保護矩形：映像要素の実矩形（getBoundingClientRect、transform
    適用後）と顔ジオメトリから追従算出する。連結巡航素材は顔位置を
@@ -20492,10 +20553,21 @@ function dismissSplash(){
   try{ ac(); if(S.sound) startBGM(); }catch(e){}   /* タップの瞬間に音楽を始める（遊技の通常BGMと同一場面のため、そのまま途切れず続く） */
   sexPlay("machineStart");   /* TAP TO START の起動音 */
   sexPlay("titleLogo");   /* EX-01：タイトルロゴの音 */
-  setTimeout(function(){
+  const enter939=function(){
     sp.classList.add("hide");
     setTimeout(()=>document.body.classList.add("entered-done935"), 1100);
     document.body.classList.add("entered");   /* 画面遷移：タイトルの退場フェードに続けて、遊技画面（筐体・情報帯）がイージング付きで立ち上がる */
+  };
+  /* 9.39: 台の絵が揃うまで入場しない。音は上で鳴り始めているので無反応には見えない */
+  const L939=window.__load939, g939=performance.now();
+  setTimeout(function wait939(){
+    if(!L939 || (L939.ready && !L939.failed.length) || performance.now()-g939>30000){ window.__after939(function(){}); if(L939&&!L939.late) L939.release(); enter939(); return; }
+    const sub=sp.querySelector("#splashStartBtn .ts-sub");
+    if(sub){ sub.classList.add("wait939");
+      sub.textContent = L939.ready ? "絵を "+L939.failed.length+" 枚読み込めません。再読み込みしてください" : "台を準備しています… "+Math.round(L939.done/L939.total*100)+"%"; }
+    if(L939.ready && !wait939.t) wait939.t=performance.now();
+    if(wait939.t && performance.now()-wait939.t>6000){ L939.release(); L939.failed.forEach(u=>{ try{ bootNoteMissing(u,{kind:"img",result:"load-error",fallback:false,usage:"essential939"}); }catch(e){} }); enter939(); return; }
+    setTimeout(wait939,150);
   }, 500);   /* 起動音とロゴ音を聞かせつつ、反応の遅さで二度押しを招かない間隔 */
   /* 次場面の映像をアイドル時に先読みしてHTTPキャッシュへ載せる。
      場面切替の瞬間にデコード開始の待ちを無くし、映像をきれいに
@@ -20551,7 +20623,7 @@ $("splash").addEventListener("pointerdown", e=>{
    許可されない環境では従来通り最初のタップで始まる。あわせて、ヘルプ画面
    などスプラッシュ外の要素への最初のタップでも開始できるよう、文書全体で
    一度だけ受け止める */
-try{ preloadCriticalSe(); }catch(e){}
+__after939(function(){ preloadCriticalSe(); });
 try{ if(S.sound){ ac(); if(AC && AC.state==="running") startBGM(); } }catch(e){}
 document.addEventListener("pointerdown", function titleBgmArm(){
   document.removeEventListener("pointerdown", titleBgmArm, true);
@@ -21300,7 +21372,7 @@ function applyStageCruise(stageId){
             const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nxKey, want) : null;
             const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nxKey];
             const pre = document.getElementById("vidCruisePre");
-            if(pre && nsrc && pre.getAttribute("src") !== nsrc){ pre.src = nsrc; try{ pre.load(); }catch(e){} }
+            if(pre && nsrc && pre.getAttribute("src") !== nsrc) __after939(function(){ pre.src = nsrc; try{ pre.load(); }catch(e){} });
           }catch(e){}
         }
       }
