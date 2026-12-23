@@ -88,7 +88,7 @@ test('Discord OAuth gates the hall and unchanged asset stream before any upstrea
     {headers:{Cookie:session+'; '+run,Range:'bytes=0-3'}}),local);
   assert.equal(media.status,206);
   assert.equal(await media.text(),'unmodified-fixture');
-  assert.match(calls.at(-1)[0],/9a2d8340288fbc3d4ae5f405429bde2ee7123190/);
+  assert.match(calls.at(-1)[0],/287deab4481ac41b82a47ce3bce78e303591f1cf/);
 });
 
 test('OAuth callback exceptions are contained and report only the failed stage',async t=>{
@@ -180,4 +180,26 @@ test('a missing file is still an uncached 404 and the page itself is never store
   assert.equal(gone.status,404);assert.match(gone.headers.get('Cache-Control'),/no-store/);
   const page=await get('?server=1');
   assert.equal(page.status,200);assert.match(page.headers.get('Cache-Control'),/no-store/);
+});
+test('phones receive the light picture, other devices the full one, and a missing light one falls back',async t=>{
+  const hall=async r=>{const p=new URL(r.url).pathname;return p==='/machine/m/none.webp'?new Response(null,{status:404}):new Response(p,{headers:{'Content-Type':'image/webp'}});};
+  const {get}=await signedIn(t,()=>new Response('upstream'),hall);
+  const session={Cookie:'__Host-seikan='+(v=>v+'.'+createHmac('sha256',env.SEIKAN_COOKIE_SECRET).update(v).digest('hex'))('606119536697278464.9999999999999.'+'a'.repeat(32))};
+  const ask=(file,agent)=>get('assets/'+file,{...session,'User-Agent':agent}).then(r=>r.text());
+  const iphone='Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)';
+  assert.equal(await ask('medal-7.webp',iphone),'/machine/m/medal-7.webp');
+  assert.equal(await ask('none.webp',iphone),'/machine/assets/none.webp');
+  assert.equal(await ask('medal-7.webp','Mozilla/5.0 (Windows NT 10.0)'),'/machine/assets/medal-7.webp');
+  // Without an open run only bundled pictures are readable; the page and media are not.
+  assert.equal((await get('assets/song.mp3',session)).status,404);
+  assert.equal((await get('?server=1',session)).status,404);
+});
+test('the page is sent compressed with its security policy when the browser accepts it',async t=>{
+  const {calls,get}=await signedIn(t,()=>new Response('plain page'),async()=>new Response('packed',{headers:{'Content-Type':'application/octet-stream'}}));
+  const value='606119536697278464.9999999999999.'+'a'.repeat(32);
+  const Cookie='__Host-seikan='+value+'.'+createHmac('sha256',env.SEIKAN_COOKIE_SECRET).update(value).digest('hex')+'; __Host-seikan-run=r';
+  const res=await get('?server=1',{Cookie,'Accept-Encoding':'gzip, br'});
+  assert.equal(res.headers.get('Content-Encoding'),'br');assert.match(res.headers.get('Content-Security-Policy'),/frame-ancestors 'self'/);
+  assert.match(res.headers.get('Cache-Control'),/no-store/);assert.equal(calls.length,0);
+  assert.equal(await (await get('?server=1',{Cookie})).text(),'plain page');
 });

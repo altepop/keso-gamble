@@ -24,6 +24,31 @@ full.onclick=async()=>{
   }catch{setMessage('このブラウザでは追加の全画面表示を利用できません。台は画面いっぱいに表示しています。');}
 };
 document.addEventListener('fullscreenchange',syncFullscreen);syncFullscreen();
+// The title picture is shown by the hall itself until the machine has drawn its own.
+const cover=byId('cover'), base='/pachinko/seikan/assets/';
+function titlePicture(){
+  const hour=new Date().getHours(), dawn=hour>=6&&hour<18, tall=matchMedia('(orientation: portrait)').matches;
+  return {file:'title-bg-'+(tall?'sp':'pc')+'-'+(dawn?'dawn':'night')+'.webp',
+    size:tall?'auto 132%':'auto 135%',at:tall?(dawn?'center 66%':'center 80%'):(dawn?'center 62%':'center 86%')};
+}
+function warmPictures(){
+  const names=[titlePicture().file,'title-unit-939.webp','btn-pill.webp','char-main.webp','stat-plate.webp','modebar-plate.webp','btn-dial.webp',
+    matchMedia('(min-width:900px)').matches?'cabinet-pc.webp':'cabinet-d.webp','video-poster-cruise-cat-space.webp',
+    ...[1,2,3,4,5,6,7,8,9].map(n=>'medal-'+n+'.webp')];
+  let next=0;
+  const take=()=>{if(next>=names.length)return;const picture=new Image();picture.onload=picture.onerror=take;picture.src=base+names[next++];};
+  for(let i=0;i<4;i++)take();
+}
+function showCover(){
+  const title=titlePicture(), since=Date.now();
+  cover.style.backgroundImage='url('+base+title.file+')';cover.style.backgroundSize=title.size;cover.style.backgroundPosition=title.at;
+  cover.hidden=false;
+  const timer=setInterval(()=>{
+    let drawn=false;try{drawn=Boolean(frame.contentWindow.__load939?.title);}catch{}
+    if(drawn||play.hidden||Date.now()-since>20000){clearInterval(timer);cover.hidden=true;}
+  },100);
+}
+warmPictures();
 let busy=false;
 let recoveryQuote=null;
 const retained=new Map();
@@ -76,7 +101,7 @@ for(const machine of catalog) {
   button.textContent=machine.name;
   button.onclick=()=>act(async()=>{
     const {balls}=await api('open');
-    showPlay(true);
+    showPlay(true);showCover();
     frame.src=machine.path+'?'+new URLSearchParams({server:'1',balls:String(balls)});
     await status();
   });

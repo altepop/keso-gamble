@@ -1,7 +1,7 @@
 export {SeikanTestRoom} from './room.js';
 
 const owner = '606119536697278464';
-const sha = '9a2d8340288fbc3d4ae5f405429bde2ee7123190';
+const sha = '287deab4481ac41b82a47ce3bce78e303591f1cf';
 const upstream = 'https://raw.githubusercontent.com/altepop/keso-gamble/'+sha+'/pachinko/seikan/';
 const authPath = '/seikan-auth';
 const entryPages = new Set(['/pachinko','/pachinko/seikan','/pachinko/seikan/','/pachinko/seikan/index.html']);
@@ -110,7 +110,9 @@ function room(env, action,body,run) {
 // Pictures and fonts ship with the Worker itself; audio, video and HTML come from the
 // immutable pinned commit. An upstream refusal (429/5xx) is retried and never cached.
 const bundled = /^assets\/(?:fonts\/)?[^/]+\.(?:webp|png|jpg|woff2)$/i;
+const phone = /iPhone|iPod|Android.+Mobile/i;
 const mediaCache = 'private, max-age=86400';
+const pageHeaders = {...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'"};
 async function pinned(target,init) {
   let response;
   for (let attempt=0;attempt<3;attempt++) {
@@ -131,8 +133,18 @@ async function assets(request,url,env) {
   const range=request.headers.get('Range');
   let upstreamResponse=null;
   if (bundled.test(incoming) && !range) {
-    const local=await env.HALL.fetch(new Request(new URL('/machine/'+incoming,url),{method:request.method}));
-    if (local.status===200 && !/^text\/html/i.test(local.headers.get('Content-Type')??'')) upstreamResponse=local;
+    // Phones get lighter pictures of the same name when one exists.
+    const names=phone.test(request.headers.get('User-Agent')??'') ? ['m/'+incoming.slice(7),incoming] : [incoming];
+    for (const name of names) {
+      const local=await env.HALL.fetch(new Request(new URL('/machine/'+name,url),{method:request.method}));
+      if (local.status===200 && !/^text\/html/i.test(local.headers.get('Content-Type')??'')) { upstreamResponse=local; break; }
+    }
+  }
+  if (!incoming && request.method==='GET' && /\bbr\b/.test(request.headers.get('Accept-Encoding')??'')) {
+    const packed=await env.HALL.fetch(new Request(new URL('/machine/index.br',url)));
+    if (packed.status===200 && !/^text\/html/i.test(packed.headers.get('Content-Type')??'')) {
+      return new Response(packed.body,{status:200,encodeBody:'manual',headers:{...pageHeaders,'Content-Encoding':'br'}});
+    }
   }
   upstreamResponse??=await pinned(upstream+(incoming||'index.html'),{method:request.method,redirect:'manual',
     headers:range?{Range:range}:{},cf:{cacheEverything:true,cacheTtlByStatus:{'200-299':2592000,'300-599':-1}}});
@@ -151,8 +163,7 @@ async function assets(request,url,env) {
   const ext = /\.[a-z0-9]+$/i.exec(incoming)?.[0].toLowerCase();
   if (Object.hasOwn(mime,ext)) out.set('Content-Type',mime[ext]);
   if (!incoming) {
-    out.set('Content-Type','text/html; charset=utf-8');
-    out.set('Content-Security-Policy',"default-src 'self' data: blob:; script-src 'self' 'unsafe-inline' blob:; style-src 'self' 'unsafe-inline'; connect-src 'self' data: blob:; object-src 'none'; base-uri 'none'; frame-ancestors 'self'");
+    for (const name of ['Content-Type','Content-Security-Policy']) out.set(name,pageHeaders[name]);
   }
   return new Response(upstreamResponse.body,{status:upstreamResponse.status,headers:out});
 }
@@ -182,7 +193,7 @@ export default {
       return redirect('/pachinko/seikan/'+url.search);
     }
     if (['GET','HEAD'].includes(request.method) && url.pathname.startsWith('/pachinko/seikan/')) {
-      if (!run || (url.pathname==='/pachinko/seikan/' &&
+      if ((!run && !bundled.test(url.pathname.slice('/pachinko/seikan/'.length))) || (url.pathname==='/pachinko/seikan/' &&
           (url.searchParams.get('server')!=='1' || url.searchParams.has('api')))) return notFound();
       return assets(request,url,env);
     }
