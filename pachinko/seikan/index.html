@@ -4585,6 +4585,17 @@ body .machine[data-stage] .cabframe, #starMark928{display:none !important;}
 }
 @media (min-width:900px){ #detailBtn942{display:none;} }
 body.server-mode #debugToggle{display:none !important;}
+body #flashfx.flashfx{-webkit-mask-image:none !important;mask-image:none !important;}
+.storycard.stgate .sc-big{text-shadow:none !important;background:linear-gradient(180deg,#fff 20%,#ffd3dc 60%,#ff9db0) !important;-webkit-background-clip:text !important;background-clip:text !important;white-space:nowrap;}
+@media (max-width:899px){
+  /* 9.47: 遊技中に指が滑っても台がずれない */
+  html:has(body.playing),html:has(.machine[data-stage]),body:has(.machine[data-stage]),body.playing{overflow:hidden !important;overscroll-behavior:none;}
+  body.playing,body:has(.machine[data-stage]){touch-action:none;}
+  .storycard.stgate{padding-top:44px !important;}
+  .storycard.stgate .sc-big{font-size:26px !important;}
+  .storycard.stgate .sc-sub{font-size:11.5px !important;letter-spacing:0 !important;white-space:nowrap !important;}
+  body .machine[data-stage="settle"] #cueLine935{bottom:62px;}
+}
 body:has(#storyCard.show) #overlay.show > :not(video){opacity:0 !important;transition:none !important;}
 #zenkaiScene:not(.show) *, #fullVid:not(.show) *{animation:none !important;}
 /* 9.43: 演出の題字は数字メダルの上に置き、重ねない */
@@ -10126,7 +10137,7 @@ function backdropYieldTick(){
     const __m932 = document.getElementById("machine");
     if(__m932 && __m932.classList.contains("settle-protect")) return;
     const fg = (typeof vidSeira !== "undefined" && vidSeira && vidSeira.classList.contains("on") && !vidSeira.paused) ? vidSeira : null;
-    const bg = (typeof vidReach !== "undefined" && vidReach && vidReach.classList.contains("on")) ? vidReach : null;
+    const bg = (!VQ_PHONE_TIER && typeof vidReach !== "undefined" && vidReach && vidReach.classList.contains("on")) ? vidReach : null;
     const pressure = (typeof PerfGov !== "undefined" && PerfGov.level >= 1);
     if(fg && bg && pressure && !backdropYieldState.yielded){
       backdropYieldState.yielded = true; backdropYieldState.bg = bg; backdropYieldState.fg = fg;
@@ -10492,7 +10503,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.46",
+    batch: "9.47",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -11754,6 +11765,20 @@ vidSeira.addEventListener("timeupdate", ()=>{ const seg=FACE_SEGMENTS[(vidSeira.
   /* 【9.22 P0-02】停止した巡航フレームが顔の見えるクローズアップ区間に
      なるよう位置を合わせる（セイラ映像開始前・失敗時も顔を残す） */
   try{ const cb=(vidCruise.getAttribute("src")||"").split("/").pop(); const ct=FACE_CLOSE_SEEK[cb]; if(ct!==undefined && Math.abs((vidCruise.currentTime||0)-ct)>0.6) vidCruise.currentTime=ct; }catch(e){}
+  if(VQ_PHONE_TIER){
+    try{
+      if(reachSeiraCancel){ reachSeiraCancel("superseded"); reachSeiraCancel = null; }
+      vidReach.poster = POSTERS[key]; vidReach.classList.add("on"); vidReach._hk = key;
+      lcdEl.classList.add("movie-dim"); reachAmbKey = key;
+      if(!fxReduced()){
+        const t947 = setTimeout(()=>{ if(seq===reachSeq && reachAmbKey===key) playSeiraLayer(key); }, 250);
+        reachSeiraCancel = ()=>clearTimeout(t947);
+        ambPlay("reach", key, false, 0);
+        if(key==="orbit") sexPlay("orbitGravity"); else if(key==="crystal") sexPlay("crystalForm");
+      }
+    }catch(e){ stopReachMovie(); }
+    return;
+  }
   try{
     vidReach.poster = POSTERS[key];
     if(vidReach.getAttribute("src")!==CLIPS2[key+"A"]) vidReach.src=CLIPS2[key+"A"];
@@ -11800,7 +11825,7 @@ function resumeReachMovie(){
 /* 9.32 settle是正: 決着保護中は再開しない（解除時に settleProtectOff /
    backdropYieldTick が再開する。不可視動画のデコードを確定窓へ戻さない） */
 try{ const __m932=document.getElementById("machine"); if(__m932 && __m932.classList.contains("settle-protect")) return; }catch(e){}
-if(reachAmbKey && vidReach.classList.contains("on") && vidReach.paused &&!vidReach.ended){
+if(!VQ_PHONE_TIER && reachAmbKey && vidReach.classList.contains("on") && vidReach.paused &&!vidReach.ended){
 perfTransLog("movie.resume", "vidReach:" + reachAmbKey);
 tryPlay(vidReach, ()=>{ stopReachMovie();}, reachAmbKey);
 }
@@ -11856,6 +11881,7 @@ function playOverlayMovie(kind){
   perfTransLog("movie.start", "vidOverlay:" + key);
   switchLog("lower-request", { label:"overlay:" + key, el:"vidOverlay", quality:VideoQ.active, materialId:key + "A@" + VideoQ.active, govLevel:(typeof PerfGov !== "undefined" ? PerfGov.level : null) });
   pauseVideosExcept([vidOverlay, vidOverlay2]);   /* §34：裏の動画デコードを止める */
+  setTimeout(()=>{ try{ if(seq===overlaySeq && overlayAmbKey){ if(reachAmbKey) stopReachMovie(); if(VQ_PHONE_TIER && !vidSeira.paused) vidSeira.pause(); } }catch(e){} }, 1500);
   try{
     vidOverlay.poster = POSTERS[key];
     if(vidOverlay.getAttribute("src")!==CLIPS2[key+"A"]) vidOverlay.src=CLIPS2[key+"A"];
@@ -12081,7 +12107,13 @@ vidCruise.addEventListener("ended", ()=>{
 });
 vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画要素エラー"); const cur=vidCruise.getAttribute("src")||""; if(!vidCruise.dataset.retried){ const alt = cur.includes("video60m/") ? cur.replace("video60m/","video60s/") : cur.includes("video60-full/") ? cur.replace("video60-full/","video60s/") : cur.includes("video60s/") ? cur.replace("video60s/","video60m/") : null; if(alt){ vidCruise.dataset.retried="1"; vidCruise.src=alt; try{ vidCruise.load(); const p=vidCruise.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} perfEvent("vidretry", { from: cur }); return; } } vidCruise.classList.remove("on"); }, true);
 /* 【9.9】巡航映像の無進行ウォッチドッグ：3秒進まなければ1回だけ再読込 */
-function vidWatchTick(vc){ if(!vc || document.hidden) return; try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0); const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } }
+/* 9.47: 止めておくべき動画。見張りはこの間の停止を故障とみなさない */
+function vidParked947(vc){
+  if(vc===vidCruise) return S.mode!=="normal" || foregroundMovieActive();
+  if(vc===vidReach) return !reachAmbKey || VQ_PHONE_TIER || backdropYieldState.yielded;
+  return false;
+}
+function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0); const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); }catch(e){} }, 500);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -13463,7 +13495,7 @@ function updateFaceMask926(force){
     const pc = v=>Math.round(v*10)/10;
     const maskOf937 = mr=> "radial-gradient(ellipse " + pc(rx/mr.width*100) + "% " + pc(ry/mr.height*100) + "% at " + pc((cx-mr.left)/mr.width*100) + "% " + pc((cy-mr.top)/mr.height*100) + "%, transparent 60%, rgba(0,0,0,.25) 84%, #000 100%)";
     const g = maskOf937(mr);
-    for(const sel of (VQ_PHONE_TIER ? [".flashfx"] : ["#burstfx", ".flashfx"])){
+    for(const sel of (VQ_PHONE_TIER ? [] : ["#burstfx"])){
       const el = document.querySelector(sel); if(!el) continue;
       let ge = g;
       if(sel === "#burstfx" && (window.__pcK937 || 1) !== 1){ const er = el.getBoundingClientRect(); if(er.width > 0 && er.height > 0) ge = maskOf937(er); }   /* 9.37: PCでは粒子面が筐体と同じ大きさではない */
@@ -14925,9 +14957,9 @@ function warmReachMovie935(route){
   const key=(route==="crystal"||route==="voyage")?route:"orbit", gen=window.__reachGen;
   setTimeout(()=>{ try{
     if(window.__reachGen!==gen || vidReach.classList.contains("on")) return;
-    const src=CLIPS2[key+"A"]; if(!src) return;
+    const src=VQ_PHONE_TIER ? "" : CLIPS2[key+"A"]; if(!src && !VQ_PHONE_TIER) return;
     vidReach.poster=POSTERS[key]; vidReach.preload="auto";
-    if(vidReach.getAttribute("src")!==src) vidReach.src=src;
+    if(src && vidReach.getAttribute("src")!==src) vidReach.src=src;
     const im=new Image(); im.src=POSTERS[key]; if(im.decode) im.decode().catch(()=>{});
   }catch(e){} }, 1500);
 }
@@ -19458,7 +19490,7 @@ function settleProtectOn(){ const m=$("machine"); if(m) m.classList.add("settle-
 }
 function settleProtectOff(){ const m=$("machine"); if(m) m.classList.remove("settle-protect");
   try{ const y=window.__fxYield931; window.__fxYield931=null;
-    const v=document.getElementById("vidReach");
+    const v=VQ_PHONE_TIER ? null : document.getElementById("vidReach");
     if(y){ if(v && v.classList.contains("on")){
         const el=Math.max(0,(performance.now()-y.at)/1000), dur=v.duration||0;
         try{ v.currentTime = dur>0 ? (y.t+el)%dur : y.t+el; }catch(e){}
@@ -20218,7 +20250,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
         setMsg("まだ上がる…！？","max");
         await sleep(400);
         lcdEl.classList.remove("super"); lcdEl.classList.add("hyper","zoomfx");
-        if(vidReach.paused) playReachMovie(perf.route);   /* ハイパー発展でも映像を切らさない */
+        if(vidReach.paused && !(VQ_PHONE_TIER && reachAmbKey)) playReachMovie(perf.route);   /* ハイパー発展でも映像を切らさない */
         $("lcdState").textContent="星環・臨界";
         setHeartbeatLevel(2); SE.riser(2,1500);
         { const _tok=startReachFx(2, perf.route); setReachGlow(2, perf.route, _tok.gen, _tok.owner);}
@@ -20715,7 +20747,7 @@ async function enterST(reason){
 function startFiring(){
   sexPlay("machineStart");   /* SE-19：機関起動の専用SE */
   warmClips();   /* 操作起点でムービーを先読み（発展時に遅延なく再生するため） */
-  S.firing=true; document.body.classList.add("playing"); perfEvent("fireStart", null);
+  S.firing=true; if(innerWidth<900 && scrollY) scrollTo(0,0); document.body.classList.add("playing"); perfEvent("fireStart", null);
   $("fireBtn").textContent="■ 巡航停止"; $("fireBtn").classList.add("firing"); $("fireBtn").classList.remove("waiting");   /* §4：入力待ち→通常（発射中）へ */
   $("handleBtn").classList.add("firing");
   ac(); if(S.sound) startBGM();
