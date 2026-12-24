@@ -11,8 +11,9 @@ import {luxuryPosts,luxuryView,titlesOf} from '../src/luxury.ts';
 import {operateKp} from '../src/kp-api.ts';
 import {discordInteractions} from '../src/discord-interactions.ts';
 import type {Env} from '../src/index.ts';
-import {ICHIGEKI_LAUNCH_BODY,ICHIGEKI_POST_EDIT_END,editIchigekiLaunch} from '../src/ichigeki-launch.ts';
-import {RANK_COMMAND_VERSION,RANK_REGISTRATION_KEY} from '../src/rank-command-registration.ts';
+// @ts-expect-error The shared pure browser engine has no TypeScript declarations.
+import {LUXURY} from '../../../js/luxury.js';
+import {ICHIGEKI_SALE_END,queueIchigekiSale} from '../src/ichigeki-launch.ts';
 const guild='100000000000000100',one='100000000000000101',two='100000000000000102',app='100000000000000201';
 const mapping:KpMapping={guildId:guild,accounts:[{riotId:'One#JP1',discordUserId:one},{riotId:'Two#JP1',discordUserId:two}]};
 const MIN=60_000,DAY=1440*MIN,T0=Date.parse('2026-12-24T21:30:00+09:00');
@@ -134,18 +135,13 @@ test('Discord: only the ticket owner can press, and a press answers with a new p
   await new Promise(done=>setTimeout(done,20));
  }finally{globalThis.fetch=real;}
 });
-test('the release post is edited in place once, only after Discord has the new command',async()=>{
- const f=await fixture(),mark=(key:string,value:string)=>f.sql.prepare('INSERT OR REPLACE INTO monitor_state(key,value) VALUES(?,?)').run(key,value);
- const fresh=()=>({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
- const calls:Array<{url:string;init:RequestInit}>=[];let status=503;
- const request=(async(url:URL,init:RequestInit)=>{calls.push({url:String(url),init});return new Response('{}',{status});}) as unknown as typeof fetch;
- const edit=(at=T0)=>editIchigekiLaunch(fresh(),at,request);
- assert.ok(ICHIGEKI_LAUNCH_BODY.length<2000);
- mark(RANK_REGISTRATION_KEY,'older');assert.equal(await edit(),false);assert.equal(calls.length,0);
- mark(RANK_REGISTRATION_KEY,RANK_COMMAND_VERSION);assert.equal(await edit(ICHIGEKI_POST_EDIT_END),false);assert.equal(calls.length,0);
- assert.equal(await edit(),false,'a server error is tried again');status=200;assert.equal(await edit(),true);assert.equal(await edit(),false);
- assert.equal(calls.length,2);assert.equal(calls[1].init.method,'PATCH');assert.match(calls[1].url,/\/api\/webhooks\/fixture\/messages\/\d+$/);
- assert.equal(JSON.parse(String(calls[1].init.body)).content,ICHIGEKI_LAUNCH_BODY);
+test('the sale is announced once, from Saturday 0:00 JST for a day, without a mention',async()=>{
+ const f=await fixture(),fresh=()=>({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
+ assert.equal(await queueIchigekiSale(fresh(),SALE-1),false);assert.equal(await queueIchigekiSale(fresh(),ICHIGEKI_SALE_END),false);
+ assert.equal(await queueIchigekiSale(fresh(),SALE),true);await queueIchigekiSale(fresh(),SALE+MIN);
+ const rows=f.sql.prepare('SELECT body FROM kp_posts').all() as Array<{body:string}>;assert.equal(rows.length,1);
+ const post=JSON.parse(rows[0].body);assert.deepEqual(post.allowed_mentions,{parse:[]});assert.doesNotMatch(post.content,/@everyone/);
+ for(const i of (LUXURY as Array<{id:string;label:string;price:number}>).filter(i=>i.id.startsWith('ichigeki-')))assert.ok(post.content.includes(`**${i.label}** ${i.price.toLocaleString('ja-JP')} KP`),i.label);
 });
 test('without 借KP the last match is at stake, relics included, and it moves the wallet both ways',async()=>{
  for(const dice of [WIN,LOSE]){
