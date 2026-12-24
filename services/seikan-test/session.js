@@ -34,14 +34,31 @@ function advanceClock(s, now) {
   s.firingAt = now;
 }
 
-function consumeShots(s, fired) {
+// Follows the spin on screen, never a queued result: switching on the draw would
+// reveal a win before its reels stop.
+const isSupport = mode => mode === 'st' || mode === 'jitan';
+
+function consumeShots(s, fired, over = 0) {
+  requireState(validCount(over) && over <= 8,'invalid_over',400);
   requireState(validCount(fired) && fired <= 40,'invalid_fired',400);
   requireState(s.firingBudget + 1e-9 >= fired,'firing_rate',429);
+  if (s.support) {
+    // Right-hand play in ST / short time: shots cost nothing and earn draws faster.
+    // The stock of draws is capped, so idling here cannot bank free draws.
+    s.firingBudget -= fired;
+    s.credits = Math.max(s.credits,Math.min(20,s.credits + fired*2));
+    return;
+  }
   requireState(s.balls >= fired && s.reserved >= fired,'insufficient_reserved_balls');
   s.balls -= fired;
   s.reserved -= fired;
   s.firingBudget -= fired;
   s.credits += fired;
+  // Balls entering while all four holds are full still win their prize balls,
+  // paid for by the same five shots a draw costs.
+  requireState(s.credits >= over*5,'insufficient_shots');
+  s.credits -= over*5;
+  s.balls += over*3;
 }
 
 export function probEffects(prob, hit, random) {
@@ -68,7 +85,7 @@ function spin(s, random) {
   const zenkai = hit && !fast && random() < .015;
   const stEntry = hit ? zenkai || random() < .5 : null;
   const seq = ++s.seq;
-  s.balls += 3;
+  if (!s.support) s.balls += 3;
   const result = {hit,...probEffects(prob,hit,random),zenkai,stEntry,balls:s.balls,seq,mode,modeLeft};
   if (hit) {
     s.mode = stEntry ? 'st' : 'jitan';
@@ -98,6 +115,7 @@ function recoveryQuote(s){
 function tableState(s){
   return s.left>0 && (s.mode==='st'||s.mode==='jitan') ? {mode:s.mode,modeLeft:s.left} : {mode:'normal',modeLeft:0};
 }
+const shotsOf = ({fired,over}) => over===undefined ? {fired} : {fired,over};
 export function operationInput(action, supplied) {
   requireState(supplied && typeof supplied === 'object' && !Array.isArray(supplied) &&
     keyPattern.test(supplied.idem??''),'invalid_idem',400);
@@ -106,13 +124,13 @@ export function operationInput(action, supplied) {
     case 'recover': return {generation:supplied.generation,balls:supplied.balls,reserved:supplied.reserved,pendingPayout:supplied.pendingPayout};
     case 'resume': return {generation:supplied.generation,balls:supplied.balls,reserved:supplied.reserved,pendingPayout:supplied.pendingPayout,run:supplied.run};
     case 'open': return {run:supplied.run};
-    case 'spin-start': return {seq:supplied.seq};
+    case 'spin-start': return {seq:supplied.seq,...shotsOf(supplied)};
     case 'reserve': return {amount:supplied.amount};
     case 'exchange': return {direction:supplied.direction,pack:supplied.pack};
     case 'draw':
     case 'sync':
-    case 'settle': return {fired:supplied.fired};
-    case 'payout': return {type:supplied.type,seq:supplied.seq,fired:supplied.fired};
+    case 'settle': return {...shotsOf(supplied)};
+    case 'payout': return {type:supplied.type,seq:supplied.seq,...shotsOf(supplied)};
     default: throw new SessionError(404,'not_found');
   }
 }
@@ -148,15 +166,15 @@ export function applyOperation(prior, action, input, now, random) {
       // Like a real machine, the table keeps its mode while nobody is sitting at it.
       const table=tableState(s);
       Object.assign(s,{generation:(s.generation??0)+1,run:input.run,holds:[],active:null,pending:{},reserved:0,credits:0,stBoundary:null,
-        mode:table.mode,left:table.modeLeft,firingBudget:Math.min(5,s.firingBudget??0),firingAt:now});
+        mode:table.mode,left:table.modeLeft,support:isSupport(table.mode),firingBudget:Math.min(5,s.firingBudget??0),firingAt:now});
       result={balls:s.balls,...table,recoveredPayout:quote.pendingPayout};
       return {state:s,result};
     }
-    Object.assign(s,{playing:false,run:null,holds:[],active:null,pending:{},reserved:0,credits:0,stBoundary:null,mode:'normal',left:0});
+    Object.assign(s,{playing:false,run:null,holds:[],active:null,pending:{},reserved:0,credits:0,stBoundary:null,mode:'normal',left:0,support:false});
     result={balls:s.balls,testKp:s.testKp,recoveredPayout:quote.pendingPayout};
   } else if (action === 'open') {
     requireState(!s.playing && s.balls>0,'cannot_open');
-    Object.assign(s,{generation:(s.generation??0)+1,playing:true,mode:'normal',left:0,credits:0,pending:{},stBoundary:null,
+    Object.assign(s,{generation:(s.generation??0)+1,playing:true,mode:'normal',left:0,support:false,credits:0,pending:{},stBoundary:null,
       firingBudget:5,firingAt:now,run:input.run,holds:[],active:null,reserved:0});
     result = {balls:s.balls};
   } else {
@@ -168,7 +186,9 @@ export function applyOperation(prior, action, input, now, random) {
     } else if (action === 'spin-start') {
       requireState(validCount(input.seq) && s.holds[0]?.seq===input.seq,'hold_sequence');
       requireState(!s.active || !s.pending[s.active.seq],'payout_pending');
+      consumeShots(s,input.fired??0,input.over);
       const next = s.holds.shift();
+      s.support = isSupport(next.mode);
       s.active = next;
       if (s.stBoundary===next.seq) {
         const residual = s.holds.filter(hold=>hold.mode==='zan');
@@ -178,29 +198,30 @@ export function applyOperation(prior, action, input, now, random) {
       }
       result = {mode:next.mode,modeLeft:next.modeLeft,balls:s.balls};
     } else if (action === 'draw') {
-      consumeShots(s,input.fired);
+      consumeShots(s,input.fired,input.over);
       requireState(s.holds.length<4,'hold_queue_full');
       result = spin(s,random);
       requireState(modes.has(result.mode),'invalid_mode');
       s.holds.push({seq:result.seq,mode:result.mode,modeLeft:result.modeLeft});
     } else if (action === 'payout') {
-      consumeShots(s,input.fired);
+      consumeShots(s,input.fired,input.over);
       requireState(input.type==='jackpot' && validCount(input.seq),'invalid_payout',400);
       const [oldest] = Object.keys(s.pending);
       requireState(s.active?.seq===input.seq && oldest===String(input.seq),'payout_unavailable');
       const payout = s.pending[oldest];
       delete s.pending[oldest];
       s.balls += 360;
+      s.support = isSupport(payout.mode);
       result = {balls:s.balls,...payout};
     } else if (action === 'settle') {
-      consumeShots(s,input.fired);
+      consumeShots(s,input.fired,input.over);
       requireState(Object.keys(s.pending).length===0,'payout_pending');
       s.playing = false;
       s.holds = [];
       s.reserved = 0;
       result = {balls:s.balls};
     } else {
-      consumeShots(s,input.fired);
+      consumeShots(s,input.fired,input.over);
       result = {balls:s.balls,allowance:s.reserved};
     }
   }
