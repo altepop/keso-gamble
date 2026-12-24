@@ -9861,7 +9861,7 @@ function bgmWake949(){
   bgmDecks.forEach(d=>{ if(d.state==="live" && d.el.paused){ const p=d.el.play(); if(p&&p.catch) p.catch(()=>{}); } });
 }
 function revive949(tap){
-  if(document.hidden) return;
+  if(document.hidden || splashShown()) return;   /* 題字の間は、台の絵の読み込みを優先する */
   acWake949();
   if(AC && !revive949.busy){   /* 「動作中」のまま時計が止まる端末がある。止まっていたら掛け直す */
     revive949.busy=true; const t=AC.currentTime;
@@ -10560,7 +10560,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.49",
+    batch: "9.50",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
