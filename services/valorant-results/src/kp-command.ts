@@ -3,7 +3,7 @@ import {predictionCommand} from './discord-command.ts';
 import {GAME_CENTER_COMMANDS} from './game-center.ts';
 import {MUSIC_COMMAND} from './music-command.ts';
 // Register these guild commands individually; never replace /death, /valo or the Activity entry point.
-export const KP_COMMAND_VERSION='kp-slash-v32-ichigeki';
+export const KP_COMMAND_VERSION='kp-slash-v33-ichigeki-wallet';
 export const kpCommands=[
  {type:1,name:'kp',description:'KESO PLAY｜KP残高・ランキング',options:[
   {type:1,name:'balance',description:'自分の残高と最近の入出金（本人だけに表示）'},
@@ -72,7 +72,7 @@ export const kpCommands=[
   ESCA_COMMAND,
   ...GAME_CENTER_COMMANDS,
   MUSIC_COMMAND,
- {type:1,name:'ichigeki',description:'KESO PLAY｜一撃札：直近の借KP返済を丁半で勝負（勝てば2倍返済・負ければ返済なし）'},
+ {type:1,name:'ichigeki',description:'KESO PLAY｜一撃札：直前に稼いだKP（借KPがあれば返済額）を丁半で勝負（勝てば2倍・負ければ没収）'},
 ] as const;
 /** Compares what Discord stores with a definition, ignoring fields Discord adds (ids, localizations, defaults). */
 function shape(value:any):unknown{
