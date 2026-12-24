@@ -41,6 +41,17 @@ function warmPictures(){
   const take=()=>{if(next>=names.length)return;const picture=new Image();picture.onload=picture.onerror=take;picture.src=base+names[next++];};
   for(let i=0;i<4;i++)take();
 }
+// Fonts and the remaining pictures come after that, one at a time, and give way as soon as a table opens.
+let warming=new AbortController();
+async function warmRest(){
+  const names=['fonts/zenkaku-700.woff2','fonts/zenkaku-400.woff2','fonts/shippori-mincho-700.woff2','fonts/cinzel-700.woff2',
+    'seikan-bg.webp','tex-frame.jpg','tex-blue.jpg','reach-keys.webp','ring-core.webp','ring-l.webp','ring-r.webp','char-serious.webp'];
+  for(const name of names){
+    if(warming.signal.aborted)return;
+    try{await (await fetch(base+name,{signal:warming.signal})).arrayBuffer();}catch{}
+  }
+}
+addEventListener('load',()=>{void warmRest();});
 function showCover(){
   const title=titlePicture(), since=Date.now();
   cover.style.backgroundImage='url('+base+title.file+')';cover.style.backgroundSize=title.size;cover.style.backgroundPosition=title.at;
@@ -118,6 +129,7 @@ for(const [id,direction] of [['buy','buy'],['sell','sell']]) {
   byId(id).onclick=()=>act(async()=>{await api('exchange',{direction,pack:byId('pack').value});await status();});
 }
 function openTable(machine,query){
+  warming.abort();
   showPlay(true);showCover();
   frame.src=machine.path+'?'+new URLSearchParams({server:'1',...query});
 }

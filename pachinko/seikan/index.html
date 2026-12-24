@@ -8,15 +8,6 @@
 <title>星環機関 ― パチンコ演出デモ</title>
 <style id="css939">
   @font-face{font-family:"Anton";src:url(assets/fonts/anton.woff2) format("woff2");font-weight:400;font-display:swap;}
-  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-400.woff2) format("woff2");font-weight:400;font-display:swap;}
-  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-500.woff2) format("woff2");font-weight:500;font-display:swap;}
-  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-600.woff2) format("woff2");font-weight:600;font-display:swap;}
-  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-700.woff2) format("woff2");font-weight:700;font-display:swap;}
-  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-800.woff2) format("woff2");font-weight:800;font-display:swap;}
-  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-400.woff2) format("woff2");font-weight:400;font-display:swap;}
-  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-500.woff2) format("woff2");font-weight:500;font-display:swap;}
-  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-700.woff2) format("woff2");font-weight:700;font-display:swap;}
-  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-900.woff2) format("woff2");font-weight:900;font-display:swap;}
   @font-face{font-family:"Cinzel";src:url(assets/fonts/cinzel-400.woff2) format("woff2");font-weight:400;font-display:swap;}
   @font-face{font-family:"Cinzel";src:url(assets/fonts/cinzel-700.woff2) format("woff2");font-weight:700;font-display:swap;}
   @font-face{font-family:"Cinzel";src:url(assets/fonts/cinzel-900.woff2) format("woff2");font-weight:900;font-display:swap;}
@@ -3890,6 +3881,18 @@ filter:drop-shadow(0 1px 1px rgba(0,0,0,.75)) drop-shadow(0 0 4px rgba(0,0,0,.45
     .totalbar.show,.gauge.show{animation:none !important;}
   }
 </style>
+<style id="fonts951" media="not all">
+  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-400.woff2) format("woff2");font-weight:400;font-display:swap;}
+  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-500.woff2) format("woff2");font-weight:500;font-display:swap;}
+  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-600.woff2) format("woff2");font-weight:600;font-display:swap;}
+  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-700.woff2) format("woff2");font-weight:700;font-display:swap;}
+  @font-face{font-family:"ShipporiMincho";src:url(assets/fonts/shippori-mincho-800.woff2) format("woff2");font-weight:800;font-display:swap;}
+  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-400.woff2) format("woff2");font-weight:400;font-display:swap;}
+  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-500.woff2) format("woff2");font-weight:500;font-display:swap;}
+  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-700.woff2) format("woff2");font-weight:700;font-display:swap;}
+  @font-face{font-family:"ZenKaku";src:url(assets/fonts/zenkaku-900.woff2) format("woff2");font-weight:900;font-display:swap;}
+</style>
+<script>document.addEventListener("DOMContentLoaded",function(){document.getElementById("fonts951").media="all";});</script>
 <script>
 /* 9.40 携帯：字体を9本(1.7MB)から3本へ。描画前に外すので要求自体が出ない */
 (function(){ try{ window.__phone940=matchMedia("(pointer:coarse)").matches && Math.min(screen.width,screen.height)<500;
@@ -5737,10 +5740,10 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <div class="ringdrop" id="ringDrop" aria-hidden="true">
         <div class="rd-shadow"></div>
         <div class="rd-rays"></div>
-        <img class="rd-coreimg" src="assets/ring-core.webp" alt="" draggable="false">
+        <img class="rd-coreimg" data-late939="assets/ring-core.webp" alt="" draggable="false">
         <div class="rd-core"></div>
-        <img class="rd-half rd-l" src="assets/ring-l.webp" alt="" draggable="false">
-        <img class="rd-half rd-r" src="assets/ring-r.webp" alt="" draggable="false">
+        <img class="rd-half rd-l" data-late939="assets/ring-l.webp" alt="" draggable="false">
+        <img class="rd-half rd-r" data-late939="assets/ring-r.webp" alt="" draggable="false">
         <div class="rd-seam"></div>
       </div>
       <canvas class="stars" id="stars"></canvas>
@@ -5859,7 +5862,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
     </div>
 
     <div class="actscene" id="actScene">
-      <img class="as-img" id="actImg" src="assets/char-serious.webp" alt="">
+      <img class="as-img" id="actImg" data-late939="assets/char-serious.webp" alt="">
       <div class="as-rings" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="as-beam" aria-hidden="true"></div>
       <div class="as-boot" aria-hidden="true"><i id="actBootFill"></i></div>
@@ -10560,7 +10563,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.50",
+    batch: "9.51",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -11418,6 +11421,52 @@ function bootOne(kind, url){
 })();
 const vidReach=$("vidReach"), vidOverlay=$("vidOverlay"), vidAmbient=$("vidAmbient");
 const vidSeira=$("vidSeira"), vidOverlay2=$("vidOverlay2"), vidCruise=$("vidCruise"), vidZenkai=$("vidZenkai");
+/* 9.51: スマホの背景映像は、全部受け取ってから一度だけ再生する。途中まで届いた映像を流すと、
+   数コマで途切れて最初から読み直すことを繰り返し、回線と描画の両方を塞いでいた。届くまでは静止画 */
+const clipStore951=(function(){
+  if(!matchMedia("(pointer:coarse)").matches || !window.fetch || !window.ReadableStream) return null;
+  const store=new Map(), wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const bgmHungry=()=>{ try{ return S.sound && bgmDecks.some(d=>!d.el.paused && d.el.readyState<3); }catch(e){ return false; } };
+  async function pull(e){
+    for(let n=0;!e.dropped;n++){
+      const ab=new AbortController(); e.ab=ab; let tm=0;
+      const alive=()=>{ clearTimeout(tm); tm=setTimeout(()=>ab.abort(),20000); };
+      try{
+        alive(); const res=await fetch(e.src,{signal:ab.signal,priority:"low"});
+        if(res.status!==200) throw new Error("status "+res.status);
+        const rd=res.body.getReader(), parts=[]; let held=0;
+        for(;;){
+          while(held<15000 && bgmHungry()){ alive(); held+=300; await wait(300); }   /* 音を先に通す */
+          alive(); const r=await rd.read(); if(r.done) break; parts.push(r.value);
+        }
+        clearTimeout(tm);
+        return URL.createObjectURL(new Blob(parts,{type:(res.headers.get("Content-Type")||"video/mp4").split(";")[0]}));
+      }catch(err){ clearTimeout(tm); if(e.dropped) break; perfEvent("clipretry",{src:e.src.split("/").pop(),n}); await wait(Math.min(30000,2000*Math.pow(2,n))); }
+    }
+    return null;
+  }
+  function get(src){
+    let e=store.get(src);
+    if(!e){ e={src}; store.set(src,e); e.url=new Promise(ok=>__after939(ok)).then(()=>pull(e)); }
+    return e;
+  }
+  function keep(list){ store.forEach((e,k)=>{ if(list.indexOf(k)>=0) return; store.delete(k); e.dropped=true; if(e.ab) e.ab.abort(); e.url.then(u=>{ if(u) URL.revokeObjectURL(u); }); }); }
+  return {get,keep,size:()=>store.size};
+})();
+if(clipStore951) (function(v){
+  const P=HTMLMediaElement.prototype, sd=Object.getOwnPropertyDescriptor(P,"src"); let name="", ready=false;
+  Object.defineProperty(v,"src",{configurable:true,get:()=>name?new URL(name,location.href).href:"",set(u){
+    if(u===name && (ready || v._wait951)) return;
+    name=u; ready=false; v._wait951=true; v.classList.remove("on"); P.pause.call(v); v.removeAttribute("src"); P.load.call(v);
+    clipStore951.keep([u]); const e=clipStore951.get(u);
+    e.url.then(b=>{ if(name!==u || !b) return; ready=true; v._wait951=false; v._stallSince=null; v._fallback=false;
+      sd.set.call(v,b); P.load.call(v); perfEvent("clipready",{src:u.split("/").pop()}); syncCruiseMovie(); if(v._next951) clipStore951.get(v._next951); });
+  }});
+  Object.defineProperty(v,"currentSrc",{configurable:true,get:()=>ready?v.src:""});
+  v.getAttribute=n=>n==="src"?(name||null):Element.prototype.getAttribute.call(v,n);
+  v.load=()=>{ if(ready) P.load.call(v); };
+  v.play=()=>{ if(ready) return P.play.call(v); v.classList.remove("on"); return Promise.resolve(); };
+})(vidCruise);
 let clipsWarmed=false;
 function warmClips(){
   /* 【第7次監査 §34】動画の先読みは全て止める。以前は常駐2本（巡航／
@@ -12120,7 +12169,7 @@ function syncCruiseMovie(){
         if(!vidCruise.paused) vidCruise.pause();
         return;
       }
-      if(vidCruise.paused && !fxReduced() && !PerfFlags.stillVideo){
+      if(vidCruise.paused && !vidCruise._wait951 && !fxReduced() && !PerfFlags.stillVideo){
         vidCruise.loop = !PerfFlags.legacyRot;   /* 連結方式では1本をループ（切替なし） */   /* 【2026-12-08夜】往復ループ素材を同じ1本で回し続けると
            「ブーメラン」に見えるため、ループ再生はやめ、終わるたびに同じ
            舞台の次の映像へ進む（ended ハンドラ側）。流れが単調にならない */
@@ -12170,7 +12219,7 @@ function vidParked947(vc){
   if(vc===vidReach) return !reachAmbKey || VQ_PHONE_TIER || backdropYieldState.yielded;
   return false;
 }
-function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _q949 = vc.getVideoPlaybackQuality ? vc.getVideoPlaybackQuality().totalVideoFrames : 0, _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0) || _q949 !== (vc._qSeen949||0) || (!vc._vfcCount && !_q949); vc._qSeen949 = _q949; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc._tries949=0; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } if(vc.dataset.stallRetried && elapsed>=((vc._tries949||0)>3 ? 20000 : 6000)){ vc._tries949=(vc._tries949||0)+1; vc._degraded=false; vc._reloads=0; vc._stallSince=now-3000; vc.dataset.stallRetried=""; } }
+function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vc._wait951){ vc._stallSince=null; return; } if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _q949 = vc.getVideoPlaybackQuality ? vc.getVideoPlaybackQuality().totalVideoFrames : 0, _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0) || _q949 !== (vc._qSeen949||0) || (!vc._vfcCount && !_q949); vc._qSeen949 = _q949; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc._tries949=0; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } if(vc.dataset.stallRetried && elapsed>=((vc._tries949||0)>3 ? 20000 : 6000)){ vc._tries949=(vc._tries949||0)+1; vc._degraded=false; vc._reloads=0; vc._stallSince=now-3000; vc.dataset.stallRetried=""; } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); }catch(e){} }, 500);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -21755,7 +21804,8 @@ function applyStageCruise(stageId){
             const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nxKey, want) : null;
             const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nxKey];
             const pre = document.getElementById("vidCruisePre");
-            if(pre && nsrc && pre.getAttribute("src") !== nsrc) __after939(function(){ if(POSTERS2[nxKey]) (new Image()).src=POSTERS2[nxKey]; pre.src = nsrc; try{ pre.load(); }catch(e){} });
+            if(clipStore951){ vc._next951=nsrc; if(POSTERS2[nxKey]) __after939(()=>{ (new Image()).src=POSTERS2[nxKey]; }); if(!vc._wait951) clipStore951.get(nsrc); }
+            else if(pre && nsrc && pre.getAttribute("src") !== nsrc) __after939(function(){ if(POSTERS2[nxKey]) (new Image()).src=POSTERS2[nxKey]; pre.src = nsrc; try{ pre.load(); }catch(e){} });
           }catch(e){}
         }
       }
