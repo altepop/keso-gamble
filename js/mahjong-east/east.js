@@ -1,7 +1,7 @@
 // East-only adapter. Offline engine; not a wallet or live API.
-import {newHanchan,playRound} from './vendor/src/modeb/game.js?v=web-61556da12d90453b';
-import {scoreHanchan,leftoverKyotakuShares} from './vendor/src/engine/scoring.js?v=web-61556da12d90453b';
-import {createCommonAgent} from './vendor/src/modeb/legacy/ai-common-v108.js?v=web-61556da12d90453b';
+import {newHanchan,playRound} from './vendor/src/modeb/game.js?v=web-74db8faf5c306e02';
+import {scoreHanchan,leftoverKyotakuShares} from './vendor/src/engine/scoring.js?v=web-74db8faf5c306e02';
+import {createCommonAgent} from './vendor/src/modeb/legacy/ai-common-v108.js?v=web-74db8faf5c306e02';
 export const createBossAgent=()=>{const agent=createCommonAgent();return req=>agent({...req,view:{...req.view,lastRound:3}});};
 export function newEast(seed){
  if(!Number.isSafeInteger(seed)||seed<0)throw Error('invalid seed');

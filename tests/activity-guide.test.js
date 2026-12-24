@@ -6,14 +6,14 @@ import {CATEGORIES,TOPICS,TOUR,CASINO_GAME_IDS,topicById,guideTopicForScreen} fr
 
 const topicIds=new Set(TOPICS.map(t=>t.id));
 test('all Activity screens and casino modes have a tutorial',()=>{
- for(const id of ['intro','kp','home','earn','voice','valorant','spike','death','escalation','quiz','steam','loop','unite','skirmish','others','race','mleague','casino','market','directives','stable','shop','relics','assets',...CASINO_GAME_IDS]){
+ for(const id of ['intro','kp','home','earn','voice','valorant','spike','death','escalation','quiz','steam','loop','unite','skirmish','others','race','casino','market','directives','stable','shop','relics','assets',...CASINO_GAME_IDS]){
   assert.ok(topicIds.has(id),'missing guide: '+id);
  }
  assert.equal(topicIds.size,TOPICS.length,'duplicate topic IDs');
  assert.deepEqual(CASINO_GAME_IDS,CASINO_GAMES.map(([id])=>id));
 });
 test('each guide has actionable steps, warnings and a valid destination',()=>{
- const screens=new Set(['home','play','race','mleague','casino','market','directives','stable','shop','relics','assets']);
+ const screens=new Set(['home','play','race','casino','market','directives','stable','shop','relics','assets']);
  const categories=new Set(CATEGORIES.map(c=>c.id));
  for(const topic of TOPICS){
   assert.ok(topic.title&&topic.lead&&topic.steps.length>=3,topic.id);
@@ -25,7 +25,7 @@ test('each guide has actionable steps, warnings and a valid destination',()=>{
  assert.ok(TOUR.length>=4);
 });
 test('screen-specific ? button resolves the correct guide',()=>{
- const expected={home:'intro',title:'intro',play:'earn',race:'race',mleague:'mleague',market:'market',directives:'directives',stable:'stable',shop:'shop',relics:'relics',assets:'assets'};
+ const expected={home:'intro',title:'intro',play:'earn',race:'race',market:'market',directives:'directives',stable:'stable',shop:'shop',relics:'relics',assets:'assets'};
  for(const [key,id] of Object.entries(expected))assert.equal(guideTopicForScreen(key),id);
  for(const game of CASINO_GAME_IDS)assert.equal(guideTopicForScreen('casino',game),game);
  assert.equal(guideTopicForScreen('casino','unknown'),'casino');

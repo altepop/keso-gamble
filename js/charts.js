@@ -1,4 +1,4 @@
-import { fmt, fmt0 } from './format.js?v=web-61556da12d90453b';
+import { fmt, fmt0 } from './format.js?v=web-74db8faf5c306e02';
 function genCandles(base,id){
   const out=[];let close=base*0.98;let seed=id.split('').reduce((a,c)=>a+c.charCodeAt(0),0)+77;
   const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};

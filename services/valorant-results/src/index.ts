@@ -72,7 +72,7 @@ import { initializeKp, syncKpAccounts, collectKpMatch, drainKpInbox, flushKpDire
 import { kpApi } from './kp-api.ts';
 import { raceSeed,settleKpRaces } from './racing-kp.ts';
 import { queueRacePosts, flushRacePosts, enqueue, ensurePosts } from './racing-posts.ts';
-import { pollMlLineups, pollMlResults, refreshMlCards, settleMl, queueMlPosts, shouldRunMlCron } from './mleague.ts';
+import { finishMl, shouldRunMlCron } from './mleague.ts';
 import { scheduleCrowns } from './racing-crowns.ts';
 import {keepMiaiAwake} from './mahjong-east-api.js';
 import { ensureRaceField, maybeGiftHorse, settleHorsePrizes, shouldSettleHorsePrizes } from './racing-horses.ts';
@@ -899,13 +899,13 @@ export default {
       // Results are queued after settlement in the same run, then sent.
       let crowns:Awaited<ReturnType<typeof scheduleCrowns>>=[];
       await track(env,'crown_schedule',async()=>{crowns=await scheduleCrowns(env,mapping);});
-      // M.LEAGUE: official results, then settlement, then posts (flushed together with the racing ones).
+      // M.LEAGUE ended: only predictions bought before still get their result, settlement and post.
       // The main cron still runs every minute, but M.LEAGUE only needs DB
       // reads around its 19:00 JST matches. A single 18:00 check also catches
       // stale results and seeds next-day cards following an off-day.
       // Cloudflare may execute a cron a little late; use its intended minute for the 18:00 catch-up.
       if(shouldRunMlCron(_event.scheduledTime??Date.now()))
-        await track(env,'mleague',async()=>{await refreshMlCards(env);await pollMlLineups(env,mapping);await pollMlResults(env);await settleMl(env,mapping);await queueMlPosts(env,mapping);});
+        await track(env,'mleague',async()=>{await finishMl(env,mapping);});
       await track(env,'earnings_post',async()=>{await queueRacePosts(env,mapping,Date.now(),crowns);await queueVdkPearlRoast(env,mapping).catch(()=>console.warn('vdk_pearl_roast_pending'));await queueVdkLossPress(env).catch(()=>console.warn('vdk_loss_press_pending'));await queueCommunityNews(env).catch(()=>console.warn('community_news_pending'));await queueRelicPress(env).catch(()=>console.warn('relic_press_pending'));await flushRacePosts(env);});
       await track(env,'race_broadcast',async()=>{await prepareRaceBroadcast(env,mapping);});
     })().catch(()=>console.warn('race_settlement_pending')));

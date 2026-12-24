@@ -6,7 +6,7 @@ import {ensureBetIndex} from './bet-index.ts';
 export const HEALTH_FEATURES:Record<string,string>={
  valorant:'VALORANT 速報・KP',mahjong_watch:'雀魂の監視',unite_watch:'ユナイトの監視',voice:'通話の計測',stock_market:'株の相場',
  horse_race:'馬主の出走・賞金',horse_gift:'馬のプレゼント',race_settlement:'競馬の精算',debt_settlement:'借KPの返済・利子',
- crown_schedule:'冠レース',mleague:'Mリーグの結果・精算',earnings_post:'稼ぎchへの投稿',race_broadcast:'競馬の実況',
+ crown_schedule:'冠レース',earnings_post:'稼ぎchへの投稿',race_broadcast:'競馬の実況',
 };
 const ready=new WeakSet<object>();
 const OK_WRITE_EVERY=5*60000;
@@ -50,16 +50,14 @@ export async function healthReport(env:KpEnv,guild:string,now=Date.now()){
   return {feature,label,status,lastOk:r?.last_ok??null,lastError:r?.last_error??null,error:status==='failing'?r?.error??null:null,failures:r?.failures??0};
  });
  // Unsettled bets live inside each saved wallet; count them without exposing whose they are.
- let mlBets=0,raceBets=0,mlMatchesCount=0;
+ let raceBets=0;
  try{
   await ensureBetIndex(env);
   const rows=(await env.DB.prepare("SELECT kind,COUNT(*) AS n,COUNT(DISTINCT match) AS matches FROM kp_bet_index WHERE guild=? AND status='pending' GROUP BY kind").bind(guild).all<{kind:string;n:number;matches:number}>()).results;
-  mlBets=Number(rows.find(r=>r.kind==='ml')?.n??0);
   raceBets=Number(rows.find(r=>r.kind==='race')?.n??0);
-  mlMatchesCount=Number(rows.find(r=>r.kind==='ml')?.matches??0);
  }catch{console.warn('health_backlog_pending');}
  const backlog={
-  mleagueBets:mlBets,mleagueMatches:mlMatchesCount,raceBets,
+  raceBets,
   mahjongClaims:await count(env,"SELECT COUNT(*) AS n FROM kp_mahjong_claims WHERE guild=? AND status='pending'",guild),
   debts:await count(env,'SELECT COUNT(*) AS n FROM kp_debts WHERE guild=? AND amount>0',guild),
   earningsPosts:await count(env,'SELECT COUNT(*) AS n FROM kp_posts WHERE sent=0'),

@@ -80,14 +80,14 @@ test('race clocks cross JST midnight safely and are stable on replay',()=>{
 test('command registration never bulk-replaces other commands and refuses a foreign name collision',async()=>{
  const calls:Array<{path:string;method?:string;body?:any}>=[];
  const api=async(path:string,method?:string,body?:unknown)=>{calls.push({path,method,body});return path==='/users/@me'?{id:one,bot:true}:method==='POST'?{...(body as object),id:one}:[{name:'death'},{name:'valo'},{name:'launch',type:4}];};
- assert.equal(await registerKpCommands(one,guild,api,async()=>{}),22);
- assert.deepEqual(calls.filter(c=>c.method==='POST').map(c=>c.body.name),['kp','spike','dm','keiba','bet','horsename','give','mleague','mbet','mclose','kpgrant','unitelink','paifulink','paifu','predict','esca','play','duel','recruit','music','ichigeki','kurafan']);
+ assert.equal(await registerKpCommands(one,guild,api,async()=>{}),19);
+ assert.deepEqual(calls.filter(c=>c.method==='POST').map(c=>c.body.name),['kp','spike','dm','keiba','bet','horsename','give','kpgrant','unitelink','paifulink','paifu','predict','esca','play','duel','recruit','music','ichigeki','kurafan']);
  assert.ok(calls.every(c=>c.method!=='PUT'));assert.deepEqual(kpCommands[4].options?.filter(o=>o.required).map(o=>o.name),['horse','amount']);
  // Unchanged commands are not written again, and writes are spaced out.
  const waits:number[]=[],posted:string[]=[];
  const stored=[{...kpCommands[0],id:'1',application_id:one,version:'9',description_localizations:null,options:kpCommands[0].options.map(o=>({...o,required:false}))},{...kpCommands[3],id:'2'},{name:'death'}];
- assert.equal(await registerKpCommands(one,guild,async(path,method,body)=>{if(method==='POST'){posted.push((body as {name:string}).name);return {...(body as object),id:one};}return path==='/users/@me'?{id:one,bot:true}:stored;},async ms=>{waits.push(ms);}),20);
- assert.deepEqual(posted,['spike','dm','bet','horsename','give','mleague','mbet','mclose','kpgrant','unitelink','paifulink','paifu','predict','esca','play','duel','recruit','music','ichigeki','kurafan']);assert.deepEqual(waits,Array(posted.length-1).fill(5000),'a gap between writes, none before the first');
+ assert.equal(await registerKpCommands(one,guild,async(path,method,body)=>{if(method==='POST'){posted.push((body as {name:string}).name);return {...(body as object),id:one};}return path==='/users/@me'?{id:one,bot:true}:stored;},async ms=>{waits.push(ms);}),17);
+ assert.deepEqual(posted,['spike','dm','bet','horsename','give','kpgrant','unitelink','paifulink','paifu','predict','esca','play','duel','recruit','music','ichigeki','kurafan']);assert.deepEqual(waits,Array(posted.length-1).fill(5000),'a gap between writes, none before the first');
  let writes=0;await assert.rejects(registerKpCommands(one,guild,async(path,method)=>{if(method)writes++;return path==='/users/@me'?{id:one,bot:true}:[{name:'bet',description:'Another bot command'}];}),/conflict/);assert.equal(writes,0);
  await assert.rejects(registerKpCommands(one,guild,async()=>({id:two,bot:true})),/mismatch/);
 });
@@ -159,7 +159,7 @@ test('public command metadata contains definitions only and does not need or exp
  let queries=0;
  const response=await kpApi(new Request('https://worker/api/kp/commands'),{DB:{prepare(){queries++;throw Error('No DB reads');}},KP_BOOTSTRAP_PRIVATE_KEY:'fixture-secret-must-not-leak'} as unknown as KpEnv);
  const body=await response.json() as {version:string;commands:unknown[]};
- assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v34-kurafan');assert.equal(body.commands.length,22);assert.equal(queries,0);
+ assert.equal(response.status,200);assert.equal(body.version,'kp-slash-v35-no-mleague');assert.equal(body.commands.length,19);assert.equal(queries,0);
  assert.equal(JSON.stringify(body).includes('fixture-secret'),false);assert.equal(response.headers.get('Cache-Control'),'no-store');
 });
 
@@ -206,10 +206,7 @@ test('/kpgrant and /paifulink are refused before any work for members without ad
 
 test('Discord slash command betting limits match the relaxed shared 80,000 KP weekly cap',()=>{
  const bet=kpCommands.find(c=>c.name==='bet')!;
- const mbet=kpCommands.find(c=>c.name==='mbet')!;
  assert.equal(bet.options.find(o=>o.name==='amount')?.max_value,80000);
- assert.equal(mbet.options.find(o=>o.name==='amount')?.max_value,80000);
- assert.match(mbet.options.find(o=>o.name==='amount')!.description,/週8万KP/);
 });
 test('/bet needs only a horse and an amount: the open race and a win bet are assumed, and the receipt names the horse',async t=>{
  t.mock.timers.enable({apis:['Date'],now:T0});const f=await fixture();
@@ -233,32 +230,23 @@ test('the horse list is answered right away as an autocomplete result, and never
   return {json:await response.json(),tasks:tasks.length};};
  assert.deepEqual(await call('bet'),{json:{type:8,data:{choices:[]}},tasks:0},'an unavailable list is empty, not an error');
  assert.deepEqual(await call('kp'),{json:{type:8,data:{choices:[]}},tasks:0});
- assert.deepEqual(await call('mbet'),{json:{type:8,data:{choices:[]}},tasks:0});
 });
 
 test('autocomplete flags participate in registration, while Discord defaults do not rewrite unchanged commands',async()=>{
- const mbet=kpCommands.find(c=>c.name==='mbet')!;assert.equal(mbet.options[0].autocomplete,true);assert.equal(mbet.options[1].type,3);assert.equal(mbet.options[1].autocomplete,true);
+ const bet=kpCommands.find(c=>c.name==='bet')!;assert.equal(bet.options.some(o=>(o as {autocomplete?:boolean}).autocomplete===true),true);
  const stored=structuredClone(kpCommands) as unknown as any[];for(const command of stored)for(const option of command.options??[])if(option.autocomplete===undefined)option.autocomplete=false;
  assert.ok(stored.every((c,i)=>sameCommand(c,kpCommands[i])));
- const old=stored.find(c=>c.name==='mbet');old.options[1].autocomplete=false;assert.equal(sameCommand(old,mbet),false);
+ const old=stored.find(c=>c.name==='bet');for(const option of old.options)option.autocomplete=false;assert.equal(sameCommand(old,bet),false);
  const changed:string[]=[];assert.equal(await registerKpCommands(one,guild,async(path,method,body)=>{if(method==='POST'){changed.push((body as any).name);return {...(body as object),id:one};}return path==='/users/@me'?{id:one,bot:true}:stored;},async()=>{}),1);
- assert.deepEqual(changed,['mbet']);
+ assert.deepEqual(changed,['bet']);
 });
 
-test('/mbet の「購入する」ボタンは即座に受け付け（type 6）、元の確認メッセージを結果に書き換えてボタンを消す',async t=>{
- const {discordInteractions}=await import('../src/discord-interactions.ts');
- const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']) as CryptoKeyPair;
- const config={applicationId:one,guildId:guild,publicKey:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('hex')};
- const body=JSON.stringify({id:id(T0,5),guild_id:guild,application_id:one,type:3,token:'t',member:{permissions:'0',user:{id:one}},data:{custom_id:`mbet:buy:${id(T0,4)}`}}),timestamp=String(Math.floor(Date.now()/1000));
- const signature=Buffer.from(await crypto.subtle.sign('Ed25519',pair.privateKey,new TextEncoder().encode(timestamp+body))).toString('hex');
- const sent:Array<{url:string;method:string;body:{content:string;components?:unknown[]}}>=[];
- t.mock.method(globalThis,'fetch',async(url:string,init:{method:string;body:string})=>{sent.push({url:String(url),method:init.method,body:JSON.parse(init.body)});return new Response('{}');});
- t.mock.method(console,'warn',()=>{});
- const tasks:Promise<unknown>[]=[];const env={KP_BOOTSTRAP_PRIVATE_KEY:'fixture-key',DB:{prepare(){throw Error('unavailable');},batch(){throw Error('unavailable');}}} as unknown as import('../src/index.ts').Env;
- const response=await discordInteractions(new Request('https://worker/interactions',{method:'POST',body,headers:{'X-Signature-Ed25519':signature,'X-Signature-Timestamp':timestamp}}),env,{waitUntil:(p:Promise<unknown>)=>tasks.push(p)} as unknown as ExecutionContext,config);
- assert.deepEqual(await response.json(),{type:6});assert.equal(tasks.length,1);await Promise.all(tasks);
- assert.equal(sent.length,1);assert.equal(sent[0].method,'PATCH');assert.match(sent[0].url,/messages\/@original$/);
- assert.deepEqual(sent[0].body.components,[],'the buttons are removed');assert.match(sent[0].body.content,/確認できませんでした/);
+test('終了したMリーグのコマンドだけをDiscordから消し、他のBotの同名コマンドには触らない',async()=>{
+ const run=async(description:string)=>{const gone:string[]=[];
+  const stored=[...kpCommands,...['mleague','mbet','mclose'].map((name,i)=>({name,description,id:id(T0,20+i)})),{name:'death',description:'KESO PLAY｜x',id:id(T0,30)}];
+  assert.equal(await registerKpCommands(one,guild,async(path,method)=>{if(method){assert.equal(method,'DELETE');gone.push(path.split('/').at(-1)!);return null;}return path==='/users/@me'?{id:one,bot:true}:stored;},async()=>{}),0);return gone;};
+ assert.deepEqual(await run('KESO PLAY｜Mリーグ'),[20,21,22].map(n=>id(T0,n)));
+ assert.deepEqual(await run('Another bot'),[]);
 });
 
 test('/bet autocomplete reads only the open race, and answers with gate numbers if the list is late',async t=>{
