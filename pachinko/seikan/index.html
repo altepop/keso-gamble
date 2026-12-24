@@ -5735,6 +5735,27 @@ html body .machine.machine.machine.machine:not([data-stage]) #vidSeira[src*="m95
 @media (max-width:899px){#dawn953 :is(img,i){display:none !important;} .overlay.dawn953 #vidOverlay{object-position:44% 30% !important;}}
 .awaken-stage video{object-position:50% 20% !important;}
 @media (max-width:899px){.awaken-stage video{width:100% !important;max-width:none !important;aspect-ratio:auto !important;}}
+
+/* 9.58 ラウンド */
+#round958{position:absolute;inset:0;z-index:24;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .25s;font-family:var(--mincho);color:#fff;
+  background:linear-gradient(180deg,rgba(6,10,26,.5),transparent 32%,transparent 45%,rgba(6,10,26,.82));}
+.machine.round958 #round958{opacity:1;visibility:visible;}
+#round958 i,#round958 em,#round958 s{font-style:normal;text-decoration:none;}
+#round958 .r-no{position:absolute;left:14px;top:10px;display:flex;align-items:baseline;gap:5px;text-shadow:0 2px 8px #000;animation:r958 .45s cubic-bezier(.2,1.4,.4,1);}
+#round958 .r-no b{font-size:38px;line-height:1;color:#ffe6a3;} #round958 .r-no i{font-size:15px;opacity:.85;} #round958 .r-no em{font:600 10px "Cinzel",serif;letter-spacing:.22em;color:#ffe6a3;}
+#round958 .r-pay{position:absolute;right:16px;bottom:30px;display:flex;align-items:baseline;gap:5px;text-shadow:0 0 18px rgba(255,190,70,.75),0 2px 6px #000;}
+#round958 .r-pay b{font-size:56px;line-height:1;color:#fff6d8;font-variant-numeric:tabular-nums;} #round958 .r-pay i{font-size:18px;}
+#round958 .r-pips{position:absolute;left:16px;right:16px;bottom:12px;display:grid;grid-template-columns:repeat(10,1fr);gap:4px;}
+#round958 .r-pips s{height:7px;border-radius:4px;background:rgba(255,255,255,.2);box-shadow:inset 0 0 0 1px rgba(255,230,170,.35);}
+#round958 .r-pips s.on{background:linear-gradient(180deg,#fff6d0,#f2b63c);box-shadow:0 0 9px rgba(255,200,90,.9);}
+#round958[data-heat="2"] .r-pips s.on{background:linear-gradient(180deg,#ffe3ec,#ff6f9d);box-shadow:0 0 10px rgba(255,110,160,.95);}
+#round958[data-heat="3"] .r-pips s.on{background:linear-gradient(90deg,#7fe3ff,#c79bff,#ffd76e);box-shadow:0 0 12px rgba(200,170,255,1);}
+#round958 .r-sum{position:absolute;right:16px;bottom:88px;font-size:13px;color:#ffe6a3;text-shadow:0 2px 5px #000;}
+@keyframes r958{from{scale:1.7;opacity:0}to{scale:1;opacity:1}}
+html body .machine.machine.machine.machine.machine.round958 .lcd :is(.reels,.msg,#msg){opacity:0 !important;}
+#lcd{transition:filter .14s linear;} .machine.hush958 #lcd{filter:brightness(.42) saturate(.6);}
+#fireBtn.ask958{animation:ask958 1s ease-in-out infinite;} @keyframes ask958{50%{scale:1.045}}
+@media (min-width:900px){#round958 .r-no b{font-size:64px;}#round958 .r-pay b{font-size:104px;}#round958 .r-pay{bottom:44px;}#round958 .r-sum{bottom:156px;font-size:18px;}#round958 .r-pips{bottom:20px;}#round958 .r-pips s{height:10px;}}
 </style>
 </head>
 <body>
@@ -9901,6 +9922,7 @@ function bgmApplySceneTrim(sc){
   }
 }
 function bgmEngineSync(){
+  if(window.__hush958){ bgmDecks.forEach(d=>{ if(d.state!=="out") bgmDeckFadeOut(d,.18); }); bgmFileScene=""; bgmWantScene=""; return false; }
   let sc = bgmScene();
   /* リーチ格別スロットのフォールバック：専用曲が無い格は下位格→共通リーチ曲へ落とす */
   const REACH_CHAIN = { "reach-hyper":["reach-hyper","reach-super","reach-normal","reach"], "reach-super":["reach-super","reach-normal","reach"], "reach-normal":["reach-normal","reach"] };
@@ -10726,7 +10748,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.57",
+    batch: "9.58",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -15910,6 +15932,68 @@ window.__verifyC2Switch = function(){ return window.__verifyStructSwitch("c2"); 
 window.__verifyC21Switch = function(){ return window.__verifyStructSwitch("c21"); };
 const RIGHTP = {x:330, y:388, w:44, h:16};  /* 電チュー（右） */
 const balls=[];
+/* 9.58: 大当たりのラウンド。右の大入賞口に10発入るごとに1ラウンド、1発12玉×10発×3回＝360玉。
+   ラウンド中に打つ玉は減らず、抽選もしない（球数・抽選は従来のまま） */
+const ATT958 = {x:324, y:356, w:92, h:16, on:false, k:0, hit:null, glow:0};
+function drawAtt958(now){
+  const A=ATT958, dt=Math.min(.05,(now-(A.t||now))/1000); A.t=now;
+  A.k += ((A.on?1:0)-A.k)*Math.min(1,dt*11);
+  if(A.k<.02) return;
+  const l=A.x-A.w/2, g=Math.max(0,1-(now-A.glow)/320), hot=.5+.5*Math.sin(now/170);
+  bx.save(); bx.globalAlpha=Math.min(1,A.k*1.4);
+  const lg=bx.createLinearGradient(0,A.y-64,0,A.y+4); lg.addColorStop(0,"rgba(255,214,120,0)"); lg.addColorStop(1,"rgba(255,214,120,"+(.16+.12*hot+.4*g)+")");
+  bx.fillStyle=lg; bx.beginPath(); bx.moveTo(l-6,A.y-64); bx.lineTo(l+A.w+6,A.y-64); bx.lineTo(l+A.w,A.y+4); bx.lineTo(l,A.y+4); bx.fill();
+  bx.fillStyle="#070b18"; bx.fillRect(l,A.y,A.w,A.h);
+  const ig=bx.createLinearGradient(0,A.y,0,A.y+A.h); ig.addColorStop(0,"rgba(255,226,150,"+(.35+.6*g)+")"); ig.addColorStop(1,"rgba(120,60,20,.15)");
+  bx.fillStyle=ig; bx.fillRect(l+3,A.y,A.w-6,A.h);
+  /* 手前へ倒れる扉 */
+  const d=A.k*11, dg=bx.createLinearGradient(0,A.y+A.h-3,0,A.y+A.h+d); dg.addColorStop(0,"#fff0bf"); dg.addColorStop(.35,"#e2b553"); dg.addColorStop(1,"#6d4a17");
+  bx.fillStyle=dg; bx.beginPath(); bx.moveTo(l,A.y+A.h-3); bx.lineTo(l+A.w,A.y+A.h-3); bx.lineTo(l+A.w+4,A.y+A.h+d); bx.lineTo(l-4,A.y+A.h+d); bx.fill();
+  bx.strokeStyle="rgba(255,236,180,"+(.75+.25*g)+")"; bx.lineWidth=1.6; bx.strokeRect(l,A.y,A.w,A.h);
+  bx.restore();
+}
+const round958El = (()=>{
+  const e=document.createElement("div"); e.id="round958"; e.setAttribute("aria-hidden","true");
+  e.innerHTML='<div class="r-no"><b></b><i>/ 3</i><em>ROUND</em></div><div class="r-pay"><b>0</b><i>玉</i></div><div class="r-pips">'+"<s></s>".repeat(10)+'</div><div class="r-sum"></div>';
+  document.getElementById("lcd").appendChild(e); return e;
+})();
+async function rounds958(aliveJ){
+  const m=$("machine"), q=k=>round958El.querySelector(k), pips=[...round958El.querySelectorAll("s")], num=q(".r-pay b");
+  let paid=0, idle=20000;
+  clearTimeout(frameRun938.t); blastLayer938().classList.remove("run"); $("room938").classList.remove("on");   /* 一撃の光はFEVERまで */
+  hideOverlay(); milestone938.n=0; num.textContent="0"; q(".r-sum").textContent=S.chain>1?S.chain+"連星　累計 "+S.totalWon+" 玉":"";
+  round958El.dataset.heat=Math.min(3,S.chain>=5?3:S.chain>=2?2:1);
+  m.classList.add("round958");
+  const count=()=>{
+    paid+=12; S.balls+=12; if(SERVER_MODE) window.__unpaid945+=12; S.totalWon+=12; S.totalGet+=12; refreshStats();
+    num.textContent=paid; if(S.chain>1) q(".r-sum").textContent=S.chain+"連星　累計 "+S.totalWon+" 玉";
+    SE.pay(); vibe(14); burstConfetti(5+Math.min(12,S.chain*2)); ATT958.glow=performance.now();
+    if(num.animate && !fxReduced()) num.animate([{scale:"1.16"},{scale:"1"}],{duration:200,easing:"ease-out"});
+    milestone938(num, paid, 360);
+  };
+  try{
+    for(let r=1;r<=3;r++){
+      if(!aliveJ()) return false;
+      let n=0, wait=0; pips.forEach(p=>p.className=""); q(".r-no b").textContent=r;
+      restartAnim929(q(".r-no")); SE.step(r+1); lampFlash();
+      setMsg("右打ち →→→","max"); await sleep(500);
+      ATT958.hit=()=>{ if(n>=10) return; pips[n].className="on"; n++; count(); if(n>=10) ATT958.on=false; };
+      ATT958.on=true;
+      while(n<10){
+        await sleep(80); if(!aliveJ()) return false;
+        if(document.hidden) continue;
+        wait+=80; $("fireBtn").classList.toggle("ask958", !S.firing && wait>1500);
+        if(wait>idle) break;
+      }
+      ATT958.on=false; $("fireBtn").classList.remove("ask958");
+      if(n<10){ idle=5000; while(n<10){ if(!aliveJ()) return false; ATT958.hit(); await sleep(130); } }   /* 打たなくても出玉は失わない */
+      ATT958.hit=null;
+      burstConfetti(r===3?260:60+S.chain*15); SE.orchHit(r-1); if(r===3){ safeFlash("#ffd76e",true); lampFlash(); SE.fanfare(); feverVibrate([70,40,180]); }
+      await sleep(r===3?1900:1300);
+    }
+    return true;
+  } finally { ATT958.on=false; ATT958.hit=null; m.classList.remove("round958"); $("fireBtn").classList.remove("ask958"); }
+}
 const sinkFx = [];   /* 入賞した玉が口へ吸い込まれる短い演出（物理・抽選には無関係） */
 let launchTimer=null;
 
@@ -15925,7 +16009,9 @@ function handleFx(){
 function launchBall(){
   if(window.__stChallengePhase==="waiting" || window.__stChallengePhase==="charging") return;   /* 9.44: ボタン待ちの間は玉を使わない */
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
-  if(SERVER_MODE){
+  const free958=S.inBonus;
+  if(free958){ SE.launch(); handleFx(); }
+  else if(SERVER_MODE){
     if(_allowance<=0){ serverReserve(100).then(()=>{ if(_allowance<=0 && S.firing && !window.__halt943){ stopFiring(); setMsg("持ち玉がなくなりました"); } }); return; }   /* 確保を待つ間も発射状態は保つ */
     _allowance--; _firedSinceDraw++; window.__unseen945++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
     if(_allowance<30) serverReserve(100);
@@ -15937,7 +16023,11 @@ function launchBall(){
   /* 打ち方で発射位置と進路が変わる（強さ＝レール速度は従来どおり固定）。
      左打ち：左レールから中央寄りに抜け、始動口を狙う。
      右打ち：右レールから右側に抜け、右始動口（電チュー）を狙う */
-  if(effSide()==="right"){
+  if(free958){   /* 9.58: ラウンド中は右の通路へまっすぐ落とす */
+    const exitX=rndPhys(320,345);
+    balls.push({x:W-22, y:H-16, vx:0, vy:0, r:5, state:"rail", railD:0, slowT:0, age:0, free:true,
+                railSpeed:rndPhys(600,660), exitX:exitX, railPath:buildRailPathR(exitX), spin:rndPhys(-0.4,0.4), born:performance.now(), side:"right"});
+  } else if(effSide()==="right"){
     /* C2／C2.1試作では出口を盤面全幅へ広げる：液晶の上を横切って落ち、
        左右どちらの流路へも入る（従来モードの出口範囲は不変）。
        C2.1 の右打ちだけは出口範囲を (85,230) に絞る：液晶が幅広い
@@ -16055,6 +16145,7 @@ function stepBallPhysics(b, dt){
       const tl = Math.hypot(p.tx, p.ty) || 1, sp = eff;
       b.vx = p.tx/tl * sp;
       b.vy = p.ty/tl * sp;
+      if(b.free){ b.vx *= .12; b.vy = Math.max(b.vy*.2, 60); }
     } else {
       b.x = p.x; b.y = p.y; b.vx = 0; b.vy = 0;
     }
@@ -16066,6 +16157,7 @@ function stepBallPhysics(b, dt){
   b.vy = Math.min(VMAX, b.vy + GRAV*dt);
   const dragF = Math.max(0, 1 - 0.10*dt);
   b.vx *= dragF;
+  if(b.free && b.y<ATT958.y){ if(b.x<296) b.vx += 1500*dt; else if(b.x>354) b.vx -= 1500*dt; }   /* 右の通路 */
   if(b.vx > 620) b.vx = 620; else if(b.vx < -620) b.vx = -620;
   b.x += b.vx * dt;
   b.y += b.vy * dt;
@@ -16297,6 +16389,7 @@ function stepBallPhysics(b, dt){
       b.vy += 520 * dt;
     }
   }
+  if(ATT958.on && b.vy>0 && b.y>ATT958.y-b.r && b.y<ATT958.y+ATT958.h && b.x>ATT958.x-ATT958.w/2 && b.x<ATT958.x+ATT958.w/2) return "attack";
   /* 始動口 */
   if(b.vy>0 && b.y>START.y-b.r && b.y<START.y+START.h && b.x>START.x-START.w/2 && b.x<START.x+START.w/2){
     return "start";
@@ -16363,7 +16456,8 @@ function stepBalls(now){
         else if(hit==="out"){ PST.out++; if(bs) bs.out++; }
         else { PST.aged++; if(bs) bs.aged++; }
       }
-      if(hit==="start" || hit==="right"){ sinkFx.push({x:balls[i].x, y:balls[i].y, t0:performance.now(), kind:hit}); inFx954.push({t0:performance.now(), kind:hit}); balls.splice(i,1); onPocket(hit); }
+      if(hit==="start" || hit==="right"){ sinkFx.push({x:balls[i].x, y:balls[i].y, t0:performance.now(), kind:hit}); inFx954.push({t0:performance.now(), kind:hit}); const free958=b0.free; balls.splice(i,1); if(!free958) onPocket(hit); }
+      else if(hit==="attack"){ balls.splice(i,1); if(ATT958.hit) ATT958.hit(); }
       else if(hit==="out"){ balls.splice(i,1); }
       else if(balls[i] && balls[i].age>9){ balls.splice(i,1); }  /* 万一残った長居玉は静かに回収 */
     }
@@ -19432,6 +19526,7 @@ function drawBoard(now){
   /* 玉（§18：接地点の影＋スプライト化した球面。光源は釘と同じ左上に
      統一し、金属球として読ませる。スプライトの中身は従来の
      グラデーション＋スペキュラ＋下縁反射そのもの） */
+  drawAtt958(performance.now());
   drawBallLight954(now); drawPocketLight954(performance.now());
   const spr = getBallSprite(), sprH = 7;   /* 論理半径5＋余白2 */
   for(const b of balls){
@@ -20876,10 +20971,10 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
   $("machine").classList.add("fever-glow");
   $("ovBig").textContent="星環FEVER";
   restartAnim929($("ovBig"));
-  $("ovSub").textContent="獲得星玉 ― 総計";
-  $("ovSub2").textContent="SEIKAN FEVER";
+  $("ovSub").textContent="SEIKAN FEVER";
+  $("ovSub2").textContent="右打ち →→→";
   $("ovRound").textContent="";
-  const payEl=$("ovPay"); payEl.style.display="block"; payEl.textContent="0 玉"; milestone938.n=0;
+  $("ovPay").style.display="none";
   feverSound();
   feverVibrate([90,50,90,50,240]);
   safeFlash("#ffffff", true); lampFlash();
@@ -20905,24 +21000,6 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
     await sleep(2331);
     if(!aliveF()){ rd.className = "ringdrop"; S.fever=false; ov.classList.remove("fever"); $("machine").classList.remove("fever-glow"); camEnd(); perfTransLog("fever.end", "interrupted"); return; }
   }
-  /* 巨大数字のカウントアップ（拍グリッド：2小節=3107ms・最後はゆっくり寄せる） */
-  const t0=Date.now(), dur=3107;
-  await new Promise(res=>{
-    /* 【第9次§10】表示はrAFで60fps補間する（内部状態は離散のまま） */
-    let rafId = 0;
-    const stepFn = ()=>{
-      if(!aliveF()){ cancelAnimationFrame(rafId); res(); return; }   /* 初期化されたら打ち切る */
-      const t=Math.min(1,(Date.now()-t0)/dur);
-      payEl.textContent=Math.floor(projectedTotal*(1-Math.pow(1-t,3)))+" 玉";
-      if(Math.random()<0.22) SE.pay();
-      milestone938(payEl, projectedTotal*(1-Math.pow(1-t,3)), projectedTotal);
-      if(t>=1){ cancelAnimationFrame(rafId); res(); return; }
-      rafId = requestAnimationFrame(stepFn);
-    };
-    rafId = requestAnimationFrame(stepFn);
-  });
-  if(!aliveF()){ S.fever=false; ov.classList.remove("fever"); $("machine").classList.remove("fever-glow"); camEnd(); perfTransLog("fever.end", "interrupted"); return; }
-  payEl.textContent=projectedTotal+" 玉";
   safeFlash("#ffd76e", true); lampFlash(); burstConfetti(300);
   SE.fanfare && SE.fanfare();
   feverVibrate([70,40,180]);
@@ -20938,7 +21015,8 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
    大当たり：安堵 → FEVER → 2ラウンド → ST抽選
    ========================================================= */
 async function jackpotSequence(zenkai, fromZan, sess){
-  window.__jack957=true; bgmGo957();
+  window.__hush958=true; window.__jack957=true; bgmGo957(); $("machine").classList.add("hush958");
+  await sleep(750); window.__hush958=false; $("machine").classList.remove("hush958"); bgmGo957();
   try{ return await jackpotSequence956(zenkai, fromZan, sess); }
   finally{ window.__jack957=false; joyEnd957(); bgmGo957(); resumeBackgroundMovies(); }
 }
@@ -20991,31 +21069,8 @@ async function jackpotSequence956(zenkai, fromZan, sess){
   await feverBurst(S.totalWon+360, sess);   /* 第二段：FEVER炸裂（TOTALはこの大当たり込みの見込み値） */
   if(!aliveJ()) return;
 
-  /* ラウンド進行：360玉を2ラウンド × 10カウント（1カウント=18玉） */
   S.inBonus = true; bgmGo957();
-  const payEl=$("ovPay"); payEl.style.display="block";
-  let paid=0;
-  for(let round=1; round<=2; round++){
-    if(!aliveJ()) return;   /* 初期化後の払い出しは行わない */
-    safeFlash(round===2 ? "#ffd76e" : "#ffffff");
-    $("ovBig").textContent=(round)+"回目 / 2";
-    restartAnim929($("ovBig"));
-    $("ovSub").textContent= round===2 ? (jvar==="c" ? "艦隊の斉射 ― フィナーレ！" : jvar==="b" ? "結晶、全解放！" : "フィナーレ ― 星玉の奔流") : "星玉、溢れる";
-    $("ovSub2").textContent="右打ち →→→";
-    SE.step(round+1);
-    for(let cnt=1; cnt<=10; cnt++){
-      paid+=18; payEl.textContent=paid+" 玉";
-      S.balls+=18; if(SERVER_MODE) window.__unpaid945+=18; S.totalWon+=18; S.totalGet+=18; refreshStats(); SE.pay();
-      /* 【第9次§31】0.731秒の払い出し音を150msごとに乱発しない。
-         実際の加算（18玉）の節目（1/5/10回目）にだけ重ねる */
-      if(cnt===1 || cnt===5 || cnt===10) playSfx("payoutS", 0.3, rnd(0.95,1.1));
-      burstConfetti(6);
-      $("ovRound").textContent=cnt+" / 10 ・ 現在 "+paid+" / 360 玉 ・ 累計 "+S.totalWon+" 玉";
-      await sleep(150);
-    }
-    await sleep(500);
-  }
-  $("ovSub").textContent="星玉360、獲得";
+  if(!await rounds958(aliveJ)){ S.inBonus=false; return; }
   if(SERVER_MODE){
     const firedP = Math.min(40,_firedSinceDraw); _firedSinceDraw -= firedP;
     const poKey943 = "po-"+window.__run943+"-"+S._curSeq;
@@ -21025,8 +21080,6 @@ async function jackpotSequence956(zenkai, fromZan, sess){
       S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft; break;
     }catch(e){ _serverHalt("通信が切れました ― 発射を停止"); await sleep(2500); if(!aliveJ()) return; }
   }
-  $("ovRound").textContent="累計 "+S.totalWon+" 玉";
-  await sleep(1100);
   S.inBonus = false;
   if(!aliveJ()) return;
 
@@ -21080,7 +21133,7 @@ async function jackpotSequence956(zenkai, fromZan, sess){
            S.chain>=10 ? S.chain+"連星" : null, S.mode==="st" ? "連星の刻 突入" : null ].filter(Boolean),
     note: S.mode==="st" ? charLine("st") : (S.chain>=2 ? chainLine() : charLine("hit")),
     st: S.mode==="st"
-  }, 3400);
+  }, 5200);
   if(!aliveJ()) return;
   bgmGo957();
   refreshStats();
