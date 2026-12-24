@@ -87,7 +87,7 @@ import configuredPlayers from '../players.json' with { type: 'json' };
 import { resultMessage, groupNotification } from './results.ts';
 import { settleDebts, queueDebtPosts } from './kp-debt.ts';
 import { ensureIchigeki } from './ichigeki.ts';
-import { editIchigekiLaunch } from './ichigeki-launch.ts';
+import { queueIchigekiSale } from './ichigeki-launch.ts';
 import { track } from './health.ts';
 import type { Match, Notice } from './results.ts';
 export { resultMessage } from './results.ts';
@@ -890,7 +890,7 @@ export default {
       await track(env,'race_settlement',async()=>{await settleKpRaces(env,mapping);});
       // 借KP: repay from what came in, then the day's interest. Reaching the cap and paying it all back go to 稼ぎch.
       await track(env,'debt_settlement',async()=>{await ensureIchigeki(env).catch(()=>console.warn('ichigeki_setup_pending'));await settleDebts(env,mapping.guildId);if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await queueDebtPosts(env,mapping.guildId);}});
-      await track(env,'ichigeki_launch',async()=>{await editIchigekiLaunch(env);});
+      await track(env,'ichigeki_sale',async()=>{await queueIchigekiSale(env);});
       // Results are queued after settlement in the same run, then sent.
       let crowns:Awaited<ReturnType<typeof scheduleCrowns>>=[];
       await track(env,'crown_schedule',async()=>{crowns=await scheduleCrowns(env,mapping);});
