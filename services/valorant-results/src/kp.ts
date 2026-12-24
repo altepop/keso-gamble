@@ -329,8 +329,8 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const spike=status.mode==='spikerush'?spikeMatch(raw,puuid):null;
  if(status.mode==='spikerush'&&!spike)return null;
  const modeStart=await env.DB.prepare(['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)
-  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at,(SELECT value FROM kp_settings WHERE key='unrated_v8_started_at') AS v8 FROM kp_settings WHERE key='mode_rewards_started_at'"
-  :"SELECT value FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string;v8?:string}>();
+  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at,(SELECT value FROM kp_settings WHERE key='unrated_v8_started_at') AS v8,(SELECT value FROM kp_settings WHERE key='unrated_skill_started_at') AS skill FROM kp_settings WHERE key='mode_rewards_started_at'"
+  :"SELECT value FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string;v8?:string;skill?:string|null}>();
  const modern=start>=Number(modeStart?.value??Infinity);
  const modeV7=modern&&['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)&&start>=Number(modeStart?.valo_v7_started_at??Infinity);
  const unratedV7=status.mode==='unrated'&&modeV7;
@@ -345,7 +345,7 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const cutoff=(key:string)=>Number(escalationStarts.find(x=>x.key===key)?.value??Infinity);
  const escalationV5=status.mode!=='escalation'||start>=cutoff('escalation_v5_started_at');
  const escalationV6=status.mode!=='escalation'||start>=cutoff('escalation_v6_started_at');
- const v8=unratedV7&&start>=Number(modeStart?.v8??Infinity)?unratedV8(raw,puuid,status.outcome):null;
+ const v8=unratedV7&&start>=Number(modeStart?.v8??Infinity)?unratedV8(raw,puuid,status.outcome,start>=Number(modeStart?.skill??Infinity)):null;
  const {net,note:rewardNote,lottery,escalation}=v8?{...v8,lottery:undefined,escalation:undefined}:modern?valoKp(raw,puuid,status.mode,status.outcome,escalationV5,escalationV6,unratedV7,modeV7):{...legacyValoKp(raw,puuid,status.mode,status.outcome),lottery:undefined,escalation:undefined};
  const rankedEsc=modeV7&&status.mode==='escalation'&&['win','loss'].includes(status.outcome??'');
  const rating=rankedEsc?escalationPowerProof(raw,puuid):null;

@@ -26,14 +26,17 @@ function comeback(raw:Match,team:string,enemy:string,wins:number,losses:number){
  return lead===wins-losses&&min<=-8;
 }
 const valid=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>=0;
-export function unratedV8(raw:Match,puuid:string,outcome:string|null){
+/** Bonuses for playing well in a WIN, best step first; only the best step of each kind counts and the kinds add up. */
+export const skillSteps={kills:[[30,3000],[25,2000],[20,1000]],kd:[[2,2000],[1.5,1000]],assists:[[15,2000],[10,1000]]} as const;
+/** `skill`: the match started after the bonuses above were introduced. Earlier matches keep the rules they were played under. */
+export function unratedV8(raw:Match,puuid:string,outcome:string|null,skill=false){
  const p=raw.players.find(x=>x.puuid===puuid);
  if(!p||!(outcome==='win'||outcome==='loss'))return {net:0,note:'',picked:0};
  const id=raw.metadata.match_id+':'+puuid;
  const own=raw.teams.find(t=>t.team_id===p.team_id),other=raw.teams.find(t=>t.team_id!==p.team_id);
  const w=own?.rounds?.won,l=other?.rounds?.won;
  const team=raw.players.filter(x=>x.team_id===p.team_id);
- const {kills:k,deaths:d,score}=p.stats??{};
+ const {kills:k,deaths:d,assists:a,score}=p.stats??{};
  const parts:string[]=[];
  let bonus=0,base=0,picked=0;
  function add(label:string,n:number){parts.push(label+(n>0?'+':'')+n);bonus+=n;}
@@ -55,7 +58,15 @@ export function unratedV8(raw:Match,puuid:string,outcome:string|null){
   if(k===0)add('0キル',-5000);
   if(w===0&&l===13)add('完封負け',-5000);
  }
- if(valid(k)&&k>=30)add('30キル以上',2000);
+ const wonSkill=skill&&outcome==='win';
+ if(wonSkill){
+  const kills=valid(k)?skillSteps.kills.find(([n])=>k>=n):undefined;
+  const kd=valid(k)&&valid(d)?skillSteps.kd.find(([n])=>k>=n*Math.max(1,d)):undefined;
+  const assists=valid(a)?skillSteps.assists.find(([n])=>a>=n):undefined;
+  if(kills)add(kills[0]+'キル以上',kills[1]);
+  if(kd)add('KD'+kd[0].toFixed(1)+'以上',kd[1]);
+  if(assists)add(assists[0]+'アシスト以上',assists[1]);
+ }else if(valid(k)&&k>=30)add('30キル以上',2000);
  const luck=outcome==='loss'?luckFor('valo:'+id):null;
  return {net:applyLuck(base,luck)+bonus,picked,note:'（アンレ '+parts.join('・')+'）'+luckLabel(luck,base)};
 }

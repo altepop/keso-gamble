@@ -161,7 +161,7 @@ export async function ensureModeRewards(env:KpEnv){
     VALUES('esc-extra:'||NEW.id,NEW.guild,NEW.user,NEW.balance_after-NEW.balance_before,'match',NEW.at);
     END`),
   ]);
-  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?),('unrated_v8_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now())).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?),('unrated_v8_started_at',?),('unrated_skill_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now())).run();
   if(active)return;
   await env.DB.batch([
    env.DB.prepare('CREATE TABLE IF NOT EXISTS kp_reward_notes(id TEXT PRIMARY KEY,note TEXT NOT NULL)'),
