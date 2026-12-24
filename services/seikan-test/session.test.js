@@ -226,3 +226,55 @@ test('resume does not extend the short chance after the last ST spin',()=>{
   const {recovery,table}=act('status');assert.deepEqual(table,{mode:'normal',modeLeft:0});
   assert.equal(act('resume',{...recovery,run:'b'}).mode,'normal');assert.equal(state.stBoundary,null);
 });
+
+test('right-hand play costs no balls, starts only on screen and cannot bank draws',()=>{
+  const {command,get}=scenario([0,.9,.1]);
+  const hit=command('draw',{fired:5});
+  const before=get().balls;
+  // The win is already drawn but not shown: shots must still cost balls, or the count leaks it.
+  const next=command('draw',{fired:5});
+  assert.equal(get().balls,before-5+3);
+  command('spin-start',{seq:hit.seq,fired:2});
+  assert.equal(get().balls,before-4);
+  command('payout',{type:'jackpot',seq:hit.seq,fired:0});
+  const won=get().balls;
+  command('spin-start',{seq:next.seq,fired:5});
+  assert.equal(next.mode,'st');
+  for(let i=0;i<10;i++) command('sync',{fired:10});
+  assert.equal(get().balls,won);
+  assert.ok(get().credits<=20);
+  for(let i=0;i<4;i++) command('draw',{fired:0});
+  assert.equal(get().balls,won);
+  assert.throws(()=>command('draw',{fired:0}));
+  assert.throws(()=>command('sync',{fired:41}),/invalid_fired/);
+  command('sync',{fired:10,over:2});
+  assert.equal(get().balls,won,'free shots never buy prize balls');
+});
+
+test('right-hand play ends with the spin that leaves it',()=>{
+  const {command,get}=scenario([0,.9,.9]);
+  const hit=command('draw',{fired:5});
+  command('spin-start',{seq:hit.seq});
+  assert.equal(command('payout',{type:'jackpot',seq:hit.seq,fired:0}).mode,'jitan');
+  for(let i=0;i<8;i++) command('spin-start',{seq:command('draw',{fired:5}).seq});
+  const last=command('draw',{fired:5});
+  assert.equal(last.mode,'normal');
+  assert.equal(get().support,true);
+  command('spin-start',{seq:last.seq});
+  assert.equal(get().support,false);
+  command('reserve',{amount:100});
+  const b=get().balls;
+  command('sync',{fired:3});
+  assert.equal(get().balls,b-3);
+});
+
+test('entries with full holds pay prize balls only against fired shots',()=>{
+  const {command,get}=scenario();
+  for(let i=0;i<4;i++) command('draw',{fired:5});
+  const b=get().balls;
+  command('sync',{fired:10,over:2});
+  assert.equal(get().balls,b-10+6);
+  assert.throws(()=>command('sync',{fired:4,over:1}),/insufficient_shots/);
+  assert.throws(()=>command('sync',{fired:0,over:-1}),/invalid_over/);
+  assert.equal(get().balls,b-4);
+});

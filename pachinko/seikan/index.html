@@ -5756,6 +5756,15 @@ html body .machine.machine.machine.machine.machine.round958 .lcd :is(.reels,.msg
 #lcd{transition:filter .14s linear;} .machine.hush958 #lcd{filter:brightness(.42) saturate(.6);}
 #fireBtn.ask958{animation:ask958 1s ease-in-out infinite;} @keyframes ask958{50%{scale:1.045}}
 @media (min-width:900px){#round958 .r-no b{font-size:64px;}#round958 .r-pay b{font-size:104px;}#round958 .r-pay{bottom:44px;}#round958 .r-sum{bottom:156px;font-size:18px;}#round958 .r-pips{bottom:20px;}#round958 .r-pips s{height:10px;}}
+
+/* 9.60 残り回数 */
+#left960{position:absolute;right:14px;top:34%;z-index:6;display:none;align-items:baseline;gap:5px;pointer-events:none;font-family:var(--mincho);color:#ffe3ea;text-shadow:0 0 16px rgba(255,90,140,.85),0 2px 6px #000,0 0 2px #000;}
+#left960.on{display:flex;} #left960 i{font-style:normal;font-size:14px;letter-spacing:.08em;} #left960 b{font-size:54px;line-height:1;font-variant-numeric:tabular-nums;transform-origin:70% 60%;}
+#left960.jitan,#left960.zan{color:#e2f4ff;text-shadow:0 0 16px rgba(90,180,255,.85),0 2px 6px #000,0 0 2px #000;}
+#left960.last{color:#fff;text-shadow:0 0 22px #ff2b4e,0 0 8px #ff2b4e,0 2px 6px #000;} #left960.last{top:27%;} #left960.last b{font-size:64px;}
+body:has(#resultCard.show) :is(.holds,#left960){visibility:hidden;}
+.machine:is([data-stage],.round958,.hush958) #left960{display:none;}
+@media (min-width:900px){#left960,#left960.last{right:26px;top:20%;}#left960 i{font-size:22px;}#left960 b{font-size:104px;}#left960.last b{font-size:124px;}}
 </style>
 </head>
 <body>
@@ -6949,7 +6958,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <tr><th>保留の上限</th><td><b>4 個</b>。上限到達中の入賞は保留に加わりません（賞球のみ）</td></tr>
       <tr><th>打ち分け</th><td>左打ち／右打ちをボタンで切替（発射の強さは固定）。右打ちでは玉が右レールを巡り、右始動口（電チュー）が有効になる。大当たり中・連星の刻・残響の刻は自動で右打ち</td></tr>
       <tr><th>全回転の占有率</th><td>大当たりの約 <b>1.5%</b>。出れば連星の刻も確定</td></tr>
-      <tr><th>星玉（持ち玉）</th><td>デモ仕様：尽きると自動で補充されます。入賞時は賞球3玉</td></tr>
+      <tr><th>星玉（持ち玉）</th><td>デモ仕様：尽きると自動で補充されます。通常時の入賞は賞球3玉。連星・残響の刻は打っても玉が減りません</td></tr>
     </table>
     <p><b>保留の抽選仕様（重要）：</b>当落は、玉が始動口に<b>入賞した瞬間</b>に、その時点で滞在しているモードの確率で抽選され、結果はその場で確定します。保留が消化されるまでの間にモードが変わっても（例：通常時に貯めた保留が連星の刻に入ってから消化される場合）、<b>その保留の結果は入賞時の抽選のまま変わりません</b>。逆に、連星の刻の終了後に残った保留（残星の刻で消化）は、入賞した時点＝連星の刻／残星の刻の確率（1/45）で既に抽選済みです。新しく入賞する保留は、その時のモードの確率で新たに抽選されます。</p>
     <div class="hm-warn">
@@ -7575,18 +7584,33 @@ const SERVER_MODE = (()=>{ try{ return new URLSearchParams(location.search).get(
 if(SERVER_MODE){ const _smCls=()=>{ if(document.body) document.body.classList.add("server-mode"); }; if(document.body) _smCls(); else document.addEventListener("DOMContentLoaded", _smCls); }
 const SEIKAN_API = (()=>{ try{ return new URLSearchParams(location.search).get("api") || "/pachinko/api"; }catch(e){ return "/pachinko/api"; } })();
 let _firedSinceDraw = 0;
+/* 9.60: 発射の報告。paid は持ち玉から出した分だけ（右打ち中の玉は持ち玉を減らさない） */
+const _shotPaid960 = [];
+window.__sup960 = false;
+function support960(){ return SERVER_MODE ? window.__sup960 : (S.mode==="st" || S.mode==="jitan"); }
+function setSupport960(mode){
+  const on = mode==="st" || mode==="jitan";
+  if(window.__sup960 && !on) window.__credit943 = 0;   /* 右打ち中に貯まった分は通常へ持ち越さない */
+  window.__sup960 = on;
+}
+function takeShots960(max){
+  const fired = Math.min(max,_firedSinceDraw); _firedSinceDraw -= fired;
+  const q = _shotPaid960.splice(0,fired); let paid = 0; q.forEach(p=>{ paid += p; });
+  const over = Math.min(8,window.__over960|0); window.__over960 = (window.__over960|0)-over;
+  return {fired, paid, over, undo(){ window.__over960 = (window.__over960|0)+over; _firedSinceDraw += fired; _shotPaid960.unshift(...q); }};
+}
 let _drawChain = Promise.resolve();
 function _idemKey(){ return "seikan-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2,10); }
 let _post945 = 0, _done945 = 0;   /* 発射を伝える通信の、途中の数と終わった数 */
 function _serverPost(path, body){
-  const fired945 = (body && body.fired)|0, at945 = _done945;
+  const over960 = (body && body.over)|0, fired945 = (body && (body.fired|0 || body.over|0))|0, at945 = _done945;
   if(fired945) _post945++;
   return fetch(SEIKAN_API+path, {method:"POST", headers:{"Content-Type":"application/json"}, body:JSON.stringify(body||{})})
     .then(r=>{ if(!r.ok) throw new Error("api "+r.status); window.__halt943 = false; return r.json(); })
     .then(j=>{
       /* 別の発射報告と行き違った返事の玉数は古いので使わない（次の返事で合う） */
       if(_post945-(fired945?1:0)>0 || _done945!==at945) delete j.balls;
-      window.__unseen945 = Math.max(0, window.__unseen945-fired945);
+      window.__unseen945 = Math.max(0, window.__unseen945-((body && body.paid)|0)); window.__overBalls960 = Math.max(0, (window.__overBalls960|0)-over960*3);
       return j;
     })
     .finally(()=>{ if(fired945){ _post945--; _done945++; } });
@@ -7617,30 +7641,30 @@ window.__flush943 = function(){
 };
 /* 9.45: 表示する玉数を一か所で決める。発射の報告待ちや払い出し中でも数が前後しない */
 window.__unseen945 = 0; window.__unpaid945 = 0;
-function serverBalls(n){ if(typeof n==="number") S.balls = Math.max(0, n - window.__unseen945 + window.__unpaid945); }
+function serverBalls(n){ if(typeof n==="number") S.balls = Math.max(0, n - window.__unseen945 + window.__unpaid945 + (window.__overBalls960|0)); }
 function serverDraw(){
-  const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
+  const shots = takeShots960(40);
   const idem = _idemKey();
-  _drawChain = _drawChain.then(()=>window.__ssP943).then(()=>_serverCall("/draw",{fired:fired}, idem)).then(res=>{
+  _drawChain = _drawChain.then(()=>window.__ssP943).then(()=>_serverCall("/draw",{fired:shots.fired, paid:shots.paid, over:shots.over}, idem)).then(res=>{
     serverBalls(res.balls); refreshStats();
     const h = { hit:!!res.hit, lv:res.lv|0, bare:res.bare|0, hintRed:!!res.hintRed,
       zenkai:!!res.zenkai, stEntry: res.stEntry, seq: res.seq, mode: res.mode, modeLeft: res.modeLeft };
     /* 9.43: 変動開始の確定は runSpin の開始時に並行で取る。入賞時に先に聞くと、前の変動が
        当たりの時だけ「払い出し前」と断られ、遊技が止まる（＝当たりが漏れる）ため */
     addHold(h);
-  }).catch(err=>{ _firedSinceDraw += fired; _serverHalt("通信が切れました ― 発射を停止"); });
+  }).catch(err=>{ shots.undo(); _serverHalt("通信が切れました ― 発射を停止"); });
   return _drawChain;
 }
 /* 発射分の確定：定期syncと精算・払い出し時に未確定の発射分を必ず送る */
 function serverSync(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
-  const fired = Math.min(40,_firedSinceDraw); _firedSinceDraw -= fired;
-  return _serverCall("/sync",{fired:fired}).then(res=>{
+  const shots = takeShots960(40);
+  return _serverCall("/sync",{fired:shots.fired, paid:shots.paid, over:shots.over}).then(res=>{
     serverBalls(res.balls);
     if(typeof res.allowance==="number"){ _allowance = res.allowance; }
     refreshStats();
     return S.balls;
-  }).catch(err=>{ _firedSinceDraw += fired; throw err; });
+  }).catch(err=>{ shots.undo(); throw err; });
 }
 let _allowance = 0;
 let _reserveChain = Promise.resolve();
@@ -7655,7 +7679,10 @@ function serverReserve(amount){
   return _reserveChain;
 }
 function serverSpinStartFetch(seq){
-  const p943 = _serverCall("/spin-start",{seq:seq}, "ss-"+window.__run943+"-"+seq).then(res=>res)   /* 同じ変動の聞き直しは同じ番号で（二重に始めない） */
+  const m960 = window.__ssShots960 || (window.__ssShots960 = new Map());
+  if(!m960.has(seq)){ m960.clear(); m960.set(seq, takeShots960(40)); setSupport960(S.mode); }   /* 聞き直しは同じ内容で送る */
+  const shots = m960.get(seq);
+  const p943 = _serverCall("/spin-start",{seq:seq, fired:shots.fired, paid:shots.paid, over:shots.over}, "ss-"+window.__run943+"-"+seq).then(res=>res)   /* 同じ変動の聞き直しは同じ番号で（二重に始めない） */
   .catch(()=>{ _serverHalt("通信が切れました ― 再接続中"); throw new Error("spin-start failed"); });
   window.__ssP943 = p943.catch(()=>{});
   return p943;
@@ -7673,9 +7700,9 @@ window.__seikanSettle = function(){
   if(!SERVER_MODE) return Promise.resolve(S.balls);
   if(!window.__halt943 && (S.spinning || S.inBonus || S.fever || S.holds.length)) return Promise.reject(new Error("保留の変動がすべて終わってから精算できます。発射は止めました。"));
   if(_firedSinceDraw>40) return serverSync().then(()=>window.__seikanSettle());
-  const fired = _firedSinceDraw; _firedSinceDraw = 0;
-  return _serverCall("/settle",{fired:fired}).then(res=>{ if(typeof res.balls==="number"){ S.balls=res.balls; refreshStats(); } return S.balls; })
-    .catch(err=>{ _firedSinceDraw += fired; _serverHalt("精算サーバーと通信できません"); throw err; });
+  const shots = takeShots960(40), fired = shots.fired;
+  return _serverCall("/settle",{fired:fired, paid:shots.paid, over:shots.over}).then(res=>{ if(typeof res.balls==="number"){ S.balls=res.balls; refreshStats(); } return S.balls; })
+    .catch(err=>{ shots.undo(); _serverHalt("精算サーバーと通信できません"); throw err; });
 };
 window.__seikanServerMode = ()=>SERVER_MODE;
  window.__seikanSetBalls=(n)=>{ n=Math.floor(Number(n)); if(Number.isFinite(n)&&n>=0){ S.balls=n; if(typeof refreshStats==="function") refreshStats(); } };
@@ -10549,7 +10576,7 @@ window.__perfStats = PerfStats;
       const fresh=Math.max(0, won-(c.jack?1:0));   /* まだ画面で数えていない当たり */
       S.hits+=fresh; S.chain+=fresh; const add=Math.max(0, won*360-(c.unpaid|0)); S.totalWon+=add; S.totalGet+=add;
       if(won>0) S.sinceHit=0;
-      if(mode!=="normal" && left>0){ S.mode=mode; S.modeLeft=left; S.inChain=true; S.chain=Math.max(1,S.chain); try{ gimmickSet(mode); }catch(e){} }
+      if(mode!=="normal" && left>0){ S.mode=mode; S.modeLeft=left; setSupport960(mode); S.inChain=true; S.chain=Math.max(1,S.chain); try{ gimmickSet(mode); }catch(e){} }
       else { S.chain=0; S.totalWon=0; S.inChain=false; }
       S.maxChain=Math.max(S.maxChain,S.chain);
       refreshStats(); setMsg(S.mode==="st" ? "続きから ― 残り "+left+" 巡" : "続きから再開");
@@ -10748,7 +10775,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.59",
+    batch: "9.60",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -12694,6 +12721,7 @@ function refreshStats(){
   document.body.classList.toggle("stv2", S.mode==="st" && S.chain>=2 && S.chain<=3);
   document.body.classList.toggle("stv3", S.mode==="st" && S.chain>=4);
   document.body.classList.toggle("last-zone", !!S.lastZone);
+  if(window.__left960) window.__left960();
   syncCruiseMovie();
   document.querySelector(".modebar").classList.toggle("danger", S.mode==="st" && S.modeLeft<=10 && S.modeLeft>0);
   $("lcdState").textContent = S.mode==="st" ? (S.lastZone ? "LAST!" : "STAR CHAIN")
@@ -15934,9 +15962,9 @@ const RIGHTP = {x:330, y:388, w:44, h:16};  /* 電チュー（右） */
 const balls=[];
 /* 9.58: 大当たりのラウンド。右の大入賞口に10発入るごとに1ラウンド、1発12玉×10発×3回＝360玉。
    ラウンド中に打つ玉は減らず、抽選もしない（球数・抽選は従来のまま） */
-/* 9.59: 電チュー。連星・残響の刻だけ、3秒ごとに約1秒開く。5発で1回の抽選に釣り合う間隔で、
+/* 9.59: 電チュー。連星・残響の刻だけ、1.5秒ごとに0.75秒開く。抽選の間隔に釣り合わせ、
    通常時は閉じたまま（右打ちしても入らない）。時計は玉の物理時間 */
-const DEN959 = {t:0, k:0, per:3, dur:1.1};
+const DEN959 = {t:0, k:0, per:1.5, dur:.75};
 function denOn959(){ return !S.inBonus && (S.mode==="st" || S.mode==="jitan"); }
 function denOpen959(){ return denOn959() && DEN959.t%DEN959.per < DEN959.dur; }
 function drawDen959(now){
@@ -15969,11 +15997,20 @@ function drawAtt958(now){
   bx.strokeStyle="rgba(255,236,180,"+(.75+.25*g)+")"; bx.lineWidth=1.6; bx.strokeRect(l,A.y,A.w,A.h);
   bx.restore();
 }
+const left960El = (()=>{ const e=document.createElement("div"); e.id="left960"; e.setAttribute("aria-hidden","true"); e.innerHTML="<i>残り</i><b></b>"; document.getElementById("lcd").appendChild(e); return e; })();
+function left960(){
+  const m=S.mode, on=m!=="normal" && S.modeLeft>0, b=left960El.lastChild, v=String(S.modeLeft|0);
+  left960El.className=on?"on "+m+(S.lastZone?" last":""):"";
+  if(!on || b.textContent===v) return;
+  b.textContent=v;
+  if(b.animate && !fxReduced()) b.animate([{scale:S.lastZone?"1.5":"1.18",opacity:.6},{scale:"1",opacity:1}],{duration:S.lastZone?300:180,easing:"ease-out"});
+}
 const round958El = (()=>{
   const e=document.createElement("div"); e.id="round958"; e.setAttribute("aria-hidden","true");
   e.innerHTML='<div class="r-no"><b></b><i>/ 3</i><em>ROUND</em></div><div class="r-pay"><b>0</b><i>玉</i></div><div class="r-pips">'+"<s></s>".repeat(10)+'</div><div class="r-sum"></div>';
   document.getElementById("lcd").appendChild(e); return e;
 })();
+window.__left960=left960;
 async function rounds958(aliveJ){
   const m=$("machine"), q=k=>round958El.querySelector(k), pips=[...round958El.querySelectorAll("s")], num=q(".r-pay b");
   let paid=0, idle=20000;
@@ -16029,9 +16066,13 @@ function launchBall(){
   const free958=S.inBonus;
   if(S.mode==="normal" && S.uchi==="right" && !free958 && !S.spinning && !S.fever) setMsg("左打ちに戻してください","hot");
   if(free958){ SE.launch(); handleFx(); }
+  else if(support960()){
+    if(SERVER_MODE){ _firedSinceDraw++; _shotPaid960.push(0); const c=window.__credit943|0; window.__credit943=Math.max(c,Math.min(15,c+2)); window.__flush943(); }
+    SE.launch(); handleFx();
+  }
   else if(SERVER_MODE){
     if(_allowance<=0){ serverReserve(100).then(()=>{ if(_allowance<=0 && S.firing && !window.__halt943){ stopFiring(); setMsg("持ち玉がなくなりました"); } }); return; }   /* 確保を待つ間も発射状態は保つ */
-    _allowance--; _firedSinceDraw++; window.__unseen945++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
+    _allowance--; _firedSinceDraw++; _shotPaid960.push(1); window.__unseen945++; window.__credit943=(window.__credit943|0)+1; window.__flush943();
     if(_allowance<30) serverReserve(100);
     S.balls--; refreshStats(); SE.launch(); handleFx();
   } else {
@@ -19736,9 +19777,10 @@ function onPocket(kind){
   SE.pocket();
   if(SERVER_MODE){
     if(S.holds.length+(window.__drawing943|0)+(window.__wait943|0)<4){ window.__wait943=(window.__wait943|0)+1; window.__flush943(); }
+    else if(!support960() && !S.inBonus && (window.__credit943|0)>=5){ window.__credit943-=5; window.__over960=(window.__over960|0)+1; S.balls+=3; window.__overBalls960=(window.__overBalls960|0)+3; refreshStats(); }
     return;
   }
-  S.balls += 3; /* 賞球 */
+  if(!support960()) S.balls += 3; /* 賞球 */
   addHold(drawHold());
 }
 
@@ -19786,7 +19828,7 @@ function showResultCard(o, ms){
     /* セイラの一言（第7段）：記録票の締めに、秘書の言葉を添える */
     const rsQ=$("rsQuote"), rsQT=$("rsQuoteText");
     if(rsQ && rsQT){ if(o.note){ rsQT.textContent = o.note; rsQ.style.display=""; } else rsQ.style.display="none"; }
-    joyEnd957();
+    joyEnd957(); ov.style.transition="none"; setTimeout(()=>{ ov.style.transition=""; },600);
     const stars=$("rsStars");
     if(stars && !stars.children.length){
       for(let k=0;k<16;k++){
@@ -20636,7 +20678,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
   }
   else if(plan==="ippatsu" || plan==="ippatsuFast"){
     /* ===== 一発告知：予告を経ず、確定音＋フラッシュだけで知らせる ===== */
-    setMsg(fast ? (innerWidth<900 ? "高速巡航" : "連星の刻 ― 高速巡航") : "星軌を巡る…");
+    setMsg(fast ? "" : "星軌を巡る…");
     await sleep(fast?500:rndShow(900,1400));
     clearInterval(spinIv);
     if(!alive()) return;
@@ -20646,18 +20688,23 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     await sleep(500);
   }
   else if(plan==="miss" || plan==="missFast"){
-    setMsg(fast ? (innerWidth<900 ? "高速巡航" : "連星の刻 ― 高速巡航") : pickShow(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
-    const total = fast ? rndShow(1000,1700) : rndShow(2100,3400);
+    setMsg(fast ? "" : pickShow(["星軌を巡る…","星々、巡航中","次の星を探す…"]));
+    const total = fast ? rndShow(480,760) : rndShow(2100,3400);
     if(!fast && perf.steps>0) await stepUp(Math.min(perf.steps,2));
     if(!fast && perf.telop!=="none") await showTelop(perf.telop);
     if(!fast && perf.fig) await figureAction();
     if(!fast && perf.pseudo>=2){ clearInterval(spinIv); await pseudoRen(perf.pseudo, stopNums[0]); }
+    if(fast){
+      await sleep(total); clearInterval(spinIv);
+      await Promise.all([0,1,2].map(i=>sleep(i*95).then(()=>stopReel(i, stopNums[i]))));
+    } else {
     await sleep(total*0.45); clearInterval(spinIv);
     await stopReel(0, stopNums[0]);
     await sleep(total*0.25);
     await stopReel(1, stopNums[1]);
     await sleep(total*0.2);
     await stopReel(2, stopNums[2]);
+    }
     if(!fast) SE.miss();
     if(fast && S.mode==="st") seiraMiniShow("exasperated","stMiss");
     else if(!fast && rngShow()<0.16) seiraMiniShow(rngShow()<0.22?"shy":(rngShow()<0.4?"joy":"main"),"mini");
@@ -21091,12 +21138,12 @@ async function jackpotSequence956(zenkai, fromZan, sess){
   S.inBonus = true; bgmGo957();
   if(!await rounds958(aliveJ)){ S.inBonus=false; return; }
   if(SERVER_MODE){
-    const firedP = Math.min(40,_firedSinceDraw); _firedSinceDraw -= firedP;
+    const shotsP = takeShots960(40);
     const poKey943 = "po-"+window.__run943+"-"+S._curSeq;
     for(;;) try{
-      const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:firedP}, poKey943);
+      const pr = await _serverCall("/payout",{type:"jackpot", seq:S._curSeq, fired:shotsP.fired, paid:shotsP.paid, over:shotsP.over}, poKey943);
       window.__unpaid945 = 0; serverBalls(pr.balls); refreshStats(); window.__jack945 = false;
-      S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft; break;
+      S._srvMode = pr.mode; S._srvModeLeft = pr.modeLeft; setSupport960(pr.mode); break;
     }catch(e){ _serverHalt("通信が切れました ― 発射を停止"); await sleep(2500); if(!aliveJ()) return; }
   }
   S.inBonus = false;
@@ -21626,6 +21673,7 @@ function modalClose(m){
 }
 function openSettings(){ modalShow($("setModal")); if(window.__fpsTick) window.__fpsTick(); }
 function closeSettings(){ modalClose($("setModal")); }
+document.addEventListener("keydown", e=>{ if(e.key!=="Escape") return; const m=[...document.querySelectorAll(".setmodal.show,.helpmodal.show")].pop(); if(m) modalClose(m); });
 window.__openSettings=openSettings;
 $("settingsBtn").addEventListener("click", openSettings);
 $("setClose").addEventListener("click", closeSettings);
