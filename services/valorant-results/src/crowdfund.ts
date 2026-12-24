@@ -1,6 +1,6 @@
 import catalog from '../kp-crowdfund.json' with { type: 'json' };
 import type {KpEnv,KpMapping} from './kp.ts';
-import {ensureFund,FUND_BACKERS} from './crowdfund-store.ts';
+import {ensureFund,FUND_BACKERS,mayorOf} from './crowdfund-store.ts';
 import {earningsWebhook,enqueue,ensurePosts} from './racing-posts.ts';
 import {roastLevelsOf} from './racing-posts.ts';
 import {kpTargetAllowed} from './kp-target-members.ts';
@@ -13,7 +13,7 @@ import type {RelicCollection} from './relics.ts';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
 import {MARKET} from '../../../js/engine.js';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
-import {ICHIGEKI_SALE_START} from '../../../js/luxury.js';
+import {ICHIGEKI_SALE_START,validCrownName} from '../../../js/luxury.js';
 // @ts-expect-error Shared fictional event schedule.
 import {stockTradeRestriction} from '../../../js/vdk-bankruptcy.js';
 // クラウドファンディング. Prices and discounts are data: edit services/valorant-results/kp-crowdfund.json.
@@ -70,7 +70,7 @@ export async function fundBox(env:KpEnv,guild:string,user:string,now=Date.now())
 }
 const group=(key:string)=>/^(horse|dodge)-/.exec(key)?.[1]??key;
 /** How many of one reward a member may have waiting (undelivered pledges and the unopened box together). */
-const CAPS:Record<string,{n:number;name:string}>={horse:{n:3,name:'馬'},dodge:{n:1,name:'回避券'},'goods-doll':{n:1,name:'身代わり人形'},'goods-cry':{n:1,name:'勝ち名乗り'},'ichigeki-goka':{n:1,name:'業火の一撃札'},'ichigeki-book':{n:2,name:'丁半の回数札'},'ichigeki-license':{n:1,name:'壺振りの黒免状'}};
+const CAPS:Record<string,{n:number;name:string}>={horse:{n:3,name:'馬'},dodge:{n:1,name:'回避券'},'goods-doll':{n:1,name:'身代わり人形'},'goods-cry':{n:1,name:'勝ち名乗り'},'goods-gold':{n:1,name:'黄金の身代わり人形'},'goods-cryx':{n:1,name:'永久・勝ち名乗り'},'goods-sponsor':{n:1,name:'冠スポンサー契約'},'goods-mayor':{n:1,name:'ケソタウン市長'},'ichigeki-goka':{n:1,name:'業火の一撃札'},'ichigeki-book':{n:2,name:'丁半の回数札'},'ichigeki-license':{n:1,name:'壺振りの黒免状'}};
 const CAP_DEFAULT=15;
 /** Splits what was paid over the rewards by their usual price; the last one takes the rounding. */
 export function fundGrants(item:FundItem,qty:number):Grant[]{
@@ -112,7 +112,7 @@ export async function pledgeFund(env:KpEnv,mapping:KpMapping,user:string,state:{
 export type ClaimNeed='none'|'text'|'user'|'select'|'news';
 export function claimNeed(key:string):ClaimNeed{
  if(key==='goods-news')return 'news';
- if(key.startsWith('horse-')||['lux-crown-name','title-custom','goods-cry'].includes(key))return 'text';
+ if(key.startsWith('horse-')||['lux-crown-name','title-custom','goods-cry','goods-cryx','goods-sponsor'].includes(key))return 'text';
  if(key.startsWith('order-')||['lux-roast-post','lux-convict','lux-crown-target'].includes(key))return 'user';
  return key.startsWith('dodge-')||key.startsWith('stock-')||['lux-title','lux-statue','lux-billboard'].includes(key)?'select':'none';
 }
@@ -160,6 +160,14 @@ export async function claimFund(env:KpEnv,mapping:KpMapping,user:string,state:{c
  }
  if(key==='goods-doll')return done('🪆 身代わり人形を身につけた！ 次にVALORANTで1,000 KP以上減った時、代わりに砕ける。',{fundEffect:{kind:'doll',text:null,until:null}});
  if(key==='goods-cry'){const text=fundText(value);return done(`📣 勝ち名乗りを決めた！「${text}」\n-# 今から7日間、VALORANTで勝つたびに稼ぎchへ流れます（1日3回まで）`,{fundEffect:{kind:'cry',text,until:now+7*DAY}});}
+ if(key==='goods-gold')return done('🗿 黄金の身代わり人形を飾った！ 今から7日間、1日1回だけ負けを肩代わりする。',{fundEffect:{kind:'gold',text:null,until:now+7*DAY}});
+ if(key==='goods-cryx'){const text=fundText(value);return done(`📣 永久の勝ち名乗りを決めた！「${text}」\n-# VALORANTで勝つたびに稼ぎchへ（1日3回まで）。受取箱からいつでも変えられます`,{fundEffect:{kind:'cryx',text,until:null}});}
+ if(key==='goods-sponsor'){const text=validCrownName(value);return done(`🏟️ 『${text}』のスポンサー契約を結んだ！ 今日から7日間、毎日1レース開催する。`,{fundEffect:{kind:'sponsor',text,until:null}});}
+ if(key==='goods-mayor'){
+  const mayor=await mayorOf(env,guild,now);
+  if(mayor)throw Error(`いまは <@${mayor.user}> が市長です。次に就任できるのは <t:${Math.ceil(mayor.until/1000)}:f> から。それまで受取箱で待てます。`);
+  return done('👑 ケソタウン市長に就任した！ 1日1回、受取箱から「市長のひとこと」を流せる。',{fundEffect:{kind:'mayor',text:null,until:now+7*DAY}});
+ }
  if(key==='goods-news'){
   const [to,headline='']=value.split('|'),text=fundText(headline);
   if(!await kpTargetAllowed(env,mapping,to))throw Error('KP口座のある相手を選んでください。');

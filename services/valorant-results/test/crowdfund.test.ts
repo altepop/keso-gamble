@@ -14,7 +14,7 @@ import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPri
 import {FUND_COMPONENT,fundModal,runFundInteraction} from '../src/crowdfund-discord.ts';
 import type {FundInteraction} from '../src/crowdfund-discord.ts';
 import {ensureFund} from '../src/crowdfund-store.ts';
-import {newsPost,runFundGoods} from '../src/crowdfund-goods.ts';
+import {mayorWord,newsPost,runFundGoods} from '../src/crowdfund-goods.ts';
 import {ichigekiShop} from '../src/ichigeki.ts';
 import {titlesOf} from '../src/luxury.ts';
 import {RELIC_SUMMON_COST} from '../src/relics.ts';
@@ -206,6 +206,36 @@ test('goods: a doll pays back one real loss, a cry follows wins, both only for m
  play('win',500,T0+DAY);await run();assert.equal(cries().length,4);play('win',500,T0+7*DAY+min);await run();assert.equal(cries().length,4,'after seven days');
  await settleDebts(f.env,guild,Date.now());await settleDebts(f.env,guild,Date.now());
  await f.pledge(a,(await startFund(f.env,guild,c,flake(),{title:'三つ目',goal:10_000,days:7})).id,'goods-doll');
+});
+test('goods: the golden doll covers one loss a day for a week, comes before the ordinary one, and never doubles it',async t=>{
+ const f=await fixture(t);await f.funded(a,'goods-doll','goods-gold');await f.claim(a,'goods-doll');await f.claim(a,'goods-gold');let n=0;
+ const lose=async(ended:number,amount=5_000)=>{const id='g'+n++;f.at(ended+60_000);f.sql.prepare("INSERT INTO notifications(riot_id,match_id,message,ended_at,sent,mode,outcome) VALUES('P1#JP1',?,'x',?,1,'unrated','loss')").run(id,ended);f.sql.prepare("INSERT INTO kp_events VALUES(?,?,?,'p-1',?,'unrated','loss',0,'x',?)").run(id,guild,a,id,ended+1);f.sql.prepare("INSERT INTO kp_ledger VALUES(?,?,?,?,'match',?)").run('penalty:'+id,guild,a,-amount,ended+1);await runFundGoods(f.env,guild);await runFundGoods(f.env,guild);
+  return {covers:Number(f.sql.prepare('SELECT COUNT(*) n FROM kp_fund_covers').get()!.n),doll:f.sql.prepare("SELECT spent_at FROM kp_fund_effects WHERE kind='doll'").get()!.spent_at!==null};};
+ assert.deepEqual(await lose(T0+60_000),{covers:1,doll:false},'gold first');
+ assert.deepEqual(await lose(T0+120_000),{covers:2,doll:true},'the second loss of the day breaks the ordinary doll');
+ assert.equal((await lose(T0+180_000)).covers,2);assert.equal((await lose(T0+DAY)).covers,3);assert.equal((await lose(T0+7*DAY+60_000)).covers,3,'the week is over');
+ assert.equal(Number(f.sql.prepare("SELECT SUM(delta) n FROM kp_ledger WHERE kind='crowdfund-doll'").get()!.n),15_000);
+});
+test('goods: a sponsor gets one named race a day, seven in all',async t=>{
+ const f=await fixture(t);await f.funded(a,'goods-sponsor');await assert.rejects(f.claim(a,'goods-sponsor','https://x'),/レース名/);await f.claim(a,'goods-sponsor','ケソ杯');
+ const races=()=>f.sql.prepare("SELECT race FROM kp_crowns WHERE name='ケソ杯'").all().length;
+ await runFundGoods(f.env,guild);await runFundGoods(f.env,guild);assert.equal(races(),1);
+ f.at(T0+DAY);await runFundGoods(f.env,guild);assert.equal(races(),1,'waits for the evening');
+ for(let d=1;d<10;d++){f.at(T0+d*DAY+7*3_600_000);await runFundGoods(f.env,guild);await runFundGoods(f.env,guild);assert.equal(races(),Math.min(7,d+1));}
+});
+test('goods: one mayor at a time with a title and one word a day; the permanent cry can change and silences the weekly one',async t=>{
+ const f=await fixture(t),p=await f.funded(a,'goods-mayor','goods-cry','goods-cryx');await f.pledge(b,p.id,'goods-mayor');
+ await f.claim(a,'goods-mayor');await assert.rejects(f.claim(b,'goods-mayor'),/が市長です/);assert.equal((await f.box(b)).length,1);
+ assert.equal((await titlesOf(f.env,guild)).get(a),'ケソタウン市長・ゲーミングチェアの支援者');
+ const typed=(text:string)=>({components:[{components:[{value:text}]}]});
+ assert.equal((fundModal({id:flake(),type:3,data:{custom_id:'kf:word'}}) as any).type,9);
+ assert.match((await f.ui(a,'kf:wordok',typed('負けた人には市民税'),5)).content,/まもなく/);assert.match((await f.ui(a,'kf:wordok',typed('もう一回'),5)).content,/1日1回/);assert.match((await f.ui(b,'kf:wordok',typed('乗っ取り'),5)).content,/市長だけ/);
+ f.at(T0+DAY);await mayorWord(f.env,guild,a,'二日目');assert.equal(f.posts().filter(x=>x.id==='fund-word').length,2);assert.equal(f.posts().filter(x=>x.id==='fund-mayor').length,1);
+ await f.claim(a,'goods-cry','週のセリフ');await f.claim(a,'goods-cryx','永久のセリフ');
+ assert.match((await f.ui(a,'kf:recryok',typed('新しいセリフ'),5)).content,/新しいセリフ/);assert.match((await f.ui(b,'kf:recryok',typed('x'),5)).content,/持っていません/);
+ f.sql.prepare("INSERT INTO notifications(riot_id,match_id,message,ended_at,sent,mode,outcome) VALUES('P1#JP1','w','x',?,1,'unrated','win')").run(T0+DAY+1);f.sql.prepare("INSERT INTO kp_events VALUES('w',?,?,'p-1','w','unrated','win',500,'x',?)").run(guild,a,T0+DAY+2);
+ await runFundGoods(f.env,guild);assert.deepEqual(f.posts().filter(x=>x.id==='fund-cry').map(x=>x.text),[`📣 <@${a}>「**新しいセリフ**」`]);
+ f.at(T0+7*DAY+1);assert.doesNotMatch((await titlesOf(f.env,guild)).get(a)!,/市長/);await f.claim(b,'goods-mayor');assert.match((await titlesOf(f.env,guild)).get(b)!,/市長/);
 });
 test('goods: a doll covers at most 20,000 KP',async t=>{
  const f=await fixture(t);await f.funded(a,'goods-doll');await f.claim(a,'goods-doll');

@@ -2,6 +2,7 @@ import type {KpEnv,KpMapping} from './kp.ts';
 import {operateKp} from './kp-api.ts';
 import {prepareStocks} from './stock-market.ts';
 import {debtOf,DEBT_BLOCKED} from './kp-debt.ts';
+import {changeCry,mayorWord,standingGoods} from './crowdfund-goods.ts';
 import {FUND_BACKERS} from './crowdfund-store.ts';
 import {CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
 import type {Claim,FundItem,Project} from './crowdfund.ts';
@@ -55,10 +56,12 @@ async function itemCard(env:KpEnv,guild:string,user:string,p:Project,item:FundIt
 async function boxCard(env:KpEnv,guild:string,user:string,note=''):Promise<Card>{
  const claims=await fundBox(env,guild,user),kinds=new Map<string,Claim[]>();
  for(const c of claims)kinds.set(c.key,[...(kinds.get(c.key)??[]),c]);
- const head=note?note+'\n\n':'';
- if(!claims.length)return {content:head+'📦 **受取箱**\nいまは空っぽや。支援した募集が達成すると、ここにリターンが届くで。',components:[row(button('募集の一覧へ','list'))]};
- return {content:[head+'📦 **受取箱**　受け取るものを選んでな','',...[...kinds].map(([k,list])=>`${fundItem(k)!.emoji} ${fundItem(k)!.name} ×${list.length}${list[0].expires_at?`（期限 <t:${Math.floor(list[0].expires_at/1000)}:D>）`:''}`)].join('\n').slice(0,1900),
-  components:[menu('claim','👇 受け取る・使う',[...kinds].map(([k,list])=>({label:`${fundItem(k)!.name} ×${list.length}`,value:`${list[0].id}|${k}`,emoji:{name:fundItem(k)!.emoji},description:fundItem(k)!.detail}))),row(button('募集の一覧へ','list'))]};
+ const own=await standingGoods(env,guild,user),head=note?note+'\n\n':'';
+ const tail=[own.cry!==null?`📣 永久・勝ち名乗り「${own.cry}」`:'',own.mayor?`👑 市長の任期は <t:${Math.floor(own.mayor.until/1000)}:f> まで${own.mayor.spoken?'（今日のひとことは済み）':''}`:''].filter(Boolean).map(x=>'\n'+x).join('');
+ const actions=row(...(own.cry!==null?[button('決めゼリフを変える','recry')]:[]),...(own.mayor&&!own.mayor.spoken?[button('市長のひとこと','word',1)]:[]),button('募集の一覧へ','list'));
+ if(!claims.length)return {content:head+'📦 **受取箱**\nいまは空っぽや。支援した募集が達成すると、ここにリターンが届くで。'+tail,components:[actions]};
+ return {content:[head+'📦 **受取箱**　受け取るものを選んでな','',...[...kinds].map(([k,list])=>`${fundItem(k)!.emoji} ${fundItem(k)!.name} ×${list.length}${list[0].expires_at?`（期限 <t:${Math.floor(list[0].expires_at/1000)}:D>）`:''}`)].join('\n').slice(0,1700)+tail,
+  components:[menu('claim','👇 受け取る・使う',[...kinds].map(([k,list])=>({label:`${fundItem(k)!.name} ×${list.length}`,value:`${list[0].id}|${k}`,emoji:{name:fundItem(k)!.emoji},description:fundItem(k)!.detail}))),actions]};
 }
 const TASK:Record<string,string>={unrated:'アンレ',competitive:'コンペ'};
 /** The second step for a reward that needs a member, a stock, a horse, a title or an order. */
@@ -88,12 +91,14 @@ export function fundModal(i:FundInteraction){
  if(!m||i.type!==3)return null;
  const modal=(id:string,title:string,label:string,placeholder:string,max:number)=>({type:9,data:{custom_id:'kf:'+id,title,components:[row({type:4,custom_id:'text',label,style:1,min_length:1,max_length:max,required:true,placeholder})]}});
  if(m[1]==='cheer')return modal('cheer:'+m[2],'応援する（リターンなし）',`KP額（${CHEER_MIN.toLocaleString('ja-JP')}〜${CHEER_MAX.toLocaleString('ja-JP')}）`,'例 5000',9);
+ if(m[1]==='recry')return modal('recryok','決めゼリフを変える','決めゼリフ（30文字まで）','例 また勝ってしまった。敗北を知りたい',30);
+ if(m[1]==='word')return modal('wordok','市長のひとこと','ひとこと（60文字まで・1日1回）','例 今月から負けた人には市民税をかけます',60);
  if(m[1]==='press'&&/^\d{15,22}$/.test(i.data?.values?.[0]??''))return modal('news:'+m[2]+':'+i.data!.values![0],'ケソタウン号外','見出し（30文字まで。名前の後に続きます）','例 ついに覚醒か',30);
  const [claim,key]=(i.data?.values?.[0]??'').split('|');
  if(m[1]!=='claim'||!key||!/^[\w-]{1,30}$/.test(claim)||claimNeed(key)!=='text')return null;
- return key.startsWith('horse-')?modal('give:'+claim,'馬に名前を付ける','馬の名前（12文字まで）','例 ケソノホマレ',12):key==='goods-cry'?modal('give:'+claim,'勝ち名乗り','決めゼリフ（30文字まで）','例 また勝ってしまった。敗北を知りたい',30):key==='title-custom'?modal('give:'+claim,'オリジナル称号','称号（12文字まで）','例 深夜の支配者',12):modal('give:'+claim,'冠レースの名前','レース名（16文字まで）','例 ケソ杯',16);
+ return key.startsWith('horse-')?modal('give:'+claim,'馬に名前を付ける','馬の名前（12文字まで）','例 ケソノホマレ',12):['goods-cry','goods-cryx'].includes(key)?modal('give:'+claim,'勝ち名乗り','決めゼリフ（30文字まで）','例 また勝ってしまった。敗北を知りたい',30):key==='title-custom'?modal('give:'+claim,'オリジナル称号','称号（12文字まで）','例 深夜の支配者',12):modal('give:'+claim,'冠レースの名前','レース名（16文字まで）','例 ケソ杯',16);
 }
-const ERRORS:Record<string,string>={fund_closed:'この募集は終わっています。KPは減っていません。',fund_claim_used:'このリターンはもう受け取り済みです。',fund_directive_gone:'その指名はもう終わっています。券は残っています。',kp_directive_active_limit:'その相手の未達成指令は2件までです。券は残っています。',kp_horse_limit:'持てる馬は3頭までです。'};
+const ERRORS:Record<string,string>={fund_closed:'この募集は終わっています。KPは減っていません。',fund_claim_used:'このリターンはもう受け取り済みです。',fund_directive_gone:'その指名はもう終わっています。券は残っています。',kp_directive_active_limit:'その相手の未達成指令は2件までです。券は残っています。',fund_mayor_busy:'いまは別の人が市長です。任期が終わるまで受取箱で待てます。',kp_horse_limit:'持てる馬は3頭までです。'};
 export function fundError(error:unknown){
  const message=error instanceof Error?error.message:'';
  const known=Object.keys(ERRORS).find(k=>message.includes(k));
@@ -126,6 +131,8 @@ export async function runFundInteraction(env:KpEnv,mapping:KpMapping,i:FundInter
   }
   if(step==='end'){const p=await project(first);return {content:`🏁 **『${p.title}』をここで締め切る？**\n**${kp(p.raised)}** が今すぐ届くで。締め切ったら、もう支援は受けられへん。`,components:[row(button('締め切って受け取る','endok:'+p.id,3),button('戻る','open:'+p.id))]};}
   if(step==='endok'){const p=await closeFund(env,guild,user,first);return {content:`✅ 『${p.title}』を締め切ったで。**${kp(p.raised)}** を受け取った！`,components:[row(button('募集の一覧へ','list'))]};}
+  if(step==='recryok')return await boxCard(env,guild,user,`✅ 決めゼリフを「${await changeCry(env,guild,user,field(i.data?.components))}」に変えたで。`);
+  if(step==='wordok'){await mayorWord(env,guild,user,field(i.data?.components));return await boxCard(env,guild,user,'✅ まもなく稼ぎchに流れるで。');}
   if(step==='claim'||step==='give'||step==='news'){
    const [claim,key]=step==='claim'?value.split('|'):[first,''];
    if(step==='claim'&&claimNeed(key)!=='none')return await claimCard(env,mapping,user,claim,key);
@@ -135,7 +142,7 @@ export async function runFundInteraction(env:KpEnv,mapping:KpMapping,i:FundInter
   return await listCard(env,guild);
  }catch(error){
   if(!(error instanceof Error&&/[ぁ-んァ-ヶ一-龯]/.test(error.message)))console.warn('crowdfund_failed');
-  const back=['claim','give','news','press'].includes(step)?button('受取箱へ戻る','box'):first&&step!=='open'?button('募集へ戻る','open:'+first):button('募集の一覧へ','list');
+  const back=['claim','give','news','press','recryok','wordok'].includes(step)?button('受取箱へ戻る','box'):first&&step!=='open'?button('募集へ戻る','open:'+first):button('募集の一覧へ','list');
   return {content:'⚠️ '+fundError(error),components:[row(back)]};
  }
 }
