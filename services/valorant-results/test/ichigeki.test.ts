@@ -37,7 +37,7 @@ test('a win repays the same amount again, a loss puts it back; the wallet never 
  for(const [dice,rest] of [[WIN,40393],[LOSE,79593]] as const){
   const f=await fixture();f.owe(79593);await f.repay(19600,T0+MIN);
   const wallet=f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one);
-  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/お試し札 2枚/);assert.ok(c.content.includes(`<t:${(T0+31*MIN)/1000}:t>`),'the deadline');assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
+  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/お試し札 2枚/);assert.ok(c.content.includes(`<t:${(T0+16*MIN)/1000}:t>`),'the deadline');assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
   assert.ok(await f.roll(T0+2*MIN,dice));
   assert.equal(await f.debt(),rest);assert.equal(f.free(),1);f.audit();
   assert.deepEqual(f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one),wallet);
@@ -63,12 +63,12 @@ test('double presses, retries and a second draw on the same JST day change nothi
 test('a match and its relic bonus repaid by two runs count together; the next repayment replaces them, tiny ones do not',async()=>{
  const f=await fixture();f.owe(90000);await f.repay(2000,T0);await f.repay(23000,T0+MIN);
  assert.equal((await f.card(T0+MIN)).stake,25000);
- await f.repay(15,T0+2*MIN);assert.equal((await f.card(T0+20*MIN)).stake,25000);await f.repay(900,T0+20*MIN);assert.equal((await f.card(T0+20*MIN)).stake,900,'even a smaller one');
+ await f.repay(15,T0+2*MIN);assert.equal((await f.card(T0+14*MIN)).stake,25000);await f.repay(900,T0+20*MIN);assert.equal((await f.card(T0+20*MIN)).stake,900,'even a smaller one');
  await f.repay(30000,T0+30*MIN);assert.equal((await f.card(T0+30*MIN)).stake,30000);
 });
 test('no draw on an expired repayment, a repaid debt, a later debt, or the repayment a win made',async()=>{
  const f=await fixture();f.owe(50000);await f.repay(8000,T0);
- assert.ok((await f.card(T0+30*MIN-1)).id);assert.equal((await f.card(T0+30*MIN)).id,null);
+ assert.ok((await f.card(T0+15*MIN-1)).id);assert.equal((await f.card(T0+15*MIN)).id,null);
  const old=await f.card(T0);
  await f.repay(100000,T0+5*MIN);assert.equal(await f.debt(),0);assert.match((await f.card(T0+5*MIN)).content,/借KPがない/);
  f.owe(7000,T0+6*MIN);assert.equal((await f.card(T0+6*MIN)).id,null);

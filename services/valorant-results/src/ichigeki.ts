@@ -11,7 +11,7 @@ export const ICHIGEKI_TICKETS=2;
 /** A match and its relic bonus may be repaid by two cron runs: repayments this close count as one. */
 export const ICHIGEKI_MERGE_MS=3*60_000;
 /** Only the latest repayment counts, and only while it is fresh: no waiting to pick the best one. */
-export const ICHIGEKI_VALID_MS=30*60_000;
+export const ICHIGEKI_VALID_MS=15*60_000;
 export const ICHIGEKI_SUSPENSE_MS=5_000;
 /** The kinds of ticket, in button order. Each one held gets its own button on the card, so the player picks which to use.
  * A new kind needs its count in kp_ichigeki_state, a line in heldTickets and its own branch where the draw spends it. */
