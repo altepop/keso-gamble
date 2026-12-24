@@ -9,7 +9,7 @@ import {CHOOSE_BUTTON,RECRUIT_BUTTON,DUEL_BUTTON,GAME_IDS,gameCenterCard,gameDet
 import {startDiscordDuel,respondDiscordDuel} from './game-duel.ts';
 import {createRecruit,changeRecruit,linkRecruitMessage} from './game-recruit.ts';
 import {isKpRanking} from './kp-command.ts';
-import {ICHIGEKI_BUTTON,ichigekiCard,playIchigeki} from './ichigeki.ts';
+import {ICHIGEKI_BUTTON,ICHIGEKI_LATER,ichigekiCard,playIchigeki} from './ichigeki.ts';
 import { MBET_BUTTON, betChoices, betFallbackChoices, mbetChoices, mbetDecide, runKpCommand, withinDeadline } from './kp-slash.ts';
 // Leaves time for the request to reach Discord inside its three seconds.
 const AUTOCOMPLETE_DEADLINE_MS = 2200;
@@ -161,6 +161,10 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   const paifuButton = interaction.type === 3 && PAIFU_BUTTON.test(interaction.data?.custom_id ?? '');
   const skirmishButton=interaction.type===3&&SKIRMISH_BUTTON.test(interaction.data?.custom_id??'');
   if(skirmishButton&&SKIRMISH_BUTTON.exec(interaction.data!.custom_id!)?.[1]!==interaction.member?.user?.id)return respond('本人だけが選べます。');
+  const ichigekiLater=interaction.type===3?ICHIGEKI_LATER.exec(interaction.data?.custom_id??''):null;
+  if(ichigekiLater)return ichigekiLater[1]===interaction.member?.user?.id
+    ?Response.json({type:7,data:{content:'🎴 札は温存や。気が変わったら、もう一度 `/ichigeki` やで（返済から24時間以内）。',components:[],allowed_mentions:{parse:[]}}})
+    :respond('本人だけが選べます。');
   const ichigekiButton=interaction.type===3&&ICHIGEKI_BUTTON.test(interaction.data?.custom_id??'');
   if(ichigekiButton&&ICHIGEKI_BUTTON.exec(interaction.data!.custom_id!)?.[1]!==interaction.member?.user?.id)return respond('本人だけが切れる札です。');
   const mbetButton = interaction.type === 3 && MBET_BUTTON.test(interaction.data?.custom_id ?? '');

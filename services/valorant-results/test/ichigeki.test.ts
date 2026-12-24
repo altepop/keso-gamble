@@ -34,7 +34,7 @@ test('a win repays the same amount again, a loss puts it back; the wallet never 
  for(const [dice,rest] of [[WIN,40393],[LOSE,79593]] as const){
   const f=await fixture();f.owe(79593);await f.repay(19600,T0+MIN);
   const wallet=f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one);
-  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/残り2枚/);assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
+  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/残り2枚/);assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
   assert.ok(await f.roll(T0+2*MIN,dice));
   assert.equal(await f.debt(),rest);assert.equal(f.free(),1);f.audit();
   assert.deepEqual(f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one),wallet);
@@ -122,6 +122,7 @@ test('Discord: only the ticket owner can press, and a press answers with a new p
  try{
   const custom={custom_id:`ig:${one}:8000:3`};
   assert.deepEqual(await press(one,custom),{jobs:1,type:5,data:{flags:0}});
+  const later=await press(one,{custom_id:'igno:'+one});assert.equal(later.type,7);assert.equal(later.jobs,0);assert.equal((await press(two,{custom_id:'igno:'+one})).type,4);
   const other=await press(two,custom);assert.equal(other.jobs,0);assert.equal(other.type,4);assert.equal(other.data.flags,64);
   assert.deepEqual(await press(one,{type:1,name:'ichigeki'},2),{jobs:1,type:5,data:{flags:64}},'the card is private');
   await new Promise(done=>setTimeout(done,20));

@@ -14,6 +14,8 @@ export const ICHIGEKI_VALID_MS=DAY;
 export const ICHIGEKI_SUSPENSE_MS=5_000;
 /** ig:<user>:<confirmed stake>:<wallet version of the repayment> */
 export const ICHIGEKI_BUTTON=/^ig:(\d{15,22}):(\d{1,16}):(\d{1,16})$/;
+/** 「今はやめとく」 on the card: only the buttons go, the ticket and the repayment stay. */
+export const ICHIGEKI_LATER=/^igno:(\d{15,22})$/;
 export const ichigekiDay=(now:number)=>Math.floor((now+JST)/DAY);
 /** Months counted at 0:00 JST on each month's first Saturday, when the free ticket arrives. */
 export function ichigekiMonth(now:number){
@@ -77,9 +79,9 @@ export async function ichigekiCard(env:KpEnv,guild:string,user:string,now=Date.n
  if(!v.receipt||!v.current||now-v.repaid_at>=ICHIGEKI_VALID_MS)return text(`💸 借KP ${kp(v.debt)}\n勝負できる返済がまだないで。試合で稼いで借KPが返済されたら（速報から1〜2分）、もう一度 \`/ichigeki\` や。\n-# ${kp(ICHIGEKI_MIN)}以上の返済が対象・24時間有効`);
  if(v.free<1)return text('札がもうないで。次は毎月最初の土曜0時や。');
  const stake=Math.min(v.amount,v.debt);
- return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?`（返済 ${kp(v.amount)}・残りの借KPまで）`:'（直近の返済額）'}`,'',
+ return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,'',
   `丁（偶数）なら勝ち → 借KP **${kp(v.debt-stake)}**`,`半（奇数）なら負け → 借KP **${kp(v.debt+stake)}**`,'-# 確率は50/50。押したら取り消せへん。結果はこのチャンネルに出るで'].join('\n'),
-  components:[{type:1,components:[{type:2,style:4,label:`札を切る（${kp(stake)}）`,custom_id:`ig:${user}:${stake}:${v.receipt.slice(v.receipt.lastIndexOf(':')+1)}`}]}]};
+  components:[{type:1,components:[{type:2,style:4,label:`使用する（${kp(stake)}）`,custom_id:`ig:${user}:${stake}:${v.receipt.slice(v.receipt.lastIndexOf(':')+1)}`},{type:2,style:2,label:'今はやめとく',custom_id:'igno:'+user}]}]};
 }
 /** A fair die from the platform's cryptographic source (252 = 42 × 6, so no face is favoured). */
 function die(){const b=new Uint8Array(1);do crypto.getRandomValues(b);while(b[0]>=252);return b[0]%6+1;}
