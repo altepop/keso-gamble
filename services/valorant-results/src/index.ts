@@ -18,6 +18,7 @@ import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPend
 import {ensurePredictionCommand,predictionRegistrationStatus} from './predict-registration.ts';
 import {ensureGameCommands,gameCommandStatus} from './game-command-registration.ts';
 import {MUSIC_COMMAND_VERSION,MUSIC_COMMAND} from './music-command.ts';
+import {commandSlotDue} from './command-schedule.ts';
 import {ensureMusicCommand,musicCommandStatus} from './music-command-registration.ts';
 import {musicKeepalive,musicStateApi} from './music-session.ts';
 export {MahjongEastMatch} from './mahjong-east-match.js';
@@ -806,23 +807,23 @@ export default {
         });
       })().catch(()=>console.warn('duel_weekly_season_archive_pending')));
     // Register only /predict through scoped client credentials. No new Bot Token secret is needed.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%10===0)
+    if(commandSlotDue('prediction',_event.scheduledTime??Date.now()))
       ctx.waitUntil(track(env,'prediction_command',()=>ensurePredictionCommand(env).then(ok=>{
         if(!ok)throw Error('Prediction command credentials unavailable');
       })));
     // Sync the owned /music guild command when its nine-song catalog changes.
     // An indexed D1 version check runs every ten minutes; Discord is updated once per version.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%10===0)
+    if(commandSlotDue('music',_event.scheduledTime??Date.now()))
       ctx.waitUntil(track(env,'music_commands',()=>ensureMusicCommand(env).then(ok=>{
         if(!ok)throw Error('Music command credentials unavailable');
       })));
     // Upsert only the three new game commands using the existing scoped OAuth setup.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%10===0)
+    if(commandSlotDue('games',_event.scheduledTime??Date.now()))
       ctx.waitUntil(track(env,'game_commands',()=>ensureGameCommands(env).then(ok=>{
         if(!ok)throw Error('Game center credentials unavailable');
       })));
     // Refresh only the owned /kp command; existing /death, /valo and Activity commands stay intact.
-    if(Math.floor((_event.scheduledTime??Date.now())/60000)%10===0)
+    if(commandSlotDue('rank',_event.scheduledTime??Date.now()))
       ctx.waitUntil(track(env,'rank_command',()=>ensureRankCommand(env).then(ok=>{if(!ok)throw Error('Rank command credentials unavailable');})));
     // Repair result notices missed after wallet settlement (bounded, indexed, every five minutes).
     if(Math.floor((_event.scheduledTime??Date.now())/60000)%5===0)
