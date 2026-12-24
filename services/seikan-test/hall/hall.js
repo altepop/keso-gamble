@@ -25,7 +25,9 @@ full.onclick=async()=>{
 };
 document.addEventListener('fullscreenchange',syncFullscreen);syncFullscreen();
 // The title picture is shown by the hall itself until the machine has drawn its own.
-const cover=byId('cover'), base='/pachinko/seikan/assets/';
+const cover=byId('cover'), coverText=byId('coverText'), reopen=byId('reopen');
+let coverTimer=0;
+const base='/pachinko/seikan/assets/';
 function titlePicture(){
   const hour=new Date().getHours(), dawn=hour>=6&&hour<18, tall=matchMedia('(orientation: portrait)').matches;
   return {file:'title-bg-'+(tall?'sp':'pc')+'-'+(dawn?'dawn':'night')+'.webp',
@@ -42,10 +44,25 @@ function warmPictures(){
 function showCover(){
   const title=titlePicture(), since=Date.now();
   cover.style.backgroundImage='url('+base+title.file+')';cover.style.backgroundSize=title.size;cover.style.backgroundPosition=title.at;
-  cover.hidden=false;
-  const timer=setInterval(()=>{
-    let drawn=false;try{drawn=Boolean(frame.contentWindow.__load939?.title);}catch{}
-    if(drawn||play.hidden||Date.now()-since>20000){clearInterval(timer);cover.hidden=true;}
+  cover.hidden=false;reopen.hidden=true;coverText.textContent='台を開いています…';
+  clearInterval(coverTimer);
+  // The page can arrive empty or never finish on a phone network, so open it again instead of waiting forever.
+  let opened=since, loaded=false, tries=0;
+  const again=()=>{opened=Date.now();loaded=false;const address=frame.getAttribute('src');frame.removeAttribute('src');
+    requestAnimationFrame(()=>{if(!play.hidden)frame.src=address;});};
+  frame.onload=()=>{loaded=Boolean(frame.getAttribute('src'));};
+  reopen.onclick=()=>{reopen.hidden=true;tries=0;coverText.textContent='台を開き直しています…';again();};
+  coverTimer=setInterval(()=>{
+    if(play.hidden){clearInterval(coverTimer);cover.hidden=true;return;}
+    let state=null;try{state=frame.contentWindow.__load939??null;}catch{}
+    const waited=Date.now()-opened;
+    if(state&&(state.title||waited>20000)){clearInterval(coverTimer);cover.hidden=true;return;}
+    if(state){coverText.textContent='絵を読み込んでいます… '+state.done+' / '+state.total;return;}
+    if(!reopen.hidden)return;
+    if((loaded&&waited>1500)||waited>12000){
+      if(tries<3){tries++;coverText.textContent='台を開き直しています…（'+tries+'回目）';again();}
+      else{coverText.textContent='台を開けませんでした。電波の良い所で、もう一度お試しください。';reopen.hidden=false;}
+    }
   },100);
 }
 warmPictures();
