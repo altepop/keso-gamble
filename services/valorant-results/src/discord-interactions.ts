@@ -166,7 +166,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
     ?Response.json({type:7,data:{content:'🎴 札は温存や。気が変わったら、もう一度 `/ichigeki` やで（返済から24時間以内）。',components:[],allowed_mentions:{parse:[]}}})
     :respond('本人だけが選べます。');
   const ichigekiButton=interaction.type===3&&ICHIGEKI_BUTTON.test(interaction.data?.custom_id??'');
-  if(ichigekiButton&&ICHIGEKI_BUTTON.exec(interaction.data!.custom_id!)?.[1]!==interaction.member?.user?.id)return respond('本人だけが切れる札です。');
+  if(ichigekiButton&&ICHIGEKI_BUTTON.exec(interaction.data!.custom_id!)?.[2]!==interaction.member?.user?.id)return respond('本人だけが切れる札です。');
   const mbetButton = interaction.type === 3 && MBET_BUTTON.test(interaction.data?.custom_id ?? '');
   const vpButton = interaction.type === 3 && PREDICTION_BUTTON.test(interaction.data?.custom_id ?? '');
   const vpModal = interaction.type === 5 && PREDICTION_MODAL.test(interaction.data?.custom_id ?? '');

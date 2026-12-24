@@ -12,8 +12,12 @@ export const ICHIGEKI_TICKETS=2;
 export const ICHIGEKI_MERGE_MS=3*60_000;
 export const ICHIGEKI_VALID_MS=DAY;
 export const ICHIGEKI_SUSPENSE_MS=5_000;
-/** ig:<user>:<confirmed stake>:<wallet version of the repayment> */
-export const ICHIGEKI_BUTTON=/^ig:(\d{15,22}):(\d{1,16}):(\d{1,16})$/;
+/** The kinds of ticket, in button order. Each one held gets its own button on the card, so the player picks which to use.
+ * A new kind needs its count in kp_ichigeki_state, a line in heldTickets and its own branch where the draw spends it. */
+export const ICHIGEKI_KINDS={free:{name:'お試し札',emoji:'🎴'}} as const;
+export type IchigekiKind=keyof typeof ICHIGEKI_KINDS;
+/** ig:<ticket>:<user>:<confirmed stake>:<wallet version of the repayment> */
+export const ICHIGEKI_BUTTON=/^ig:([a-z]{1,10}):(\d{15,22}):(\d{1,16}):(\d{1,16})$/;
 /** 「今はやめとく」 on the card: only the buttons go, the ticket and the repayment stay. */
 export const ICHIGEKI_LATER=/^igno:(\d{15,22})$/;
 export const ichigekiDay=(now:number)=>Math.floor((now+JST)/DAY);
@@ -30,7 +34,9 @@ export async function ensureIchigeki(env:KpEnv){
  await env.DB.batch([
   // granted=0: the two launch tickets are untouched and no month has been counted yet.
   `CREATE TABLE IF NOT EXISTS kp_ichigeki_state(guild TEXT NOT NULL,user TEXT NOT NULL,free INTEGER NOT NULL DEFAULT ${ICHIGEKI_TICKETS} CHECK(free BETWEEN 0 AND ${ICHIGEKI_TICKETS}),granted INTEGER NOT NULL DEFAULT 0,receipt TEXT,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),since INTEGER NOT NULL DEFAULT 0,repaid_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,user))`,
-  `CREATE TABLE IF NOT EXISTS kp_ichigeki_rolls(guild TEXT NOT NULL,user TEXT NOT NULL,day INTEGER NOT NULL,receipt TEXT NOT NULL,stake INTEGER NOT NULL CHECK(typeof(stake)='integer' AND stake>0),die1 INTEGER NOT NULL CHECK(die1 BETWEEN 1 AND 6),die2 INTEGER NOT NULL CHECK(die2 BETWEEN 1 AND 6),debt_before INTEGER NOT NULL,interaction TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(guild,user,day),UNIQUE(guild,user,receipt))`,
+  `CREATE TABLE IF NOT EXISTS kp_ichigeki_rolls(guild TEXT NOT NULL,user TEXT NOT NULL,receipt TEXT NOT NULL,day INTEGER NOT NULL,ticket TEXT NOT NULL,stake INTEGER NOT NULL CHECK(typeof(stake)='integer' AND stake>0),die1 INTEGER NOT NULL CHECK(die1 BETWEEN 1 AND 6),die2 INTEGER NOT NULL CHECK(die2 BETWEEN 1 AND 6),debt_before INTEGER NOT NULL,interaction TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(guild,user,receipt))`,
+  // Once a day. A separate index, so a ticket with another limit can replace it without rebuilding the table.
+  `CREATE UNIQUE INDEX IF NOT EXISTS kp_ichigeki_rolls_day ON kp_ichigeki_rolls(guild,user,day)`,
   // Only automatic repayments (ids 'repay:…') open a draw; a won draw ('ichigeki:…') never opens another.
   // since names the debt: a repayment of a debt that was cleared cannot be used on a later one.
   // The largest repayment of the last 24 hours is kept.
@@ -45,8 +51,8 @@ export async function ensureIchigeki(env:KpEnv){
   END`,
   // kp_debt_events accepts only borrow / interest / repay, so a win is a 'repay' and a loss a 'borrow' under an 'ichigeki:' id.
   `CREATE TRIGGER IF NOT EXISTS kp_ichigeki_apply AFTER INSERT ON kp_ichigeki_rolls BEGIN
-   INSERT INTO kp_debt_events(id,guild,user,amount,kind,at) VALUES('ichigeki:'||NEW.guild||':'||NEW.user||':'||NEW.day,NEW.guild,NEW.user,CASE WHEN (NEW.die1+NEW.die2)%2=0 THEN -NEW.stake ELSE NEW.stake END,CASE WHEN (NEW.die1+NEW.die2)%2=0 THEN 'repay' ELSE 'borrow' END,NEW.at);
-   UPDATE kp_ichigeki_state SET free=free-1,receipt=NULL,amount=0 WHERE guild=NEW.guild AND user=NEW.user;
+   INSERT INTO kp_debt_events(id,guild,user,amount,kind,at) VALUES('ichigeki:'||NEW.receipt,NEW.guild,NEW.user,CASE WHEN (NEW.die1+NEW.die2)%2=0 THEN -NEW.stake ELSE NEW.stake END,CASE WHEN (NEW.die1+NEW.die2)%2=0 THEN 'repay' ELSE 'borrow' END,NEW.at);
+   UPDATE kp_ichigeki_state SET free=free-1,receipt=NULL,amount=0 WHERE guild=NEW.guild AND user=NEW.user AND NEW.ticket='free';
    SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'ichigeki ticket missing') END;
   END`,
  ].map(sql=>env.DB.prepare(sql)));
@@ -54,6 +60,7 @@ export async function ensureIchigeki(env:KpEnv){
 }
 interface Roll {stake:number;die1:number;die2:number;debt_before:number;interaction:string;at:number}
 interface View {free:number;receipt:string|null;amount:number;repaid_at:number;current:number;debt:number}
+const heldTickets=(v:View):Array<{kind:IchigekiKind;count:number}>=>[{kind:'free' as const,count:v.free}].filter(t=>t.count>0);
 const kp=(n:number)=>n.toLocaleString('ja-JP')+' KP';
 const won=(r:Roll)=>(r.die1+r.die2)%2===0;
 const after=(r:Roll)=>r.debt_before+(won(r)?-r.stake:r.stake);
@@ -70,30 +77,31 @@ export async function ichigekiCard(env:KpEnv,guild:string,user:string,now=Date.n
  await ensureIchigeki(env);
  const v=await readView(env,guild,user,now);
  if(!v)return {content:'KP口座が見つからへんで。口座のあるメンバーだけ使えるで。',components:[]};
- const head=`🎴 **一撃札　残り${v.free}枚**\n-# 毎月最初の土曜0時に1枚届く（最大${ICHIGEKI_TICKETS}枚）・使えるのは1日1回`;
+ const tickets=heldTickets(v),head=`🎴 **一撃札**　${tickets.map(t=>`${ICHIGEKI_KINDS[t.kind].name} ${t.count}枚`).join('・')||'なし'}\n-# お試し札は毎月最初の土曜0時に1枚届く（最大${ICHIGEKI_TICKETS}枚）・使えるのは1日1回`;
  const text=(line:string)=>({content:head+'\n\n'+line,components:[]});
  const roll=await rollOf(env,guild,user,now);
  // The result stays hidden here until the draw on screen has finished.
  if(roll)return text(now-roll.at<ICHIGEKI_SUSPENSE_MS+3_000?'🎲 いま壺を振ってるところや。':`今日はもう勝負済みや。結果は${won(roll)?'**丁・勝ち**':'**半・負け**'}（借KP ${kp(roll.debt_before)} → ${kp(after(roll))}）。\nまた0時を過ぎたら切れるで。`);
  if(v.debt<=0)return text('いまは借KPがないで。札は大事に取っとき。');
  if(!v.receipt||!v.current||now-v.repaid_at>=ICHIGEKI_VALID_MS)return text(`💸 借KP ${kp(v.debt)}\n勝負できる返済がまだないで。試合で稼いで借KPが返済されたら（速報から1〜2分）、もう一度 \`/ichigeki\` や。\n-# ${kp(ICHIGEKI_MIN)}以上の返済が対象・24時間有効`);
- if(v.free<1)return text('札がもうないで。次は毎月最初の土曜0時や。');
+ if(!tickets.length)return text('札がもうないで。次は毎月最初の土曜0時や。');
  const stake=Math.min(v.amount,v.debt);
  return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,'',
-  `丁（偶数）なら勝ち → 借KP **${kp(v.debt-stake)}**`,`半（奇数）なら負け → 借KP **${kp(v.debt+stake)}**`,'-# 確率は50/50。押したら取り消せへん。結果はこのチャンネルに出るで'].join('\n'),
-  components:[{type:1,components:[{type:2,style:4,label:`使用する（${kp(stake)}）`,custom_id:`ig:${user}:${stake}:${v.receipt.slice(v.receipt.lastIndexOf(':')+1)}`},{type:2,style:2,label:'今はやめとく',custom_id:'igno:'+user}]}]};
+  `丁（偶数）なら勝ち → 借KP **${kp(v.debt-stake)}**`,`半（奇数）なら負け → 借KP **${kp(v.debt+stake)}**`,'-# 確率は50/50。押したら取り消せへん。結果はこのチャンネルに出るで','',tickets.length>1?'👇 **どの札を使う？**':'👇 使う札を押してな'].join('\n'),
+  components:[{type:1,components:[...tickets.map(t=>({type:2,style:4,emoji:{name:ICHIGEKI_KINDS[t.kind].emoji},label:`${ICHIGEKI_KINDS[t.kind].name}を使用する（残り${t.count}枚）`,custom_id:`ig:${t.kind}:${user}:${stake}:${v.receipt!.slice(v.receipt!.lastIndexOf(':')+1)}`})),{type:2,style:2,label:'今はやめとく',custom_id:'igno:'+user}]}]};
 }
 /** A fair die from the platform's cryptographic source (252 = 42 × 6, so no face is favoured). */
 function die(){const b=new Uint8Array(1);do crypto.getRandomValues(b);while(b[0]>=252);return b[0]%6+1;}
 /** Settles the draw at once and at most once a day; null means nothing changed. */
-export async function rollIchigeki(env:KpEnv,guild:string,user:string,stake:number,version:string,interaction:string,now=Date.now(),dice:[number,number]=[die(),die()]):Promise<Roll|null>{
+export async function rollIchigeki(env:KpEnv,guild:string,user:string,ticket:string,stake:number,version:string,interaction:string,now=Date.now(),dice:[number,number]=[die(),die()]):Promise<Roll|null>{
+ if(!Object.hasOwn(ICHIGEKI_KINDS,ticket))return null;
  await ensureIchigeki(env);
  await readView(env,guild,user,now);
  // Everything is checked again inside the one insert: the ticket, the repayment, and that the stake is still the confirmed one.
- await env.DB.prepare(`INSERT INTO kp_ichigeki_rolls(guild,user,day,receipt,stake,die1,die2,debt_before,interaction,at)
-  SELECT s.guild,s.user,?,s.receipt,MIN(s.amount,d.amount),?,?,d.amount,?,? FROM kp_ichigeki_state s JOIN kp_debts d ON d.guild=s.guild AND d.user=s.user
-  WHERE s.guild=? AND s.user=? AND s.free>0 AND s.receipt=? AND s.since=d.since AND s.repaid_at>? AND d.amount>0 AND MIN(s.amount,d.amount)=? ON CONFLICT DO NOTHING`)
-  .bind(ichigekiDay(now),dice[0],dice[1],interaction,now,guild,user,`repay:debt-repay:${guild}:${user}:${version}`,now-ICHIGEKI_VALID_MS,stake).run();
+ await env.DB.prepare(`INSERT INTO kp_ichigeki_rolls(guild,user,day,receipt,ticket,stake,die1,die2,debt_before,interaction,at)
+  SELECT s.guild,s.user,?,s.receipt,?,MIN(s.amount,d.amount),?,?,d.amount,?,? FROM kp_ichigeki_state s JOIN kp_debts d ON d.guild=s.guild AND d.user=s.user
+  WHERE s.guild=? AND s.user=? AND CASE ? WHEN 'free' THEN s.free ELSE 0 END>0 AND s.receipt=? AND s.since=d.since AND s.repaid_at>? AND d.amount>0 AND MIN(s.amount,d.amount)=? ON CONFLICT DO NOTHING`)
+  .bind(ichigekiDay(now),ticket,dice[0],dice[1],interaction,now,guild,user,ticket,`repay:debt-repay:${guild}:${user}:${version}`,now-ICHIGEKI_VALID_MS,stake).run();
  const roll=await rollOf(env,guild,user,now);
  return roll?.interaction===interaction?roll:null;
 }
@@ -107,7 +115,7 @@ export function ichigekiResult(user:string,r:Roll){
 /** The pressed button: settle first, then five seconds of suspense in the channel, then the result and the 稼ぎch post. */
 export async function playIchigeki(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},guild:string,user:string,custom:string,interaction:string,show:(content:string)=>Promise<void>,pause=(ms:number)=>new Promise<void>(done=>setTimeout(done,ms))){
  const m=ICHIGEKI_BUTTON.exec(custom);
- const roll=m&&m[1]===user?await rollIchigeki(env,guild,user,Number(m[2]),m[3],interaction):null;
+ const roll=m&&m[2]===user?await rollIchigeki(env,guild,user,m[1],Number(m[3]),m[4],interaction):null;
  if(!roll){await show('この札は切れへんかった。返済額か借KPが変わったか、今日はもう勝負済みや。`/ichigeki` で確かめてな。');return null;}
  // A failed edit must not lose the later ones or the post: the draw is already settled.
  const tryShow=async(content:string)=>{try{await show(content);}catch{console.warn('ichigeki_show_failed');}};
