@@ -90,6 +90,8 @@ import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
+import { claimFund, pledgeFund } from './crowdfund.ts';
+import { lockedShares } from './crowdfund-store.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
 /** A few tiny reads that change whenever the full state would: the wallet and saved state versions (every ledger
  * row bumps the wallet), 借KP, directives naming the member, and the 5-minute stock tick. The Activity polls this
@@ -229,7 +231,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   const loadoutBefore=snapshotLoadout((state as {relics?:RelicCollection}).relics);let directive:Record<string,unknown>|null=null;let stockTrade:Record<string,unknown>|undefined;
   // 借KP: no bet or purchase at all while any is owed, decided before any draw. Checking the result instead would let a
   // winning roll through and refuse only the losing one. Selling, finishing a blackjack hand and settings stay open.
-  const settles=['directive-transfer','horse-sell','roast-level','bj-hit','bj-stand','mines-pick','mines-cashout','vp-draw','relic-equip','relic-auto-equip','relic-claim-steam','relic-claim-unite','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-recycle','relic-shop','relic-voucher','relic-consumable-use','relic-market-list','relic-market-cancel'].includes(action)||(action==='trade'&&args.side==='sell');
+  const settles=['directive-transfer','horse-sell','roast-level','bj-hit','bj-stand','mines-pick','mines-cashout','vp-draw','relic-equip','relic-auto-equip','relic-claim-steam','relic-claim-unite','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-recycle','relic-shop','relic-voucher','relic-consumable-use','relic-market-list','relic-market-cancel','fund-claim'].includes(action)||(action==='trade'&&args.side==='sell');
   if(!settles&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
   if(ownerRound){const round=privateCasinoRound(state,args);action=round.action;args=round.args;result=round.result;}
   else if(action==='trade'){const order=applyStockOrder(state,args);result=order.result;stockTrade=order.stockTrade;}
@@ -264,7 +266,9 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   }else if(action==='gift'){
    const to=String(args.to??'');await ensureGift(env);
    result=applyGift(state,user,args,id=>id===to&&knownGiftTarget);
-  }else if(action==='chinchiro')result=playChinchiro(state,args.amount,cryptoDie);
+  }else if(action==='fund-pledge')result=await pledgeFund(env,mapping,user,state,args,id);
+  else if(action==='fund-claim')({result,directive}=await claimFund(env,mapping,user,state,args));
+  else if(action==='chinchiro')result=playChinchiro(state,args.amount,cryptoDie);
   else if(action==='bj-start')result=bjStart(state,args.amount,cryptoCard);
   else if(action==='bj-hit')result=bjHit(state,cryptoCard);
   else if(action==='bj-stand')result=bjStand(state,cryptoCard);
@@ -344,6 +348,8 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   // from the gross proceeds or repeated buys. One owner-indexed query on sells.
   if(action==='trade'&&args.side==='sell'&&stockTrade){
    const sale=stockTrade as {symbol:string;quantity:number;total:number};
+   const locked=await lockedShares(env,mapping.guildId,user,sale.symbol);
+   if(locked.n>0&&state.holdings[sale.symbol]<locked.n)throw Error(`クラファンでもらった${locked.n.toLocaleString('ja-JP')}株は、受け取りから7日間は売れません。`);
    const lots=await env.DB.prepare(`WITH eligible AS (
      SELECT remaining,price,COALESCE(SUM(remaining) OVER (ORDER BY at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS already
      FROM stock_lots WHERE guild=? AND user=? AND symbol=? AND remaining>0)
@@ -375,7 +381,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    const commitArgs=steamClaim?[String(sourceArgs.event??''),mapping.guildId,user,mapping.guildId,user,steamRelicDay()]:[];
    inserted=await env.DB.prepare(`INSERT INTO kp_operations(id,guild,user,request_hash,response,delta,state,directive,at)
    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_wallets w JOIN kp_state s ON w.guild=s.guild AND w.user=s.user WHERE w.guild=? AND w.user=? AND w.version=? AND s.version=?) AND (?=0 OR EXISTS(SELECT 1 FROM stock_markets WHERE guild=? AND version=?)) ${commitGuard} ON CONFLICT(guild,user,id) DO NOTHING`)
-   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury'].includes(action)?1:0,mapping.guildId,state.stockMarket.version,
+   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,state.stockMarket.version,
     ...commitArgs).run();
   }catch(error){
    if(String((error as Error)?.message).includes('kp_festival_tickets'))throw Error('この祭りレースの馬券は1人1枚です。');
@@ -387,16 +393,16 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    // An operation is already durable. Large win announcements are supplementary:
    // waiting for their D1 queue must not hold the settled bet response open.
    const postNotices=async()=>{
-   if(action==='relic-summon'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){
+   if((action==='relic-summon'||(action==='fund-claim'&&(result as {draw?:unknown}).draw))&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){
     // Other rarities, foil and mutation outcomes are private to the summon UI.
     // Queued only after the durable operation was committed, once per operation ID.
-    const message=transcendentGodPullPost(user,result as ReturnType<typeof summonRelics>);
+    const message=transcendentGodPullPost(user,(action==='fund-claim'?(result as {draw:unknown}).draw:result) as ReturnType<typeof summonRelics>);
     if(message)try{
      await ensurePosts(env);
      await enqueue(env,'relic-pull:'+mapping.guildId+':'+user+':'+id,message,Date.now());
     }catch{console.warn('relic_transcendent_notice_pending');}
    }
-   if(action==='luxury')try{await luxuryPosts(env,mapping,user,(result as {luxury:Parameters<typeof luxuryPosts>[3]}).luxury);}catch{console.warn('luxury_post_pending');}
+   if(action==='luxury'||(action==='fund-claim'&&(result as {luxury?:unknown}).luxury))try{await luxuryPosts(env,mapping,user,(result as {luxury:Parameters<typeof luxuryPosts>[3]}).luxury);}catch{console.warn('luxury_post_pending');}
    if(action==='gift'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'gift:'+user+':'+id,giftPost(user,(result as ReturnType<typeof applyGift>).gift),Date.now());}catch{console.warn('gift_post_pending');}
    const big=casinoPost(user,action,result);
    if(big&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'casino:'+user+':'+id,big,Date.now());}catch{console.warn('casino_post_pending');}

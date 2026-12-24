@@ -12,6 +12,7 @@ import { ensureCrowns, nextCrownSlot } from './racing-crowns.ts';
 import type { RoastLevel } from './racing-crowns.ts';
 import { enqueue, ensurePosts, roastLevelsOf } from './racing-posts.ts';
 import { ICHIGEKI_TITLE, ichigekiShop } from './ichigeki.ts';
+import { supporterTitles } from './crowdfund-store.ts';
 interface Item { id:string; label:string; price:number; needs:string }
 // Each deck is disjoint; sequence allocation below persists across Worker restarts and concurrent purchases.
 const FULL_ROAST_DECKS=[
@@ -816,13 +817,14 @@ export async function ensureLuxury(env:KpEnv){
  ]);
  initialized.add(env.DB);
 }
-/** Validates a purchase and returns the result the trigger applies. Debits `state.cash`. */
-export async function buyLuxury(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},mapping:KpMapping,user:string,state:{cash:number},args:Record<string,unknown>,now=Date.now(),discountPercent=0){
+/** Validates a purchase and returns the result the trigger applies. Debits `state.cash`.
+ * reward: a crowdfunding reward already paid for, so it costs nothing and may be a title in the member's own words. */
+export async function buyLuxury(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},mapping:KpMapping,user:string,state:{cash:number},args:Record<string,unknown>,now=Date.now(),discountPercent=0,reward=false){
  await ensureLuxury(env);
  const item=(LUXURY as Item[]).find(i=>i.id===args.item);if(!item)throw Error('品目を選んでください。');
- const discount=stockDiscount(item.price,discountPercent);
+ const discount=stockDiscount(reward?0:item.price,discountPercent);
  if(state.cash<discount.paid)throw Error('KPが足りません。');
- const luxury:{id:string;item:string;target:string|null;payload:string|null;until:number|null;crown?:{race:number;name:string;user:string}}={id:'lux-'+kpRandom(),item:item.id,target:null,payload:null,until:null};
+ const luxury:{id:string;item:string;target:string|null;payload:string|null;until:number|null;crown?:{race:number;name:string;user:string}}={id:(reward?'lux-fund-':'lux-')+kpRandom(),item:item.id,target:null,payload:null,until:null};
  if(item.needs==='target'){
   const target=String(args.target??'');
   if(target===user||!await kpTargetAllowed(env,mapping,target))throw Error('KP口座のある相手を選んでください。');
@@ -831,8 +833,12 @@ export async function buyLuxury(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},mapp
   luxury.target=target;
   if(item.id==='convict')luxury.until=endOfJstDay(now);
  }
- if(item.id.startsWith('ichigeki-')){const blocked=(await ichigekiShop(env,mapping.guildId,user,now))[item.id]?.blocked;if(blocked)throw Error(blocked);}
- if(item.id==='title'){if(!TITLES.includes(args.title))throw Error('称号を選んでください。');luxury.payload=String(args.title);}
+ if(item.id.startsWith('ichigeki-')){const shop=(await ichigekiShop(env,mapping.guildId,user,now))[item.id],blocked=reward?shop?.full?'持てる枚数がいっぱいです。使ってから受け取ってください。':null:shop?.blocked;if(blocked)throw Error(blocked);}
+ if(item.id==='title'&&reward&&args.text!==undefined&&args.title===undefined){
+  let text='';try{text=validCrownName(args.text);}catch{/* the message below fits better */}
+  if(!text||text.length>12)throw Error('称号は1〜12文字で、記号やURLは使えません。');
+  luxury.payload=text;
+ }else if(item.id==='title'){if(!TITLES.includes(args.title))throw Error('称号を選んでください。');luxury.payload=String(args.title);}
  if(item.id==='crown-name'||item.id==='crown-target'){
   const race=await nextCrownSlot(env,mapping.guildId,now);if(race===null)throw Error('空いている枠がありません。');
   const targetName=luxury.target?(await kpTargetMembers(env,mapping)).find(m=>m.id===luxury.target)?.name:null;
@@ -878,8 +884,9 @@ export async function luxuryView(env:KpEnv,mapping:KpMapping,user:string,now=Dat
  const convicts=[...new Set(rows.filter(r=>r.item==='convict').map(r=>r.target!))].map(u=>({user:u,name:displayNames.get(u)??memberName(mapping,u)}));
  const board=rows.find(r=>r.item==='billboard');
  const horse=board?await env.DB.prepare('SELECT name FROM kp_horses WHERE id=?').bind(board.payload).first<{name:string}>():null;
+ const supporter=(await supporterTitles(env,mapping.guildId)).get(user);
  return {
-  title:[rows.find(r=>r.item==='title'&&r.user===user)?.payload,rows.some(r=>r.item==='ichigeki-license'&&r.user===user)?ICHIGEKI_TITLE:null].filter(Boolean).join('・')||null,
+  title:[rows.find(r=>r.item==='title'&&r.user===user)?.payload,rows.some(r=>r.item==='ichigeki-license'&&r.user===user)?ICHIGEKI_TITLE:null,supporter].filter(Boolean).join('・')||null,
   ichigeki:await ichigekiShop(env,mapping.guildId,user,now),
   convicts,
   billboard:board&&horse?{horseName:horse.name,ownerName:displayNames.get(board.user)??memberName(mapping,board.user),until:board.until}:null,
@@ -892,5 +899,6 @@ export async function titlesOf(env:KpEnv,guild:string){
  // The black licence adds its title to a bought one instead of replacing it.
  const titles=new Map(rows.filter(r=>r.item==='title').map(r=>[r.user,r.payload!]));
  for(const r of rows)if(r.item==='ichigeki-license')titles.set(r.user,titles.has(r.user)?titles.get(r.user)+'・'+ICHIGEKI_TITLE:ICHIGEKI_TITLE);
+ for(const [user,title] of await supporterTitles(env,guild))titles.set(user,titles.has(user)?titles.get(user)+'・'+title:title);
  return titles;
 }

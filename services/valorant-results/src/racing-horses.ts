@@ -264,17 +264,18 @@ export async function ownedHorses(env:KpEnv,mapping:KpMapping,user:string){
  return rows.map(h=>({...h,nickname:nick.get(h.id)?.nickname??null,gradeLabel:CLASSES[h.grade].grade,sellValue:h.retired_at?0:sellValue(h.price,h.races),racesLeft:Math.max(0,RETIRE_RACES-h.races)}));
 }
 /** Wallet operation bodies. They change `state` and return the result the triggers apply. */
-export async function buyHorse(env:KpEnv,mapping:KpMapping,user:string,state:{cash:number;relics?:RelicCollection},args:Record<string,unknown>){
+/** paidFor: a crowdfunding reward; it costs nothing now and resells by what its backer paid. */
+export async function buyHorse(env:KpEnv,mapping:KpMapping,user:string,state:{cash:number;relics?:RelicCollection},args:Record<string,unknown>,paidFor?:number){
  await ensureHorses(env);
  const box=BOXES.find((b:{id:string})=>b.id===args.box);if(!box)throw Error('ボックスを選んでください。');
  const name=validHorseName(args.name);
  const active=await env.DB.prepare('SELECT COUNT(*) AS n FROM kp_horses WHERE guild=? AND owner=? AND sold_at IS NULL AND retired_at IS NULL').bind(mapping.guildId,user).first<{n:number}>();
  if((active?.n??0)>=MAX_OWNED)throw Error(`持てる馬は${MAX_OWNED}頭までです。売るか引退を待ってください。`);
- const useVoucher=args.useVoucher===true;
- if(!useVoucher&&state.cash<box.price)throw Error('KPが足りません。');
+ const useVoucher=args.useVoucher===true&&paidFor===undefined,charged=!useVoucher&&paidFor===undefined;
+ if(charged&&state.cash<box.price)throw Error('KPが足りません。');
  if(useVoucher)spendMyHorseVoucher(state,box.id);
- const horse={id:'horse-'+kpRandom(),name,...drawHorse(box.id,cryptoRng),box:box.id,price:useVoucher?0:box.price};
- if(!useVoucher)state.cash-=box.price;
+ const horse={id:'horse-'+kpRandom(),name,...drawHorse(box.id,cryptoRng),box:box.id,price:paidFor??(useVoucher?0:box.price)};
+ if(charged)state.cash-=box.price;
  return {horse:{...horse,gradeLabel:CLASSES[horse.grade].grade}};
 }
 export async function sellHorse(env:KpEnv,mapping:KpMapping,user:string,state:{cash:number},args:Record<string,unknown>){

@@ -1,0 +1,181 @@
+import catalog from '../kp-crowdfund.json' with { type: 'json' };
+import type {KpEnv,KpMapping} from './kp.ts';
+import {ensureFund,FUND_BACKERS} from './crowdfund-store.ts';
+import {earningsWebhook,enqueue,ensurePosts} from './racing-posts.ts';
+import {buyLuxury} from './luxury.ts';
+import {ichigekiShop,ichigekiWeekStart} from './ichigeki.ts';
+import {buyHorse} from './racing-horses.ts';
+import {relicCollection,summonRelics,RELIC_SUMMON_COST} from './relics.ts';
+import type {RelicCollection} from './relics.ts';
+// @ts-expect-error The shared pure browser engine has no TypeScript declarations.
+import {MARKET} from '../../../js/engine.js';
+// @ts-expect-error The shared pure browser engine has no TypeScript declarations.
+import {ICHIGEKI_SALE_START} from '../../../js/luxury.js';
+// @ts-expect-error Shared fictional event schedule.
+import {stockTradeRestriction} from '../../../js/vdk-bankruptcy.js';
+// クラウドファンディング. Prices and discounts are data: edit services/valorant-results/kp-crowdfund.json.
+// Half of what a backer pays goes to the owner, the other half is the price of the reward; a plain donation goes to the
+// owner in full and a stock reward not at all (it is worth more than it costs, so a share would create KP).
+export interface FundItem {id:string;cat:string;emoji:string;name:string;base:number;off:number;gives:string[];detail:string;limited?:boolean}
+export const FUND_ITEMS=catalog.items as FundItem[],FUND_CATEGORIES=catalog.categories;
+export const FUND_GOAL_MIN=10_000,FUND_GOAL_MAX=1_000_000,FUND_DAYS_MAX=7,CHEER_MIN=1_000,CHEER_MAX=1_000_000;
+const DAY=86_400_000,JST=9*3_600_000,DODGE_DAYS=30,STOCK_LOCK=7*DAY;
+export const kp=(n:number)=>n.toLocaleString('ja-JP')+' KP';
+export const fundPrice=(i:FundItem)=>i.base*(100-i.off)/100;
+export const fundItem=(id:string)=>FUND_ITEMS.find(i=>i.id===id);
+export const itemOnSale=(i:FundItem,now=Date.now())=>now>=ICHIGEKI_SALE_START||!i.gives.some(k=>k.startsWith('ichigeki-'));
+export interface Project {id:string;owner:string;title:string;goal:number;raised:number;backers:number;status:'open'|'funded'|'done'|'failed';created_at:number;ends_at:number;closed_at:number|null;posted:number}
+export interface Claim {id:string;key:string;paid:number;share:number;at:number;expires_at:number|null}
+export interface Grant {k:string;p:number;s:number;d?:number}
+
+export function fundTitle(value:unknown){
+ const title=String(value??'').normalize('NFKC').trim();
+ if(title.length<1||title.length>20||/[\u0000-\u001f@#`*_~<>|\\/:[\]()]/.test(title)||/https?|www\./i.test(title))throw Error('タイトルは1〜20文字で、記号やURLは使えません。');
+ return title;
+}
+/** Starts a project. One per member and JST month; the same interaction never starts two. */
+export async function startFund(env:KpEnv,guild:string,owner:string,id:string,args:{title:unknown;goal:unknown;days:unknown},now=Date.now()){
+ await ensureFund(env);
+ const title=fundTitle(args.title),goal=Number(args.goal),days=Number(args.days);
+ if(!Number.isSafeInteger(goal)||goal<FUND_GOAL_MIN||goal>FUND_GOAL_MAX)throw Error(`目標額は${kp(FUND_GOAL_MIN)}〜${kp(FUND_GOAL_MAX)}で決めてください。`);
+ if(!Number.isSafeInteger(days)||days<1||days>FUND_DAYS_MAX)throw Error(`募集期間は1〜${FUND_DAYS_MAX}日です。`);
+ await env.DB.prepare('INSERT INTO kp_fund_projects(id,guild,owner,title,goal,month,created_at,ends_at) SELECT ?,guild,user,?,?,?,?,? FROM kp_wallets WHERE guild=? AND user=? ON CONFLICT DO NOTHING')
+  .bind(id,title,goal,new Date(now+JST).toISOString().slice(0,7),now,now+days*DAY,guild,owner).run();
+ const project=await readFund(env,guild,id);
+ if(!project)throw Error('募集は1人月1回までです。来月になったらまた始められます。');
+ return project;
+}
+export async function readFund(env:KpEnv,guild:string,id:string){
+ await ensureFund(env);
+ return env.DB.prepare('SELECT id,owner,title,goal,raised,backers,status,created_at,ends_at,closed_at,posted FROM kp_fund_projects WHERE guild=? AND id=?').bind(guild,id).first<Project>();
+}
+export async function activeFunds(env:KpEnv,guild:string,now=Date.now()){
+ await ensureFund(env);
+ return (await env.DB.prepare("SELECT id,owner,title,goal,raised,backers,status,created_at,ends_at,closed_at,posted FROM kp_fund_projects WHERE guild=? AND status IN('open','funded') AND ends_at>? ORDER BY ends_at,id LIMIT 25").bind(guild,now).all<Project>()).results;
+}
+/** The owner ends a funded project early and is paid at once. */
+export async function closeFund(env:KpEnv,guild:string,owner:string,id:string,now=Date.now()){
+ await ensureFund(env);
+ await env.DB.prepare("UPDATE kp_fund_projects SET status='done',closed_at=? WHERE guild=? AND id=? AND owner=? AND status='funded'").bind(now,guild,id,owner).run();
+ const project=await readFund(env,guild,id);
+ if(project?.status!=='done'||project.owner!==owner)throw Error('締め切れるのは、目標を達成した自分の募集だけです。');
+ return project;
+}
+export async function fundBox(env:KpEnv,guild:string,user:string,now=Date.now()){
+ await ensureFund(env);
+ return (await env.DB.prepare('SELECT id,key,paid,share,at,expires_at FROM kp_fund_claims WHERE guild=? AND user=? AND used_at IS NULL AND (expires_at IS NULL OR expires_at>?) ORDER BY at,id').bind(guild,user,now).all<Claim>()).results;
+}
+const group=(key:string)=>/^(horse|dodge)-/.exec(key)?.[1]??key;
+/** How many of one reward a member may have waiting (undelivered pledges and the unopened box together). */
+const CAPS:Record<string,{n:number;name:string}>={horse:{n:3,name:'馬'},dodge:{n:1,name:'回避券'},'ichigeki-goka':{n:1,name:'業火の一撃札'},'ichigeki-book':{n:2,name:'丁半の回数札'},'ichigeki-license':{n:1,name:'壺振りの黒免状'}};
+const CAP_DEFAULT=15;
+/** Splits what was paid over the rewards by their usual price; the last one takes the rounding. */
+export function fundGrants(item:FundItem,qty:number):Grant[]{
+ const price=fundPrice(item),bases=item.gives.map(k=>fundItem(k)!.base),sum=bases.reduce((a,b)=>a+b,0);
+ let rest=price;
+ const grants=item.gives.map((k,i)=>{const p=i===item.gives.length-1?rest:Math.floor(price*bases[i]/sum);rest-=p;return {k,p,s:k.startsWith('stock-')?0:Math.floor(p/2),...(k.startsWith('dodge-')?{d:DODGE_DAYS}:{})};});
+ return Array.from({length:qty},()=>grants).flat();
+}
+/** action 'fund-pledge' {project,item,qty} or {project,item:'cheer',amount}. Debits `state.cash`; the trigger does the rest. */
+export async function pledgeFund(env:KpEnv,mapping:KpMapping,user:string,state:{cash:number},args:Record<string,unknown>,id:string,now=Date.now()){
+ const guild=mapping.guildId,project=await readFund(env,guild,String(args.project??''));
+ if(!project||!['open','funded'].includes(project.status)||project.ends_at<=now)throw Error('この募集は終わっています。');
+ if(project.owner===user)throw Error('自分の募集は支援できません。');
+ let paid:number,share:number,qty=1,grants:Grant[]=[],item='cheer';
+ if(args.item==='cheer'){
+  paid=share=Number(args.amount);
+  if(!Number.isSafeInteger(paid)||paid<CHEER_MIN||paid>CHEER_MAX)throw Error(`応援は${kp(CHEER_MIN)}〜${kp(CHEER_MAX)}です。`);
+ }else{
+  const found=fundItem(String(args.item??''));qty=Number(args.qty);
+  if(!found||!itemOnSale(found,now))throw Error('このリターンは選べません。');
+  if(!Number.isSafeInteger(qty)||qty<1||qty>5)throw Error('個数は1〜5個です。');
+  item=found.id;grants=fundGrants(found,qty);paid=fundPrice(found)*qty;share=grants.reduce((n,g)=>n+g.s,0);
+  // Stock is a real discount on something that can be sold again: once per member and project.
+  if(grants.some(g=>g.k.startsWith('stock-'))&&(qty>1||await env.DB.prepare("SELECT 1 FROM kp_fund_pledges WHERE project=? AND user=? AND item LIKE 'stock-%'").bind(project.id,user).first()))throw Error('株のリターンは1つの募集で1つまでです。');
+  const waiting=(await env.DB.prepare(`SELECT key FROM kp_fund_claims WHERE guild=? AND user=? AND used_at IS NULL AND (expires_at IS NULL OR expires_at>?)
+   UNION ALL SELECT json_extract(g.value,'$.k') FROM kp_fund_projects p JOIN kp_fund_pledges q ON q.project=p.id JOIN json_each(q.grants) g WHERE p.guild=? AND p.status='open' AND q.user=?`).bind(guild,user,now,guild,user).all<{key:string}>()).results;
+  for(const g of new Set(grants.map(g=>group(g.k)))){
+   const cap=CAPS[g]??{n:CAP_DEFAULT,name:fundItem(g)?.name??'同じリターン'},count=[...waiting.map(w=>w.key),...grants.map(x=>x.k)].filter(k=>group(k)===g).length;
+   if(count>cap.n)throw Error(`${cap.name}は、支援中と受取箱を合わせて${cap.n}個までです。`);
+  }
+  if(grants.some(g=>g.k==='ichigeki-license')&&(await ichigekiShop(env,guild,user,now))['ichigeki-license'].full)throw Error('壺振りの黒免状は1人1枚です。');
+ }
+ if(state.cash<paid)throw Error('KPが足りません。');
+ state.cash-=paid;
+ return {fundPledge:{id:id.replace(/^fund-pledge-/,''),project:project.id,item,qty,share,grants:JSON.stringify(grants)}};
+}
+/** What a reward still needs from the member before it can be handed over. */
+export type ClaimNeed='none'|'text'|'user'|'select';
+export function claimNeed(key:string):ClaimNeed{
+ if(key.startsWith('horse-')||['lux-crown-name','title-custom'].includes(key))return 'text';
+ if(key.startsWith('order-')||['lux-roast-post','lux-convict','lux-crown-target'].includes(key))return 'user';
+ return key.startsWith('dodge-')||key.startsWith('stock-')||['lux-title','lux-statue','lux-billboard'].includes(key)?'select':'none';
+}
+export const DODGE_TASKS:Record<string,string[]>={'dodge-unrated':['unrated'],'dodge-both':['unrated','competitive']};
+export const stockChoices=(value:number,prices:Record<string,number>,now=Date.now())=>(MARKET as Array<{id:string;name:string}>).filter(s=>prices[s.id]>0&&prices[s.id]<=value&&!stockTradeRestriction(s.id,'buy',now)).map(s=>({id:s.id,name:s.name,price:prices[s.id],quantity:Math.floor(value/prices[s.id])}));
+/** action 'fund-claim' {claim,value}: hands over one reward through the same results as a normal purchase, at no KP. */
+export async function claimFund(env:KpEnv,mapping:KpMapping,user:string,state:{cash:number;relics?:RelicCollection;holdings:Record<string,number>;prices:Record<string,number>},args:Record<string,unknown>,now=Date.now()){
+ const guild=mapping.guildId,claim=(await fundBox(env,guild,user,now)).find(c=>c.id===args.claim);
+ if(!claim)throw Error('このリターンはもう受け取り済みか、期限切れです。');
+ const {key}=claim,value=String(args.value??''),name=fundItem(key)!.name;
+ const done=<T extends object>(note:string,more:T=({} as T),extra:Record<string,unknown>={})=>({result:{...more,note,fundClaim:{id:claim.id,key,...extra}},directive:null as Record<string,unknown>|null});
+ let m;
+ if(m=/^horse-(.+)$/.exec(key)){
+  const got=await buyHorse(env,mapping,user,state,{box:m[1],name:value},claim.paid);
+  return done(`🐎 **${got.horse.name}**（${got.horse.gradeLabel}）が仲間になった！`,got);
+ }
+ if(m=/^relic-(\d+)$/.exec(key)){
+  let left=Number(m[1]);const total:Record<string,number>={},highlights:Array<{name:string;rarity:string;id:string}>=[],count=left;
+  while(left){const size=[1000,100,10,1].find(n=>n<=left)!;state.cash+=size*RELIC_SUMMON_COST;const got=summonRelics(state,size);left-=size;
+   for(const [r,n] of Object.entries(got.summary))total[r]=(total[r]??0)+n;highlights.push(...got.highlights);}
+  const names:Record<string,string>={transcendent:'超越',ancient:'古代',mythic:'神話',legendary:'伝説',rare:'レア',uncommon:'アンコモン',common:'コモン'};
+  return done(`🏺 ${count}回召喚した！\n${Object.entries(names).filter(([r])=>total[r]).map(([r,n])=>`${n} ×${total[r]}`).join('・')}`,{draw:{count,summary:total,highlights:highlights.filter(h=>h.rarity==='transcendent').slice(0,12)}});
+ }
+ if(m=/^shard-(\d+)$/.exec(key)){const c=relicCollection(state);c.shards=(c.shards??0)+Number(m[1]);return done(`💠 遺物の欠片を${Number(m[1]).toLocaleString('ja-JP')}個受け取った！（いま${c.shards.toLocaleString('ja-JP')}個）`);}
+ if(m=/^use-(.+)$/.exec(key)){const c=relicCollection(state),bag=c.consumables??(c.consumables={}),id='consumable.'+m[1];bag[id]=(bag[id]??0)+1;return done(`🎁 **${name}** を受け取った！ KESO PLAYの「遺物」で使える。`);}
+ if(m=/^order-(.+)$/.exec(key)){
+  if(!mapping.accounts.some(a=>a.discordUserId===value)||value===user)throw Error('指名できる相手（VALORANT登録メンバー）を選んでください。');
+  // An unfinished order is refunded up to its cost, so the cost leaves out what the project's owner received.
+  return {...done(`⚑ <@${value}> を指名した！`,{issued:true}),directive:{target:value,task:m[1],game:'kurafan',achievement:'',cost:claim.paid-claim.share}};
+ }
+ if(key.startsWith('dodge-')){
+  const week=ichigekiWeekStart(now)*DAY-JST;
+  if(await env.DB.prepare("SELECT 1 FROM kp_fund_claims WHERE guild=? AND user=? AND key LIKE 'dodge-%' AND used_at>=?").bind(guild,user,week).first())throw Error('回避券は週1回までです。次に使えるのは土曜0時からです。');
+  const target=(await dodgeable(env,guild,user,key)).find(d=>d.id===value);
+  if(!target)throw Error('この指名には使えないか、もう終わっています。');
+  return done('🛡️ 指名を1つ回避した！',{},{directive:target.id});
+ }
+ if(m=/^stock-(\d+)$/.exec(key)){
+  const amount=Number(m[1]),pick=stockChoices(amount,state.prices,now).find(s=>s.id===value);
+  if(!pick)throw Error('この銘柄は選べません。');
+  // What does not fill a whole share comes back at the price paid for it, so it is never a profit.
+  const back=Math.floor((amount-pick.quantity*pick.price)*claim.paid/amount);
+  state.holdings[pick.id]=(state.holdings[pick.id]??0)+pick.quantity;state.cash+=back;
+  return done(`📈 **${pick.name}** を${pick.quantity.toLocaleString('ja-JP')}株受け取った！${back?`\n端数の ${kp(back)} は返金した。`:''}\n-# 7日間は売れません`,{fundStock:{symbol:pick.id,quantity:pick.quantity,price:pick.price,until:now+STOCK_LOCK}});
+ }
+ const item=key==='title-custom'?'title':key.replace(/^lux-/,'');
+ const got=await buyLuxury(env,mapping,user,state,{item,...(key==='title-custom'?{text:value}:{title:value,text:value,target:value,horseId:value})},now,0,true);
+ return done(`${fundItem(key)!.emoji} **${name}** を受け取った！${key.startsWith('ichigeki-')?' 試合のあと `/ichigeki` で使える。':''}`,got);
+}
+export async function dodgeable(env:KpEnv,guild:string,user:string,key:string){
+ const tasks=DODGE_TASKS[key]??[];
+ return (await env.DB.prepare("SELECT id,task,issuer,at FROM kp_directives WHERE guild=? AND target=? AND status='active' ORDER BY at,id LIMIT 5").bind(guild,user).all<{id:string;task:string;issuer:string;at:number}>()).results.filter(d=>tasks.includes(d.task));
+}
+/** Every minute: end what is over (pay the owner or refund everyone) and queue the 稼ぎch posts. */
+export async function runFunds(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},guild:string,now=Date.now()){
+ await ensureFund(env);
+ await env.DB.prepare("UPDATE kp_fund_projects SET status=CASE status WHEN 'funded' THEN 'done' ELSE 'failed' END,closed_at=? WHERE guild=? AND status IN('open','funded') AND ends_at<=?").bind(now,guild,now).run();
+ if(!earningsWebhook(env))return;
+ const rows=(await env.DB.prepare("SELECT id,owner,title,goal,raised,backers,status,created_at,ends_at,closed_at,posted FROM kp_fund_projects WHERE guild=? AND posted<3 AND posted<CASE status WHEN 'open' THEN 1 WHEN 'funded' THEN 2 ELSE 3 END ORDER BY created_at LIMIT 10").bind(guild).all<Project>()).results;
+ if(rows.length)await ensurePosts(env);
+ for(const p of rows){
+  const stage={open:1,funded:2,done:3,failed:3}[p.status];
+  if(p.posted<1)await enqueue(env,`fund-open:${p.id}`,[`🚀 **クラファン開始！『${p.title}』**`,`<@${p.owner}> が **${kp(p.goal)}** を募集中や！　締切 <t:${Math.floor(p.ends_at/1000)}:f>`,'','支援のお返しは、馬・遺物・指名券・一撃札・株など。**普通に買うより安いで！**','👉 `/kurafan list` で支援できるで'].join('\n'),now);
+  if(p.posted<2&&stage>=2&&p.status!=='failed'){
+   const users=(await env.DB.prepare('SELECT user FROM kp_fund_pledges WHERE project=? GROUP BY user ORDER BY SUM(share) DESC,user LIMIT 15').bind(p.id).all<{user:string}>()).results;
+   await enqueue(env,`fund-goal:${p.id}`,[`🎉 **クラファン達成！『${p.title}』**`,`<@${p.owner}> の募集が、目標 **${kp(p.goal)}** に届いた！`,`🤝 支援者：${users.map(u=>`<@${u.user}>`).join(' ')}${p.backers>users.length?` ほか${p.backers-users.length}人`:''}`,`支援者には称号「${p.title}の支援者」とリターンが届いたで。👉 \`/kurafan box\` で受け取ってな`,...(stage===2?['-# 締切まで、まだ支援できるで']:[])].join('\n'),now+1);
+  }
+  if(stage===3)await enqueue(env,`fund-end:${p.id}`,p.status==='done'?`🏁 **クラファン終了『${p.title}』**\n支援者${p.backers}人のおかげで、<@${p.owner}> に **${kp(p.raised)}** が届いたで！`:`📪 **クラファン終了『${p.title}』**\n${p.raised>=p.goal?`支援者があと${FUND_BACKERS-p.backers}人足りず、`:`目標まであと${kp(p.goal-p.raised)}届かず、`}今回は不成立や。${p.backers?'支援されたKPは全額返したで。':''}`,now+2);
+  await env.DB.prepare('UPDATE kp_fund_projects SET posted=? WHERE id=? AND posted<?').bind(stage,p.id,stage).run();
+ }
+}
