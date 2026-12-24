@@ -4612,7 +4612,7 @@ html body .machine.machine.machine:is([data-stage="develop"],[data-stage="mid"])
   html body .machine.machine.machine.machine[data-stage="settle"]:not(.c932-cause-on) .lcd .reels{scale:1.18;}
   html body .machine.machine.machine[data-stage] .finalplate{left:0;right:0;top:27%;height:38%;border-left:0 !important;border-right:0 !important;border-radius:0 !important;clip-path:none !important;}
   html body .machine.machine.machine[data-stage="settle"].settle-hit .finalplate{opacity:0 !important;}
-  .machine[data-stage] .lcd::after{height:auto !important;bottom:0;background:linear-gradient(180deg,rgba(4,7,18,.78),rgba(4,7,18,.4) 44px,transparent 80px),linear-gradient(0deg,rgba(5,9,22,.98) 0 13%,rgba(5,9,22,.55) 24%,transparent 40%) !important;z-index:3 !important;}
+  .machine[data-stage] .lcd::after{height:auto !important;bottom:0;background:linear-gradient(180deg,rgba(4,7,18,.78),rgba(4,7,18,.4) 44px,transparent 80px),linear-gradient(0deg,rgba(5,9,22,.86) 0,rgba(5,9,22,.4) 13%,transparent 27%) !important;z-index:3 !important;}
   .machine[data-stage="settle"].settle-hit .lcd::after{background:none !important;}
   html body .machine.machine.machine.machine:is([data-stage="develop"],[data-stage="mid"]) .lcd .reels{top:64px !important;}
   html body.layout-kabd .machine:not([data-stage]) .resgauge{display:none !important;}
@@ -5710,6 +5710,19 @@ html body .machine.machine.machine[data-stage="final"] .finalplate{background:li
 html body .machine.machine.machine.grade-2[data-stage="final"] .finalplate{background:linear-gradient(180deg,rgba(48,2,14,.78),rgba(120,8,28,.5) 50%,rgba(48,2,14,.78)) !important;border-color:#ff7a6a !important;}
 html body .machine.machine.machine.grade-3[data-stage="final"] .finalplate{background:linear-gradient(180deg,rgba(54,26,0,.76),rgba(150,82,4,.46) 50%,rgba(54,26,0,.76)) !important;border-color:#ffe08a !important;}
 @media (min-width:900px){#aura954 i{width:114%;margin:-57% 0 0 -57%;top:50%;}}
+
+/* 9.55: 新しいセイラの映像 */
+#vidCruise.m955,#cruiseFbImg.m955{object-position:50% 20% !important;}
+#hitSeira952 #hit955{position:absolute;left:0;top:0;width:100%;height:100%;object-fit:cover;object-position:50% 22%;opacity:0;transition:opacity .18s;}
+#hitSeira952 #hit955.on{opacity:1;}
+@media (min-width:900px){#hitSeira952 #hit955{left:19%;width:62%;}}
+@media (min-width:900px){.overlay.has-vid.gate955::after{content:"";position:absolute;inset:-6%;z-index:-1;background:url(assets/m955-gate2.webp) 60% 30%/cover;filter:blur(26px) brightness(.7);}
+ .overlay.has-vid.gate955 #vidOverlay{left:17% !important;width:66% !important;object-position:50% 22%;-webkit-mask:linear-gradient(90deg,transparent,#000 20% 80%,transparent);mask:linear-gradient(90deg,transparent,#000 20% 80%,transparent);}}
+.overlay.gate955 #vidOverlay{object-position:50% 25%;}
+.overlay.gate955>:is(#ovBig,#ovSub,#ovSub2){translate:0 min(17vh,130px);}
+@media (max-width:899px){#dawn953 :is(img,i){display:none !important;} .overlay.dawn953 #vidOverlay{object-position:44% 30% !important;}}
+.awaken-stage video{object-position:50% 20% !important;}
+@media (max-width:899px){.awaken-stage video{width:100% !important;max-width:none !important;aspect-ratio:auto !important;}}
 </style>
 </head>
 <body>
@@ -5868,7 +5881,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
            流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
       <img class="devstill" id="devStill" alt="" aria-hidden="true">
       <!-- 【9.25 P0-03】final の密度設計：図柄背後の静的ロック盤と停止ランプ帯 -->
-      <div id="aura954" aria-hidden="true"><i></i></div><div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""></div>
+      <div id="aura954" aria-hidden="true"><i></i></div><div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""><video id="hit955" class="hs-main" muted playsinline preload="none"></video></div>
       <div class="finalplate" id="finalPlate" aria-hidden="true"><i class="fp-bolt tl"></i><i class="fp-bolt tr"></i><i class="fp-bolt bl"></i><i class="fp-bolt br"></i></div>
       <div class="finallamps" id="finalLamps" aria-hidden="true"><span class="fl-cap">最終図柄</span><span class="fl-lamp on"></span><span class="fl-lamp on"></span><span class="fl-lamp wait"></span><span class="fl-note">右図柄・停止待ち</span></div>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -10699,7 +10712,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.54",
+    batch: "9.55",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -10821,8 +10834,8 @@ const CLIPS2 = {
   orbitA:  "assets/video60s/amb-orbit-v2.mp4",     orbitS:  "assets/video60s/seira-orbit.mp4",
   crystalA:"assets/video60s/amb-crystal-v2.mp4",   crystalS:"assets/video60s/seira-crystal.mp4",
   voyageA: "assets/video60s/amb-voyage-v2.mp4",    voyageS: "assets/video60s/seira-voyage.mp4",
-  jackpotA:"assets/video60s/amb-jackpot-v2.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
-  stentryA:"assets/video60s/amb-st-entry.mp4",  stentryS:"assets/video60s/seira-st-entry.mp4",
+  jackpotA:"assets/video60s/m955-ring.mp4",   jackpotS:"assets/video60s/seira-jackpot.mp4",
+  stentryA:"assets/video60s/m955-gate2.mp4",  stentryS:"assets/video60s/seira-st-entry.mp4",
   stloopA: "assets/video60s/st-loop-amb-v2.mp4",   stloopS: "assets/video60s/seira-st-loop.mp4",
   cruise:  "assets/video60s/seira-cruise-v5.mp4",
   cruiseSpaceA:"assets/video60s/seira-cruise-space-a.mp4", cruiseSpaceB:"assets/video60s/seira-cruise-space-b.mp4",
@@ -10833,18 +10846,19 @@ const CLIPS2 = {
   cruiseSpaceW:"assets/video60s/seira-wide-space.mp4", cruiseTrainW:"assets/video60s/seira-wide-train.mp4", cruiseObsW:"assets/video60s/seira-wide-obs.mp4", cruiseCityW:"assets/video60s/seira-wide-city.mp4",
   cruiseSpaceV:"assets/video60s/seira-vista-space.mp4", cruiseTrainV:"assets/video60s/seira-vista-train.mp4", cruiseObsV:"assets/video60s/seira-vista-obs.mp4", cruiseCityV:"assets/video60s/seira-vista-city.mp4",
   cruiseCatSpace:"assets/video60s/seira-cruise-cat-space-v2.mp4", cruiseCatTrain:"assets/video60s/seira-cruise-cat-train-v4.mp4", cruiseCatObs:"assets/video60s/seira-cruise-cat-obs-v2.mp4", cruiseCatCity:"assets/video60s/seira-cruise-cat-city-v2.mp4",
-  awaken:  "assets/video60s/seira-awaken.mp4",
+  awaken:"assets/video60s/m955-awaken.mp4",
   zenkai:  "assets/video60s/seira-zenkai-v2.mp4",
   result:  "assets/video60s/seira-result.mp4",
-  superS:  "assets/video60s/seira-super-mid-925.mp4",
-  hyperS:  "assets/video60s/seira-hyper-mid-924.mp4",
+  superS:"assets/video60s/m955-orbit.mp4",
+  hyperS:"assets/video60s/m955-pray.mp4",
   concludeS:"assets/video60s/seira-g3-conclude-928.mp4",
   retouchS: "assets/video60s/seira-revive-touch-928.mp4",
    holdS: "assets/video60s/seira-fever-hold-928.mp4",
-lock931:"assets/video60s/seira-g3-lock-932.mp4", recover931:"assets/video60s/seira-g2-recover-934.mp4",
-adjust931:"assets/video60s/seira-g1-adjust-932.mp4", fail931:"assets/video60s/seira-fail-931.mp4",
+lock931:"assets/video60s/m955-lock.mp4", recover931:"assets/video60s/m955-recover.mp4",
+adjust931:"assets/video60s/m955-adjust.mp4", fail931:"assets/video60s/seira-fail-931.mp4",
 revive931:"assets/video60s/seira-revive-933.mp4", stsearch931:"assets/video60s/seira-st-search-932.mp4",
-success931:"assets/video60s/seira-success-932.mp4", fever931:"assets/video60s/seira-fever-hold-932.mp4"
+success931:"assets/video60s/seira-success-932.mp4", fever931:"assets/video60s/seira-fever-hold-932.mp4",
+superCrystal:"assets/video60s/m955-crystal.mp4", superVoyage:"assets/video60s/m955-voyage.mp4", hyperGold:"assets/video60s/m955-gold.mp4", cruiseMSpace:"assets/video60s/m955-cruise3.mp4", cruiseMTrain:"assets/video60s/m955-cruise4.mp4", cruiseMObs:"assets/video60s/m955-cruise2.mp4", cruiseMCity:"assets/video60s/m955-cruise1.mp4", cruiseMField:"assets/video60s/m955-cruise5.mp4", hitA955:"assets/video60s/m955-hit1.mp4", hitB955:"assets/video60s/m955-hit3.mp4", hitC955:"assets/video60s/m955-hit4.mp4"
 };
 const POSTERS2 = {
   orbitS:  "assets/video-poster-reach-orbit.webp",
@@ -10864,20 +10878,22 @@ const POSTERS2 = {
   cruiseSpaceV:"assets/video-poster-seira-vista-space.webp", cruiseTrainV:"assets/video-poster-seira-vista-train.webp", cruiseObsV:"assets/video-poster-seira-vista-obs.webp", cruiseCityV:"assets/video-poster-seira-vista-city.webp",
   cruiseCatSpace:"assets/video-poster-cruise-cat-space.webp", cruiseCatTrain:"assets/video-poster-cruise-cat-train-v4.webp", cruiseCatObs:"assets/video-poster-cruise-cat-obs.webp", cruiseCatCity:"assets/video-poster-cruise-cat-city.webp",
   orbitA:"assets/video-poster-amb-orbit-v2.webp", crystalA:"assets/video-poster-amb-crystal-v2.webp",
-  voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/video-poster-amb-jackpot-v2.webp",
+  voyageA:"assets/video-poster-amb-voyage-v2.webp", jackpotA:"assets/m955-ring.webp",
   stloopA:"assets/video-poster-st-loop-amb-v2.webp", zenkai:"assets/video-poster-seira-zenkai-v2.webp",
-  awaken:  "assets/video-poster-awaken.webp",
+  awaken:"assets/m955-awaken.webp",
   zenkai:  "assets/video-poster-zenkai.webp",
   result:  "assets/video-poster-result.webp",
-  superS:  "assets/video-poster-seira-super-mid-925.webp",
-  hyperS:  "assets/video-poster-seira-hyper-mid-924.webp",
+  superS:"assets/m955-orbit.webp",
+  hyperS:"assets/m955-pray.webp",
   concludeS:"assets/video-poster-seira-g3-conclude-928.webp",
   retouchS: "assets/video-poster-seira-revive-touch-928.webp",
    holdS: "assets/video-poster-seira-fever-hold-928.webp",
-lock931:"assets/video-poster-seira-g3-lock-932.webp", recover931:"assets/video-poster-seira-g2-recover-934.webp",
-adjust931:"assets/video-poster-seira-g1-adjust-932.webp", fail931:"assets/video-poster-seira-fail-931.webp",
+lock931:"assets/m955-lock.webp", recover931:"assets/m955-recover.webp",
+adjust931:"assets/m955-adjust.webp", fail931:"assets/video-poster-seira-fail-931.webp",
 revive931:"assets/video-poster-seira-revive-933.webp", stsearch931:"assets/video-poster-seira-st-search-932.webp",
-success931:"assets/video-poster-seira-success-932.webp", fever931:"assets/video-poster-seira-fever-hold-932.webp"
+success931:"assets/video-poster-seira-success-932.webp", fever931:"assets/video-poster-seira-fever-hold-932.webp",
+stentryA:"assets/m955-gate2.webp",
+superCrystal:"assets/m955-crystal.webp", superVoyage:"assets/m955-voyage.webp", hyperGold:"assets/m955-gold.webp", cruiseMSpace:"assets/m955-cruise3.webp", cruiseMTrain:"assets/m955-cruise4.webp", cruiseMObs:"assets/m955-cruise2.webp", cruiseMCity:"assets/m955-cruise1.webp", cruiseMField:"assets/m955-cruise5.webp", hitA955:"assets/m955-hit1.webp", hitB955:"assets/m955-hit3.webp", hitC955:"assets/m955-hit4.webp"
 };
 /* ---------- 映像の画質段階（第7次監査・第6弾 §14） ----------
    標準画質（assets/video2／960×540級）と高画質（assets/video2-hq／
@@ -10918,15 +10934,27 @@ success931:"assets/video-poster-seira-success-932.webp", fever931:"assets/video-
    実体になる場合は vqResolveEntry が HQ 不可として SD へ
    フォールバックし、その旨をログと設定画面へ明示する */
 const CLIP_REGISTRY = {
+  superCrystal:{ sd:{src:"assets/video60s/m955-crystal.mp4",sha256:"7db9a631d13f765ce95c89364e6a27231f58bbb7395a8d544458d836aa92b0ae",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"}, hq:{src:"assets/video60s/m955-crystal.mp4",sha256:"7db9a631d13f765ce95c89364e6a27231f58bbb7395a8d544458d836aa92b0ae",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"} },
+  superVoyage:{ sd:{src:"assets/video60s/m955-voyage.mp4",sha256:"78d0edaff71b4aca2140a17bd32b95bd97dca29112bb4023983c38bc24c31a27",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"}, hq:{src:"assets/video60s/m955-voyage.mp4",sha256:"78d0edaff71b4aca2140a17bd32b95bd97dca29112bb4023983c38bc24c31a27",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"} },
+  hyperGold:{ sd:{src:"assets/video60s/m955-gold.mp4",sha256:"96e0d9a7e08396fbef2d713e65b45d82e97fd8697114a0faeaa7ef9d5e70a5b8",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"}, hq:{src:"assets/video60s/m955-gold.mp4",sha256:"96e0d9a7e08396fbef2d713e65b45d82e97fd8697114a0faeaa7ef9d5e70a5b8",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"} },
+  cruiseMSpace:{ sd:{src:"assets/video60s/m955-cruise3.mp4",sha256:"50436dda3169184915a65d00dfb86011d8ec014fb3563d121a4e54763d157dd9",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60s/m955-cruise3.mp4",sha256:"50436dda3169184915a65d00dfb86011d8ec014fb3563d121a4e54763d157dd9",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"} },
+  cruiseMTrain:{ sd:{src:"assets/video60s/m955-cruise4.mp4",sha256:"eb7a9abfadc3e00b6a084f3e6c42b6663467b16db8988b2d025fbf04293d5190",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60s/m955-cruise4.mp4",sha256:"eb7a9abfadc3e00b6a084f3e6c42b6663467b16db8988b2d025fbf04293d5190",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"} },
+  cruiseMObs:{ sd:{src:"assets/video60s/m955-cruise2.mp4",sha256:"0ced66eb9e43440960f1411e34e540a1b1637b5f5ee0c629e993112ddb34634f",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60s/m955-cruise2.mp4",sha256:"0ced66eb9e43440960f1411e34e540a1b1637b5f5ee0c629e993112ddb34634f",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"} },
+  cruiseMCity:{ sd:{src:"assets/video60s/m955-cruise1.mp4",sha256:"68a363f4af447eb400dff1549160f19c680c1687240dfbdec55335e681917262",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60s/m955-cruise1.mp4",sha256:"68a363f4af447eb400dff1549160f19c680c1687240dfbdec55335e681917262",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"} },
+  cruiseMField:{ sd:{src:"assets/video60s/m955-cruise5.mp4",sha256:"06848e670cacd9935877c7bb528f0fdee94f46fe772c76abf0e8175561fb40cc",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"}, hq:{src:"assets/video60s/m955-cruise5.mp4",sha256:"06848e670cacd9935877c7bb528f0fdee94f46fe772c76abf0e8175561fb40cc",w:720,h:960,aspect:"3:4",fps:60.0,dur:7.4,codec:"h264"} },
+  hitA955:{ sd:{src:"assets/video60s/m955-hit1.mp4",sha256:"e86215fe510668b6a504f9f4f85823fc5bdca168107b682d379eb55291248032",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.8,codec:"h264"}, hq:{src:"assets/video60s/m955-hit1.mp4",sha256:"e86215fe510668b6a504f9f4f85823fc5bdca168107b682d379eb55291248032",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.8,codec:"h264"} },
+  hitB955:{ sd:{src:"assets/video60s/m955-hit3.mp4",sha256:"a9ca580f6cd2345239b76bc28f590cfae23c65a155a7039404beab28d2e1c881",w:720,h:960,aspect:"3:4",fps:60.0,dur:5.6,codec:"h264"}, hq:{src:"assets/video60s/m955-hit3.mp4",sha256:"a9ca580f6cd2345239b76bc28f590cfae23c65a155a7039404beab28d2e1c881",w:720,h:960,aspect:"3:4",fps:60.0,dur:5.6,codec:"h264"} },
+  hitC955:{ sd:{src:"assets/video60s/m955-hit4.mp4",sha256:"575a651977059efb9f1e61b5b3fa7fad307bf1f1ca77d3e7352d81cf8b358c50",w:720,h:960,aspect:"3:4",fps:60.0,dur:6.0,codec:"h264"}, hq:{src:"assets/video60s/m955-hit4.mp4",sha256:"575a651977059efb9f1e61b5b3fa7fad307bf1f1ca77d3e7352d81cf8b358c50",w:720,h:960,aspect:"3:4",fps:60.0,dur:6.0,codec:"h264"} },
+
   orbitA:{ sd:{src:"assets/video60s/amb-orbit-v2.mp4",sha256:"bac9e8339a0f4f0f742fefe6c31c1f330d4575f67671641994c9a6c9da3e8e0e",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-orbit-v2.mp4",sha256:"ca18078a9bddb40d12c22454991def07ae25a7be43d2cd7439f6c654fb5f89c1",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   orbitS:{ sd:{src:"assets/video60s/seira-orbit.mp4",sha256:"d77d5906b46a5517ba6efadd5dfe3fda728d34693096bb8ca8272b3587f617fc",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-orbit.mp4",sha256:"e3c399d980550a1a3f12cba2bbe55584910c7e1e519ab15cc3fb828b51765e4c",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   crystalA:{ sd:{src:"assets/video60s/amb-crystal-v2.mp4",sha256:"eb10ce6dd31137d57540bfdbe6441d17b2d39ad121c08aaf5af4ea936c88e925",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-crystal-v2.mp4",sha256:"6565c038130e8215c0bbe3ecbd70bea169f64dc2eedd7f5bea982f2a44a978d7",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   crystalS:{ sd:{src:"assets/video60s/seira-crystal.mp4",sha256:"cb94629ce6bc4eef25845107047874832c3b81616c9fd3e3d053a5832ad0b5ea",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-crystal.mp4",sha256:"7a52e8b7d8207866ff0a87bebfae8737c95cc27505129eaab4beb9f2e0f9fa3d",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   voyageA:{ sd:{src:"assets/video60s/amb-voyage-v2.mp4",sha256:"32624f923706fba76a948170b90c9d66ca81c3c49f1cd5067a6eaea8ad675fe8",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-voyage-v2.mp4",sha256:"bdfb18039e1c958b713890ee1fe5eebb66a0c0878763a9d46bacd9b88e94a55b",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   voyageS:{ sd:{src:"assets/video60s/seira-voyage.mp4",sha256:"7279a117ac184a0d5397b4a56f1841457a45a49a6412b52dc42682e46a63abed",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-voyage.mp4",sha256:"b9c43389c1094103e4b44996e7c240a354c0db3dadf1f02d83f7ca8593d1635a",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  jackpotA:{ sd:{src:"assets/video60s/amb-jackpot-v2.mp4",sha256:"f873f8c6fdc8147afeccf25c454117d57ced2ef63cea8c2187f90a1634b38306",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-jackpot-v2.mp4",sha256:"aa11b9efc3a81518238e5b6114e322c827c81cc71122db3426bf2b9da998136e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  jackpotA:{ sd:{src:"assets/video60s/m955-ring.mp4",sha256:"0b68ce2a731662557bd600e605c777a1b6587e9aa06250fdd0421a23c843d352",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"}, hq:{src:"assets/video60s/m955-ring.mp4",sha256:"0b68ce2a731662557bd600e605c777a1b6587e9aa06250fdd0421a23c843d352",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"} },
   jackpotS:{ sd:{src:"assets/video60s/seira-jackpot.mp4",sha256:"cf66b645e58da6a8fa4edff8af97e00a9da3160eb48a06cb2a1ea6bc44b11cb0",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-jackpot.mp4",sha256:"8f0db55ba00f8350c43d641418c5922fac009a8f2b0453ada9d8b92a7ff0f530",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  stentryA:{ sd:{src:"assets/video60s/amb-st-entry.mp4",sha256:"92b0457dd894496fbd8703f690ef6b2162b6360137ab06407b27f3b9dd439137",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/amb-st-entry.mp4",sha256:"2a3119368aa78835f99b21f93cfb5799e9d0cdfa10d4da79db237fb7003d2d23",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
+  stentryA:{ sd:{src:"assets/video60s/m955-gate2.mp4",sha256:"93a11333f7bb13e010e8fe4194d7a47232078a6404bc590ac247b64968075942",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.2,codec:"h264"}, hq:{src:"assets/video60s/m955-gate2.mp4",sha256:"93a11333f7bb13e010e8fe4194d7a47232078a6404bc590ac247b64968075942",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.2,codec:"h264"} },
   stentryS:{ sd:{src:"assets/video60s/seira-st-entry.mp4",sha256:"47e029f9df1c6ca1f06765b6c634c6f14013f1ab6373e9caae9d1af35965e293",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-entry.mp4",sha256:"feb0c7d6c61a34c3b7523b831bb1f5bf12c6efcfce23ced125fbabbb8c343c9e",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   stloopA:{ sd:{src:"assets/video60s/st-loop-amb-v2.mp4",sha256:"7c78126f87961e9f52cacd5bb6ad54984b1e91c22f29393d39b7a998c03aa946",w:960,h:540,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"}, hq:{src:"assets/video60-full/st-loop-amb-v2.mp4",sha256:"4239c338de3cc1c1183fa72e6bc7a9cc4eaacb4d9c89bfbbd1faccd4e216aacc",w:1280,h:720,aspect:"16:9",fps:60.0,dur:19.9,codec:"h264"} },
   stloopS:{ sd:{src:"assets/video60s/seira-st-loop.mp4",sha256:"aef24047516b012eaa365bf2a6abfb799155ed3cde6f66655afa35c53e40dba4",w:960,h:480,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-loop.mp4",sha256:"3fb26991a4468431473091531f839657eff126045ff0af26d743d3e44610fa8c",w:1344,h:672,aspect:"2:1",fps:60.0,dur:9.9,codec:"h264"} },
@@ -10962,19 +10990,19 @@ const CLIP_REGISTRY = {
   cruiseObsV:{ sd:{src:"assets/video60s/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-obs.mp4",sha256:"02ffe907fdeea0531819ed8302e54450e0808e824b94c32119ec6073a9b2c3c2",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseCityV:{ sd:{src:"assets/video60s/seira-vista-city.mp4",sha256:"95fdf7cb0fcd81a8276b7933713481f7198a21c78c34546132c4f92328eba5d1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-vista-city.mp4",sha256:"95fdf7cb0fcd81a8276b7933713481f7198a21c78c34546132c4f92328eba5d1",w:528,h:938,aspect:"9:16",fps:60.0,dur:10.0,codec:"h264"} },
   cruiseCityC:{ sd:{src:"assets/video60s/seira-cruise-city-c.mp4",sha256:"2c36bfd9ecf95b55b3148fc25d126b245aad2695560553b9922500fb4e84198b",w:528,h:1056,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-cruise-city-c.mp4",sha256:"5471c8a67860e2d9ad1ffb47fa85d46e032b47face8e233574911b30ba8ac54e",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
-  awaken:{ sd:{src:"assets/video60s/seira-awaken.mp4",sha256:"e33a5f0d58ef19840231ab1fa3e6d6602add0363da8858cc727c97752f16db6b",w:504,h:1008,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-awaken.mp4",sha256:"87fcfeebacc8587897f443d6f25cd13de5296169ab63f0472feb6756df9ed9ed",w:672,h:1344,aspect:"1:2",fps:60.0,dur:9.9,codec:"h264"} },
+  awaken:{ sd:{src:"assets/video60s/m955-awaken.mp4",sha256:"faf29d2a30788d3d5020020e2cb9c57b6c3c369324cae5f28302575a55ca66a6",w:720,h:960,aspect:"3:4",fps:60.0,dur:5.7,codec:"h264"}, hq:{src:"assets/video60s/m955-awaken.mp4",sha256:"faf29d2a30788d3d5020020e2cb9c57b6c3c369324cae5f28302575a55ca66a6",w:720,h:960,aspect:"3:4",fps:60.0,dur:5.7,codec:"h264"} },
   zenkai:{ sd:{src:"assets/video60s/seira-zenkai-v2.mp4",sha256:"ac873a6f17d4792800b20594967eb6109a13d4b86373b13aab95243268ade832",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-zenkai-v2.mp4",sha256:"9dda5a4353c44f31dd83ff3cec022dd479706e2072e5e129465f00aef483abb4",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
   result:{ sd:{src:"assets/video60s/seira-result.mp4",sha256:"420c4a308aa54c4bae98cf3fcf51e5f92626504e5aa30e6294d0d07890103224",w:960,h:540,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-result.mp4",sha256:"d98f53ec5a7538d37c59b115745c3939d8ed5350404af66ad2996a91eda63760",w:1280,h:720,aspect:"16:9",fps:60.0,dur:9.9,codec:"h264"} },
-  superS:{ sd:{src:"assets/video60s/seira-super-mid-925.mp4",sha256:"7d5047a284f64ed2b355181a18941b82c78af4e4965c64d18815d2243dd173eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:8.37,codec:"h264"}, hq:{src:"assets/video60-full/seira-super-mid-925.mp4",sha256:"73f4edcec8a3f030e6deb884e92d8f292ae344f8826f73cc1c304f9035dcc7b0",w:880,h:960,aspect:"11:12",fps:60.0,dur:8.37,codec:"h264"} },
-  hyperS:{ sd:{src:"assets/video60s/seira-hyper-mid-924.mp4",sha256:"a68492d884cb6cac47dc00ad398a2e4d022627a783ce45cfa83a072f174ad79a",w:704,h:768,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"}, hq:{src:"assets/video60-full/seira-hyper-mid-924.mp4",sha256:"3ec84e589cd44ffada26bbf838046ea007451797d6c938ef6425a88106462f97",w:880,h:960,aspect:"11:12",fps:60.0,dur:9.9,codec:"h264"} },
+  superS:{ sd:{src:"assets/video60s/m955-orbit.mp4",sha256:"40d3732dd6708ea8658dea3148102698f357c557e46dc2cebf909cf2e77d4d5e",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.4,codec:"h264"}, hq:{src:"assets/video60s/m955-orbit.mp4",sha256:"40d3732dd6708ea8658dea3148102698f357c557e46dc2cebf909cf2e77d4d5e",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.4,codec:"h264"} },
+  hyperS:{ sd:{src:"assets/video60s/m955-pray.mp4",sha256:"c5e9166db7037add844c10a004a43b2f8b5d6d66b91726d1888d73b1e352baec",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"}, hq:{src:"assets/video60s/m955-pray.mp4",sha256:"c5e9166db7037add844c10a004a43b2f8b5d6d66b91726d1888d73b1e352baec",w:720,h:960,aspect:"3:4",fps:60.0,dur:8.0,codec:"h264"} },
   /* 【9.28 P0-07】因果クリップ（締結／再接触／保持）。全フレーム顔面可視・正典一致を確認済み */
   concludeS:{ sd:{src:"assets/video60s/seira-g3-conclude-928.mp4",sha256:"67f830ead461776f73ed4b48acbb8fc89729f1c7352a3f8ec6b98731dd322a87",w:704,h:768,aspect:"11:12",fps:60.0,dur:0.933,codec:"h264"}, hq:{src:"assets/video60-full/seira-g3-conclude-928.mp4",sha256:"f82cbd612dc4d0cd0ae62c35fdf0204d396017e3fee4d0b3ba86d39b386f028b",w:880,h:960,aspect:"11:12",fps:60.0,dur:0.933,codec:"h264"} },
   retouchS:{ sd:{src:"assets/video60s/seira-revive-touch-928.mp4",sha256:"f56405b947117d187a83a9df34df6b2d4562007abcba35b0a481b7a76a82b634",w:704,h:768,aspect:"11:12",fps:60.0,dur:0.55,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-touch-928.mp4",sha256:"e09c24750efec40729da9862f58444e03e11b4860df5bbb4d9fb0ac9fe91cc00",w:880,h:960,aspect:"11:12",fps:60.0,dur:0.55,codec:"h264"} },
   holdS:{ sd:{src:"assets/video60s/seira-fever-hold-928.mp4",sha256:"f0c82f6cdddb6992eeb6d754db6ce051a79fe143380468a2cdc947656a4a27eb",w:704,h:768,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}, hq:{src:"assets/video60-full/seira-fever-hold-928.mp4",sha256:"5affa3b669fe5c2cd24eb4955e613bba8c4d8e6aceae861fc6177d37d80ee3ed",w:880,h:960,aspect:"11:12",fps:60.0,dur:1.0,codec:"h264"}},
 /* 因果クリップ C31-01/02/03/04/05(再生成)/07。mobile=video60m同名 */
-lock931:{ sd:{src:"assets/video60s/seira-g3-lock-932.mp4",sha256:"16ddc0b2961dac7d339c2e125f6e28a13c06420017c94e8d98606fe334003b5d",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.633,codec:"h264"}, hq:{src:"assets/video60-full/seira-g3-lock-932.mp4",sha256:"017267b841fe277adc746f094ad6035bf0cb078f3ccb67310944e4efdfef59a3",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.633,codec:"h264"}},
-recover931:{ sd:{src:"assets/video60s/seira-g2-recover-934.mp4",sha256:"4b681ebbbccc28e9c047118b7609c25c76d58768493642dda1f269ecece8df93",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}, hq:{src:"assets/video60-full/seira-g2-recover-934.mp4",sha256:"5e274b68f60816c11d7792934d6075b020a21ce8ed16429ada416cf401f7a578",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.817,codec:"h264"}},
-adjust931:{ sd:{src:"assets/video60s/seira-g1-adjust-932.mp4",sha256:"74f69829a829b70844b2e23cf84dba224d1cbf7f8c154733c9affd382690ac84",w:704,h:768,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}, hq:{src:"assets/video60-full/seira-g1-adjust-932.mp4",sha256:"f73266fd5e3a3c77be1094d612a5b2de033eb1d07fe8eaf2281e3af0c2b2d34a",w:880,h:960,aspect:"11:12",fps:60.0,dur:2.917,codec:"h264"}},
+  lock931:{ sd:{src:"assets/video60s/m955-lock.mp4",sha256:"bf957225beaa4a19900c69423b9f42ef09de2d34c355d123887c53d655056444",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.633,codec:"h264"}, hq:{src:"assets/video60s/m955-lock.mp4",sha256:"bf957225beaa4a19900c69423b9f42ef09de2d34c355d123887c53d655056444",w:720,h:960,aspect:"3:4",fps:60.0,dur:4.633,codec:"h264"} },
+  recover931:{ sd:{src:"assets/video60s/m955-recover.mp4",sha256:"4ab8dbed9ad51eea902304d33f46bdd01996dcd002df591ab9cf2781749cc4ac",w:720,h:960,aspect:"3:4",fps:60.0,dur:3.817,codec:"h264"}, hq:{src:"assets/video60s/m955-recover.mp4",sha256:"4ab8dbed9ad51eea902304d33f46bdd01996dcd002df591ab9cf2781749cc4ac",w:720,h:960,aspect:"3:4",fps:60.0,dur:3.817,codec:"h264"} },
+  adjust931:{ sd:{src:"assets/video60s/m955-adjust.mp4",sha256:"dd370d77d8882578004686da6cce5139ffd3323d17b19e2e573ac9379da5f308",w:720,h:960,aspect:"3:4",fps:60.0,dur:2.917,codec:"h264"}, hq:{src:"assets/video60s/m955-adjust.mp4",sha256:"dd370d77d8882578004686da6cce5139ffd3323d17b19e2e573ac9379da5f308",w:720,h:960,aspect:"3:4",fps:60.0,dur:2.917,codec:"h264"} },
 fail931:{ sd:{src:"assets/video60s/seira-fail-931.mp4",sha256:"f47f08d8efce8248f874b02d34199a47fb2e20fb06b02fb17181372a7bb3ab60",w:704,h:768,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}, hq:{src:"assets/video60-full/seira-fail-931.mp4",sha256:"3d36b7d69bfb0f934886ad8dbbb2c945206642602c29c823aa3d838dbb824cd9",w:880,h:960,aspect:"11:12",fps:60.0,dur:3.467,codec:"h264"}},
 revive931:{ sd:{src:"assets/video60s/seira-revive-933.mp4",sha256:"90e4d5448f80387f76dd4cd5ba314dd4dd7475f3edec54e5c422238ee4e9b358",w:704,h:768,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}, hq:{src:"assets/video60-full/seira-revive-933.mp4",sha256:"bb7263ad6df8a337a5134ffdc2b363f0728533681cd6f4bcf655ef0e37d92bbd",w:880,h:960,aspect:"11:12",fps:60.0,dur:4.167,codec:"h264"}},
 stsearch931:{ sd:{src:"assets/video60s/seira-st-search-932.mp4",sha256:"f7a9e45a99e2b3816c09eaa29e977bd437e8c9ec695483874cfe0d0b17dc13bd",w:704,h:768,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}, hq:{src:"assets/video60-full/seira-st-search-932.mp4",sha256:"f0707247b1ee22d7cb063e15464db58c904d00d6665726e5f7079316547e79d9",w:880,h:960,aspect:"11:12",fps:60.0,dur:7.133,codec:"h264"}},
@@ -11903,6 +11931,7 @@ function makeMovieCue(video, targetSec, isValid, action, label){
   }
   return cancel;
 }
+function layer955(key){ const g = window.__reachGrade || 0; return g>=3 ? (window.__awk955 ? "hyperGold" : "hyperS") : g===2 ? (key==="crystal" ? "superCrystal" : key==="voyage" ? "superVoyage" : "superS") : key+"S"; }   /* 9.55 */
 let reachSeq = 0, reachSeiraCancel = null, overlaySeiraCancel = null;
 function playSeiraLayer(key){
 if(window.__c931IsActiveOn && window.__c931IsActiveOn(vidSeira)) return; /* 因果クリップを環境素材で上書きしない */
@@ -11910,7 +11939,7 @@ try{
     /* 【9.24 P0-01】格2/格3は正面・斜め正面の主役素材（CH-04/CH-05）を
        使い、後頭部素材を主役にしない。格1は従来の系統素材を継続する */
     const grade = window.__reachGrade || 0;
-    const layerKey = grade>=3 ? "hyperS" : grade===2 ? "superS" : key+"S";
+    const layerKey = layer955(key);
     const src = CLIPS2[layerKey]; if(!src) return;
     if(vidSeira.classList.contains("on") && vidSeira._hk===layerKey && vidSeira._playTok && isValidReachOwner(vidSeira._playTok.gen, vidSeira._playTok.owner)) return;   /* 【9.24】同一所有者の再生中は頭出ししない */
     /* 【§20】上層の切替要求を記録し、playing／実表示開始までを監視する */
@@ -12044,7 +12073,7 @@ vidSeira.addEventListener("timeupdate", ()=>{ const seg=FACE_SEGMENTS[(vidSeira.
     if(reachSeiraCancel){ reachSeiraCancel("superseded（次のリーチ開始で差し替え）"); reachSeiraCancel = null; }
     if(!fxReduced()){
       /* 【9.24 P0-01】セイラ素材を先に読み込んでおき、0.25秒キューで即座に主役へ出す */
-      try{ const lk=(window.__reachGrade||0)>=3?"hyperS":(window.__reachGrade||0)===2?"superS":key+"S"; const s=CLIPS2[lk]; if(s && vidSeira.getAttribute("src")!==s){ vidSeira.poster=POSTERS2[lk]||""; vidSeira.src=s; vidSeira.preload="auto"; vidSeira.load(); } }catch(e){}
+      try{ const lk=layer955(key); const s=CLIPS2[lk]; if(s && vidSeira.getAttribute("src")!==s){ vidSeira.poster=POSTERS2[lk]||""; vidSeira.src=s; vidSeira.preload="auto"; vidSeira.load(); } }catch(e){}
       reachSeiraCancel = makeMovieCue(vidReach, 0.25,   /* 【9.22】develop の早い段階から顔を主役にする */
         ()=> seq===reachSeq && reachAmbKey===key && !fxReduced(),
         ()=>{ if(seq===reachSeq && reachAmbKey===key) playSeiraLayer(key); },
@@ -12129,7 +12158,7 @@ function playOverlayMovie(kind){
     if(vidOverlay.getAttribute("src")!==CLIPS2[key+"A"]) vidOverlay.src=CLIPS2[key+"A"];
     vidOverlay.currentTime=0;
     ov.classList.add("has-vid");
-    vidOverlay.classList.add("on"); ov.classList.toggle("dawn953", key==="jackpot");
+    vidOverlay.classList.add("on"); ov.classList.toggle("dawn953", key==="jackpot"); ov.classList.toggle("gate955", key==="stentry");
     overlayAmbKey = key;   /* ENV-04／05：環境音は 'playing' イベントで同期開始する */
     if(vidPlaying(vidOverlay)) ambPlay("overlay", key, false, vidOverlay.currentTime);
     vidOverlay._hk = key;
@@ -12719,10 +12748,10 @@ function lampFlash(){
    プレイヤーの秘書として、報告口調で状況を的確に伝える有能な付き従い。
    常駐表示（液晶左下）＋大カットイン（発展・当たり・ST突入）の2形態。
    セリフは全て星軌トーンの書き言葉で、場面ごとに用意したものから選ぶ */
-const CHAR_FACE = { main:"assets/char-main.webp", serious:"assets/char-serious.webp", joy:"assets/char-joy.webp", awaken:"assets/char-awaken.webp",
+const CHAR_FACE = { main:"assets/char-main.webp", serious:"assets/char-cut-02-956.webp", joy:"assets/char-cut-07-956.webp", awaken:"assets/char-awaken.webp",
   skill:"assets/char-skill.webp", victory:"assets/char-victory.webp",
-  point:"assets/char-point.webp", reach:"assets/char-reach.webp", smile:"assets/char-smile.webp", shy:"assets/char-shy.webp",
-  surprise:"assets/char-surprise.webp", resolve:"assets/char-resolve.webp", exasperated:"assets/char-exasperated.webp", sleepy:"assets/char-sleepy.webp" };
+  point:"assets/char-cut-01-956.webp", reach:"assets/char-reach.webp", smile:"assets/char-cut-07-956.webp", shy:"assets/char-cut-06-956.webp",
+  surprise:"assets/char-cut-04-956.webp", resolve:"assets/char-cut-03-956.webp", exasperated:"assets/char-exasperated.webp", sleepy:"assets/char-cut-10-956.webp" };
 /* セイラの声：仕える相手への報告口調が基本。一歩引いた付き従い方で、
    ちょいクールの余裕と、余裕から出る軽いからかいが混ざる。
    デレ（照れ・素の喜び）は各場面に最大1本だけ、低頻度に忍ばせる
@@ -13671,8 +13700,8 @@ function applyProductLayout(){
     if(ds){
  /* 演技の目的を段階で替える：発展＝状況確認（真剣）、
 中盤＝機構操作（格2は接続試行の真剣、格3は機関起動の覚醒） */
-const stillSrc = stage==="develop"? (grade===2? "assets/char-resolve.webp": "assets/char-serious.webp")
-: stage==="mid"? (grade>=3? "assets/char-awaken.webp": grade===2? "assets/char-serious.webp": "assets/char-resolve.webp"): null;
+const stillSrc = stage==="develop"? (grade===2? "assets/m955-still2.webp": "assets/char-serious.webp")
+: stage==="mid"? (grade>=3? "assets/char-awaken.webp": grade===2? "assets/char-serious.webp": "assets/m955-still1.webp"): null;
       const fr2 = (stage==="mid" && PRODUCT_LAYOUT.faceMid[grade]) || PRODUCT_LAYOUT.face[grade];   /* 【9.26 P1】中盤の構図変化 */
       if(stillSrc && fr2){
         if(ds.getAttribute("src")!==stillSrc) ds.src = stillSrc;
@@ -13753,7 +13782,7 @@ window.__maskState927 = window.__maskState926;
 }
 window.__updateFaceMask926 = updateFaceMask926;
 /* 【9.25】発展専用静止素材は起動時に先読みし、develop 開始時点で描画可能にする */
-__after939(()=>["assets/char-serious.webp","assets/char-resolve.webp","assets/char-awaken.webp"].forEach(u=>{ const im=new Image(); im.src=u; }));
+__after939(()=>["assets/char-serious.webp","assets/m955-still1.webp","assets/m955-still2.webp","assets/char-awaken.webp"].forEach(u=>{ const im=new Image(); im.src=u; }));
 window.addEventListener("resize", ()=>{ if(window.__reachPhase) applyProductLayout(); });
 /* 【9.21】顔保護矩形：映像要素の実矩形（getBoundingClientRect、transform
    適用後）と顔ジオメトリから追従算出する。連結巡航素材は顔位置を
@@ -13805,6 +13834,7 @@ city:[.490,.420,.755,.825,.551,.663,.654,.719,.630,.825]};
 const CHAR_FACE_ANN = {
 "char-serious.webp":[.340,.185,.630,.365,.420,.285,.490,.325,.500,.365],
 "char-awaken.webp":[.355,.295,.590,.410,.419,.340,.480,.367,.490,.410],
+"m955-still1.webp":[.40,.20,.62,.40,.52,.29,.525,.33,.52,.39],"m955-still2.webp":[.36,.22,.58,.42,.48,.32,.48,.35,.47,.40],
 "char-resolve.webp":[.360,.300,.740,.680,.470,.500,.600,.580,.590,.680],
 "char-victory.webp":[.475,.235,.700,.378,.532,.279,.604,.307,.579,.376],
 "char-smile.webp":[.462,.355,.730,.575,.524,.409,.636,.458,.615,.575],
@@ -14517,7 +14547,7 @@ function applyReachGlow(gen, owner){ if(!isValidReachOwner(gen, owner)) return f
 }
 function resetReachVisualState(){
   const _from = window.__reachPhase;
-  window.__reachGen++; window.__reachGlowGen = -1; if(window.__auditMode) window.__auditSpinSeq++;
+  window.__awk955 = false; window.__reachGen++; window.__reachGlowGen = -1; if(window.__auditMode) window.__auditSpinSeq++;
   window.__midCutShown = false; window.__settleReadable = null; window.__settleTimes = null;
   window.__reachGrade = 0; window.__reachGlowLevel = 0;
   const m=$("machine"); if(m) m.classList.remove("rglow-1","rglow-2","rglow-3","crystal","voyage","climax-glow","btn-glow","grade-1","grade-2","grade-3","settle-protect");
@@ -14978,6 +15008,20 @@ async function cutinBarrage(route, level, targetNum){
     on(m,"seira948",live);
   },200);
 })();
+/* 9.55: 当たりの瞬間の映像。どのリーチでも同じ手順で先に読み込み、当たりが見えた後にだけ再生する */
+(function(){
+  const m=$("machine"), v=$("hit955"); let was="", alt=0;
+  const off=()=>{ v.classList.remove("on"); if(!v.paused) v.pause(); };
+  v.addEventListener("playing",()=>{ if(m.classList.contains("settle-hit")) v.classList.add("on"); });
+  new MutationObserver(()=>{
+    const st=m.getAttribute("data-stage")||"", hit=st==="settle" && m.classList.contains("settle-hit"), now=st+hit;
+    if(now===was) return; was=now;
+    if(fxReduced()) return;
+    if(st==="mid"){ off(); const k=(window.__reachGrade||0)>=2 ? "hitB955" : (alt++%2 ? "hitA955" : "hitC955"), src=CLIPS2[k]; if(src && v.getAttribute("src")!==src){ v.src=src; } v.preload="auto"; }
+    else if(hit && v.getAttribute("src")){ try{ v.currentTime=0; }catch(e){} const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }
+    else if(!st) off();
+  }).observe(m,{attributes:true,attributeFilter:["data-stage","class"]});
+})();
 /* 9.48: 押した瞬間に、沈む・光る・輪が広がる・回数が出る */
 const pr948=(function(){
   let el=null,n=0;
@@ -15374,7 +15418,7 @@ function playAwakenVideo(route, ms){
     if(fxReduced() || !stage || !v){ res(false); return; }
     let done=false, playing=false;
     pauseVideosExcept([v]);   /* §34：覚醒映像の裏では他の動画を止める */
-    const finish=(ok)=>{ if(done) return; done=true; stage.classList.remove("show"); try{ v.pause(); }catch(e){} resumeReachMovie(); resumeBackgroundMovies(); res(ok); };
+    const finish=(ok)=>{ if(done) return; done=true; stage.classList.remove("show"); try{ v.pause(); }catch(e){} window.__awk955 = true; if(reachAmbKey) playSeiraLayer(reachAmbKey); resumeReachMovie(); resumeBackgroundMovies(); res(ok); };
     try{
       const meta=ROUTE_META[route]||ROUTE_META.orbit;
       const rEl=$("awRoute"); if(rEl) rEl.textContent=meta.name;
@@ -15382,7 +15426,7 @@ function playAwakenVideo(route, ms){
       /* 【第9次§44】素材9.93秒の構成（0-1s光の爆発→2s静謐な近景→4s虹環の旋回→
          6s杖を持つ全身→8s終幕の近景）に対し、使用区間は0.8〜6.4秒。
          変身の弧（爆発→静謐→旋回→全身）が実際に表示される区間を選ぶ */
-      try{ v.currentTime=0.8; }catch(e){}
+      try{ v.currentTime=0; }catch(e){}
       stage.classList.add("show");
       v._hk="awaken";
       v.addEventListener("playing", ()=>{ playing=true; }, { once:true });
@@ -16879,20 +16923,20 @@ const C931_ORDER=["INTENT_VISIBLE","CONTACT_L_VISIBLE","CONTACT_R_VISIBLE","CONT
 const C931_CUES={
 lock931:{grade:3,role:"主機関制御者・完全締結",cues:[
 {e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！",face:"serious",lineMs:1190},
-{e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.30,.62],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
-{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.70,.62],line:"両側の制御を確保！",face:"serious",lineMs:1010,note:"左右差40ms"},
-{e:"TRANSFER_START",t:1.41,contactL:[.30,.62],contactR:[.70,.62]},
+{e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.60,.42],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
+{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.80,.26],line:"押し返します……！",face:"serious",lineMs:1010,note:"左右差40ms"},
+{e:"TRANSFER_START",t:1.41,contactL:[.60,.42],contactR:[.80,.26]},
 {e:"CONSTRAINT_START",t:2.4,line:"締結！",face:"serious",lineMs:780},
 {e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",face:"serious",lineMs:1600,holdMs:1633}]},
 recover931:{grade:2,role:"復旧操縦者・八角門化禁止",cues:[
 {e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文はmidカットイン専用文(傾き、抑えます！)が担う。吹き出し文は置かない(カットイン競合回避)"},
-{e:"CONTACT_VISIBLE",t:.30,discrete:true,contact:[.34,.69],contactL:[.34,.69],contactR:[.88,.78],note:"9.34素材: 開始時両手非接触、0.25-0.375s帯で両手が左右辺中点を把持(離散接触)。カットイン表示中のため吹き出し文なし"},
-{e:"TRANSFER_START",t:.42,contact:[.34,.69],contactL:[.34,.69],contactR:[.88,.78]},
+{e:"CONTACT_VISIBLE",t:.30,discrete:true,contact:[.80,.26],contactL:[.66,.30],contactR:[.84,.24],note:"9.34素材: 開始時両手非接触、0.25-0.375s帯で両手が左右辺中点を把持(離散接触)。カットイン表示中のため吹き出し文なし"},
+{e:"TRANSFER_START",t:.42,contact:[.80,.26],contactL:[.66,.30],contactR:[.84,.24]},
 {e:"CONSTRAINT_START",t:1.9,line:"まだ、傾いています。",face:"resolve",lineMs:1800,note:"9.34: HOLD_CONFIRM相当(t=3.2,holdMs617)は既存キュー種別(C931_ORDER)に無いためnote化のみ"}]},
 adjust931:{grade:1,role:"調整者・片手微調整",cues:[
 {e:"INTENT_VISIBLE",t:0,line:"微調整します。",face:"main",lineMs:780},
-{e:"CONTACT_VISIBLE",t:.88,contact:[.72,.42],line:"触れました。",face:"main",lineMs:820,note:"9.32素材: 人差し指が小ダイヤルへ接触"},
-{e:"TRANSFER_START",t:1.0,contact:[.72,.42]},
+{e:"CONTACT_VISIBLE",t:.88,contact:[.52,.73],line:"触れました。",face:"main",lineMs:820,note:"9.32素材: 人差し指が小ダイヤルへ接触"},
+{e:"TRANSFER_START",t:1.0,contact:[.52,.73]},
 {e:"CONSTRAINT_START",t:1.8,line:"位置、安定。",face:"main",lineMs:1000}]},
 fail931:{grade:0,role:"失敗反応(開示後のみ)",cues:[{e:"REACTION_VISIBLE",t:0}]},
 revive931:{grade:0,role:"復活・再起動(開示後のみ)",cues:[
@@ -21962,12 +22006,16 @@ const STAGE_CRUISE = {
    旧方式（クリップ送り）は ?iso=legacyrot で比較できる */
 const STAGE_CRUISE_CAT = { space:"cruiseCatSpace", train:"cruiseCatTrain", obs:"cruiseCatObs", city:"cruiseCatCity" };
 const STAGE_ORDER = ["space","train","obs","city"];
+const CRUISE955 = { space:["cruiseMSpace","cruiseCatSpace"], train:["cruiseMTrain","cruiseCatTrain"], obs:["cruiseMObs","cruiseCatObs"], city:["cruiseMCity","cruiseMField","cruiseCatCity"] };
+const cruiseN955 = {}; let cruiseLast955 = null;
+function cruiseKey955(id, next){ const l = CRUISE955[id] || CRUISE955.space, n = cruiseN955[id]; return l[(n===undefined ? 0 : n + (next ? 1 : 0)) % l.length]; }
+function cruiseEnter955(id){ if(id===cruiseLast955) return; cruiseLast955 = id; cruiseN955[id] = cruiseN955[id]===undefined ? 0 : cruiseN955[id] + 1; }
 const stageCruiseCount = {};
 window.__cruiseKey = "cruise";
 function applyStageCruise(stageId){
-  if(PerfFlags.noCruiseSwitch && window.__cruiseKey && window.__cruiseKey.indexOf("cruiseCat")===0) return;   /* 切り分け試験：映像切替なし */
+  if(PerfFlags.noCruiseSwitch && window.__cruiseKey && window.__cruiseKey.indexOf("cruise")===0) return;   /* 切り分け試験：映像切替なし */
   if(!PerfFlags.legacyRot){
-    const catKey = STAGE_CRUISE_CAT[stageId] || STAGE_CRUISE_CAT.space;
+    cruiseEnter955(stageId); const catKey = cruiseKey955(stageId);
     window.__cruiseKey = catKey;
     perfEvent("clip", { key:catKey, stage:stageId });
     try{
@@ -21979,7 +22027,7 @@ function applyStageCruise(stageId){
         const src = (res && res.src) ? res.src : CLIPS2[catKey];
         const swap949=function(){
           if(window.__cruiseKey !== catKey || vc.getAttribute("src") === src) return;
-          vc.src = src; vc.loop = true;
+          vc.src = src; vc.loop = true; { const m = src.indexOf("m955-")>=0; vc.classList.toggle("m955", m); const fi=document.getElementById("cruiseFbImg"); if(fi) fi.classList.toggle("m955", m); }
           if(POSTERS2[catKey]){ vc.poster = POSTERS2[catKey]; const fb=document.getElementById("cruiseFbImg"); if(fb) fb.src = POSTERS2[catKey]; }
           try{ vc.load(); }catch(e){}
           if(vc.classList.contains("on") && !PerfFlags.stillVideo) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
@@ -21990,7 +22038,7 @@ function applyStageCruise(stageId){
         }
         if(!PerfFlags.noPreload){
           try{
-            const nxKey = STAGE_CRUISE_CAT[STAGE_ORDER[(STAGE_ORDER.indexOf(stageId)+1)%STAGE_ORDER.length]];
+            const nxKey = cruiseKey955(STAGE_ORDER[(STAGE_ORDER.indexOf(stageId)+1)%STAGE_ORDER.length], true);
             const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nxKey, want) : null;
             const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nxKey];
             const pre = document.getElementById("vidCruisePre");
