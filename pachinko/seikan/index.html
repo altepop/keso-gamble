@@ -5765,6 +5765,10 @@ html body .machine.machine.machine.machine.machine.round958 .lcd :is(.reels,.msg
 body:has(#resultCard.show) :is(.holds,#left960){visibility:hidden;}
 .machine:is([data-stage],.round958,.hush958) #left960{display:none;}
 @media (min-width:900px){#left960,#left960.last{right:26px;top:20%;}#left960 i{font-size:22px;}#left960 b{font-size:104px;}#left960.last b{font-size:124px;}}
+
+/* 9.61 PC: 中央寄せの帯は、登場の動きの間も中央に置く */
+@keyframes sceneEnterMid961{from{opacity:0;transform:translateX(-50%) translateY(14px) scale(.988);}to{opacity:1;transform:translateX(-50%);}}
+@media (min-width:900px){body.entered.layout-kabd :is(.stats,.modebar){animation-name:sceneEnterMid961 !important;}}
 </style>
 </head>
 <body>
@@ -10775,7 +10779,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.60",
+    batch: "9.61",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
