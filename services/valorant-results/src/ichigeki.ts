@@ -10,7 +10,8 @@ export const ICHIGEKI_MIN=500;
 export const ICHIGEKI_TICKETS=2;
 /** A match and its relic bonus may be repaid by two cron runs: repayments this close count as one. */
 export const ICHIGEKI_MERGE_MS=3*60_000;
-export const ICHIGEKI_VALID_MS=DAY;
+/** Only the latest repayment counts, and only while it is fresh: no waiting to pick the best one. */
+export const ICHIGEKI_VALID_MS=30*60_000;
 export const ICHIGEKI_SUSPENSE_MS=5_000;
 /** The kinds of ticket, in button order. Each one held gets its own button on the card, so the player picks which to use.
  * A new kind needs its count in kp_ichigeki_state, a line in heldTickets and its own branch where the draw spends it. */
@@ -39,15 +40,14 @@ export async function ensureIchigeki(env:KpEnv){
   `CREATE UNIQUE INDEX IF NOT EXISTS kp_ichigeki_rolls_day ON kp_ichigeki_rolls(guild,user,day)`,
   // Only automatic repayments (ids 'repay:…') open a draw; a won draw ('ichigeki:…') never opens another.
   // since names the debt: a repayment of a debt that was cleared cannot be used on a later one.
-  // The largest repayment of the last 24 hours is kept.
+  // Only the latest repayment is kept: the next one replaces it.
   `CREATE TRIGGER IF NOT EXISTS kp_ichigeki_receipt AFTER INSERT ON kp_debt_events WHEN NEW.kind='repay' AND substr(NEW.id,1,6)='repay:' AND NEW.amount<=-${ICHIGEKI_MIN} BEGIN
    INSERT INTO kp_ichigeki_state(guild,user,receipt,amount,since,repaid_at) SELECT NEW.guild,NEW.user,NEW.id,-NEW.amount,since,NEW.at FROM kp_debts WHERE guild=NEW.guild AND user=NEW.user
    ON CONFLICT(guild,user) DO UPDATE SET
     amount=CASE WHEN receipt IS NOT NULL AND since=excluded.since AND excluded.repaid_at-repaid_at<=${ICHIGEKI_MERGE_MS} THEN amount+excluded.amount ELSE excluded.amount END,
     repaid_at=CASE WHEN receipt IS NOT NULL AND since=excluded.since AND excluded.repaid_at-repaid_at<=${ICHIGEKI_MERGE_MS} THEN repaid_at ELSE excluded.repaid_at END,
     receipt=CASE WHEN receipt IS NOT NULL AND since=excluded.since AND excluded.repaid_at-repaid_at<=${ICHIGEKI_MERGE_MS} THEN receipt ELSE excluded.receipt END,
-    since=excluded.since
-   WHERE receipt IS NULL OR since!=excluded.since OR excluded.repaid_at-repaid_at<=${ICHIGEKI_MERGE_MS} OR excluded.repaid_at-repaid_at>=${ICHIGEKI_VALID_MS} OR excluded.amount>=amount;
+    since=excluded.since;
   END`,
   // kp_debt_events accepts only borrow / interest / repay, so a win is a 'repay' and a loss a 'borrow' under an 'ichigeki:' id.
   `CREATE TRIGGER IF NOT EXISTS kp_ichigeki_apply AFTER INSERT ON kp_ichigeki_rolls BEGIN
@@ -83,10 +83,10 @@ export async function ichigekiCard(env:KpEnv,guild:string,user:string,now=Date.n
  // The result stays hidden here until the draw on screen has finished.
  if(roll)return text(now-roll.at<ICHIGEKI_SUSPENSE_MS+3_000?'🎲 いま壺を振ってるところや。':`今日はもう勝負済みや。結果は${won(roll)?'**丁・勝ち**':'**半・負け**'}（借KP ${kp(roll.debt_before)} → ${kp(after(roll))}）。\nまた0時を過ぎたら切れるで。`);
  if(v.debt<=0)return text('いまは借KPがないで。札は大事に取っとき。');
- if(!v.receipt||!v.current||now-v.repaid_at>=ICHIGEKI_VALID_MS)return text(`💸 借KP ${kp(v.debt)}\n勝負できる返済がまだないで。試合で稼いで借KPが返済されたら（速報から1〜2分）、もう一度 \`/ichigeki\` や。\n-# ${kp(ICHIGEKI_MIN)}以上の返済が対象・24時間有効`);
+ if(!v.receipt||!v.current||now-v.repaid_at>=ICHIGEKI_VALID_MS)return text(`💸 借KP ${kp(v.debt)}\n勝負できる返済がまだないで。試合で稼いで借KPが返済されたら（速報から1〜2分）、もう一度 \`/ichigeki\` や。\n-# ${kp(ICHIGEKI_MIN)}以上の返済が対象・返済から${ICHIGEKI_VALID_MS/60_000}分以内・次の返済が入ったら前の分は消える`);
  if(!tickets.length)return text('札がもうないで。次は毎月最初の土曜0時や。');
  const stake=Math.min(v.amount,v.debt);
- return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,`⏰ この返済で勝負できるのは <t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:f> まで（<t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:R>）`,'',
+ return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,`⏰ この返済で勝負できるのは <t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:t> まで（<t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:R>）`,'',
   `丁（偶数）なら勝ち → 借KP **${kp(v.debt-stake)}**`,`半（奇数）なら負け → 借KP **${kp(v.debt+stake)}**`,'-# 確率は50/50。押したら取り消せへん。結果はこのチャンネルに出るで','',tickets.length>1?'👇 **どの札を使う？**':'👇 使う札を押してな'].join('\n'),
   components:[{type:1,components:[...tickets.map(t=>({type:2,style:4,emoji:{name:ICHIGEKI_KINDS[t.kind].emoji},label:`${ICHIGEKI_KINDS[t.kind].name}を使用する（残り${t.count}枚）`,custom_id:`ig:${t.kind}:${user}:${stake}:${v.receipt!.slice(v.receipt!.lastIndexOf(':')+1)}`})),{type:2,style:2,label:'今はやめとく',custom_id:'igno:'+user}]}]};
 }
