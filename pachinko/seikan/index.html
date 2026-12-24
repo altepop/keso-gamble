@@ -9908,6 +9908,7 @@ function bgmEngineSync(){
     const alt = REACH_CHAIN[sc].find(k=>resolveBgmUrl(k));
     if(alt) sc = alt;
   }
+  if(sc !== "normal" && sc !== "fever" && S.mode !== "normal" && !resolveBgmUrl(sc)) sc = "fever";   /* 9.57 */
   bgmApplySceneTrim(sc);
   if(bgmTransLast && sc !== bgmTransLast){
     bgmTransLog.push({ at: Math.round(performance.now()), from: bgmTransLast, to: sc });
@@ -10035,7 +10036,7 @@ function revive949(tap){
   }
   bgmWake949();
   const v=vidCruise;
-  if(S.mode==="normal" && !foregroundMovieActive() && !fxReduced() && !PerfFlags.stillVideo && v.getAttribute("src") && (v.paused || v._fallback || !tap)){
+  if(cruiseMode957() && !foregroundMovieActive() && !fxReduced() && !PerfFlags.stillVideo && v.getAttribute("src") && (v.paused || v._fallback || !tap)){
     if(tap && v._fallback){ if(performance.now()-(revive949.vt||-1e9)<4000) return; revive949.vt=performance.now(); v._stallSince=null; v.load(); }
     v._reloads=0; v._degraded=false; v.dataset.stallRetried="";
     const p=v.play(); if(p&&p.catch) p.catch(()=>{});
@@ -10084,7 +10085,7 @@ function bgmMarkSlot(sc){
   updateBgmState();
 }
 function bgmScene(){
-  if(S.fever || S.inBonus) return "fever";
+  if(S.fever || S.inBonus || window.__jack957) return "fever";
   /* 格が確定しているリーチ中は格別曲を最後まで使う（格別曲は1回の
      リーチで聞き切れる尺の設計）。格が無い場面（デバッグ単発等）は
      従来どおり演出レイヤーで選ぶ */
@@ -10096,7 +10097,7 @@ function bgmScene(){
   if(rl >= 3) return "reach-hyper";
   if(rl >= 2) return "reach-super";
   if(rl >= 1) return "reach-normal";
-  if(S.mode === "st") return "st";
+  if(S.mode !== "normal") return "st";
   return "normal";
 }
 function updateBgmState(){
@@ -10169,6 +10170,7 @@ function bgmFileTick(){
      戻り値は「この場面の主役はファイル側か」（シンセの発音抑制に使う） */
   return bgmEngineSync();
 }
+function bgmGo957(){ if(!S.sound) return; if(!bgmTimer) startBGM(); else try{ bgmEngineSync(); }catch(e){} }
 function startBGM(){
   if(bgmTimer) return;
   probeBgmSlots();   /* この瞬間にだけ、差し替え音源の配置を確認する */
@@ -10724,7 +10726,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.56",
+    batch: "9.57",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -11703,6 +11705,7 @@ function foregroundMovieActive(){
   try{
     if(typeof reachAmbKey !== "undefined" && reachAmbKey) return true;
     if(typeof overlayAmbKey !== "undefined" && overlayAmbKey) return true;
+    if(clipStore951 && window.__jack957) return true;
     const fs = document.getElementById("fullVid");
     if(fs && fs.classList.contains("show")) return true;
     const aw = document.getElementById("awakenStage");
@@ -11749,7 +11752,7 @@ function fxReduced(){
   const done = new WeakSet();
   function touchAll(e){
     if(!e.isTrusted) return;
-    document.querySelectorAll("video").forEach(function(v){
+    document.querySelectorAll("video[id]").forEach(function(v){
       if(done.has(v)) return; done.add(v);
       if(!v.paused) return;
       try{
@@ -12343,9 +12346,10 @@ function cruiseCancelWait(){
   if(cruiseRestartTimer){ clearTimeout(cruiseRestartTimer); cruiseRestartTimer = 0; }
 }
 window.__cruiseWaitState = function(){ return { waiting:cruiseWaiting, until:cruiseWaitUntil, now:Math.round(performance.now()) }; };
+function cruiseMode957(){ return S.mode!=="st"; }
 function syncCruiseMovie(){
   try{
-    if(S.mode==="normal"){
+    if(cruiseMode957()){
       /* 9.41: 再生が進んでいるのに見えていない時は、見せ直す */
       if(!cruiseWaiting && !vidCruise._fallback && !vidCruise.paused && !vidCruise.ended && vidCruise.readyState>=2 && !vidCruise.classList.contains("on") && !fxReduced() && !foregroundMovieActive()) vidCruise.classList.add("on");
       if(cruiseWaiting) return;   /* §15：ended 後の待機中は refreshStats 等の再開要求を受け付けない */
@@ -12385,13 +12389,13 @@ vidCruise.addEventListener("ended", ()=>{
      フェードアウトしてから次の映像をフェードインし、場面転換として
      読めるようにする */
   cruiseCancelWait();
-  if(S.mode!=="normal" || fxReduced()){ vidCruise.classList.remove("on"); return; }
+  if(!cruiseMode957() || fxReduced()){ vidCruise.classList.remove("on"); return; }
   if(foregroundMovieActive()){ vidCruise.classList.remove("on"); return; }
   vidCruise.classList.remove("on");
   const sess = sessionId;
   setTimeout(()=>{
     if(sess!==sessionId) return;
-    if(S.mode!=="normal" || fxReduced() || foregroundMovieActive()) return;
+    if(!cruiseMode957() || fxReduced() || foregroundMovieActive()) return;
     const beforeSrc = vidCruise.getAttribute("src");
     if(window.__cruiseAdvance){ try{ window.__cruiseAdvance(); }catch(e){} }
     if(vidCruise.getAttribute("src") === beforeSrc){ try{ vidCruise.currentTime=0; }catch(e){} }
@@ -12403,14 +12407,14 @@ vidCruise.addEventListener("error", ()=>{ srcDecode("vid:cruise", false, "動画
 /* 【9.9】巡航映像の無進行ウォッチドッグ：3秒進まなければ1回だけ再読込 */
 /* 9.47: 止めておくべき動画。見張りはこの間の停止を故障とみなさない */
 function vidParked947(vc){
-  if(vc===vidCruise) return S.mode!=="normal" || foregroundMovieActive();
+  if(vc===vidCruise) return !cruiseMode957() || foregroundMovieActive();
   if(vc===vidReach) return !reachAmbKey || VQ_PHONE_TIER || backdropYieldState.yielded;
   return false;
 }
 function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vc._wait951){ vc._stallSince=null; return; } if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _q949 = vc.getVideoPlaybackQuality ? vc.getVideoPlaybackQuality().totalVideoFrames : 0, _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0) || _q949 !== (vc._qSeen949||0) || (!vc._vfcCount && !_q949); vc._qSeen949 = _q949; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc._tries949=0; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } if(vc.dataset.stallRetried && elapsed>=((vc._tries949||0)>3 ? 20000 : 6000)){ vc._tries949=(vc._tries949||0)+1; vc._degraded=false; vc._reloads=0; vc._stallSince=now-3000; vc.dataset.stallRetried=""; } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); seiraLeft952(); }catch(e){} }, 500);
 /* 9.52: リーチが終わった後、止まったセイラの映像が通常時の背景の上に残り続けていた */
-function seiraLeft952(){ const v=vidSeira, left=S.mode==="normal" && v.classList.contains("on") && v.paused && !document.hidden && !machine.hasAttribute("data-stage") && !foregroundMovieActive();
+function seiraLeft952(){ const v=vidSeira, left=cruiseMode957() && v.classList.contains("on") && v.paused && !document.hidden && !machine.hasAttribute("data-stage") && !foregroundMovieActive();
   v._left952=left?(v._left952||0)+1:0; if(v._left952>=3){ v._left952=0; v.classList.remove("on"); } }
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -16341,11 +16345,11 @@ function stepBalls(now){
   if(!balls.length){ physAcc = 0; return; }   /* 玉が無い間はサブステップ自体を回さない */
   /* 【第9次§16】暴走防止の上限は0.12秒。超過分は物理を進めず「落とした物理時間」
      として記録する（無制限の追いつき計算はしない。乖離は測定可能にする） */
-  if(frame > 0.12){ PerfStats.physDroppedMs += (frame - 0.12) * 1000; frame = 0.12; }
+  if(frame > 1.5){ PerfStats.physDroppedMs += (frame - 1.5) * 1000; frame = 1.5; }   /* 9.57: 0.12秒では遅い端末で玉が進まず入賞が減った */
   if(frame <= 0) frame = 1/60;
   physAcc += frame;
   let guard = 0;
-  while(physAcc >= PHYS_DT && guard < 40){
+  while(physAcc >= PHYS_DT && guard < 400){
     physAcc -= PHYS_DT; guard++;
     for(let i=balls.length-1;i>=0;i--){
       const b0 = balls[i];
@@ -19668,6 +19672,7 @@ function showResultCard(o, ms){
     /* セイラの一言（第7段）：記録票の締めに、秘書の言葉を添える */
     const rsQ=$("rsQuote"), rsQT=$("rsQuoteText");
     if(rsQ && rsQT){ if(o.note){ rsQT.textContent = o.note; rsQ.style.display=""; } else rsQ.style.display="none"; }
+    joyEnd957();
     const stars=$("rsStars");
     if(stars && !stars.children.length){
       for(let k=0;k<16;k++){
@@ -19698,7 +19703,7 @@ function showResultCard(o, ms){
       }
     }
     let done=false;
-    const finish=()=>{ if(done) return; done=true; if(resultFinish===finish) resultFinish=null; rc.classList.remove("show","st"); const vr=$("vidResult"); if(vr){ vr.classList.remove("on"); try{ vr.pause(); }catch(e){} } resumeBackgroundMovies(); rc.removeEventListener("click",finish); res(); };
+    const finish=()=>{ if(done) return; done=true; if(resultFinish===finish) resultFinish=null; rc.classList.remove("show","st"); const vr=$("vidResult"); if(vr){ vr.classList.remove("on"); try{ vr.pause(); }catch(e){} } setTimeout(()=>{ if(rc.classList.contains("show")) return; if(stars) stars.textContent=""; if(vr && vr.getAttribute("src")){ vr.removeAttribute("src"); vr.load(); } },700); resumeBackgroundMovies(); rc.removeEventListener("click",finish); res(); };
     resultFinish=finish;
     rc.addEventListener("click",finish);
     setTimeout(finish, ms||2800);
@@ -20018,6 +20023,7 @@ route:c.route || null, result:result, pushWaitTotal: Math.round(c.pushWait), pus
   }catch(e){}
 }
 window.__reachTiming = reachTimingLog;
+const warmed957=new Set();
 function preloadSettleVideos931(){
   /* 【9.31D】決着後場面の先読み（従来は finalReel 開始時）をリーチ開始へ
      前倒しし、取得・デコードを確定窓の前に終える。素材集合は同一、
@@ -20029,8 +20035,8 @@ function preloadSettleVideos931(){
     /* 9.35: 14本を同じフレームで読み始めると、発展の入り口が毎回60〜100ms止まる。
        使う順に1本ずつ始める。順序と間隔は固定で、当否には依存しない */
     ["adjust931","recover931","lock931","fail931","revive931","success931","result","concludeS","retouchS","holdS","jackpotS","jackpotA","stsearch931","fever931"].forEach((k,i)=>{ const src=(typeof CLIPS2!=="undefined"&&CLIPS2[k])||null; if(!src) return;
-      setTimeout(()=>{ if((window.__reachGen||0)!==gen) return;
-        const v=document.createElement("video"); v.muted=true; v.playsInline=true; v.preload="auto"; v.src=src; v.style.display="none"; document.body.appendChild(v); setTimeout(()=>{ try{v.remove();}catch(e){} },60000); }, 700+i*330); });
+      setTimeout(()=>{ if((window.__reachGen||0)!==gen || warmed957.has(src)) return; warmed957.add(src);
+        fetch(src,{priority:"low"}).then(r=>r.ok?r.arrayBuffer():Promise.reject()).catch(()=>warmed957.delete(src)); }, 700+i*330); });
   }catch(e){}
 }
 function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushWait: 0, marks: [], pushSegs: [], gen: window.__reachGen, level: null, route: null, hit: null, revive: null, causality932: null}; reachMark("T1.reachStart"); preloadSettleVideos931(); try{ const lcd=$("lcd"); if(lcd) lcd.style.setProperty("--lcdH", lcd.offsetHeight+"px"); }catch(e){} setReachStage("develop", window.__reachGen, "reachClockStart"); }
@@ -20783,7 +20789,7 @@ async function endSpinModeCheck(){
       return;
     }
     S.mode="normal"; S.inChain=false; S.chain=0; S.totalWon=0;
-    stopBGM(); if(S.sound) startBGM();
+    bgmGo957();
     setMsg("連星の刻 ― 終幕。通常巡航へ");
     guidePick("main","stEnd",4000);
     refreshStats();
@@ -20797,7 +20803,7 @@ async function endSpinModeCheck(){
     flowLog("zan.exit", "to=normal chain=" + S.chain + " total=" + S.totalWon);
     const zChain=S.chain, zTotal=S.totalWon, hadSession=(zTotal>0);
     S.mode="normal"; S.inChain=false; S.chain=0; S.totalWon=0;
-    stopBGM(); if(S.sound) startBGM();
+    bgmGo957();
     setMsg("引き戻しならず…通常巡航へ");
     refreshStats();
     if(hadSession) await showResultCard({ kick:"残星の刻 ― 巡航記録",
@@ -20810,7 +20816,7 @@ async function endSpinModeCheck(){
     flowLog("jitan.exit", "to=normal chain=" + S.chain + " total=" + S.totalWon);
     const jChain=S.chain, jTotal=S.totalWon, hadSession=(jTotal>0);
     S.mode="normal"; S.inChain=false; S.chain=0; S.totalWon=0;
-    stopBGM(); if(S.sound) startBGM();
+    bgmGo957();
     setMsg("残響の刻 ― 終幕。通常巡航へ");
     refreshStats();
     if(hadSession) await showResultCard({ kick:"残響の刻 ― 巡航記録",
@@ -20932,6 +20938,17 @@ else seiraMiniShow("resolve", "feverHold", true, {lineId:"mini:feverHold"}); /* 
    大当たり：安堵 → FEVER → 2ラウンド → ST抽選
    ========================================================= */
 async function jackpotSequence(zenkai, fromZan, sess){
+  window.__jack957=true; bgmGo957();
+  try{ return await jackpotSequence956(zenkai, fromZan, sess); }
+  finally{ window.__jack957=false; joyEnd957(); bgmGo957(); resumeBackgroundMovies(); }
+}
+/* 大当たりの映像を閉じる。残すと次の刻の裏でデコードが続く */
+function joyEnd957(){
+  const st=window.__c931Active;
+  if(st && st.key==="fever931" && !st.clipDone) st._finish("JACKPOT_END");
+  if(vidSeira._hk==="fever931"){ try{ vidSeira.pause(); }catch(e){} vidSeira.classList.remove("on"); vidSeira._playTok=null; }
+}
+async function jackpotSequence956(zenkai, fromZan, sess){
   const aliveJ = ()=> (sess===undefined || sess===sessionId);
   if(!aliveJ()) return;
   S.hits++; window.__jack945 = SERVER_MODE;
@@ -20975,7 +20992,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
   if(!aliveJ()) return;
 
   /* ラウンド進行：360玉を2ラウンド × 10カウント（1カウント=18玉） */
-  S.inBonus = true; stopBGM(); if(S.sound) startBGM();
+  S.inBonus = true; bgmGo957();
   const payEl=$("ovPay"); payEl.style.display="block";
   let paid=0;
   for(let round=1; round<=2; round++){
@@ -21065,7 +21082,7 @@ async function jackpotSequence(zenkai, fromZan, sess){
     st: S.mode==="st"
   }, 3400);
   if(!aliveJ()) return;
-  stopBGM(); if(S.sound) startBGM();
+  bgmGo957();
   refreshStats();
   lcdEl.classList.remove("super","hyper","zoomfx","zenkai","route-orbit","route-crystal","route-voyage","rg1","rg2","rg3");
 }
