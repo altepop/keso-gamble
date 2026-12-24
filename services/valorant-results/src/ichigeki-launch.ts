@@ -1,38 +1,48 @@
 import type {KpEnv} from './kp.ts';
-import {enqueue,ensurePosts} from './racing-posts.ts';
+import {earningsWebhook} from './racing-posts.ts';
 import {RANK_COMMAND_VERSION,RANK_REGISTRATION_KEY} from './rank-command-registration.ts';
-import {MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION} from './music-command-registration.ts';
-// One @everyone post in 稼ぎch for the release of 一撃札 and 『一撃丁半』, asked for by the owner on 2026-12-24.
-// It waits until Discord has confirmed both /ichigeki and the new /music list, and is never sent between 0:00 and 9:00 JST.
-export const ICHIGEKI_LAUNCH_ID='ichigeki-launch:20261224';
-export const ICHIGEKI_LAUNCH_END=Date.parse('2026-12-28T00:00:00+09:00');
+// The @everyone release post of 一撃札 (2026-12-24) said that only 借KP repayments could be played. The owner asked for that
+// post to be rewritten in place once everyone can play. It is edited once, after Discord has the new /ichigeki; an edit
+// sends no new notification, and repeating it after a lost answer writes the same text again.
+export const ICHIGEKI_POST_EDIT_KEY='ichigeki-launch-edit:20261224';
+export const ICHIGEKI_POST_EDIT_END=Date.parse('2026-12-28T00:00:00+09:00');
+const MESSAGE='1585643470213746703';
 export const ICHIGEKI_LAUNCH_BODY=[
  '@everyone',
  '🎴 **新アイテム「一撃札」が登場や！**',
  '',
- '借KPの返済を、丁半で勝負できる札やで。**全員に2枚、もう配ってある！**',
+ '**試合で稼いだKPを、丁半で倍にできる札やで。全員に2枚、もう配ってある！**',
  '',
- '🔥 **丁（偶数）** → 返済した額を、もう1回ぶん返済！',
- '💀 **半（奇数）** → 返済した額が、借KPに逆戻り……',
+ '🔥 **丁（偶数）** → 稼いだ額を、もう1回ゲット！',
+ '💀 **半（奇数）** → 稼いだ額が没収……',
  '確率は50/50。勝負額に上限なし！',
  '',
+ '💸 **借KPがある人は、返済した額で勝負！** 勝てばもう1回ぶん返済、負ければ借KPに逆戻りや。',
+ '',
  '**使い方**',
- '① 借KPがある時に試合で稼ぐ（自動で返済される）',
- '② `/ichigeki` と打つ',
- '③ 返済額を確かめて、使う札のボタンを押す',
+ '① 試合でKPを稼ぐ（VALORANT・ユナイト・雀魂）',
+ '② 15分以内に `/ichigeki` と打つ',
+ '③ 額を確かめて、使う札のボタンを押す',
  '',
- '⏰ **返済されたらすぐ決めや！** 勝負できるのは**直前の返済だけ・15分以内**。次の返済が入ったら、前の分はもう勝負できへんで（札は減らへん）。',
+ '⏰ **勝負できるのは直前の試合だけ・15分以内！** 次の試合の結果が入ったら、前の分はもう勝負できへんで（札は減らへん）。',
  '',
- '-# 使えるのは1日1回・500 KP以上の返済が対象。次の札は1月2日(土)0時に1枚（最大2枚）',
+ '-# 使えるのは1日1回・500 KP以上が対象。次の札は1月2日(土)0時に1枚（最大2枚）',
  '',
- '🎵 テーマ曲 **『一撃丁半』** も同時公開！ `/music play` かKESO PLAYの音楽プレイヤーで聴いてな。',
+ '🎵 テーマ曲 **『一撃丁半』** も公開中！ `/music play` かKESO PLAYの音楽プレイヤーで聴いてな。',
 ].join('\n');
-const queued=new WeakSet<object>();
-export async function queueIchigekiLaunch(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},now=Date.now()){
- if(now>=ICHIGEKI_LAUNCH_END||!env.KP_EARNINGS_WEBHOOK_URL||queued.has(env.DB)||new Date(now+9*3_600_000).getUTCHours()<9)return false;
- const marks=(await env.DB.prepare('SELECT key,value FROM monitor_state WHERE key IN(?,?)').bind(RANK_REGISTRATION_KEY,MUSIC_REGISTRATION_KEY).all<{key:string;value:string}>()).results;
- const is=(key:string,value:string)=>marks.some(m=>m.key===key&&m.value===value);
- if(!is(RANK_REGISTRATION_KEY,RANK_COMMAND_VERSION)||!is(MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION))return false;
- await ensurePosts(env);await enqueue(env,ICHIGEKI_LAUNCH_ID,ICHIGEKI_LAUNCH_BODY,now);queued.add(env.DB);
- return true;
+const done=new WeakSet<object>();
+export async function editIchigekiLaunch(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},now=Date.now(),request:typeof fetch=fetch){
+ if(now>=ICHIGEKI_POST_EDIT_END||done.has(env.DB))return false;
+ const url=earningsWebhook(env);if(!url)return false;
+ const marks=(await env.DB.prepare('SELECT key,value FROM monitor_state WHERE key IN(?,?)').bind(RANK_REGISTRATION_KEY,ICHIGEKI_POST_EDIT_KEY).all<{key:string;value:string}>()).results;
+ if(marks.some(m=>m.key===ICHIGEKI_POST_EDIT_KEY)){done.add(env.DB);return false;}
+ if(!marks.some(m=>m.key===RANK_REGISTRATION_KEY&&m.value===RANK_COMMAND_VERSION))return false;
+ url.pathname+='/messages/'+MESSAGE;
+ const response=await request(url,{method:'PATCH',headers:{'Content-Type':'application/json'},body:JSON.stringify({content:ICHIGEKI_LAUNCH_BODY,allowed_mentions:{parse:['everyone']}}),signal:AbortSignal.timeout(10_000)});
+ // Rate limits and server errors are tried again next minute; a refusal is final.
+ if(!response.ok&&(response.status===429||response.status>=500)){console.warn('ichigeki_post_edit_pending',{status:response.status});return false;}
+ if(!response.ok)console.warn('ichigeki_post_edit_refused',{status:response.status});
+ await env.DB.prepare('INSERT OR IGNORE INTO monitor_state(key,value) VALUES(?,?)').bind(ICHIGEKI_POST_EDIT_KEY,response.ok?'edited':'refused:'+response.status).run();
+ done.add(env.DB);
+ return response.ok;
 }

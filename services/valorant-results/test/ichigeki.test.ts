@@ -9,9 +9,8 @@ import {debtOf,settleDebts} from '../src/kp-debt.ts';
 import {ICHIGEKI_BUTTON,ensureIchigeki,ichigekiCard,ichigekiDay,ichigekiMonth,playIchigeki,rollIchigeki} from '../src/ichigeki.ts';
 import {discordInteractions} from '../src/discord-interactions.ts';
 import type {Env} from '../src/index.ts';
-import {ICHIGEKI_LAUNCH_BODY,ICHIGEKI_LAUNCH_END,queueIchigekiLaunch} from '../src/ichigeki-launch.ts';
+import {ICHIGEKI_LAUNCH_BODY,ICHIGEKI_POST_EDIT_END,editIchigekiLaunch} from '../src/ichigeki-launch.ts';
 import {RANK_COMMAND_VERSION,RANK_REGISTRATION_KEY} from '../src/rank-command-registration.ts';
-import {MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION} from '../src/music-command-registration.ts';
 const guild='100000000000000100',one='100000000000000101',two='100000000000000102',app='100000000000000201';
 const mapping:KpMapping={guildId:guild,accounts:[{riotId:'One#JP1',discordUserId:one},{riotId:'Two#JP1',discordUserId:two}]};
 const MIN=60_000,DAY=1440*MIN,T0=Date.parse('2026-12-24T21:30:00+09:00');
@@ -133,19 +132,18 @@ test('Discord: only the ticket owner can press, and a press answers with a new p
   await new Promise(done=>setTimeout(done,20));
  }finally{globalThis.fetch=real;}
 });
-test('the release post pings everyone once, only after Discord confirmed both commands, and never at night',async()=>{
+test('the release post is edited in place once, only after Discord has the new command',async()=>{
  const f=await fixture(),mark=(key:string,value:string)=>f.sql.prepare('INSERT OR REPLACE INTO monitor_state(key,value) VALUES(?,?)').run(key,value);
+ const fresh=()=>({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
+ const calls:Array<{url:string;init:RequestInit}>=[];let status=503;
+ const request=(async(url:URL,init:RequestInit)=>{calls.push({url:String(url),init});return new Response('{}',{status});}) as unknown as typeof fetch;
+ const edit=(at=T0)=>editIchigekiLaunch(fresh(),at,request);
  assert.ok(ICHIGEKI_LAUNCH_BODY.length<2000);
- assert.equal(await queueIchigekiLaunch(f.env,T0),false);
- mark(RANK_REGISTRATION_KEY,RANK_COMMAND_VERSION);mark(MUSIC_REGISTRATION_KEY,'older');assert.equal(await queueIchigekiLaunch(f.env,T0),false);
- mark(MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION);
- assert.equal(await queueIchigekiLaunch(f.env,Date.parse('2026-12-25T00:00:00+09:00')),false);
- assert.equal(await queueIchigekiLaunch(f.env,Date.parse('2026-12-25T08:59:00+09:00')),false);
- assert.equal(await queueIchigekiLaunch(f.env,ICHIGEKI_LAUNCH_END),false);
- assert.equal(await queueIchigekiLaunch(f.env,T0),true);
- await queueIchigekiLaunch({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database},T0+MIN);
- const rows=f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'ichigeki-launch:%'").all() as Array<{body:string}>;
- assert.equal(rows.length,1);assert.deepEqual(JSON.parse(rows[0].body),{content:ICHIGEKI_LAUNCH_BODY,allowed_mentions:{parse:['everyone']}});
+ mark(RANK_REGISTRATION_KEY,'older');assert.equal(await edit(),false);assert.equal(calls.length,0);
+ mark(RANK_REGISTRATION_KEY,RANK_COMMAND_VERSION);assert.equal(await edit(ICHIGEKI_POST_EDIT_END),false);assert.equal(calls.length,0);
+ assert.equal(await edit(),false,'a server error is tried again');status=200;assert.equal(await edit(),true);assert.equal(await edit(),false);
+ assert.equal(calls.length,2);assert.equal(calls[1].init.method,'PATCH');assert.match(calls[1].url,/\/api\/webhooks\/fixture\/messages\/\d+$/);
+ assert.equal(JSON.parse(String(calls[1].init.body)).content,ICHIGEKI_LAUNCH_BODY);
 });
 test('without 借KP the last match is at stake, relics included, and it moves the wallet both ways',async()=>{
  for(const dice of [WIN,LOSE]){
