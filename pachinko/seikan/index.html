@@ -4634,6 +4634,84 @@ html body.layout-kabd .machine.machine.machine.machine[data-stage="settle"].sett
 @media (min-width:900px),(max-height:600px){ html body .machine.machine.machine.machine.machine[data-stage="settle"].settle-hit .lcd .reels{transform:scale(.74) !important;transform-origin:50% 100% !important;bottom:58px !important;} }
 /* 平たい虹の帯をやめ、太さの違う金の光条にする（虹は外周の枠に残す） */
 #blast938 .b8-rays.b8-rays{background:conic-gradient(from 4deg,transparent 0 3deg,rgba(255,244,205,.75) 5deg,transparent 8deg 19deg,rgba(255,205,110,.5) 23deg,transparent 29deg 41deg,rgba(255,250,230,.8) 42deg,transparent 44deg 63deg,rgba(255,214,130,.55) 69deg,transparent 77deg 92deg,rgba(255,244,205,.7) 94deg,transparent 97deg 118deg,rgba(255,200,100,.5) 123deg,transparent 131deg 149deg,rgba(255,250,230,.8) 150deg,transparent 152deg 171deg,rgba(255,214,130,.55) 176deg,transparent 183deg 204deg,rgba(255,244,205,.75) 206deg,transparent 209deg 226deg,rgba(255,205,110,.5) 232deg,transparent 240deg 257deg,rgba(255,250,230,.8) 258deg,transparent 260deg 281deg,rgba(255,214,130,.55) 287deg,transparent 294deg 312deg,rgba(255,244,205,.7) 314deg,transparent 317deg 336deg,rgba(255,200,100,.5) 341deg,transparent 349deg 360deg) !important;}
+/* 9.53: PC。筐体の絵の余白を外へ逃がして窓を広げ、リーチでは台いっぱいの横長画面にする */
+@media (min-width:900px){
+  html body.layout-kabd .machine.machine{background-size:100% 100%,100% 100%,115% 110%;}
+  html body.layout-kabd .machine .lcdframe{left:5.84%;top:10.95%;width:41.3%;height:75.7%;}
+  html body.layout-kabd .machine .boardframe{left:52.65%;top:10.95%;width:41.05%;height:76%;}
+  html body.layout-kabd .controls{justify-content:center;gap:14px;}
+  html body.layout-kabd .controls #fireBtn{flex:0 0 380px;width:380px;}
+  html body.layout-kabd .machine.machine[data-stage] .lcdframe{left:0;top:var(--t953,51px);width:100%;height:calc(531px - var(--t953,51px));z-index:7;overflow:visible;}
+  html body.layout-kabd .machine.machine[data-stage] .lcdframe #lcd{width:100% !important;height:100% !important;max-width:none !important;max-height:none !important;margin:0;animation:lcdOpen953 .55s cubic-bezier(.2,.9,.25,1) backwards;}
+  @keyframes lcdOpen953{from{clip-path:inset(1.5% 52.86% 14.8% 5.84%);}to{clip-path:inset(0);}}
+  body.reduce-flash .machine.machine[data-stage] .lcdframe #lcd{animation:none !important;}
+  html body .machine.machine[data-stage] .cabframe{display:none !important;}
+  /* 左にセイラ、奥に景色。境目は景色へ溶かす */
+  html body .machine.machine.machine.machine[data-stage] #vidSeira{left:0 !important;right:auto !important;top:0 !important;width:64% !important;height:100% !important;max-width:none !important;
+    -webkit-mask:linear-gradient(90deg,#000 62%,transparent 99%) !important;mask:linear-gradient(90deg,#000 62%,transparent 99%) !important;}
+  html body .machine.machine.machine.machine[data-stage] #vidSeira{object-position:50% 20% !important;}
+  .machine[data-stage] .lcd:has(#storyCard.show) .msg{opacity:0 !important;transition:none !important;}
+  html body .machine.machine[data-stage] .storycard :is(.sc-big,.sc-sub){display:none !important;}
+  /* 右の空いた所に、そろいかけの図柄を大きく出す */
+  html body .machine.machine.machine.machine:is([data-stage="develop"],[data-stage="mid"]) .lcd .reels{transform:scale(1.1) !important;transform-origin:100% 50% !important;right:30px !important;left:auto !important;top:40% !important;}
+  html body .machine.machine.machine.machine[data-stage="final"] .reels{top:50% !important;transform:translateY(-50%) scale(1.75) !important;transform-origin:50% 50% !important;}
+  html body .machine.machine.machine[data-stage] .finalplate{left:0;right:0;top:19%;height:62%;border-left:0 !important;border-right:0 !important;border-radius:0 !important;clip-path:none !important;}
+  html body .machine.machine[data-stage] :is(.finallamps,.fp-bolt){display:none !important;}
+  html body.layout-kabd .machine.machine.machine.machine[data-stage] .lcd .msg{font-size:25px !important;top:12px;}
+  html body.layout-kabd .machine.machine.machine.machine[data-stage] .lcd .aori span{font-size:24px !important;}
+  html body.layout-kabd .machine.machine.machine.machine[data-stage] .storycard .sc-kick{font-size:24px !important;}
+  html body .machine.machine.machine[data-stage] #cueLine935{font-size:21px;bottom:34px;}
+  html body .machine.machine.machine[data-stage] #cueText935{font-size:21px !important;}
+  html body.layout-kabd .machine.machine.machine[data-stage="settle"] #settleBanner{font-size:32px;}
+  html body .machine.machine.machine.machine[data-stage="settle"]:not(.c932-cause-on) .lcd .reels{scale:1.4;}
+  html body .machine.machine.machine.machine.machine.machine[data-stage="settle"].settle-hit .lcd .reels{scale:1 !important;transform:scale(1) !important;bottom:76px !important;}
+  /* 外れの後：図柄と結果は右、うつむくセイラは左 */
+  html body .machine.machine.machine.machine.machine[data-stage="settle"].settle-miss:not(.settle-protect) .lcd .reels{scale:1 !important;translate:252px 0 !important;transition:none !important;}
+  html body.layout-kabd .machine.machine.machine.machine[data-stage="settle"].settle-miss:not(.settle-protect) #settleBanner{left:77% !important;font-size:26px !important;transition:none !important;}
+  /* 当たりのセイラは縦長の絵。中央に立たせ、両脇は同じ絵の光で埋める */
+  #hitSeira952{background:#0a0a16;}
+  #hitSeira952 .hs-wide953{width:116%;left:-8%;top:-8%;height:116%;object-position:50% 34%;filter:blur(14px) brightness(.62) saturate(1.2);animation:none !important;}
+  #hitSeira952 .hs-main{left:19%;width:62%;object-position:50% 30%;-webkit-mask:linear-gradient(90deg,transparent,#000 22% 78%,transparent);mask:linear-gradient(90deg,transparent,#000 22% 78%,transparent);}
+  body.layout-kabd .machine[data-stage] :is(#confetti,#burstfx),body.layout-kabd .machine[data-stage]~:is(#confetti,#burstfx){left:274px;top:-20px;scale:1.5;}
+  /* 粒は図柄のある右側から散らす（セイラの顔にはかけない） */
+  body.layout-kabd .machine:is([data-stage="develop"],[data-stage="mid"]) #burstfx{left:590px;top:-60px;scale:1;}
+  .machine.seira948 #devStill,.machine[data-stage] .xring{visibility:hidden !important;transition:none !important;animation:none !important;}
+  /* 見えない物は重ねない：裏の盤面・静止画、顔よけの切り抜き（セイラは手前の層なので不要）、ほぼ見えない星 */
+  .machine[data-stage] .boardframe,.machine[data-stage] .boardframe *{visibility:hidden !important;transition:visibility 0s .6s !important;}
+  .machine[data-stage] :is(#stars,#vidCruise,#vidAmbient,#cruiseFb,#voidOmen){display:none !important;}
+  html body .machine.machine.machine.machine[data-stage] .lcd::before,.machine[data-stage] #burstfx,#burstfx{-webkit-mask-image:none !important;mask-image:none !important;}
+  /* 覚醒：縦長の映像の両脇を、同じ場面の光で満たす（説明の表は出さない） */
+  .awaken-stage .aw-side{display:none !important;}
+  .awaken-stage::before{content:"";position:absolute;inset:-6%;background:url(assets/video-poster-awaken.webp) 50% 30%/cover;filter:blur(26px) brightness(.6) saturate(1.25);}
+  .awaken-stage .aw-main{position:relative;background:none;}
+  .awaken-stage video{width:min(84vh,64vw);max-width:none;aspect-ratio:auto;object-position:50% 22%;-webkit-mask:linear-gradient(90deg,transparent,#000 20% 80%,transparent);mask:linear-gradient(90deg,transparent,#000 20% 80%,transparent);}
+  html body.layout-kabd #room938.on~* .machine,html body.layout-kabd #room938.on~.machine{clip-path:none;}
+  html body.layout-kabd #blast938 .b8-frame{inset:0;border-radius:0;}
+}
+/* 復活が始まったら、前の結果の札は引っ込める */
+.machine[data-stage="settle"].settle-miss #settleBanner{transition:opacity .2s;}
+.machine[data-stage="settle"].settle-miss:not(.settle-protect):not(.c932-cause-on) #settleBanner{opacity:0;transition:opacity .2s .25s;}
+/* 当たりの間、画面の外は平たい虹ではなく金の明かり */
+#room938 i{inset:0;width:auto;height:auto;margin:0;animation:none !important;background:radial-gradient(75% 90% at 50% 45%,rgba(255,196,84,.75),rgba(150,84,20,.45) 60%,rgba(30,14,6,.5));}
+/* 最高潮の題字：金地に金で読めなかった */
+html body .machine[data-stage] .aori.max span{background:linear-gradient(180deg,rgba(34,14,4,.94),rgba(12,5,2,.96)) !important;-webkit-background-clip:border-box !important;background-clip:border-box !important;color:#ffe9a8 !important;-webkit-text-fill-color:#ffe9a8;}
+/* 大当たり直後：爆発の映像に代えて、夜明けに応える星環。題字を読ませるため奥だけを落とす */
+#dawn953{position:absolute !important;inset:0;z-index:0 !important;overflow:hidden;opacity:0;visibility:hidden;transition:opacity .5s,visibility 0s .5s;pointer-events:none;}
+.overlay.has-vid.dawn953 #dawn953{opacity:1;visibility:visible;transition:opacity .35s;}
+#dawn953 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:47% 50%;transform-origin:40% 70%;}
+.overlay.has-vid.dawn953 #dawn953 img{animation:dawnZoom953 11s cubic-bezier(.15,.6,.3,1) both;}
+@keyframes dawnZoom953{from{transform:scale(1.34);}to{transform:scale(1.03);}}
+#dawn953 i{position:absolute;left:40%;top:70%;width:120vmax;height:120vmax;margin:-60vmax 0 0 -60vmax;background:radial-gradient(circle,rgba(255,236,186,.8),rgba(255,190,90,.22) 16%,transparent 40%);}
+.overlay.has-vid.dawn953 #dawn953 i{animation:dawnSun953 3.2s ease-out both;}
+@keyframes dawnSun953{from{opacity:1;transform:scale(1.25);}to{opacity:.12;transform:scale(.7);}}
+#dawn953::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(24,12,6,.12),rgba(24,12,6,.5) 34% 58%,rgba(24,12,6,.12) 84%);}
+.overlay.dawn953 .big{background:linear-gradient(180deg,#fff 12%,#fff3c4 42%,#ffcf5a 78%,#fff0bd) !important;-webkit-background-clip:text !important;background-clip:text !important;filter:drop-shadow(0 0 1.5px #2a1002) drop-shadow(0 2px 1px #3a1804) drop-shadow(0 0 14px rgba(40,16,2,.85)) !important;}
+.overlay.dawn953 :is(.sub,.sub2,.roundinfo){color:#fff;text-shadow:0 0 3px #2a1002,0 1px 3px #2a1002,0 0 12px rgba(40,16,2,.95);}
+/* 当たりの瞬間の一言は、結果の札に重ねず上へ */
+html body .machine.machine.machine.machine[data-stage="settle"].settle-hit #cueLine935{top:14px;bottom:auto;}
+body.reduce-flash #dawn953 :is(img,i){animation:none !important;}
+body.reduce-flash #dawn953 i{opacity:.2;}
+@media (max-width:899px){ #hitSeira952 .hs-wide953{display:none;} html body .machine.machine.machine.machine[data-stage="settle"].settle-miss.c932-cause-on .lcd .reels{scale:.62 !important;translate:23vw -150px !important;} }
 /* 9.48: 押した手応え */
 #pr948{position:fixed;left:0;top:0;width:0;height:0;z-index:9000;pointer-events:none;}
 #pr948 i,#pr948 b{position:absolute;display:block;opacity:0;}
@@ -5776,7 +5854,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
            流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
       <img class="devstill" id="devStill" alt="" aria-hidden="true">
       <!-- 【9.25 P0-03】final の密度設計：図柄背後の静的ロック盤と停止ランプ帯 -->
-      <div id="hitSeira952" aria-hidden="true"><img data-late939="assets/char-awaken.webp" alt=""></div>
+      <div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""></div>
       <div class="finalplate" id="finalPlate" aria-hidden="true"><i class="fp-bolt tl"></i><i class="fp-bolt tr"></i><i class="fp-bolt bl"></i><i class="fp-bolt br"></i></div>
       <div class="finallamps" id="finalLamps" aria-hidden="true"><span class="fl-cap">最終図柄</span><span class="fl-lamp on"></span><span class="fl-lamp on"></span><span class="fl-lamp wait"></span><span class="fl-note">右図柄・停止待ち</span></div>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -5925,6 +6003,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
 
     <div class="overlay" id="overlay">
       <video class="ovvid" id="vidOverlay" muted playsinline preload="none" data-poster939="assets/video-poster-jackpot.webp"></video>
+      <div id="dawn953" aria-hidden="true"><img data-late939="assets/amb-dawn-953.webp" alt=""><i></i></div>
       <video class="ovvid ovvid2" id="vidOverlay2" muted playsinline preload="none"></video>
       <div class="big" id="ovBig">大当たり</div>
       <div class="payout" id="ovPay" style="display:none">0</div>
@@ -10606,7 +10685,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.52",
+    batch: "9.53",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -12036,7 +12115,7 @@ function playOverlayMovie(kind){
     if(vidOverlay.getAttribute("src")!==CLIPS2[key+"A"]) vidOverlay.src=CLIPS2[key+"A"];
     vidOverlay.currentTime=0;
     ov.classList.add("has-vid");
-    vidOverlay.classList.add("on");
+    vidOverlay.classList.add("on"); ov.classList.toggle("dawn953", key==="jackpot");
     overlayAmbKey = key;   /* ENV-04／05：環境音は 'playing' イベントで同期開始する */
     if(vidPlaying(vidOverlay)) ambPlay("overlay", key, false, vidOverlay.currentTime);
     vidOverlay._hk = key;
@@ -13584,7 +13663,7 @@ const stillSrc = stage==="develop"? (grade===2? "assets/char-resolve.webp": "ass
       if(stillSrc && fr2){
         if(ds.getAttribute("src")!==stillSrc) ds.src = stillSrc;
         const ann = (typeof CHAR_FACE_ANN!=="undefined") ? CHAR_FACE_ANN[stillSrc.split("/").pop()] : null;
-        const W2 = lcd.clientWidth, H2 = lcd.clientHeight;
+        const W2 = lcd.clientWidth*(innerWidth>=900?.64:1), H2 = lcd.clientHeight;   /* 9.53: PCは左側の枠に合わせる */
         if(ann){
           const asp = stillSrc.indexOf("resolve")>=0 ? 1.0 : 0.5;
           const tw2 = (fr2.x1-fr2.x0)*W2, tcx2 = (fr2.x0+fr2.x1)/2*W2, tcy2 = (fr2.y0+fr2.y1)/2*H2;
@@ -13593,7 +13672,7 @@ const stillSrc = stage==="develop"? (grade===2? "assets/char-resolve.webp": "ass
           ds.style.width = ew2+"px"; ds.style.height = eh2+"px";
           const l946 = tcx2-fcx2*ew2;
           ds.style.left = l946+"px"; ds.style.top = (tcy2-fcy2*eh2)+"px";
-          const m946 = "linear-gradient(90deg," + (l946>1 ? "transparent 0,#000 22%" : "#000 0") + "," + (l946+ew2<W2-1 ? "#000 72%,transparent 100%" : "#000 100%") + ")";
+          const m946 = "linear-gradient(90deg," + (l946>1 ? "transparent 0,#000 22%" : "#000 0") + "," + (innerWidth>=900 ? "#000 "+Math.max(24,Math.min(72,(W2*.68-l946)/ew2*100)).toFixed(1)+"%,transparent "+Math.min(100,(W2*1.06-l946)/ew2*100).toFixed(1)+"%" : l946+ew2<W2-1 ? "#000 72%,transparent 100%" : "#000 100%") + ")";
           ds.style.webkitMaskImage = m946; ds.style.maskImage = m946;
         }
         ds.classList.add("on");
@@ -14879,7 +14958,7 @@ async function cutinBarrage(route, level, targetNum){
   o.observe(b,{attributes:true,attributeFilter:["class"]}); o.observe(m,{attributes:true,attributeFilter:["data-stage"]});
   upd();
   /* セイラの映像が画面を覆っている間は、下の絵を合成しない */
-  if(VQ_PHONE_TIER) setInterval(()=>{
+  setInterval(()=>{
     const st=m.getAttribute("data-stage"), t=v.currentTime;
     const live=st==="mid" && v.classList.contains("on") && !v.paused && v.readyState>=3 && t>.1 && +getComputedStyle(v).opacity>.98 && getComputedStyle(v).visibility==="visible";
     on(m,"seira948",live);
@@ -19178,7 +19257,7 @@ function drawBoard(now){
      廃止した：役物の回転・入賞口の呼吸も 60fps で滑らかに見せる。
      盤面がタイトル裏に隠れている間とタブが隠れている間の描画停止は
      従来通り維持する（見えない盤面にフレーム予算を使わない） */
-  if(VQ_PHONE_TIER && boardSkip948.stage() && (innerWidth<=899 || (boardSkip948.n ^= 1))) return;   /* 9.52: 広げた液晶の裏で見えない盤面は描かない */   /* 9.48: リーチ中、盤面の絵だけ1コマおきに描く（玉の動きの計算は毎コマ） */
+  if(boardSkip948.stage()) return;   /* 9.52: 広げた液晶の裏で見えない盤面は描かない */   /* 9.48: リーチ中、盤面の絵だけ1コマおきに描く（玉の動きの計算は毎コマ） */
   boardLastDraw = now;
   if(window.__raf928Tick) __raf928Tick(now);   /* 【9.28 P0-02】画素観測の時刻軸 */
   if(boardDirty || boardMode !== S.mode || boardSide !== effSide()){ boardSide = effSide();
@@ -19309,7 +19388,7 @@ function drawBoard(now){
       const vw = document.documentElement.clientWidth, vh = window.innerHeight;
       const u = Math.max(1, Math.min(3, Math.min(vw/1600, vh/900)));
       k = Math.max(.5, Math.min(vw*.995/940, (vh - 4 - 86*u)/531));
-      st.setProperty("--uiK", u.toFixed(4)); st.setProperty("--pcK", k.toFixed(4)); st.setProperty("--pcW", Math.floor(940*k) + "px");
+      st.setProperty("--uiK", u.toFixed(4)); st.setProperty("--pcK", k.toFixed(4)); st.setProperty("--t953", Math.max(51, (80*u - 4)/k).toFixed(1) + "px"); st.setProperty("--pcW", Math.floor(940*k) + "px");
     } else { st.removeProperty("--uiK"); st.removeProperty("--pcK"); st.removeProperty("--pcW"); }
     window.__pcK937 = k;
     window.__pcHi937 = on && 337*k*(window.devicePixelRatio || 1) > 800;
