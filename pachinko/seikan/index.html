@@ -5696,6 +5696,20 @@ body.reduce-flash #room938,body.reduce-flash #blast938 .b8-hole,body.reduce-flas
    流れ込んでいた（表示時に全体を押し下げる）ため fixed を回復し、
    操作デッキ（巡航開始・設定ボタン）に重ならない位置へ上げて1行に収める */
 #assetWarnChip{position:fixed !important;right:10px;left:auto;bottom:100px;z-index:285;font-size:10.5px;line-height:1.3;padding:5px 11px;white-space:nowrap;max-width:calc(100vw - 20px);min-height:0 !important;height:auto;}
+
+/* 9.54: 最後の図柄の背後の光。熱さで色が変わる（弱=青・強=赤・最強=金。最強でも外れはある） */
+#aura954{position:absolute;inset:0;z-index:3;overflow:hidden;pointer-events:none;opacity:0;visibility:hidden;transition:opacity .35s,visibility 0s .35s;}
+#aura954 i{position:absolute;left:50%;top:46%;width:172%;aspect-ratio:1;margin:-86% 0 0 -86%;background:url(assets/amb-aura1-954.webp) center/100% 100% no-repeat;animation:aura954 46s linear infinite paused;}
+.machine.grade-2 #aura954 i{background-image:url(assets/amb-aura2-954.webp);animation-duration:26s;}
+.machine.grade-3 #aura954 i{background-image:url(assets/amb-aura3-954.webp);animation-duration:15s;}
+.machine[data-stage="final"] #aura954,.machine[data-stage="settle"]:not(.settle-hit):not(.settle-miss) #aura954{opacity:1;visibility:visible;transition:opacity .35s;}
+.machine[data-stage="final"] #aura954 i{animation-play-state:running;}
+@keyframes aura954{to{transform:rotate(360deg);}}
+body.reduce-flash #aura954 i{animation:none;}
+html body .machine.machine.machine[data-stage="final"] .finalplate{background:linear-gradient(180deg,rgba(6,16,44,.72),rgba(10,30,72,.5) 50%,rgba(6,16,44,.72)) !important;border-color:rgba(150,205,255,.75) !important;}
+html body .machine.machine.machine.grade-2[data-stage="final"] .finalplate{background:linear-gradient(180deg,rgba(48,2,14,.78),rgba(120,8,28,.5) 50%,rgba(48,2,14,.78)) !important;border-color:#ff7a6a !important;}
+html body .machine.machine.machine.grade-3[data-stage="final"] .finalplate{background:linear-gradient(180deg,rgba(54,26,0,.76),rgba(150,82,4,.46) 50%,rgba(54,26,0,.76)) !important;border-color:#ffe08a !important;}
+@media (min-width:900px){#aura954 i{width:114%;margin:-57% 0 0 -57%;top:50%;}}
 </style>
 </head>
 <body>
@@ -5854,7 +5868,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
            流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
       <img class="devstill" id="devStill" alt="" aria-hidden="true">
       <!-- 【9.25 P0-03】final の密度設計：図柄背後の静的ロック盤と停止ランプ帯 -->
-      <div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""></div>
+      <div id="aura954" aria-hidden="true"><i></i></div><div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""></div>
       <div class="finalplate" id="finalPlate" aria-hidden="true"><i class="fp-bolt tl"></i><i class="fp-bolt tr"></i><i class="fp-bolt bl"></i><i class="fp-bolt br"></i></div>
       <div class="finallamps" id="finalLamps" aria-hidden="true"><span class="fl-cap">最終図柄</span><span class="fl-lamp on"></span><span class="fl-lamp on"></span><span class="fl-lamp wait"></span><span class="fl-note">右図柄・停止待ち</span></div>
       <!-- 星環役モノ：落下→継ぎ目→左右開放（FEVERの山場） -->
@@ -10685,7 +10699,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.53",
+    batch: "9.54",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -16010,6 +16024,7 @@ function stepBallPhysics(b, dt){
         const vn2 = -vn * rest;
         b.vx = nx*vn2 + tx*vt;
         b.vy = ny*vn2 + ty*vt;
+        if(vn<-70) n.h954 = performance.now();
         if(PST.on) PST.coll++;
         if(Math.random()<0.22) SE.nail();
       }
@@ -16276,7 +16291,7 @@ function stepBalls(now){
         else if(hit==="out"){ PST.out++; if(bs) bs.out++; }
         else { PST.aged++; if(bs) bs.aged++; }
       }
-      if(hit==="start" || hit==="right"){ sinkFx.push({x:balls[i].x, y:balls[i].y, t0:performance.now(), kind:hit}); balls.splice(i,1); onPocket(hit); }
+      if(hit==="start" || hit==="right"){ sinkFx.push({x:balls[i].x, y:balls[i].y, t0:performance.now(), kind:hit}); inFx954.push({t0:performance.now(), kind:hit}); balls.splice(i,1); onPocket(hit); }
       else if(hit==="out"){ balls.splice(i,1); }
       else if(balls[i] && balls[i].age>9){ balls.splice(i,1); }  /* 万一残った長居玉は静かに回収 */
     }
@@ -16298,7 +16313,7 @@ let boardOX = 0, boardOY = 0;   /* 【9.29追加6】遊技領域の描画オフ�
 let boardMode = null, boardDirty = true;
 const nebImg = new Image();
 nebImg.onload = ()=>{ boardDirty = true; };
-nebImg.src = "assets/seikan-bg.webp";
+nebImg.src = "assets/amb-board-954.webp";   /* 9.54: タイトルと同じ夜空 */
 const metalImg = new Image();
 metalImg.onload = ()=>{ boardDirty = true; };
 metalImg.src = "assets/tex-blue.jpg";
@@ -16318,23 +16333,19 @@ function renderBoardBase(){
   if(nebImg.complete && nebImg.naturalWidth){
     const sc = Math.max(BWd/nebImg.naturalWidth, BHd/nebImg.naturalHeight);
     const dw = nebImg.naturalWidth*sc, dh = nebImg.naturalHeight*sc;
-    g.globalAlpha = st ? 0.26 : 0.32;
-    try{ g.filter = "blur(1.6px)"; }catch(e){}
+    g.globalAlpha = st ? 0.5 : 0.95;
     g.drawImage(nebImg, (BWd-dw)/2, (BHd-dh)/2 - 10*boardScale, dw, dh);
     try{ g.filter = "none"; }catch(e){}
     g.globalAlpha = 1;
-    g.fillStyle = st ? "rgba(150,25,60,.28)" : "rgba(10,18,48,.30)";
+    g.fillStyle = st ? "rgba(150,25,60,.26)" : "rgba(10,18,48,.08)";
     g.fillRect(0,0,BWd,BHd);
   }
   /* 遊技領域（論理 W×H）は等倍＋オフセットで描く。領域の面を一段沈めて
      金の縁で区切り、外側の星雲と「盤面パネル」としてつなげる */
   g.setTransform(boardScale, 0, 0, boardScale, boardOX, boardOY);
-  g.fillStyle = st ? "rgba(30,4,18,.30)" : "rgba(4,8,24,.32)";
-  g.fillRect(0, 0, W, H);
-  g.strokeStyle = "rgba(230,200,119,.4)"; g.lineWidth = 1.6;
-  g.strokeRect(0.8, 0.8, W - 1.6, H - 1.6);
-  g.strokeStyle = "rgba(0,0,0,.5)"; g.lineWidth = 3;
-  g.strokeRect(-1.5, -1.5, W + 3, H + 3);
+  
+  
+  
   /* 星屑の奥行き：決定論的な疑似乱数で星を散らす（静的ベース焼き込み） */
   {
     let seed = 196205;
@@ -16358,7 +16369,7 @@ function renderBoardBase(){
   /* 【9.8】釘フィールドの分離：背景を一段落として釘・軌道を立てる
      【9.29】分離を強め、金属テクスチャの細かい凹凸も弱める */
   { const dg = g.createRadialGradient(196, 245, 40, 196, 245, 205);
-    dg.addColorStop(0, "rgba(2,4,10,.38)"); dg.addColorStop(0.7, "rgba(2,4,10,.24)"); dg.addColorStop(1, "rgba(2,4,10,0)");
+    dg.addColorStop(0, "rgba(2,4,10,.26)"); dg.addColorStop(0.7, "rgba(2,4,10,.14)"); dg.addColorStop(1, "rgba(2,4,10,0)");
     g.fillStyle = dg; g.fillRect(0, 30, W, 400); }
   /* 金属テクスチャを薄く重ねて盤面に質感を出す */
   if(metalImg.complete && metalImg.naturalWidth){
@@ -16372,19 +16383,19 @@ function renderBoardBase(){
   g.fillStyle = bg2; g.fillRect(0, 230, W, 210);
   /* 周辺減光（軽め：暗くし過ぎない） */
   const vg = g.createRadialGradient(196, 205, 120, 196, 215, 330);
-  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(2,3,10,.34)");
-  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(2,3,10,.16)");
+  g.fillStyle = vg; g.fillRect(-W, -H, W*3, H*3);
   /* §18：盤面の奥行き――遊技領域を一段窪んだ面として描く。内側の
      影（上・左右）と下端の受光で、背景レイヤーと釘・玉の間に
      「面の段差」を作る（装飾枠ではなく構造の表現） */
   const dg = g.createLinearGradient(0, 0, 0, H);
   dg.addColorStop(0, "rgba(0,0,0,.30)"); dg.addColorStop(0.10, "rgba(0,0,0,0)");
   dg.addColorStop(0.92, "rgba(0,0,0,0)"); dg.addColorStop(1, "rgba(160,190,255,.06)");
-  g.fillStyle = dg; g.fillRect(0, 0, W, H);
+  g.fillStyle = dg; g.fillRect(-W, 0, W*3, H);
   const sg2 = g.createLinearGradient(0, 0, W, 0);
   sg2.addColorStop(0, "rgba(0,0,0,.26)"); sg2.addColorStop(0.07, "rgba(0,0,0,0)");
   sg2.addColorStop(0.93, "rgba(0,0,0,0)"); sg2.addColorStop(1, "rgba(0,0,0,.26)");
-  g.fillStyle = sg2; g.fillRect(0, 0, W, H);
+  
   /* レール（物理の経路そのまま） */
   function railLine(inset, style, lw){
     g.strokeStyle = style; g.lineWidth = lw; g.beginPath();
@@ -19211,6 +19222,58 @@ function getBallSprite(){
   ballSprite = c; ballSpriteScale = s;
   return c;
 }
+/* 9.54: 光の粒。1枚を使い回す */
+const glow954 = (function(){
+  const m = {};
+  return function(rgb){
+    if(m[rgb]) return m[rgb];
+    const c = document.createElement("canvas"); c.width = c.height = 64;
+    const g = c.getContext("2d"), r = g.createRadialGradient(32,32,0,32,32,32);
+    r.addColorStop(0,"rgba("+rgb+",1)"); r.addColorStop(.22,"rgba("+rgb+",.55)"); r.addColorStop(.55,"rgba("+rgb+",.14)"); r.addColorStop(1,"rgba("+rgb+",0)");
+    g.fillStyle = r; g.fillRect(0,0,64,64);
+    return m[rgb] = c;
+  };
+})();
+function drawBallLight954(now){
+  if(!balls.length && !sinkFx.length) return;
+  const st = S.mode === "st", tail = st ? "255,176,206" : "150,214,255", spark = glow954("255,214,130"), halo = glow954(tail);
+  bx.save(); bx.globalCompositeOperation = "lighter"; bx.lineCap = "butt";
+  /* 釘：当たった所が光って、すぐ消える */
+  for(const n of nails){
+    const a = now - (n.h954 || -1e9); if(a >= 300 || a < 0) continue;
+    const q = 1 - a/300, r = 6 + 9*(1-q);
+    bx.globalAlpha = q*.9; bx.drawImage(spark, n.x-r, n.y-r, r*2, r*2);
+  }
+  /* 玉：通った跡が光の尾になる */
+  for(const b of balls){
+    const t = b.t954 || (b.t954 = []);
+    t.push(b.x, b.y, now);
+    while(t.length > 3 && now - t[2] > 170) t.splice(0,3);
+    for(let i=3;i<t.length;i+=3){
+      const q = 1 - (now - t[i+2])/170; if(q <= 0) continue;
+      bx.globalAlpha = q*.5; bx.strokeStyle = "rgb("+tail+")"; bx.lineWidth = 1 + 5*q;
+      bx.beginPath(); bx.moveTo(t[i-3],t[i-2]); bx.lineTo(t[i],t[i+1]); bx.stroke();
+    }
+    bx.globalAlpha = .42; bx.drawImage(halo, b.x-13, b.y-13, 26, 26);
+  }
+  bx.restore();
+}
+/* 入賞：口から光が立ち上がる。当落とは無関係に、毎回同じ */
+const inFx954 = [];
+function drawPocketLight954(now){
+  for(let i=inFx954.length-1;i>=0;i--){
+    const f = inFx954[i], a = (now - f.t0)/620;
+    if(a >= 1){ inFx954.splice(i,1); continue; }
+    const q = 1 - a, e = 1 - q*q*q, P = f.kind === "start" ? START : RIGHTP, y = P.y + 8, h = 26 + 74*e;
+    bx.save(); bx.globalCompositeOperation = "lighter";
+    const g = bx.createLinearGradient(0,y,0,y-h);
+    g.addColorStop(0,"rgba(255,226,150,"+(.75*q)+")"); g.addColorStop(1,"rgba(120,235,225,0)");
+    bx.fillStyle = g; bx.beginPath(); bx.moveTo(P.x-8,y); bx.lineTo(P.x+8,y); bx.lineTo(P.x+15,y-h); bx.lineTo(P.x-15,y-h); bx.fill();
+    const r = 16 + 26*e; bx.globalAlpha = q; bx.drawImage(glow954("255,222,140"), P.x-r, y-r*.7, r*2, r*1.4);
+    for(let k=0;k<7;k++){ const s = (k-3)/3, px = P.x + s*30*e, py = y - (30+16*((k*5)%3))*e + 26*e*e; bx.drawImage(glow954("255,240,200"), px-3.5, py-3.5, 7, 7); }
+    bx.restore();
+  }
+}
 let boardSide = null;
 let boardLastDraw = 0;
 function splashShown(){
@@ -19294,6 +19357,7 @@ function drawBoard(now){
   /* 玉（§18：接地点の影＋スプライト化した球面。光源は釘と同じ左上に
      統一し、金属球として読ませる。スプライトの中身は従来の
      グラデーション＋スペキュラ＋下縁反射そのもの） */
+  drawBallLight954(now); drawPocketLight954(performance.now());
   const spr = getBallSprite(), sprH = 7;   /* 論理半径5＋余白2 */
   for(const b of balls){
     /* 【9.29】影は事前描画スプライトの転送で描く（玉ごとの楕円パス生成を避ける） */
