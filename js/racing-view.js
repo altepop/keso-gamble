@@ -1,7 +1,7 @@
-import {stockPrice} from './stock-view.js?v=web-5eba9a5c4294fcf7';
-import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-5eba9a5c4294fcf7';
-import { LUXURY, TITLES } from './luxury.js?v=web-5eba9a5c4294fcf7';
-import { escapeHTML } from './progression-views.js?v=web-5eba9a5c4294fcf7';
+import {stockPrice} from './stock-view.js?v=web-032ff2cf889a0023';
+import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-032ff2cf889a0023';
+import { LUXURY, TITLES } from './luxury.js?v=web-032ff2cf889a0023';
+import { escapeHTML } from './progression-views.js?v=web-032ff2cf889a0023';
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 const odd=v=>(v/10).toFixed(1)+'倍';
 export const SILKS=[['#f5f5f5','#111'],['#1f1f1f','#fff'],['#e03131','#fff'],['#1c7ed6','#fff'],['#fcc419','#111'],['#2f9e44','#fff'],['#f76707','#fff'],['#f783ac','#111'],['#845ef7','#fff'],['#20c997','#111'],['#6c757d','#fff'],['#ff922b','#111'],['#ae3ec9','#fff'],['#15aabf','#111'],['#d9480f','#fff'],['#e64980','#fff']];
@@ -79,7 +79,7 @@ export function luxuryPanel(state,{readonly=false,confirmation=null}={}){
   field('lux-title','称号',select('lux-title',TITLES.map(t=>[t,t]))),
   field('lux-horse','馬（銅像・看板馬）',select('lux-horse',horses.map(h=>[h.id,`${h.name}${h.retired_at?'（引退）':''}`]))),
  ].join('');
- const items=LUXURY.map(i=>`<div class="history-entry"><div><strong>${i.label}</strong> ${kp(stockPrice(i.price,state.stockBenefits))}${state.stockBenefits?.percent?' <small>株主優待</small>':''}</div><div class="helper">${i.detail}</div><div class="action-row"><button type="button" class="action-btn" data-action="luxury" data-item="${i.id}" ${readonly?'disabled title="本番KP口座への接続が必要"':''}>${readonly?'本番口座で購入':'買う'}</button></div></div>`).join('');
+ const items=LUXURY.map(i=>{const ticket=state.luxury?.ichigeki?.[i.id],blocked=!readonly&&ticket?.blocked;return `<div class="history-entry"><div><strong>${i.label}</strong> ${kp(stockPrice(i.price,state.stockBenefits))}${state.stockBenefits?.percent?' <small>株主優待</small>':''}</div><div class="helper">${i.detail}${ticket?.held?`<br>いま持っている数：${escapeHTML(ticket.held)}`:''}</div><div class="action-row"><button type="button" class="action-btn" data-action="luxury" data-item="${i.id}" ${readonly?'disabled title="本番KP口座への接続が必要"':blocked?'disabled':''}>${readonly?'本番口座で購入':blocked?escapeHTML(blocked):'買う'}</button></div></div>`;}).join('');
  const selected=LUXURY.find(i=>i.id===confirmation?.item);
  let detail=null;
  if(selected&&confirmation?.args){

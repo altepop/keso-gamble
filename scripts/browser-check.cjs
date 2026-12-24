@@ -75,8 +75,8 @@ async function auditMedia(context){
  await g.locator('.nav-btn[data-screen=directives]').click();
  await g.locator('.sub-tab[data-screen=shop]').click();
  assert.equal(await g.locator('.screen').getAttribute('data-view'),'shop');
- assert.equal(await g.locator('[data-action=luxury]').count(),7);
- assert.equal(await g.locator('[data-action=luxury]:disabled').count(),7);
+ assert.equal(await g.locator('[data-action=luxury]').count(),10);
+ assert.equal(await g.locator('[data-action=luxury]:disabled').count(),10);
  assert.match(await g.locator('.asset-card').innerText(),/商品一覧のプレビュー/);
  await g.locator('.sub-tab[data-screen=directives]').click();
  assert.equal(await g.locator('.screen').getAttribute('data-view'),'directives');

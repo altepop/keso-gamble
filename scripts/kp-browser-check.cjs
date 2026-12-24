@@ -41,7 +41,7 @@ const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1'],{s
  await page.locator('.nav-btn[data-screen=assets]').click();await page.locator('[data-action=refresh-kp]').click();
  await page.locator('.nav-btn[data-screen=directives]').click();await page.locator('.sub-tab[data-screen=shop]').click();
  assert.equal(await page.locator('.screen').getAttribute('data-view'),'shop');
- assert.equal(await page.locator('[data-action=luxury]').count(),7);
+ assert.equal(await page.locator('[data-action=luxury]').count(),10);
  await page.evaluate(()=>{window.confirm=()=>{throw Error('native confirm must not be used for luxury');};});
  await page.locator('#lux-title').selectOption('KP長者');
  await page.locator('[data-action=luxury][data-item=title]').click();
