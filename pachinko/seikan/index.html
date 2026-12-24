@@ -10748,7 +10748,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.58",
+    batch: "9.59",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -15934,6 +15934,23 @@ const RIGHTP = {x:330, y:388, w:44, h:16};  /* 電チュー（右） */
 const balls=[];
 /* 9.58: 大当たりのラウンド。右の大入賞口に10発入るごとに1ラウンド、1発12玉×10発×3回＝360玉。
    ラウンド中に打つ玉は減らず、抽選もしない（球数・抽選は従来のまま） */
+/* 9.59: 電チュー。連星・残響の刻だけ、3秒ごとに約1秒開く。5発で1回の抽選に釣り合う間隔で、
+   通常時は閉じたまま（右打ちしても入らない）。時計は玉の物理時間 */
+const DEN959 = {t:0, k:0, per:3, dur:1.1};
+function denOn959(){ return !S.inBonus && (S.mode==="st" || S.mode==="jitan"); }
+function denOpen959(){ return denOn959() && DEN959.t%DEN959.per < DEN959.dur; }
+function drawDen959(now){
+  const D=DEN959, dt=Math.min(.05,(now-(D.d||now))/1000); D.d=now;
+  D.k += ((denOpen959()?1:0)-D.k)*Math.min(1,dt*16);
+  const x=RIGHTP.x, y=RIGHTP.y+3, on=denOn959(), a=1.5-1.15*D.k;   /* 閉=ほぼ直立で口をふさぐ／開=外へ倒れる */
+  if(D.k>.04){ const g=bx.createLinearGradient(0,y-34,0,y+6); g.addColorStop(0,"rgba(255,120,150,0)"); g.addColorStop(1,"rgba(255,120,150,"+(.42*D.k)+")");
+    bx.fillStyle=g; bx.beginPath(); bx.moveTo(x-27,y-34); bx.lineTo(x+27,y-34); bx.lineTo(x+12,y+6); bx.lineTo(x-12,y+6); bx.fill(); }
+  for(const q of [-1,1]){
+    const x0=x+q*9, y0=y+5, x1=x0+q*(Math.cos(a)*17)-q*(1-D.k)*7, y1=y0-Math.sin(a)*17;
+    bx.lineCap="round"; bx.lineWidth=5; bx.strokeStyle="rgba(20,8,14,.85)"; bx.beginPath(); bx.moveTo(x0,y0); bx.lineTo(x1,y1); bx.stroke();
+    bx.lineWidth=3; bx.strokeStyle=on?(D.k>.5?"#ffd9e0":"#f0808f"):"#8d8294"; bx.beginPath(); bx.moveTo(x0,y0); bx.lineTo(x1,y1); bx.stroke();
+  }
+}
 const ATT958 = {x:324, y:356, w:92, h:16, on:false, k:0, hit:null, glow:0};
 function drawAtt958(now){
   const A=ATT958, dt=Math.min(.05,(now-(A.t||now))/1000); A.t=now;
@@ -16010,6 +16027,7 @@ function launchBall(){
   if(window.__stChallengePhase==="waiting" || window.__stChallengePhase==="charging") return;   /* 9.44: ボタン待ちの間は玉を使わない */
   if(balls.length>=22) return;   /* 盤面が満杯のときは撃たない（玉詰まり・重なり防止。星玉も消費しない） */
   const free958=S.inBonus;
+  if(S.mode==="normal" && S.uchi==="right" && !free958 && !S.spinning && !S.fever) setMsg("左打ちに戻してください","hot");
   if(free958){ SE.launch(); handleFx(); }
   else if(SERVER_MODE){
     if(_allowance<=0){ serverReserve(100).then(()=>{ if(_allowance<=0 && S.firing && !window.__halt943){ stopFiring(); setMsg("持ち玉がなくなりました"); } }); return; }   /* 確保を待つ間も発射状態は保つ */
@@ -16023,9 +16041,9 @@ function launchBall(){
   /* 打ち方で発射位置と進路が変わる（強さ＝レール速度は従来どおり固定）。
      左打ち：左レールから中央寄りに抜け、始動口を狙う。
      右打ち：右レールから右側に抜け、右始動口（電チュー）を狙う */
-  if(free958){   /* 9.58: ラウンド中は右の通路へまっすぐ落とす */
+  if(free958 || (effSide()==="right" && !C2.active && !C21.active)){   /* 9.59: 右打ちは右の通路を流れる */
     const exitX=rndPhys(320,345);
-    balls.push({x:W-22, y:H-16, vx:0, vy:0, r:5, state:"rail", railD:0, slowT:0, age:0, free:true,
+    balls.push({x:W-22, y:H-16, vx:0, vy:0, r:5, state:"rail", railD:0, slowT:0, age:0, free:free958, lane:true,
                 railSpeed:rndPhys(600,660), exitX:exitX, railPath:buildRailPathR(exitX), spin:rndPhys(-0.4,0.4), born:performance.now(), side:"right"});
   } else if(effSide()==="right"){
     /* C2／C2.1試作では出口を盤面全幅へ広げる：液晶の上を横切って落ち、
@@ -16145,7 +16163,7 @@ function stepBallPhysics(b, dt){
       const tl = Math.hypot(p.tx, p.ty) || 1, sp = eff;
       b.vx = p.tx/tl * sp;
       b.vy = p.ty/tl * sp;
-      if(b.free){ b.vx *= .12; b.vy = Math.max(b.vy*.2, 60); }
+      if(b.lane){ b.vx *= .12; b.vy = Math.max(b.vy*.2, 60); }
     } else {
       b.x = p.x; b.y = p.y; b.vx = 0; b.vy = 0;
     }
@@ -16157,7 +16175,7 @@ function stepBallPhysics(b, dt){
   b.vy = Math.min(VMAX, b.vy + GRAV*dt);
   const dragF = Math.max(0, 1 - 0.10*dt);
   b.vx *= dragF;
-  if(b.free && b.y<ATT958.y){ if(b.x<296) b.vx += 1500*dt; else if(b.x>354) b.vx -= 1500*dt; }   /* 右の通路 */
+  if(b.lane && b.y<RIGHTP.y-14){ if(b.x<296) b.vx += 1500*dt; else if(b.x>354) b.vx -= 1500*dt; }   /* 右の通路 */
   if(b.vx > 620) b.vx = 620; else if(b.vx < -620) b.vx = -620;
   b.x += b.vx * dt;
   b.y += b.vy * dt;
@@ -16396,7 +16414,7 @@ function stepBallPhysics(b, dt){
   }
   /* 電チュー（右始動口）：実効の打ち方が右打ちの時だけ有効、それ以外は素通り。
      大当たり・ST・時短では実効打ち方が自動で右になるため、表示と一致する */
-  if(effSide()==="right" && b.vy>0 &&
+  if((C2.active || C21.active ? effSide()==="right" : denOpen959()) && b.vy>0 &&
      b.y>RIGHTP.y-b.r && b.y<RIGHTP.y+RIGHTP.h && b.x>RIGHTP.x-RIGHTP.w/2 && b.x<RIGHTP.x+RIGHTP.w/2){
     return "right";
   }
@@ -16443,7 +16461,7 @@ function stepBalls(now){
   physAcc += frame;
   let guard = 0;
   while(physAcc >= PHYS_DT && guard < 400){
-    physAcc -= PHYS_DT; guard++;
+    physAcc -= PHYS_DT; guard++; DEN959.t += PHYS_DT;
     for(let i=balls.length-1;i>=0;i--){
       const b0 = balls[i];
       const hit = stepBallPhysics(b0, PHYS_DT);
@@ -16817,7 +16835,7 @@ function renderBoardBase(){
   }
   drawPocket(START.x, START.y, START.w, START.h, "#e6c877", "#fff2b0", "#0a0703", null);
   /* 電チュー：実効の打ち方が右打ちの間だけ有効色で描く（挙動と表示の一致） */
-  const active = (effSide() === "right");
+  const active = denOn959();
   drawPocket(RIGHTP.x, RIGHTP.y, RIGHTP.w, RIGHTP.h,
     active ? "#e5484d" : "#4a3f52", active ? "#ffd2da" : "#6b5d78", "#0d0508",
     active ? "rgba(255,150,170,.75)" : null);
@@ -19519,7 +19537,8 @@ function drawBoard(now){
   bx.beginPath(); bx.ellipse(START.x, START.y + 8, 13, 7.5, 0, 0, 7); bx.fill();
   bx.fillStyle = "rgba(4,6,12,.92)"; bx.beginPath(); bx.ellipse(START.x, START.y + 8, 8.5, 4.6, 0, 0, 7); bx.fill();
   bx.strokeStyle = "rgba(255,240,200,.85)"; bx.lineWidth = 1.2; bx.beginPath(); bx.ellipse(START.x, START.y + 8, 8.5, 4.6, 0, 0, 7); bx.stroke();
-  if(effSide()==="right"){
+  drawDen959(performance.now());
+  if(denOn959()){
     bx.fillStyle = "rgba(229,72,77," + (0.18 + 0.24*pu) + ")";
     bx.beginPath(); bx.ellipse(RIGHTP.x, RIGHTP.y + 8, 10, 6, 0, 0, 7); bx.fill();
   }
@@ -21584,7 +21603,7 @@ $("uchiBtn").addEventListener("click", function(){
   S.uchi = S.uchi==="right" ? "left" : "right";
   boardDirty = true;
   refreshStats();
-  setMsg(S.uchi==="right" ? "右打ち ― 右始動口を狙う" : "左打ち ― 始動口を狙う");
+  setMsg(S.uchi==="right" ? (effSide()==="right" && denOn959() ? "右打ち ― 右始動口を狙う" : "左打ちに戻してください") : "左打ち ― 始動口を狙う");
   if(S.sound) SE.upgrade();
 });
 /* 設定画面（13章）：遊技画面とは分離したモーダル開閉 */
