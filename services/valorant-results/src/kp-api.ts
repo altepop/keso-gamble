@@ -91,6 +91,7 @@ import { masteryOf, riotIdOf } from './mastery.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
 import { claimFund, pledgeFund } from './crowdfund.ts';
+import { newsPost } from './crowdfund-goods.ts';
 import { lockedShares } from './crowdfund-store.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
 /** A few tiny reads that change whenever the full state would: the wallet and saved state versions (every ledger
@@ -403,6 +404,8 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
     }catch{console.warn('relic_transcendent_notice_pending');}
    }
    if(action==='luxury'||(action==='fund-claim'&&(result as {luxury?:unknown}).luxury))try{await luxuryPosts(env,mapping,user,(result as {luxury:Parameters<typeof luxuryPosts>[3]}).luxury);}catch{console.warn('luxury_post_pending');}
+   const news=action==='fund-claim'?(result as {fundNews?:{to:string;text:string}}).fundNews:undefined;
+   if(news)try{await ensurePosts(env);await enqueue(env,'fund-news:'+id,newsPost(user,news,id),Date.now());}catch{console.warn('fund_news_pending');}
    if(action==='gift'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'gift:'+user+':'+id,giftPost(user,(result as ReturnType<typeof applyGift>).gift),Date.now());}catch{console.warn('gift_post_pending');}
    const big=casinoPost(user,action,result);
    if(big&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'casino:'+user+':'+id,big,Date.now());}catch{console.warn('casino_post_pending');}

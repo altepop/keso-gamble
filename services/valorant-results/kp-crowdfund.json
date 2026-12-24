@@ -6,6 +6,7 @@
   {"id": "joke", "emoji": "🗯️", "name": "ネタ・煽り"},
   {"id": "ichigeki", "emoji": "🎴", "name": "一撃札"},
   {"id": "fame", "emoji": "👑", "name": "称号・自慢"},
+  {"id": "goods", "emoji": "✨", "name": "オリジナルグッズ"},
   {"id": "stock", "emoji": "📈", "name": "株"},
   {"id": "set", "emoji": "🎁", "name": "お得セット"}
  ],
@@ -43,6 +44,9 @@
   {"id": "title-custom", "cat": "fame", "emoji": "✍️", "name": "オリジナル称号", "base": 30000, "off": 0, "gives": ["title-custom"], "detail": "好きな言葉を称号にする（12文字まで）", "limited": true},
   {"id": "lux-statue", "cat": "fame", "emoji": "🗿", "name": "殿堂入りの銅像", "base": 300000, "off": 40, "gives": ["lux-statue"], "detail": "引退した愛馬の銅像を建てる"},
   {"id": "lux-billboard", "cat": "fame", "emoji": "🏆", "name": "看板馬", "base": 2000000, "off": 30, "gives": ["lux-billboard"], "detail": "自分の馬が1週間、全員の画面に登場"},
+  {"id": "goods-doll", "cat": "goods", "emoji": "🪆", "name": "身代わり人形", "base": 15000, "off": 0, "gives": ["goods-doll"], "detail": "使った後、VALORANTで1,000 KP以上減った最初の負けを肩代わり（1回・20,000 KPまで・所持1体）", "limited": true},
+  {"id": "goods-cry", "cat": "goods", "emoji": "📣", "name": "勝ち名乗り", "base": 20000, "off": 0, "gives": ["goods-cry"], "detail": "7日間、VALORANTで勝つたびに決めゼリフを稼ぎchへ（1日3回まで）", "limited": true},
+  {"id": "goods-news", "cat": "goods", "emoji": "📰", "name": "ケソタウン号外", "base": 10000, "off": 0, "gives": ["goods-news"], "detail": "メンバー1人と見出しを決めて、稼ぎchに号外を出す（自分もOK）", "limited": true},
   {"id": "stock-5000", "cat": "stock", "emoji": "📈", "name": "好きな株 5,000 KP分", "base": 5000, "off": 10, "gives": ["stock-5000"], "detail": "好きな銘柄を選ぶ。受け取りから7日は売れない・1つの募集で1つまで。発起人の取り分にはならない"},
   {"id": "stock-20000", "cat": "stock", "emoji": "📈", "name": "好きな株 20,000 KP分", "base": 20000, "off": 10, "gives": ["stock-20000"], "detail": "好きな銘柄を選ぶ。受け取りから7日は売れない・1つの募集で1つまで。発起人の取り分にはならない"},
   {"id": "stock-50000", "cat": "stock", "emoji": "📈", "name": "好きな株 50,000 KP分", "base": 50000, "off": 10, "gives": ["stock-50000"], "detail": "好きな銘柄を選ぶ。受け取りから7日は売れない・1つの募集で1つまで。発起人の取り分にはならない"},

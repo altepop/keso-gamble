@@ -20,6 +20,12 @@ export async function ensureFund(env:KpEnv){
   `CREATE INDEX IF NOT EXISTS kp_fund_claims_user ON kp_fund_claims(guild,user,used_at)`,
   `CREATE TABLE IF NOT EXISTS kp_fund_locks(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,symbol TEXT NOT NULL,quantity INTEGER NOT NULL CHECK(quantity>0),until INTEGER NOT NULL)`,
   `CREATE INDEX IF NOT EXISTS kp_fund_locks_user ON kp_fund_locks(guild,user,symbol,until)`,
+  // Goods that work for a while: 'doll' covers one VALORANT loss, 'cry' posts a line after wins. since is the last match credit already looked at.
+  `CREATE TABLE IF NOT EXISTS kp_fund_effects(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN('doll','cry')),text TEXT,armed_at INTEGER NOT NULL,until INTEGER,since INTEGER NOT NULL,day INTEGER NOT NULL DEFAULT 0,count INTEGER NOT NULL DEFAULT 0,spent_at INTEGER,receipt TEXT,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0))`,
+  `CREATE INDEX IF NOT EXISTS kp_fund_effects_active ON kp_fund_effects(guild,user) WHERE spent_at IS NULL`,
+  `CREATE TRIGGER IF NOT EXISTS kp_fund_doll_break AFTER UPDATE OF spent_at ON kp_fund_effects WHEN NEW.kind='doll' AND OLD.spent_at IS NULL AND NEW.spent_at IS NOT NULL BEGIN
+   INSERT INTO kp_ledger(id,guild,user,delta,kind,at) VALUES('fund-doll:'||NEW.id,NEW.guild,NEW.user,NEW.amount,'crowdfund-doll',NEW.spent_at);
+  END`,
   `CREATE TRIGGER IF NOT EXISTS kp_fund_pledge_apply AFTER INSERT ON kp_operations WHEN ${J('fundPledge.id')} IS NOT NULL BEGIN
    INSERT INTO kp_fund_pledges(id,project,guild,user,item,qty,paid,share,grants,at) SELECT ${J('fundPledge.id')},p.id,NEW.guild,NEW.user,${J('fundPledge.item')},${J('fundPledge.qty')},-NEW.delta,${J('fundPledge.share')},${J('fundPledge.grants')},NEW.at FROM kp_fund_projects p WHERE p.id=${J('fundPledge.project')} AND p.guild=NEW.guild AND p.owner!=NEW.user AND p.status IN('open','funded') AND p.ends_at>NEW.at;
    SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'fund_closed') END;
@@ -34,6 +40,7 @@ export async function ensureFund(env:KpEnv){
    SELECT CASE WHEN ${J('fundClaim.directive')} IS NOT NULL AND changes()!=1 THEN RAISE(ABORT,'fund_directive_gone') END;
    INSERT INTO stock_lots(id,guild,user,symbol,quantity,remaining,price,at) SELECT 'fund:'||${J('fundClaim.id')},NEW.guild,NEW.user,${J('fundStock.symbol')},${J('fundStock.quantity')},${J('fundStock.quantity')},${J('fundStock.price')},NEW.at WHERE ${J('fundStock.symbol')} IS NOT NULL;
    INSERT INTO kp_fund_locks(id,guild,user,symbol,quantity,until) SELECT ${J('fundClaim.id')},NEW.guild,NEW.user,${J('fundStock.symbol')},${J('fundStock.quantity')},${J('fundStock.until')} WHERE ${J('fundStock.symbol')} IS NOT NULL;
+   INSERT INTO kp_fund_effects(id,guild,user,kind,text,armed_at,until,since) SELECT ${J('fundClaim.id')},NEW.guild,NEW.user,${J('fundEffect.kind')},${J('fundEffect.text')},NEW.at,${J('fundEffect.until')},NEW.at-1 WHERE ${J('fundEffect.kind')} IS NOT NULL;
   END`,
   `CREATE TRIGGER IF NOT EXISTS kp_fund_close AFTER UPDATE OF status ON kp_fund_projects WHEN NEW.status IN('done','failed') AND OLD.status IN('open','funded') BEGIN
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-payout:'||NEW.id,NEW.guild,NEW.owner,NEW.raised,'crowdfund',NEW.closed_at WHERE NEW.status='done' AND NEW.raised>0;

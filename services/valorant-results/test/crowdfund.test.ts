@@ -14,6 +14,7 @@ import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPri
 import {FUND_COMPONENT,fundModal,runFundInteraction} from '../src/crowdfund-discord.ts';
 import type {FundInteraction} from '../src/crowdfund-discord.ts';
 import {ensureFund} from '../src/crowdfund-store.ts';
+import {newsPost,runFundGoods} from '../src/crowdfund-goods.ts';
 import {ichigekiShop} from '../src/ichigeki.ts';
 import {titlesOf} from '../src/luxury.ts';
 import {RELIC_SUMMON_COST} from '../src/relics.ts';
@@ -131,7 +132,7 @@ test('every single reward can be handed over, once, for no further KP',async t=>
   if(['lux-statue','lux-billboard'].includes(item.id)){await operateKp(f.env,mapping,a,'horse-buy-'+flake(),'horse-buy',{box:'normal',name:'アイバ'});f.sql.prepare('UPDATE kp_horses SET retired_at=?').run(T0);}
   const market=JSON.parse(String(f.sql.prepare('SELECT prices FROM stock_markets').get()!.prices)),stock=item.cat==='stock'?stockChoices(item.base,market)[0].id:'';
   const horse=String(f.sql.prepare('SELECT id FROM kp_horses').get()?.id??''),order=String(f.sql.prepare('SELECT id FROM kp_directives').get()?.id??'');
-  const need=claimNeed(item.id),value=need==='user'?b:need==='text'?'ケソ号':item.id==='lux-title'?'穴党':stock||(item.id.startsWith('dodge-')?order:horse);
+  const need=claimNeed(item.id),value=need==='news'?b+'|ついに覚醒か':need==='user'?b:need==='text'?'ケソ号':item.id==='lux-title'?'穴党':stock||(item.id.startsWith('dodge-')?order:horse);
   const before=f.balance(a),got=await f.claim(a,item.id,value);assert.ok(got.result.note,item.id);
   assert.ok(f.balance(a)>=before&&f.balance(a)-before<item.base,item.id);if(item.cat!=='stock')assert.equal(f.balance(a),before,item.id);
   assert.equal((await f.box(a)).length,0,item.id);
@@ -182,6 +183,44 @@ test('一撃札 rewards ignore the shop\'s weekly and monthly limits but not how
  await f.pledge(a,p.id,'set-ichigeki');await assert.rejects(f.claim(a,'ichigeki-goka'),/いっぱい/);
  await f.claim(a,'ichigeki-book');assert.equal((await ichigekiShop(f.env,guild,a))['ichigeki-book'].blocked,null,'the shop can still sell this week\'s');
  f.at(Date.parse('2026-12-25T23:59:59+09:00'));await assert.rejects(f.pledge(b,p.id,'ichigeki-book'),/選べません/);
+});
+test('goods: a doll pays back one real loss, a cry follows wins, both only for matches that ended after they were used',async t=>{
+ const f=await fixture(t);await f.funded(a,'goods-doll','goods-cry');let n=0;
+ const play=(outcome:string,net:number,ended:number,extra:{relic?:number;owed?:number;pending?:boolean}={})=>{const id='m'+n++;f.at(ended+60_000);
+  f.sql.prepare("INSERT INTO notifications(riot_id,match_id,message,ended_at,sent,mode,outcome) VALUES('P1#JP1',?,'x',?,1,'unrated',?)").run(id,ended,outcome);
+  f.sql.prepare("INSERT INTO kp_events VALUES(?,?,?,'p-1',?,'unrated',?,?,'x',?)").run(id,guild,a,id,outcome,Math.max(0,net),ended+60_000);
+  if(net<0)f.sql.prepare("INSERT INTO kp_ledger VALUES(?,?,?,?,'match',?)").run('penalty:'+id,guild,a,net,ended+60_000);
+  if(extra.relic)f.sql.prepare("INSERT INTO kp_ledger VALUES(?,?,?,?,'relic',?)").run('relic:'+id,guild,a,extra.relic,ended+60_000);
+  if(extra.owed)f.sql.prepare("INSERT INTO kp_debt_events VALUES(?,?,?,?,'borrow',?)").run('borrow:penalty:'+id,guild,a,extra.owed,ended+60_000);
+  if(extra.pending)f.sql.prepare("INSERT INTO kp_inbox VALUES(?,'{}',?)").run(id,ended);};
+ const run=()=>runFundGoods(f.env,guild),dolls=()=>f.sql.prepare("SELECT delta FROM kp_ledger WHERE kind='crowdfund-doll'").all().map(r=>Number(r.delta)),cries=()=>f.posts().filter(x=>x.id==='fund-cry');
+ await f.claim(a,'goods-doll');await assert.rejects(f.claim(a,'goods-cry','https://x.example'),/URL/);await assert.rejects(f.claim(a,'goods-cry','あ'.repeat(31)),/30文字/);
+ await f.claim(a,'goods-cry','また勝ってしまった。敗北を知りたい');
+ const p=await startFund(f.env,guild,b,flake(),{title:'二つ目',goal:10_000,days:7});await assert.rejects(f.pledge(a,p.id,'goods-doll'),/1個まで/);await assert.rejects(f.pledge(a,p.id,'goods-cry'),/1個まで/);
+ const min=60_000;
+ play('loss',-9_000,T0-min);play('win',900,T0-min/2);play('loss',-900,T0+min);await run();assert.deepEqual(dolls(),[],'ended before use, or too small');assert.equal(cries().length,0);
+ play('win',500,T0+5*min);play('loss',-5_000,T0+10*min,{relic:-2_000,owed:1_500,pending:true});await run();assert.deepEqual(dolls(),[],'waits until the match is fully booked');assert.equal(cries().length,1);assert.match(cries()[0].text,/敗北を知りたい/);
+ f.sql.exec('DELETE FROM kp_inbox');await run();await run();assert.deepEqual(dolls(),[8_500],'penalty, relic recoil and the borrowed part, once');assert.match(f.posts().find(x=>x.id==='fund-doll')!.text,/砕け散った/);
+ play('loss',-9_000,T0+20*min);await run();assert.equal(dolls().length,1,'broken');
+ for(let i=0;i<4;i++)play('win',500,T0+(30+i)*min);await run();assert.equal(cries().length,3,'three a day');
+ play('win',500,T0+DAY);await run();assert.equal(cries().length,4);play('win',500,T0+7*DAY+min);await run();assert.equal(cries().length,4,'after seven days');
+ await settleDebts(f.env,guild,Date.now());await settleDebts(f.env,guild,Date.now());
+ await f.pledge(a,(await startFund(f.env,guild,c,flake(),{title:'三つ目',goal:10_000,days:7})).id,'goods-doll');
+});
+test('goods: a doll covers at most 20,000 KP',async t=>{
+ const f=await fixture(t);await f.funded(a,'goods-doll');await f.claim(a,'goods-doll');
+ f.sql.prepare("INSERT INTO notifications(riot_id,match_id,message,ended_at,sent,mode,outcome) VALUES('P1#JP1','m','x',?,1,'unrated','loss')").run(T0+1);
+ f.sql.prepare("INSERT INTO kp_events VALUES('m',?,?,'p-1','m','unrated','loss',0,'x',?)").run(guild,a,T0+2);f.sql.prepare("INSERT INTO kp_ledger VALUES('penalty:m',?,?,-50000,'match',?)").run(guild,a,T0+2);
+ const had=f.balance(a);await runFundGoods(f.env,guild);assert.equal(f.balance(a),had+20_000);
+});
+test('goods: the extra asks for a member, then a headline, and respects 控えめ except for oneself',async t=>{
+ const f=await fixture(t);await f.funded(a,'goods-news');const [mine]=await f.box(a);
+ assert.equal(((await f.ui(a,'kf:claim',{values:[mine.id+'|goods-news']})).components[0] as any).components[0].custom_id,'kf:press:'+mine.id);
+ const modal=(to:string)=>fundModal({id:flake(),type:3,data:{custom_id:'kf:press:'+mine.id,values:[to]}}) as any,send=(to:string,text:string)=>f.ui(a,modal(to).data.custom_id,{components:[{components:[{value:text}]}]},5);
+ assert.match(modal(b).data.custom_id,FUND_COMPONENT);
+ for(const u of [a,b])f.sql.prepare("UPDATE kp_state SET data=json_set(data,'$.roastLevel','mild'),version=version+1 WHERE user=?").run(u);
+ assert.match((await send(b,'ついに覚醒か')).content,/控えめ/);assert.match((await send('999999999999999999','だれ')).content,/口座のある/);assert.match((await send(a,'@everyone')).content,/記号/);assert.equal((await f.box(a)).length,1);
+ assert.match((await send(a,'ついに覚醒か')).content,/号外を刷った/);const post=f.posts().find(x=>x.id==='fund-news')!;assert.ok(post.text.includes(`**<@${a}>、ついに覚醒か**`));assert.equal(newsPost(a,{to:b,text:'x'},'id'),newsPost(a,{to:b,text:'x'},'id'));
 });
 test('Discord: from the list to the box, every step has a valid card, and money only moves on the final button',async t=>{
  const f=await fixture(t),menus=(card:{components:unknown[]})=>JSON.parse(JSON.stringify(card.components)).flatMap((r:any)=>r.components);

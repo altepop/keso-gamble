@@ -65,6 +65,7 @@ const TASK:Record<string,string>={unrated:'アンレ',competitive:'コンペ'};
 async function claimCard(env:KpEnv,mapping:KpMapping,user:string,claim:string,key:string):Promise<Card>{
  const item=fundItem(key)!,head=`${item.emoji} **${item.name}**\n${item.detail}\n\n`,back=row(button('戻る','box')),guild=mapping.guildId;
  if(claimNeed(key)==='user')return {content:head+'👇 相手を選ぶとすぐ実行するで（取り消しはできへん）',components:[row({type:5,custom_id:'kf:give:'+claim,placeholder:'相手を選ぶ'}),back]};
+ if(claimNeed(key)==='news')return {content:head+'👇 号外の主役を選ぶと、見出しを書く画面が出るで',components:[row({type:5,custom_id:'kf:press:'+claim,placeholder:'主役を選ぶ（自分もOK）'}),back]};
  let options:Parameters<typeof menu>[2]=[],empty='';
  if(key==='lux-title')options=(TITLES as string[]).map(t=>({label:t,value:t}));
  else if(key.startsWith('stock-')){
@@ -87,9 +88,10 @@ export function fundModal(i:FundInteraction){
  if(!m||i.type!==3)return null;
  const modal=(id:string,title:string,label:string,placeholder:string,max:number)=>({type:9,data:{custom_id:'kf:'+id,title,components:[row({type:4,custom_id:'text',label,style:1,min_length:1,max_length:max,required:true,placeholder})]}});
  if(m[1]==='cheer')return modal('cheer:'+m[2],'応援する（リターンなし）',`KP額（${CHEER_MIN.toLocaleString('ja-JP')}〜${CHEER_MAX.toLocaleString('ja-JP')}）`,'例 5000',9);
+ if(m[1]==='press'&&/^\d{15,22}$/.test(i.data?.values?.[0]??''))return modal('news:'+m[2]+':'+i.data!.values![0],'ケソタウン号外','見出し（30文字まで。名前の後に続きます）','例 ついに覚醒か',30);
  const [claim,key]=(i.data?.values?.[0]??'').split('|');
  if(m[1]!=='claim'||!key||!/^[\w-]{1,30}$/.test(claim)||claimNeed(key)!=='text')return null;
- return key.startsWith('horse-')?modal('give:'+claim,'馬に名前を付ける','馬の名前（12文字まで）','例 ケソノホマレ',12):key==='title-custom'?modal('give:'+claim,'オリジナル称号','称号（12文字まで）','例 深夜の支配者',12):modal('give:'+claim,'冠レースの名前','レース名（16文字まで）','例 ケソ杯',16);
+ return key.startsWith('horse-')?modal('give:'+claim,'馬に名前を付ける','馬の名前（12文字まで）','例 ケソノホマレ',12):key==='goods-cry'?modal('give:'+claim,'勝ち名乗り','決めゼリフ（30文字まで）','例 また勝ってしまった。敗北を知りたい',30):key==='title-custom'?modal('give:'+claim,'オリジナル称号','称号（12文字まで）','例 深夜の支配者',12):modal('give:'+claim,'冠レースの名前','レース名（16文字まで）','例 ケソ杯',16);
 }
 const ERRORS:Record<string,string>={fund_closed:'この募集は終わっています。KPは減っていません。',fund_claim_used:'このリターンはもう受け取り済みです。',fund_directive_gone:'その指名はもう終わっています。券は残っています。',kp_directive_active_limit:'その相手の未達成指令は2件までです。券は残っています。',kp_horse_limit:'持てる馬は3頭までです。'};
 export function fundError(error:unknown){
@@ -124,16 +126,16 @@ export async function runFundInteraction(env:KpEnv,mapping:KpMapping,i:FundInter
   }
   if(step==='end'){const p=await project(first);return {content:`🏁 **『${p.title}』をここで締め切る？**\n**${kp(p.raised)}** が今すぐ届くで。締め切ったら、もう支援は受けられへん。`,components:[row(button('締め切って受け取る','endok:'+p.id,3),button('戻る','open:'+p.id))]};}
   if(step==='endok'){const p=await closeFund(env,guild,user,first);return {content:`✅ 『${p.title}』を締め切ったで。**${kp(p.raised)}** を受け取った！`,components:[row(button('募集の一覧へ','list'))]};}
-  if(step==='claim'||step==='give'){
+  if(step==='claim'||step==='give'||step==='news'){
    const [claim,key]=step==='claim'?value.split('|'):[first,''];
    if(step==='claim'&&claimNeed(key)!=='none')return await claimCard(env,mapping,user,claim,key);
-   const got=await operateKp(env,mapping,user,'fund-claim-'+claim,'fund-claim',{claim,value:step==='claim'?'':i.type===5?field(i.data?.components):value}) as {result:{note:string}};
+   const got=await operateKp(env,mapping,user,'fund-claim-'+claim,'fund-claim',{claim,value:step==='claim'?'':step==='news'?itemId+'|'+field(i.data?.components):i.type===5?field(i.data?.components):value}) as {result:{note:string}};
    return await boxCard(env,guild,user,'✅ '+got.result.note);
   }
   return await listCard(env,guild);
  }catch(error){
   if(!(error instanceof Error&&/[ぁ-んァ-ヶ一-龯]/.test(error.message)))console.warn('crowdfund_failed');
-  const back=step==='claim'||step==='give'?button('受取箱へ戻る','box'):first&&step!=='open'?button('募集へ戻る','open:'+first):button('募集の一覧へ','list');
+  const back=['claim','give','news','press'].includes(step)?button('受取箱へ戻る','box'):first&&step!=='open'?button('募集へ戻る','open:'+first):button('募集の一覧へ','list');
   return {content:'⚠️ '+fundError(error),components:[row(back)]};
  }
 }
