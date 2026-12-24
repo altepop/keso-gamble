@@ -86,7 +86,8 @@ for(const [id,title,file,sha256] of [
  ['kometen','コメ天','kometen.mp3','b139d04ef66e53d102a3a4a2865823025fb402329b72f3f692c597dba35d5804'],
  ['meshiuma','メシウマ','meshiuma.mp3','260ab4df982fe85002f86f7aefa0918647a4bd94e7e876a76861e4296b352126'],
  ['motodaiya','元ダイヤ','motodaiya.mp3','8d00710100e8cca85a23177dbb11469cdf6b8d8911967badb4b9504bc2306a1b'],
- ['tokinoirodori','季乃彩','tokinoirodori.mp3','8d2e51f0ecf33a6011fedea26654ce8df280e3f95ab822580118f12de3048cd1']
+ ['tokinoirodori','季乃彩','tokinoirodori.mp3','8d2e51f0ecf33a6011fedea26654ce8df280e3f95ab822580118f12de3048cd1'],
+ ['ichigeki','一撃丁半','ichigeki-chohan.mp3','91d9574d8a6f840c90ea7354f6752d76cd65d0a53be90691280e53c82ef8fac1']
 ]) test(title+' web and voice use the adopted recording',()=>{
  assert.deepEqual(catalog.filter(t=>t.id===id),[{id,title,file}]);
  assert.ok(browser.includes(`id:"${id}",title:"${title}",src:"music/assets/${file}"`));

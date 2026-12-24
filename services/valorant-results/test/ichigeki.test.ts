@@ -1,0 +1,149 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {URL as NodeURL} from 'node:url';
+import {readFileSync,readdirSync} from 'node:fs';
+import {initializeKp,syncKpAccounts} from '../src/kp.ts';
+import type {KpEnv,KpMapping} from '../src/kp.ts';
+import {debtOf,settleDebts} from '../src/kp-debt.ts';
+import {ICHIGEKI_BUTTON,ensureIchigeki,ichigekiCard,ichigekiDay,ichigekiMonth,playIchigeki,rollIchigeki} from '../src/ichigeki.ts';
+import {discordInteractions} from '../src/discord-interactions.ts';
+import type {Env} from '../src/index.ts';
+import {ICHIGEKI_LAUNCH_BODY,ICHIGEKI_LAUNCH_END,queueIchigekiLaunch} from '../src/ichigeki-launch.ts';
+import {RANK_COMMAND_VERSION,RANK_REGISTRATION_KEY} from '../src/rank-command-registration.ts';
+import {MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION} from '../src/music-command-registration.ts';
+const guild='100000000000000100',one='100000000000000101',two='100000000000000102',app='100000000000000201';
+const mapping:KpMapping={guildId:guild,accounts:[{riotId:'One#JP1',discordUserId:one},{riotId:'Two#JP1',discordUserId:two}]};
+const MIN=60_000,DAY=1440*MIN,T0=Date.parse('2026-12-24T21:30:00+09:00');
+const WIN:[number,number]=[3,5],LOSE:[number,number]=[3,4];
+async function fixture(){
+ const sql=new DatabaseSync(':memory:');
+ for(const file of readdirSync(new NodeURL('../migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync(new NodeURL('../migrations/'+file,import.meta.url),'utf8'));
+ class Query{text:string;values:unknown[];constructor(text:string,values:unknown[]=[]){this.text=text;this.values=values;}bind(...values:unknown[]){return new Query(this.text,values);}first(){return sql.prepare(this.text).get(...this.values as never[])??null;}all(){return {results:sql.prepare(this.text).all(...this.values as never[])};}run(){const r=sql.prepare(this.text).run(...this.values as never[]);return {meta:{changes:Number(r.changes)}};}}
+ const env={KP_BOOTSTRAP_PRIVATE_KEY:'fixture-key',KP_EARNINGS_WEBHOOK_URL:'https://discord.com/api/webhooks/fixture',DB:{prepare:(text:string)=>new Query(text),batch:(queries:Query[])=>{sql.exec('BEGIN');try{const rows=queries.map(q=>q.run());sql.exec('COMMIT');return rows;}catch(error){sql.exec('ROLLBACK');throw error;}}}as unknown as D1Database} satisfies KpEnv&{KP_EARNINGS_WEBHOOK_URL:string};
+ sql.prepare('INSERT INTO tracked_players VALUES(?,?,?,?)').run('One#JP1','p-one','ap',0);sql.prepare('INSERT INTO tracked_players VALUES(?,?,?,?)').run('Two#JP1','p-two','ap',0);
+ await initializeKp(env,mapping);await syncKpAccounts(env,mapping);await ensureIchigeki(env);
+ let n=0;
+ const owe=(amount:number,at=T0)=>sql.prepare("INSERT INTO kp_debt_events VALUES(?,?,?,?,'borrow',?)").run('owe'+n++,guild,one,amount,at);
+ const repay=async(amount:number,at:number)=>{sql.prepare("INSERT INTO kp_ledger VALUES(?,?,?,?,'test',?)").run('in'+n++,guild,one,amount,at);await settleDebts(env,guild,at);};
+ const card=async(at:number)=>{const c=await ichigekiCard(env,guild,one,at),id=(c.components[0] as {components:Array<{custom_id:string}>}|undefined)?.components[0].custom_id??null;const m=id?ICHIGEKI_BUTTON.exec(id):null;return {...c,id,stake:m?Number(m[3]):0,version:m?.[4]??''};};
+ const roll=async(at:number,dice=WIN,name='i'+n++)=>{const c=await card(at);return rollIchigeki(env,guild,one,'free',c.stake,c.version,name,at,dice);};
+ const debt=()=>debtOf(env,guild,one);
+ const audit=()=>assert.equal(Number(sql.prepare('SELECT SUM(amount) n FROM kp_debt_events WHERE user=?').get(one)!.n),Number(sql.prepare('SELECT amount n FROM kp_debts WHERE user=?').get(one)!.n));
+ const free=()=>Number(sql.prepare('SELECT free FROM kp_ichigeki_state WHERE user=?').get(one)?.free);
+ return {env,sql,owe,repay,card,roll,debt,audit,free};
+}
+test('a win repays the same amount again, a loss puts it back; the wallet never moves',async()=>{
+ for(const [dice,rest] of [[WIN,40393],[LOSE,79593]] as const){
+  const f=await fixture();f.owe(79593);await f.repay(19600,T0+MIN);
+  const wallet=f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one);
+  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/お試し札 2枚/);assert.ok(c.content.includes(`<t:${(T0+16*MIN)/1000}:t>`),'the deadline');assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
+  assert.ok(await f.roll(T0+2*MIN,dice));
+  assert.equal(await f.debt(),rest);assert.equal(f.free(),1);f.audit();
+  assert.deepEqual(f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one),wallet);
+ }
+});
+test('the stake stops at the remaining debt, both ways',async()=>{
+ const f=await fixture();f.owe(21119);await f.repay(19600,T0+MIN);
+ assert.equal((await f.card(T0+MIN)).stake,1519);await f.roll(T0+MIN,WIN);assert.equal(await f.debt(),0);
+ const g=await fixture();g.owe(21119);await g.repay(19600,T0+MIN);await g.roll(T0+MIN,LOSE);assert.equal(await g.debt(),3038);
+});
+test('double presses, retries and a second draw on the same JST day change nothing; midnight opens the next',async()=>{
+ const f=await fixture();f.owe(60000);await f.repay(8000,T0);
+ const c=await f.card(T0);
+ const first=await rollIchigeki(f.env,guild,one,'free',c.stake,c.version,'a',T0,LOSE);
+ assert.equal((await rollIchigeki(f.env,guild,one,'free',c.stake,c.version,'a',T0,WIN))?.die2,first?.die2,'the same press reads the same dice');
+ assert.equal(await rollIchigeki(f.env,guild,one,'free',c.stake,c.version,'b',T0,WIN),null);
+ await f.repay(5000,T0+10*MIN);assert.equal((await f.card(T0+10*MIN)).id,null);await f.repay(6000,T0+145*MIN);
+ assert.equal(await f.debt(),49000);assert.equal(f.free(),1);
+ const midnight=Date.parse('2026-12-25T00:00:00+09:00');assert.equal(ichigekiDay(midnight),ichigekiDay(midnight-1)+1);
+ assert.equal((await f.card(midnight)).stake,6000);assert.ok(await f.roll(midnight));assert.equal(f.free(),0);
+ await f.repay(5000,midnight+DAY);assert.match((await f.card(midnight+DAY)).content,/札がもうない/);f.audit();
+});
+test('a match and its relic bonus repaid by two runs count together; the next repayment replaces them, tiny ones do not',async()=>{
+ const f=await fixture();f.owe(90000);await f.repay(2000,T0);await f.repay(23000,T0+MIN);
+ assert.equal((await f.card(T0+MIN)).stake,25000);
+ await f.repay(15,T0+2*MIN);assert.equal((await f.card(T0+14*MIN)).stake,25000);await f.repay(900,T0+20*MIN);assert.equal((await f.card(T0+20*MIN)).stake,900,'even a smaller one');
+ await f.repay(30000,T0+30*MIN);assert.equal((await f.card(T0+30*MIN)).stake,30000);
+});
+test('no draw on an expired repayment, a repaid debt, a later debt, or the repayment a win made',async()=>{
+ const f=await fixture();f.owe(50000);await f.repay(8000,T0);
+ assert.ok((await f.card(T0+15*MIN-1)).id);assert.equal((await f.card(T0+15*MIN)).id,null);
+ const old=await f.card(T0);
+ await f.repay(100000,T0+5*MIN);assert.equal(await f.debt(),0);assert.match((await f.card(T0+5*MIN)).content,/借KPがない/);
+ f.owe(7000,T0+6*MIN);assert.equal((await f.card(T0+6*MIN)).id,null);
+ assert.equal(await rollIchigeki(f.env,guild,one,'free',old.stake,old.version,'x',T0+6*MIN,WIN),null);assert.equal(await f.debt(),7000);
+ const g=await fixture();g.owe(50000);await g.repay(8000,T0);await g.roll(T0,WIN);assert.equal((await g.card(T0+DAY-1)).id,null);
+});
+test('a stake that changed since the card was shown is refused',async()=>{
+ const f=await fixture();f.owe(50000);await f.repay(8000,T0);const c=await f.card(T0);
+ assert.equal(await rollIchigeki(f.env,guild,one,'gold',c.stake,c.version,'x',T0,WIN),null,'an unknown ticket');
+ assert.deepEqual((c.components[0] as any).components.map((b:any)=>b.label),['お試し札を使用する（残り2枚）','今はやめとく']);
+ await f.repay(4000,T0+MIN);
+ assert.equal(await rollIchigeki(f.env,guild,one,'free',c.stake,c.version,'x',T0+MIN,WIN),null);assert.equal(f.free(),2);
+});
+test('two launch tickets, then one on each first Saturday at 0:00 JST, never above two',async()=>{
+ const at=(s:string)=>ichigekiMonth(Date.parse(s+'+09:00'));
+ assert.equal(at('2027-01-01T23:59:59'),at('2026-12-24T00:00:00'));assert.equal(at('2027-01-02T00:00:00'),at('2026-12-24T00:00:00')+1);
+ assert.equal(at('2027-02-05T23:59:59'),at('2027-01-02T00:00:00'));assert.equal(at('2027-02-06T00:00:00'),at('2027-01-02T00:00:00')+1);
+ assert.equal(at('2027-05-01T00:00:00'),at('2027-04-30T00:00:00')+1,'a month that starts on a Saturday');
+ const f=await fixture();await f.card(T0);assert.equal(f.free(),2);
+ f.sql.exec('UPDATE kp_ichigeki_state SET free=0');
+ await f.card(Date.parse('2027-01-01T23:59:00+09:00'));assert.equal(f.free(),0);
+ await f.card(Date.parse('2027-01-02T00:00:00+09:00'));await f.card(Date.parse('2027-01-03T00:00:00+09:00'));assert.equal(f.free(),1);
+ await f.card(Date.parse('2027-06-20T00:00:00+09:00'));assert.equal(f.free(),2);
+ assert.match((await ichigekiCard(f.env,guild,'100000000000000999',T0)).content,/口座が見つからへん/);
+});
+test('the channel waits five seconds, the card does not spoil it, and one post is queued even if edits fail',async()=>{
+ const f=await fixture(),now=Date.now();f.owe(50000,now);await f.repay(8000,now);
+ const c=await f.card(now),shown:string[]=[],waits:number[]=[];
+ const roll=await playIchigeki(f.env,guild,one,c.id!,'press',async s=>{shown.push(s);if(shown.length===2)throw Error('discord');},async ms=>{
+  waits.push(ms);assert.doesNotMatch(shown.at(-1)!,/成功|失敗|完済/);assert.doesNotMatch((await ichigekiCard(f.env,guild,one)).content,/勝ち|負け/);
+  assert.equal(Number(f.sql.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name='kp_posts'").get()!.n)?Number(f.sql.prepare('SELECT COUNT(*) n FROM kp_posts').get()!.n):0,0);
+ });
+ assert.ok(roll);assert.equal(waits.reduce((a,b)=>a+b,0),5000);assert.equal(shown.length,3);assert.match(shown[2],/一撃成功|一撃失敗/);
+ assert.equal(Number(f.sql.prepare("SELECT COUNT(*) n FROM kp_posts WHERE id LIKE 'ichigeki:%'").get()!.n),1);
+ const again:string[]=[];assert.equal(await playIchigeki(f.env,guild,one,c.id!,'press2',async s=>{again.push(s);},async()=>{throw Error('no suspense');}),null);assert.match(again[0],/切れへんかった/);
+ assert.equal(await playIchigeki(f.env,guild,two,c.id!,'other',async()=>{},async()=>{}),null);
+});
+test('the dice are fair enough: 丁 is about half',async()=>{
+ const f=await fixture();let even=0;
+ for(let i=0;i<400;i++){
+  const at=T0+i*DAY;f.sql.exec('UPDATE kp_ichigeki_state SET free=2');f.owe(5000,at);await f.repay(1000,at);
+  const c=await f.card(at),r=await rollIchigeki(f.env,guild,one,'free',c.stake,c.version,'d'+i,at);if((r!.die1+r!.die2)%2===0)even++;
+ }
+ assert.ok(even>140&&even<260,String(even));f.audit();
+});
+test('Discord: only the ticket owner can press, and a press answers with a new public message',async()=>{
+ const pair=await crypto.subtle.generateKey({name:'Ed25519'},true,['sign','verify']) as CryptoKeyPair;
+ const config={applicationId:app,guildId:guild,publicKey:Buffer.from(await crypto.subtle.exportKey('raw',pair.publicKey)).toString('hex')};
+ const press=async(user:string,data:unknown,type=3)=>{
+  const body=JSON.stringify({id:'100000000000000204',application_id:app,guild_id:guild,type,token:'fixture-token',member:{user:{id:user}},data}),timestamp=String(Math.floor(Date.now()/1000));
+  const signed=Buffer.from(await crypto.subtle.sign('Ed25519',pair.privateKey,new TextEncoder().encode(timestamp+body))).toString('hex');
+  let jobs=0;const reply=await discordInteractions(new Request('https://fixture.example/interactions',{method:'POST',body,headers:{'X-Signature-Ed25519':signed,'X-Signature-Timestamp':timestamp}}),{} as Env,{waitUntil(job:Promise<unknown>){jobs++;void job.catch(()=>{});}} as unknown as ExecutionContext,config);
+  return {jobs,...await reply.json() as {type:number;data:{flags:number}}};
+ };
+ const real=globalThis.fetch;globalThis.fetch=(async()=>new Response('{}')) as typeof fetch;
+ try{
+  const custom={custom_id:`ig:free:${one}:8000:3`};
+  assert.deepEqual(await press(one,custom),{jobs:1,type:5,data:{flags:0}});
+  const later=await press(one,{custom_id:'igno:'+one});assert.equal(later.type,7);assert.equal(later.jobs,0);assert.equal((await press(two,{custom_id:'igno:'+one})).type,4);
+  const other=await press(two,custom);assert.equal(other.jobs,0);assert.equal(other.type,4);assert.equal(other.data.flags,64);
+  assert.deepEqual(await press(one,{type:1,name:'ichigeki'},2),{jobs:1,type:5,data:{flags:64}},'the card is private');
+  await new Promise(done=>setTimeout(done,20));
+ }finally{globalThis.fetch=real;}
+});
+test('the release post pings everyone once, only after Discord confirmed both commands, and never at night',async()=>{
+ const f=await fixture(),mark=(key:string,value:string)=>f.sql.prepare('INSERT OR REPLACE INTO monitor_state(key,value) VALUES(?,?)').run(key,value);
+ assert.ok(ICHIGEKI_LAUNCH_BODY.length<2000);
+ assert.equal(await queueIchigekiLaunch(f.env,T0),false);
+ mark(RANK_REGISTRATION_KEY,RANK_COMMAND_VERSION);mark(MUSIC_REGISTRATION_KEY,'older');assert.equal(await queueIchigekiLaunch(f.env,T0),false);
+ mark(MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION);
+ assert.equal(await queueIchigekiLaunch(f.env,Date.parse('2026-12-25T00:00:00+09:00')),false);
+ assert.equal(await queueIchigekiLaunch(f.env,Date.parse('2026-12-25T08:59:00+09:00')),false);
+ assert.equal(await queueIchigekiLaunch(f.env,ICHIGEKI_LAUNCH_END),false);
+ assert.equal(await queueIchigekiLaunch(f.env,T0),true);
+ await queueIchigekiLaunch({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database},T0+MIN);
+ const rows=f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'ichigeki-launch:%'").all() as Array<{body:string}>;
+ assert.equal(rows.length,1);assert.deepEqual(JSON.parse(rows[0].body),{content:ICHIGEKI_LAUNCH_BODY,allowed_mentions:{parse:['everyone']}});
+});
