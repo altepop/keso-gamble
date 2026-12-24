@@ -7623,6 +7623,10 @@ let seVol=0.1, bgmVol=0.1, physVol=0.1, ambVol=0.1;   /* 音量バス：SE／BGM
 const BUS_TRIM = { se:1.0, bgm:0.85, phys:1.25, amb:0.8 };
 let activeVoices=0;
 const VOICE_CAP=30;
+function acWake949(){
+  if(!AC || AC.state==="running" || AC.state==="closed" || document.hidden) return;
+  try{ const p=AC.resume(); if(p&&p.catch) p.catch(()=>{}); }catch(e){}
+}
 function ac(){
   if(!AC){
     AC = new (window.AudioContext||window.webkitAudioContext)();
@@ -7674,7 +7678,7 @@ function ac(){
     verb.connect(wet); wet.connect(seMaster);
     verbSend = AC.createGain(); verbSend.gain.value = 1; verbSend.connect(verb);
   }
-  if(AC.state==="suspended") AC.resume();
+  acWake949();
   return AC;
 }
 /* =========================================================
@@ -9842,7 +9846,7 @@ document.addEventListener("visibilitychange", ()=>{
   document.body.classList.remove("page-hidden");
   try{ syncAmbientMovie(); }catch(e){}   /* 復帰時：ST中なら環境音ループを動画と共に立て直す */
   try{ syncCruiseMovie(); }catch(e){}   /* 復帰時：通常時なら巡航動画も立て直す */
-  if(AC && AC.state === "suspended"){ try{ AC.resume(); }catch(e){} }
+  revive949(false);
   if(S.sound && bgmTimer){
     bgmDecks.forEach(d=>{
       if(d.state === "live" && d.el.paused){ const p = d.el.play(); if(p && p.catch) p.catch(()=>{}); }
@@ -9850,6 +9854,36 @@ document.addEventListener("visibilitychange", ()=>{
     try{ bgmEngineSync(); }catch(e){}
   }
 });
+/* 9.49: 別アプリ・通知・着信から戻った時に、音と背景を元へ戻す。
+   自動で戻せない端末でも、次に画面へ触れた瞬間に戻る */
+function bgmWake949(){
+  if(!S.sound || !bgmTimer) return;
+  bgmDecks.forEach(d=>{ if(d.state==="live" && d.el.paused){ const p=d.el.play(); if(p&&p.catch) p.catch(()=>{}); } });
+}
+function revive949(tap){
+  if(document.hidden) return;
+  acWake949();
+  if(AC && !revive949.busy){   /* 「動作中」のまま時計が止まる端末がある。止まっていたら掛け直す */
+    revive949.busy=true; const t=AC.currentTime;
+    setTimeout(()=>{ revive949.busy=false; if(document.hidden || !AC) return;
+      if(AC.state==="running" && AC.currentTime===t) AC.suspend().then(()=>AC.resume()).then(bgmWake949).catch(()=>{});
+      else { acWake949(); bgmWake949(); } },450);
+  }
+  bgmWake949();
+  const v=vidCruise;
+  if(S.mode==="normal" && !foregroundMovieActive() && !fxReduced() && !PerfFlags.stillVideo && v.getAttribute("src") && (v.paused || v._fallback || !tap)){
+    if(tap && v._fallback){ if(performance.now()-(revive949.vt||-1e9)<4000) return; revive949.vt=performance.now(); v._stallSince=null; v.load(); }
+    v._reloads=0; v._degraded=false; v.dataset.stallRetried="";
+    const p=v.play(); if(p&&p.catch) p.catch(()=>{});
+  }
+}
+["touchend","click","keydown"].forEach(t=>window.addEventListener(t,e=>{
+  if(!e.isTrusted) return;
+  const v=vidCruise;
+  if((AC && AC.state!=="running") || (S.sound && bgmTimer && bgmDecks.some(d=>d.state==="live" && d.el.paused)) || (S.mode==="normal" && (v._fallback || (v.paused && v.classList.contains("on"))))) revive949(true);
+},true));
+window.addEventListener("pageshow",()=>revive949(false));
+window.addEventListener("focus",()=>revive949(false));
 /* 配置チェックは「BGMの再生が始まる瞬間」にだけ行う。ページ表示時に
    探しに行くと、未配置の間ずっと 404 が出続けてしまうため。
    ファイルが置かれていれば、最初の再生開始で検出して自動で有効化する */
@@ -10303,7 +10337,7 @@ function perfVfcAttach(v){
   if(!v || !v.requestVideoFrameCallback || v.__vfcOn) return; v.__vfcOn = true;
   const rec = perfVfc[v.id||"?"] = { frames:0, maxDecodeMs:0, sumDecodeMs:0, late8:0 };
   const cb = function(now, meta){
-    rec.frames++;
+    rec.frames++; v._vfcCount=(v._vfcCount||0)+1;
     const dec = (meta.processingDuration||0)*1000; rec.sumDecodeMs += dec; if(dec > rec.maxDecodeMs) rec.maxDecodeMs = Math.round(dec*10)/10;
     if(meta.expectedDisplayTime && now - meta.expectedDisplayTime > 8) rec.late8++;
     try{ v.requestVideoFrameCallback(cb); }catch(e){}
@@ -10526,7 +10560,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.48",
+    batch: "9.49",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -12076,7 +12110,7 @@ function syncCruiseMovie(){
   try{
     if(S.mode==="normal"){
       /* 9.41: 再生が進んでいるのに見えていない時は、見せ直す */
-      if(!cruiseWaiting && !vidCruise.paused && !vidCruise.ended && vidCruise.readyState>=2 && !vidCruise.classList.contains("on") && !fxReduced() && !foregroundMovieActive()) vidCruise.classList.add("on");
+      if(!cruiseWaiting && !vidCruise._fallback && !vidCruise.paused && !vidCruise.ended && vidCruise.readyState>=2 && !vidCruise.classList.contains("on") && !fxReduced() && !foregroundMovieActive()) vidCruise.classList.add("on");
       if(cruiseWaiting) return;   /* §15：ended 後の待機中は refreshStats 等の再開要求を受け付けない */
       /* 【第2弾】前景動画（リーチ／大当たり／全画面／覚醒／全回転／
          結果映像）の表示中は巡航を始めない・再開しない。refreshStats
@@ -12091,7 +12125,7 @@ function syncCruiseMovie(){
            「ブーメラン」に見えるため、ループ再生はやめ、終わるたびに同じ
            舞台の次の映像へ進む（ended ハンドラ側）。流れが単調にならない */
         if(!vidCruise.getAttribute("src")) vidCruise.src=CLIPS2[window.__cruiseKey || "cruise"] || CLIPS2.cruise;
-        vidCruise.classList.add("on"); vidCruise._hk = "cruise";
+        if(!vidCruise._fallback) vidCruise.classList.add("on"); vidCruise._hk = "cruise";
         perfTransLog("movie.start", "vidCruise");
         tryPlay(vidCruise, ()=>{ vidCruise.classList.remove("on"); }, "cruise");
       }
@@ -12136,7 +12170,7 @@ function vidParked947(vc){
   if(vc===vidReach) return !reachAmbKey || VQ_PHONE_TIER || backdropYieldState.yielded;
   return false;
 }
-function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0); const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } }
+function vidWatchTick(vc){ if(!vc || document.hidden) return; if(vidParked947(vc)){ vc._stallSince=null; vc._progSince=null; vc._fallback=false; vc._lastT=vc.currentTime; return; } try{ const __m934=document.getElementById("machine"); if(__m934 && __m934.classList.contains("settle-protect")){ vc._stallSince=null; vc._lastT=vc.currentTime; return; } }catch(e){} const lcd=document.getElementById("lcd"); const active = vc.classList.contains("on") || vc._fallback; if(!active) return; const now=performance.now(); const t=vc.currentTime; const _dur = vc.duration||0; const _wrap = vc._lastT!==undefined && _dur>0 && vc._lastT>_dur-1.5 && t<1.5; const _q949 = vc.getVideoPlaybackQuality ? vc.getVideoPlaybackQuality().totalVideoFrames : 0, _frameAdv = (vc._vfcCount||0) > (vc._vfcSeen||0) || _q949 !== (vc._qSeen949||0) || (!vc._vfcCount && !_q949); vc._qSeen949 = _q949; const progressing = !vc.paused && !vc.ended && vc._lastT!==undefined && ((t-vc._lastT>=0.05 || _wrap) && _frameAdv); vc._vfcSeen = vc._vfcCount||0; if(progressing){ vc._stallSince=null; vc._lastT=t; if(vc._progSince==null) vc._progSince=now; if(vc._fallback && now-vc._progSince>=1000){ vc._fallback=false; vc._tries949=0; vc.classList.add("on"); if(vc===vidCruise && lcd) lcd.classList.add("cruise-on"); perfEvent("vidrecover", {}); } if(now-vc._progSince>=2000){ vc.dataset.stallRetried=""; } if(now-vc._progSince>=15000){ vc._reloads=0; vc._degraded=false; } return; } vc._lastT=t; vc._progSince=null; if(vc.paused && vc.readyState>=2 && !vc.ended){ const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } if(vc._stallSince==null){ vc._stallSince=now; return; } const elapsed=now-vc._stallSince; if(elapsed>=1000 && !vc._fallback){ vc._fallback=true; vc.classList.remove("on"); if(vc===vidCruise && lcd) lcd.classList.remove("cruise-on"); perfEvent("vidfallback", {}); } if(elapsed>=3000 && !vc.dataset.stallRetried){ if((vc._reloads||0)<3){ vc.dataset.stallRetried="1"; vc._reloads=(vc._reloads||0)+1; vc._stallSince=now; perfEvent("vidstall", { t: Math.round(t*10)/10 }); vc.load(); const p=vc.play(); if(p&&p.catch)p.catch(()=>{}); } else if(!vc._degraded){ vc._degraded=true; vc.dataset.stallRetried="1"; perfEvent("viddegraded", {}); } } if(vc.dataset.stallRetried && elapsed>=((vc._tries949||0)>3 ? 20000 : 6000)){ vc._tries949=(vc._tries949||0)+1; vc._degraded=false; vc._reloads=0; vc._stallSince=now-3000; vc.dataset.stallRetried=""; } }
 setInterval(()=>{ try{ vidWatchTick(vidCruise); vidWatchTick(vidReach); }catch(e){} }, 500);
 /* 舞台シルエット（下部の建造物の影）対策の保険：巡航映像の .on の付け外しを
    液晶側の cruise-on クラスへ同期し、:has() 非対応の WebView でも
@@ -21704,11 +21738,16 @@ function applyStageCruise(stageId){
         const want = (typeof vqResolveActive === "function") ? vqResolveActive() : "sd";
         const res = (typeof vqResolveEntry === "function") ? vqResolveEntry(catKey, want) : null;
         const src = (res && res.src) ? res.src : CLIPS2[catKey];
-        if(src && vc.getAttribute("src") !== src){
+        const swap949=function(){
+          if(window.__cruiseKey !== catKey || vc.getAttribute("src") === src) return;
           vc.src = src; vc.loop = true;
           if(POSTERS2[catKey]){ vc.poster = POSTERS2[catKey]; const fb=document.getElementById("cruiseFbImg"); if(fb) fb.src = POSTERS2[catKey]; }
           try{ vc.load(); }catch(e){}
           if(vc.classList.contains("on") && !PerfFlags.stillVideo) { try{ const p=vc.play(); if(p&&p.catch) p.catch(()=>{}); }catch(e){} }
+        };
+        if(src && vc.getAttribute("src") !== src){
+          if(!vc.getAttribute("src") || !POSTERS2[catKey]) swap949();
+          else { const im=new Image(); let go=false; const once=()=>{ if(!go){ go=true; swap949(); } }; im.onload=im.onerror=once; im.src=POSTERS2[catKey]; setTimeout(once,8000); }
         }
         if(!PerfFlags.noPreload){
           try{
@@ -21716,7 +21755,7 @@ function applyStageCruise(stageId){
             const nres = (typeof vqResolveEntry === "function") ? vqResolveEntry(nxKey, want) : null;
             const nsrc = (nres && nres.src) ? nres.src : CLIPS2[nxKey];
             const pre = document.getElementById("vidCruisePre");
-            if(pre && nsrc && pre.getAttribute("src") !== nsrc) __after939(function(){ pre.src = nsrc; try{ pre.load(); }catch(e){} });
+            if(pre && nsrc && pre.getAttribute("src") !== nsrc) __after939(function(){ if(POSTERS2[nxKey]) (new Image()).src=POSTERS2[nxKey]; pre.src = nsrc; try{ pre.load(); }catch(e){} });
           }catch(e){}
         }
       }
