@@ -147,3 +147,15 @@ test('v8 distribution, stacked loss, comeback and MVP',async()=>{
  win.rounds[0].id=1;
  assert.equal(unratedV8(win,'me','win').net,2*q.picked+2000);
 });
+test('unrated skill bonuses: the best step of kills, KD and assists add up, for wins only',async()=>{
+ const {unratedV8}=await import('../src/unrated-v8.ts');
+ const bonus=(k:number,d:number,a:number,won=true,skill=true)=>{
+  const raw=game('skill','unrated',won,k,d),me=raw.players[0].stats!;Object.assign(me,{assists:a});
+  raw.players[1].stats!.score=1e6;const outcome=won?'win':'loss';
+  return unratedV8(raw,'me',outcome,skill).net-(won?unratedV8(raw,'me',outcome,false).picked:unratedV8(raw,'me',outcome,false).net);
+ };
+ assert.equal(bonus(19,19,9),0);assert.equal(bonus(20,20,0),1000);assert.equal(bonus(25,12,6),4000);assert.equal(bonus(24,16,10),3000);
+ assert.equal(bonus(30,15,15),7000);assert.equal(bonus(30,30,0),3000,'replaces the old +2,000');assert.equal(bonus(5,0,0),2000,'no deaths');
+ assert.equal(bonus(30,10,15,false),0,'a loss is unchanged');assert.equal(bonus(29,10,15,true,false),0,'an earlier match is unchanged');
+ const raw=game('skill','unrated',true,25,12);assert.match(unratedV8(raw,'me','win',true).note,/25キル以上\+2000・KD2\.0以上\+2000/);
+});

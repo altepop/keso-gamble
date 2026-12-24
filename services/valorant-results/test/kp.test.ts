@@ -1521,6 +1521,16 @@ test('read-only operation recovery distinguishes committed, unknown and conflict
  assert.deepEqual(f.sql.prepare('SELECT * FROM kp_operations').all(),ops);
 });
 
+test('unrated skill bonuses start with matches played after the rollout and are paid once',async()=>{
+ for(const [cutoff,skill] of [['0',true],['99999999999999',false]] as const){
+  const {unratedV8}=await import('../src/unrated-v8.ts'),f=await fixture();f.enableHistory();
+  f.sql.exec("UPDATE kp_settings SET value='0' WHERE key IN ('mode_rewards_started_at','valo_v7_started_at','unrated_v8_started_at')");
+  f.sql.prepare("INSERT OR REPLACE INTO kp_settings(key,value) VALUES('unrated_skill_started_at',?)").run(cutoff);
+  const raw=game('skill-kp','unrated');Object.assign(raw.players.find(p=>p.puuid==='p-one')!,{stats:{kills:26,deaths:13,assists:0,score:1}});
+  const expected=unratedV8(raw,'p-one','win',skill).net;assert.equal(expected-unratedV8(raw,'p-one','win').net,skill?4000:0);
+  for(let i=0;i<2;i++)assert.equal(await collectKpMatch(f.env,mapping,raw,'p-one'),expected);
+ }
+});
 test('v8 pays the new prize once across retries, including relic multiplier',async()=>{
  const {unratedV8}=await import('../src/unrated-v8.ts');
  const f=await fixture();f.enableHistory();seed(f.sql,one,1000000);equipV7(f);
