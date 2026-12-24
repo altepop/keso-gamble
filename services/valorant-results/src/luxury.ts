@@ -11,6 +11,7 @@ import type { KpEnv, KpMapping } from './kp.ts';
 import { ensureCrowns, nextCrownSlot } from './racing-crowns.ts';
 import type { RoastLevel } from './racing-crowns.ts';
 import { enqueue, ensurePosts, roastLevelsOf } from './racing-posts.ts';
+import { ICHIGEKI_TITLE, ichigekiShop } from './ichigeki.ts';
 interface Item { id:string; label:string; price:number; needs:string }
 // Each deck is disjoint; sequence allocation below persists across Worker restarts and concurrent purchases.
 const FULL_ROAST_DECKS=[
@@ -830,6 +831,7 @@ export async function buyLuxury(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},mapp
   luxury.target=target;
   if(item.id==='convict')luxury.until=endOfJstDay(now);
  }
+ if(item.id.startsWith('ichigeki-')){const blocked=(await ichigekiShop(env,mapping.guildId,user,now))[item.id]?.blocked;if(blocked)throw Error(blocked);}
  if(item.id==='title'){if(!TITLES.includes(args.title))throw Error('称号を選んでください。');luxury.payload=String(args.title);}
  if(item.id==='crown-name'||item.id==='crown-target'){
   const race=await nextCrownSlot(env,mapping.guildId,now);if(race===null)throw Error('空いている枠がありません。');
@@ -866,17 +868,19 @@ export async function luxuryPosts(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},ma
  if(luxury.crown)text=`🏇 『${clean(luxury.crown.name)}』開催決定！ ${when(luxury.crown.race)}発走（<@${user}> の冠レース）\n💬 ${raceCatchphrase('crown',String(luxury.crown.race))}\n${raceAside('crown',String(luxury.crown.race))}`;
  if(luxury.item==='billboard')text=`🏆 <@${user}> の馬が今週の看板馬に！`;
  if(luxury.item==='statue')text=`🗿 <@${user}> が愛馬の銅像を殿堂に建てました。`;
+ if(luxury.item==='ichigeki-license')text=`📢 **速報ジャック**\n🏮 <@${user}> が **壺振りの黒免状** を手に入れた！ 今日から「${ICHIGEKI_TITLE}」を名乗るで。`;
  if(text)await enqueue(env,'luxury:'+luxury.id,text,now);
 }
 /** What everyone sees: today's convicts, the current billboard horse; and the viewer's own title. */
 export async function luxuryView(env:KpEnv,mapping:KpMapping,user:string,now=Date.now(),displayNames:ReadonlyMap<string,string>=new Map()){
  await ensureLuxury(env);
- const rows=(await env.DB.prepare("SELECT user,item,target,payload,until FROM kp_luxury WHERE guild=? AND (item IN ('title','statue') OR until>?) ORDER BY created_at DESC LIMIT 200").bind(mapping.guildId,now).all<{user:string;item:string;target:string|null;payload:string|null;until:number|null}>()).results;
+ const rows=(await env.DB.prepare("SELECT user,item,target,payload,until FROM kp_luxury WHERE guild=? AND (item IN ('title','statue','ichigeki-license') OR until>?) ORDER BY created_at DESC LIMIT 200").bind(mapping.guildId,now).all<{user:string;item:string;target:string|null;payload:string|null;until:number|null}>()).results;
  const convicts=[...new Set(rows.filter(r=>r.item==='convict').map(r=>r.target!))].map(u=>({user:u,name:displayNames.get(u)??memberName(mapping,u)}));
  const board=rows.find(r=>r.item==='billboard');
  const horse=board?await env.DB.prepare('SELECT name FROM kp_horses WHERE id=?').bind(board.payload).first<{name:string}>():null;
  return {
-  title:rows.find(r=>r.item==='title'&&r.user===user)?.payload??null,
+  title:[rows.find(r=>r.item==='title'&&r.user===user)?.payload,rows.some(r=>r.item==='ichigeki-license'&&r.user===user)?ICHIGEKI_TITLE:null].filter(Boolean).join('・')||null,
+  ichigeki:await ichigekiShop(env,mapping.guildId,user,now),
   convicts,
   billboard:board&&horse?{horseName:horse.name,ownerName:displayNames.get(board.user)??memberName(mapping,board.user),until:board.until}:null,
   statues:rows.filter(r=>r.item==='statue'&&r.user===user).map(r=>r.payload),
@@ -884,6 +888,9 @@ export async function luxuryView(env:KpEnv,mapping:KpMapping,user:string,now=Dat
 }
 export async function titlesOf(env:KpEnv,guild:string){
  await ensureLuxury(env);
- const rows=(await env.DB.prepare("SELECT user,payload FROM kp_luxury WHERE guild=? AND item='title' ORDER BY created_at").bind(guild).all<{user:string;payload:string}>()).results;
- return new Map(rows.map(r=>[r.user,r.payload]));
+ const rows=(await env.DB.prepare("SELECT user,item,payload FROM kp_luxury WHERE guild=? AND item IN('title','ichigeki-license') ORDER BY created_at").bind(guild).all<{user:string;item:string;payload:string|null}>()).results;
+ // The black licence adds its title to a bought one instead of replacing it.
+ const titles=new Map(rows.filter(r=>r.item==='title').map(r=>[r.user,r.payload!]));
+ for(const r of rows)if(r.item==='ichigeki-license')titles.set(r.user,titles.has(r.user)?titles.get(r.user)+'・'+ICHIGEKI_TITLE:ICHIGEKI_TITLE);
+ return titles;
 }

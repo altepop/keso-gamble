@@ -6,7 +6,9 @@ import {readFileSync,readdirSync} from 'node:fs';
 import {initializeKp,syncKpAccounts} from '../src/kp.ts';
 import type {KpEnv,KpMapping} from '../src/kp.ts';
 import {debtOf,settleDebts} from '../src/kp-debt.ts';
-import {ICHIGEKI_BUTTON,ensureIchigeki,ichigekiCard,ichigekiDay,ichigekiMonth,playIchigeki,rollIchigeki} from '../src/ichigeki.ts';
+import {ICHIGEKI_BUTTON,ensureIchigeki,ichigekiCard,ichigekiDay,ichigekiMonth,ichigekiShop,ichigekiWeekStart,playIchigeki,rollIchigeki} from '../src/ichigeki.ts';
+import {luxuryPosts,luxuryView,titlesOf} from '../src/luxury.ts';
+import {operateKp} from '../src/kp-api.ts';
 import {discordInteractions} from '../src/discord-interactions.ts';
 import type {Env} from '../src/index.ts';
 import {ICHIGEKI_LAUNCH_BODY,ICHIGEKI_POST_EDIT_END,editIchigekiLaunch} from '../src/ichigeki-launch.ts';
@@ -57,7 +59,7 @@ test('double presses, retries and a second draw on the same JST day change nothi
  assert.equal(await f.debt(),49000);assert.equal(f.free(),1);
  const midnight=Date.parse('2026-12-25T00:00:00+09:00');assert.equal(ichigekiDay(midnight),ichigekiDay(midnight-1)+1);
  assert.equal((await f.card(midnight)).stake,6000);assert.ok(await f.roll(midnight));assert.equal(f.free(),0);
- await f.repay(5000,midnight+DAY);assert.match((await f.card(midnight+DAY)).content,/札がもうない/);f.audit();
+ await f.repay(5000,midnight+DAY);assert.match((await f.card(midnight+DAY)).content,/いま使える札がない/);f.audit();
 });
 test('a match and its relic bonus repaid by two runs count together; the next repayment replaces them, tiny ones do not',async()=>{
  const f=await fixture();f.owe(90000);await f.repay(2000,T0);await f.repay(23000,T0+MIN);
@@ -189,4 +191,67 @@ test('the wallet button plays from the card to the result and names the wallet, 
  const roll=await playIchigeki(f.env,guild,one,c.id!,'press',async s=>{shown.push(s);},async()=>{});
  assert.ok(roll);assert.match(shown[2],/所持KP 7,000 KP → \*\*(14,000|0) KP\*\*/);assert.doesNotMatch(shown[2],/借KP|完済/);
  assert.equal(await playIchigeki(f.env,guild,two,c.id!,'other',async()=>{},async()=>{}),null);
+});
+const SALE=Date.parse('2026-12-26T00:00:00+09:00');
+async function shopFixture(){
+ const f=await fixture();let n=0;
+ const own=(item:string,at:number)=>f.sql.prepare("INSERT INTO kp_luxury(id,guild,user,item,created_at) VALUES(?,?,?,?,?)").run('lux'+n++,guild,one,'ichigeki-'+item,at);
+ const earn=(amount:number,at:number)=>f.sql.prepare("INSERT INTO kp_ledger VALUES(?,?,?,?,'unite',?)").run('unite:e'+n++,guild,one,amount,at);
+ const draw=async(ticket:string,at:number,dice=WIN)=>{const c=await f.card(at);return c.id?rollIchigeki(f.env,guild,one,ticket,c.stake,c.version,'d'+n++,at,dice,c.target):null;};
+ const labels=async(at:number)=>((await f.card(at)).components[0] as any)?.components.map((b:any)=>b.label)??[];
+ return {...f,own,earn,draw,labels};
+}
+test('業火: any number of draws a day while it wins, next to the daily one, and gone after a loss',async()=>{
+ const f=await shopFixture();f.own('goka',SALE);
+ f.earn(1000,SALE);assert.deepEqual(await f.labels(SALE),['お試し札を使用する（残り2枚）','業火の一撃札を使用する（負けたら燃え尽きる）','今はやめとく']);
+ assert.ok(await f.draw('goka',SALE));assert.equal(await f.draw('goka',SALE+MIN),null,'one draw per match');
+ f.earn(1000,SALE+20*MIN);assert.ok(await f.draw('free',SALE+20*MIN));
+ f.earn(1000,SALE+40*MIN);assert.deepEqual(await f.labels(SALE+40*MIN),['業火の一撃札を使用する（負けたら燃え尽きる）','今はやめとく'],'the daily draw is used');
+ assert.equal(await f.draw('free',SALE+40*MIN),null);assert.ok(await f.draw('goka',SALE+40*MIN));
+ f.earn(1000,SALE+60*MIN);assert.ok(await f.draw('goka',SALE+60*MIN,LOSE));assert.equal(f.free(),1);
+ f.earn(1000,SALE+80*MIN);assert.equal((await f.card(SALE+80*MIN)).id,null);
+ assert.equal(await rollIchigeki(f.env,guild,one,'goka',1000,String(SALE+80*MIN),'z',SALE+80*MIN,WIN,'wallet'),null,'burnt');
+});
+test('回数札: five draws, one a day; 黒免状: two a week from Saturday 0:00 JST; both also settle 借KP',async()=>{
+ const f=await shopFixture();f.own('book',SALE);
+ for(let i=0;i<5;i++){f.earn(1000,SALE+i*DAY);assert.ok(await f.draw('book',SALE+i*DAY),String(i));f.earn(1000,SALE+i*DAY+20*MIN);assert.equal(await f.draw('book',SALE+i*DAY+20*MIN),null);}
+ f.earn(1000,SALE+5*DAY);assert.equal(await f.draw('book',SALE+5*DAY),null);assert.equal(f.free(),2);
+ assert.equal(ichigekiWeekStart(SALE),ichigekiDay(SALE));assert.equal(ichigekiWeekStart(SALE-1),ichigekiDay(SALE)-7);
+ const g=await shopFixture();g.own('license',SALE);
+ const at=(d:number)=>SALE+d*DAY;
+ g.earn(1000,at(0));assert.ok(await g.draw('license',at(0)));
+ g.owe(90000,at(6));await g.repay(4000,at(6));assert.ok(await g.draw('license',at(6)));assert.equal(await g.debt(),78000);g.audit();
+ g.owe(1,at(6)+20*MIN);await g.repay(3000,at(7)-1);assert.match((await g.card(at(7)-1)).content,/勝負済み/);
+ assert.ok(await g.draw('license',at(7)),'the shop week changed');
+ for(const d of [8,9]){await g.repay(3000,at(d));assert.equal(!!await g.draw('license',at(d)),d===8);}
+ assert.match((await g.card(at(9))).content,/黒免状（今週はもう使い切った）/);
+});
+test('the shop: nothing before the sale, then one 業火 a month, one book a week up to ten uses, one licence',async()=>{
+ const f=await shopFixture(),blocked=async(at:number)=>{const s=await ichigekiShop(f.env,guild,one,at);return ['goka','book','license'].map(i=>s['ichigeki-'+i].blocked);};
+ assert.ok((await blocked(SALE-1)).every(b=>b==='12/26(土) 0:00 発売'));assert.deepEqual(await blocked(SALE),[null,null,null]);
+ f.own('goka',SALE);f.own('book',SALE);f.own('license',SALE);
+ assert.ok((await blocked(SALE+MIN)).every(Boolean));
+ f.earn(1000,SALE+MIN);await f.draw('goka',SALE+MIN,LOSE);assert.match((await blocked(SALE+7*DAY-1))[0]!,/今月は購入済み/);
+ const next=await blocked(SALE+7*DAY);assert.equal(next[0],null,'January 2nd is the first Saturday');assert.equal(next[1],null);assert.match(next[2]!,/もう持って/);
+ f.own('book',SALE+7*DAY);assert.match((await blocked(SALE+14*DAY))[1]!,/10回分まで/);
+});
+test('buying debits once, refuses a second one, adds the title to a bought one and posts only the licence',async t=>{
+ const f=await fixture();f.sql.prepare("INSERT INTO kp_ledger VALUES('rich',?,?,1000000,'test',0)").run(guild,one);
+ const balance=()=>Number(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)!.balance);let n=0;
+ const buy=(args:Record<string,unknown>)=>operateKp(f.env,mapping,one,'ichigeki-shop-op-'+String(++n).padStart(4,'0'),'luxury',args);
+ t.mock.timers.enable({apis:['Date'],now:SALE-1000});
+ await assert.rejects(buy({item:'ichigeki-goka'}),/発売/);assert.equal(balance(),1000000);
+ t.mock.timers.setTime(SALE);
+ await buy({item:'ichigeki-goka'});await assert.rejects(buy({item:'ichigeki-goka'}),/もう持って/);assert.equal(balance(),975000);
+ await buy({item:'ichigeki-license'});await buy({item:'title',title:'KP長者'});assert.equal(balance(),455000);
+ const view=await luxuryView(f.env,mapping,one,SALE);assert.equal(view.title,'KP長者・壺振り');assert.equal(view.ichigeki['ichigeki-goka'].held,'1枚');assert.equal((await titlesOf(f.env,guild)).get(one),'KP長者・壺振り');
+ await luxuryPosts(f.env,mapping,one,{id:'x',item:'ichigeki-book',target:null,payload:null},SALE);
+ const posts=(f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'luxury:%'").all() as Array<{body:string}>);assert.equal(posts.length,1);assert.match(posts[0].body,/黒免状/);
+ t.mock.timers.setTime(SALE+DAY);await buy({item:'ichigeki-book'});await assert.rejects(buy({item:'ichigeki-book'}),/今週は購入済み/);assert.equal(balance(),405000);
+});
+test('the daily index of the earlier release is replaced, and its draws still count',async()=>{
+ const f=await shopFixture();f.sql.exec('DROP INDEX kp_ichigeki_rolls_day;CREATE UNIQUE INDEX kp_ichigeki_rolls_day ON kp_ichigeki_rolls(guild,user,day)');
+ f.earn(1000,SALE);await f.draw('free',SALE);f.own('goka',SALE);
+ await ensureIchigeki({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
+ f.earn(1000,SALE+20*MIN);assert.equal(await f.draw('free',SALE+20*MIN),null);assert.ok(await f.draw('goka',SALE+20*MIN));
 });
