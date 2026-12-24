@@ -86,7 +86,7 @@ export async function ichigekiCard(env:KpEnv,guild:string,user:string,now=Date.n
  if(!v.receipt||!v.current||now-v.repaid_at>=ICHIGEKI_VALID_MS)return text(`💸 借KP ${kp(v.debt)}\n勝負できる返済がまだないで。試合で稼いで借KPが返済されたら（速報から1〜2分）、もう一度 \`/ichigeki\` や。\n-# ${kp(ICHIGEKI_MIN)}以上の返済が対象・24時間有効`);
  if(!tickets.length)return text('札がもうないで。次は毎月最初の土曜0時や。');
  const stake=Math.min(v.amount,v.debt);
- return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,'',
+ return {content:[head,'',`💸 いまの借KP　**${kp(v.debt)}**`,`🎴 **返済 +${kp(v.amount)}**　このKPで一撃札を使用しますか？`,`🔥 今回の勝負　**${kp(stake)}**${stake<v.amount?'（残りの借KPまで）':''}`,`⏰ この返済で勝負できるのは <t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:f> まで（<t:${Math.floor((v.repaid_at+ICHIGEKI_VALID_MS)/1000)}:R>）`,'',
   `丁（偶数）なら勝ち → 借KP **${kp(v.debt-stake)}**`,`半（奇数）なら負け → 借KP **${kp(v.debt+stake)}**`,'-# 確率は50/50。押したら取り消せへん。結果はこのチャンネルに出るで','',tickets.length>1?'👇 **どの札を使う？**':'👇 使う札を押してな'].join('\n'),
   components:[{type:1,components:[...tickets.map(t=>({type:2,style:4,emoji:{name:ICHIGEKI_KINDS[t.kind].emoji},label:`${ICHIGEKI_KINDS[t.kind].name}を使用する（残り${t.count}枚）`,custom_id:`ig:${t.kind}:${user}:${stake}:${v.receipt!.slice(v.receipt!.lastIndexOf(':')+1)}`})),{type:2,style:2,label:'今はやめとく',custom_id:'igno:'+user}]}]};
 }

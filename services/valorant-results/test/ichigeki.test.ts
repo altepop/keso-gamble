@@ -37,7 +37,7 @@ test('a win repays the same amount again, a loss puts it back; the wallet never 
  for(const [dice,rest] of [[WIN,40393],[LOSE,79593]] as const){
   const f=await fixture();f.owe(79593);await f.repay(19600,T0+MIN);
   const wallet=f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one);
-  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/お試し札 2枚/);assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
+  const c=await f.card(T0+2*MIN);assert.equal(c.stake,19600);assert.match(c.content,/返済 \+19,600 KP\*\*　このKPで一撃札を使用しますか？/);assert.match(c.content,/お試し札 2枚/);assert.ok(c.content.includes(`<t:${(T0+MIN+DAY)/1000}:f>`),'the deadline');assert.match(c.content,/40,393 KP/);assert.match(c.content,/79,593 KP/);
   assert.ok(await f.roll(T0+2*MIN,dice));
   assert.equal(await f.debt(),rest);assert.equal(f.free(),1);f.audit();
   assert.deepEqual(f.sql.prepare('SELECT balance,version FROM kp_wallets WHERE user=?').get(one),wallet);
