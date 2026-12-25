@@ -166,11 +166,11 @@ test('two new official MP3s are selectable and match exact GitHub filenames',asy
  assert.equal(s.saved.get('keso.music.track'),'ouenka');
 });
 
-test('background playback advances across twenty-two songs then wraps to beginning',async()=>{
+test('background playback advances across twenty-three songs then wraps to beginning',async()=>{
  const s=setup();
  await tick();
  s.document.hidden=true;
- const expected=['genkai-rhapsody.mp3','午前二時の共犯者 (1).mp3','応援歌 (Remastered).mp3','誤差の女王B.mp3','フルパならB.mp3','負け怖.mp3','値札のない遺物B.mp3','まさかねC.mp3','ゆず庵.mp3','arimasuka-apophenia.mp3','正真正銘ダイヤモンド.mp3','言い訳は聞きたくない.mp3','岩に謝れ.mp3','kiitenai.mp3','majika.mp3','kometen.mp3','meshiuma.mp3','motodaiya.mp3','tokinoirodori.mp3','ichigeki-chohan.mp3','gobyo-no-kishin.mp3','mou-isshu.mp3'];
+ const expected=['genkai-rhapsody.mp3','午前二時の共犯者 (1).mp3','応援歌 (Remastered).mp3','誤差の女王B.mp3','フルパならB.mp3','負け怖.mp3','値札のない遺物B.mp3','まさかねC.mp3','ゆず庵.mp3','arimasuka-apophenia.mp3','正真正銘ダイヤモンド.mp3','言い訳は聞きたくない.mp3','岩に謝れ.mp3','kiitenai.mp3','majika.mp3','kometen.mp3','meshiuma.mp3','motodaiya.mp3','tokinoirodori.mp3','ichigeki-chohan.mp3','gobyo-no-kishin.mp3','escalation.mp3','mou-isshu.mp3'];
  for(const name of expected){
   s.audio.listeners.get('ended')();await tick();
   assert.ok(decodeURI(s.audio.src).endsWith(name),'next song '+name);
@@ -225,7 +225,7 @@ test('repeat-one restarts same song, repeat-off stops at end of queue, settings 
  assert.equal(s.ctx.KesoMusic.getState().track,'mou');
  s.fire('#music-repeat','click'); // one => off
  assert.equal(s.saved.get('keso.music.repeat'),'off');
- s.element('#music-track').value='gobyo';
+ s.element('#music-track').value='escalation';
  s.fire('#music-track','change');await tick();
  const before=s.audio.src;
  s.audio.paused=true;s.audio.listeners.get('ended')();await tick();
@@ -300,7 +300,8 @@ test('adopted MP3s including makekowa are immediately selectable with correct fi
   ['motodaiya','motodaiya.mp3','爆盛り'],
   ['tokinoirodori','tokinoirodori.mp3','ときのいろどり'],
   ['ichigeki','ichigeki-chohan.mp3','いちげき ちょうはん'],
-  ['gobyo','gobyo-no-kishin.mp3','きしん たく']
+  ['gobyo','gobyo-no-kishin.mp3','きしん たく'],
+  ['escalation','escalation.mp3','だんそんじょひ']
  ]){
   assert.match(s.root.innerHTML,new RegExp('<option value="'+id+'">'));
   s.element('#music-track').value=id;
@@ -311,23 +312,23 @@ test('adopted MP3s including makekowa are immediately selectable with correct fi
   assert.ok(s.element('#music-lyrics-content').textContent.includes(excerpt),'wrong lyrics for '+id);
   s.fire('#music-tab-library','click');
  }
- assert.match(s.root.innerHTML,/22曲配信中/);
+ assert.match(s.root.innerHTML,/23曲配信中/);
  const restored=setup({savedEntries:[['keso.music.track','masakane']]});await tick();
  assert.equal(restored.element('#music-track').value,'masakane');
  assert.match(decodeURI(restored.audio.src),/まさかねC\.mp3$/);
 });
 
-test('shuffle plays all twenty-two official songs once; repeat off ends without cycling',async()=>{
+test('shuffle plays all twenty-three official songs once; repeat off ends without cycling',async()=>{
  const s=setup();await tick();
  s.fire('#music-repeat','click'); // all -> one
  s.fire('#music-repeat','click'); // one -> off
  s.fire('#music-shuffle','click'); // on
  const seen=[s.ctx.KesoMusic.getState().track];
- for(let i=0;i<21;i++){
+ for(let i=0;i<22;i++){
   s.audio.listeners.get('ended')();await tick();
   seen.push(s.ctx.KesoMusic.getState().track);
  }
- assert.equal(new Set(seen).size,22,'twenty-two official songs should appear once per shuffle cycle');
+ assert.equal(new Set(seen).size,23,'twenty-three official songs should appear once per shuffle cycle');
  const played=s.audio.played;
  s.audio.paused=true;
  s.audio.listeners.get('ended')();await tick();
