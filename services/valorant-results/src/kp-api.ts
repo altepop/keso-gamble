@@ -89,7 +89,7 @@ import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
-import { claimFund, pledgeFund } from './crowdfund.ts';
+import { claimFund, fundBoard, fundPage, pledgeFund, shortId, startFund } from './crowdfund.ts';
 import { itemsOf } from './items.ts';
 import { recentWins } from './recent-wins.ts';
 import { mayorPost, newsPost } from './crowdfund-goods.ts';
@@ -330,7 +330,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   if(action==='trade'&&args.side==='sell'&&stockTrade){
    const sale=stockTrade as {symbol:string;quantity:number;total:number};
    const locked=await lockedShares(env,mapping.guildId,user,sale.symbol);
-   if(locked.n>0&&state.holdings[sale.symbol]<locked.n)throw Error(`クラファンでもらった${locked.n.toLocaleString('ja-JP')}株は、受け取りから7日間は売れません。`);
+   if(locked.n>0&&state.holdings[sale.symbol]<locked.n)throw Error(`クラウドファンディングでもらった${locked.n.toLocaleString('ja-JP')}株は、受け取りから7日間は売れません。`);
    const lots=await env.DB.prepare(`WITH eligible AS (
      SELECT remaining,price,COALESCE(SUM(remaining) OVER (ORDER BY at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS already
      FROM stock_lots WHERE guild=? AND user=? AND symbol=? AND remaining>0)
@@ -697,7 +697,15 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    if(since!==null&&/^\d{1,16}$/.test(since)&&Number(since)===revision)
     return response({unchanged:true,revision});
    const known=await names();
-   return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),revision});
+   return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),funds:await fundBoard(env,mapping.guildId,known,owner.user).catch(()=>[]),revision});
+  }
+  if(request.method==='GET'&&path==='/api/kp/funds')return response(await fundPage(env,mapping.guildId,await names(),owner.user));
+  if(request.method==='POST'&&path==='/api/kp/funds'){
+   const text=await request.text();if(text.length>1024)return response({error:'入力が長すぎます。'},400);
+   const body=JSON.parse(text);
+   if(!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(String(body.id??'')))return response({error:'募集の内容が不正です。'},400);
+   await startFund(env,mapping.guildId,owner.user,shortId(body.id),{title:body.title,goal:body.goal,days:body.days});
+   return response(await fundPage(env,mapping.guildId,await names(),owner.user));
   }
   if(request.method==='GET'&&path==='/api/kp/trend'){
    if(await d1OptionalMode(env))return Response.json({error:'D1節約モード中です。資産推移は次のリセット後に確認できます。'},{status:429,headers:{...headers,'Retry-After':'120'}});
@@ -792,6 +800,6 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    return response({error:'コーチングの分析情報を読み込めませんでした。KP残高とは関係ありません。診断コード：COACH_'+safeStep,code:'COACH_'+safeStep},503);
   }
   const message=error instanceof Error?error.message:'';
-  return response({retryable:!(/[ぁ-んァ-ヶ一-龯]/.test(message)&&!message.includes('SQL')),error:/[ぁ-んァ-ヶ一-龯]/.test(message)&&!message.includes('SQL')?message:message.includes('relic_market_sold')?'出品の状態が変わったため購入・取り下げできません。再読み込みしてください。':message.includes('directive_transfer_conflict')?'指令の状態が変わりました。再読み込みしてください。':message.includes('kp_directive_active')||message.includes('kp_directives.guild, kp_directives.target')?'その相手の未達成指令は2件までです。':message.includes('kp_horse_limit')?'持てる馬は3頭までです。':message.includes('kp_crowns')?'その枠は埋まりました。もう一度お試しください。':message.includes('kp_horse_not_sellable')?'売れる馬が見つかりません。':'処理を確認できませんでした。残高を更新して確認してください。'},400);
+  return response({retryable:!(/[ぁ-んァ-ヶ一-龯]/.test(message)&&!message.includes('SQL')),error:/[ぁ-んァ-ヶ一-龯]/.test(message)&&!message.includes('SQL')?message:message.includes('relic_market_sold')?'出品の状態が変わったため購入・取り下げできません。再読み込みしてください。':message.includes('directive_transfer_conflict')?'指令の状態が変わりました。再読み込みしてください。':message.includes('kp_directive_active')||message.includes('kp_directives.guild, kp_directives.target')?'その相手の未達成指令は2件までです。':message.includes('fund_closed')?'この募集は終わりました。KPは減っていません。':message.includes('kp_horse_limit')?'持てる馬は3頭までです。':message.includes('kp_crowns')?'その枠は埋まりました。もう一度お試しください。':message.includes('kp_horse_not_sellable')?'売れる馬が見つかりません。':'処理を確認できませんでした。残高を更新して確認してください。'},400);
  }
 }

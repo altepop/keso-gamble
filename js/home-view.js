@@ -1,12 +1,13 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-71bd4864692fe830';
-import {homeIcon} from './home-icons.js?v=web-71bd4864692fe830';
-import {MARKET} from './engine.js?v=web-71bd4864692fe830';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-71bd4864692fe830';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-71bd4864692fe830';
-import {ORDERS} from './progression.js?v=web-71bd4864692fe830';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-71bd4864692fe830';
+import {CASINO_GAMES} from './casino-view.js?v=web-65aae2d709f4fa29';
+import {homeIcon} from './home-icons.js?v=web-65aae2d709f4fa29';
+import {fundBar,fundLeft,fundPercent,fundUntil} from './fund-view.js?v=web-65aae2d709f4fa29';
+import {MARKET} from './engine.js?v=web-65aae2d709f4fa29';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-65aae2d709f4fa29';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-65aae2d709f4fa29';
+import {ORDERS} from './progression.js?v=web-65aae2d709f4fa29';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-65aae2d709f4fa29';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -35,16 +36,18 @@ export function newsOf(now){
  return null;
 }
 /** The board's pages, most urgent first; members swipe through them. A key changes exactly when its page has to be redrawn. */
-export function heroesOf(now,wins,race,{jackpot=0,mover=null}={}){
+export function heroesOf(now,wins,race,{jackpot=0,mover=null,funds=[]}={}){
  const closeAt=openRaceStart(now)-CLOSE_BEFORE,news=newsOf(now),game=duelPickupGame(now),closing=closeAt-now<=RACE_HERO_MS;
  const big=mixedWins(wins.filter(w=>w.net>=BIG_WIN&&now-w.time<=BIG_WIN_MS),1).sort((a,b)=>(now-b.time<=HOUR)-(now-a.time<=HOUR)||b.net-a.net||b.time-a.time).slice(0,2)
   .map(win=>({kind:'win',key:'win:'+win.id,win}));
  const fresh=big.filter(h=>now-h.win.time<=HOUR),racing={kind:'race',key:'race:'+race.id,card:race,closeAt};
- return [closing&&racing,...fresh,news&&{kind:'news',key:'news:'+news.kind,news},...big.filter(h=>!fresh.includes(h)),{kind:'duel',key:'duel:'+game,game},
+ // A project leads on its first and last day; in between it follows the latest wins.
+ const pages=funds.slice(0,3).map(p=>({kind:'fund',key:`fund:${p.id}:${p.raised}:${p.backers}:${fundUntil(p,now)}`,fund:p})),hotFund=pages.filter(h=>now-h.fund.startedAt<24*HOUR||h.fund.endsAt-now<24*HOUR);
+ return [closing&&racing,...hotFund,...fresh,...pages.filter(h=>!hotFund.includes(h)),news&&{kind:'news',key:'news:'+news.kind,news},...big.filter(h=>!fresh.includes(h)),{kind:'duel',key:'duel:'+game,game},
   !closing&&racing,jackpot>0&&{kind:'jackpot',key:'jackpot',amount:jackpot},mover?.pct>=1&&{kind:'stock',key:'stock',mover}].filter(Boolean);
 }
 export const heroExtras=state=>({jackpot:state.jackpot?.amount??0,mover:topMover(state)});
-const HERO_NAMES={race:'次のレース',win:'大当たり',news:'新商品',duel:'今週の決闘',jackpot:'ジャックポット',stock:'値上がり株'};
+const HERO_NAMES={race:'次のレース',win:'大当たり',news:'新商品',duel:'今週の決闘',jackpot:'ジャックポット',stock:'値上がり株',fund:'クラウドファンディング'};
 const frame=(kind,body,screen,cta)=>`<div class="board">${body}</div><button type="button" class="hero-cta" data-screen="${screen}">${cta}</button>`;
 function boardView(heroes,sample){
  const many=heroes.length>1;
@@ -61,6 +64,7 @@ function heroView(hero,sample){
  }
  if(hero.kind==='win')return frame('win',`<div class="board-top"><b>大当たり${sample?'<em class="sample">見本</em>':''}</b><span>${esc(hero.win.label)}</span></div>${picture(screenOf(hero.win.label))}<h2>${esc(hero.win.name)}</h2><strong class="hero-amount led amber">+${kp(hero.win.net)}</strong>`,screenOf(hero.win.label),`自分も${esc(hero.win.label)}をやる`);
  if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div>${picture('shop')}<h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):'<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>'}`,'shop','高級品を見る');
+ if(hero.kind==='fund')return frame('fund',`<div class="board-top"><b>クラウドファンディング${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(hero.fund,Date.now())}</span></div>${picture('fund')}<h2>${esc(hero.fund.title)}</h2><div class="hero-fund"><p><strong class="hero-amount led amber">${fundPercent(hero.fund)}%</strong><span>${fundLeft(hero.fund)}</span></p>${fundBar(hero.fund)}</div>`,'fund',hero.fund.mine?'自分の募集を見る':'支援する');
  if(hero.kind==='jackpot')return frame('jackpot',`<div class="board-top"><b>ジャックポット</b><span>スロットで💎3つ</span></div>${picture('casino')}<h2>いま貯まってる額</h2><strong class="hero-amount led amber">${kp(hero.amount)}</strong>`,'casino','カジノで狙う');
  if(hero.kind==='stock')return frame('stock',`<div class="board-top"><b>値上がり株</b><span>前の更新から</span></div>${picture('market')}<h2>${esc(hero.mover.name)}</h2><strong class="hero-amount led up">+${hero.mover.pct.toFixed(1)}%</strong>`,'market','株を見に行く');
  return frame('duel',`<div class="board-top"><b>今週の決闘</b><span>勝てば最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}</span></div>${picture('duels')}<h2>${DUEL_GAME_NAMES[hero.game]}</h2><strong class="hero-amount led amber">ボーナス${DUEL_PICKUP_MULTIPLE}倍</strong>`,'duels','決闘の相手を選ぶ');
@@ -87,9 +91,9 @@ export function todayTask(state){
 export function topMover(state){
  return MARKET.map(s=>{const h=state.history?.[s.id]??[],was=h.at(-2);return {name:s.name,pct:was>0?(state.prices[s.id]-was)*100/was:0};}).filter(m=>m.pct>=.05).sort((a,b)=>b.pct-a.pct)[0]??null;
 }
-const ENTRANCES={casino:'カジノ',race:'競馬',duels:'決闘',market:'株',play:'稼ぐ',directives:'指名',stable:'馬主',shop:'高級品',relics:'遺物'};
+const ENTRANCES={casino:'カジノ',race:'競馬',duels:'決闘',market:'株',play:'稼ぐ',directives:'指名',stable:'馬主',shop:'高級品',relics:'遺物',fund:'支援'};
 /** How hot each entrance is right now, with the reason shown on its card. Only what the home already has: no request, no guess. */
-export function hotOf(state,{now,wins=[],race}){
+export function hotOf(state,{now,wins=[],race,funds=[]}){
  const closing=openRaceStart(now)-CLOSE_BEFORE-now<=RACE_HERO_MS,news=newsOf(now),mover=topMover(state),jackpot=state.jackpot?.amount??0;
  const mine=(state.directives??[]).filter(d=>d.status==='active'&&d.target===state.selfUserId).length,own=race?.horses?.some(h=>h.owner&&h.owner===state.selfUserId);
  const heat={casino:{score:3},duels:{score:2},race:{score:1}};
@@ -104,6 +108,7 @@ export function hotOf(state,{now,wins=[],race}){
  if(mover?.pct>=1)add('market',Math.min(60,mover.pct*6),{why:mover.name,value:`+${mover.pct.toFixed(1)}%`,lit:'up'});
  if(news)add('shop',45,{why:news.title,...(news.kind==='soon'?{clock:news.at}:{})});
  if(mine)add('directives',80,{why:'あなた宛て',value:`${mine}件`,lit:'amber'});
+ for(const p of funds)add('fund',35+fundPercent(p)*.35+(p.endsAt-now<24*HOUR||now-p.startedAt<24*HOUR?30:0),{won:true,why:`『${p.title}』`,value:fundPercent(p)+'%'});
  if(jackpot>0)add('casino',Math.min(40,jackpot/10000),{why:'ジャックポット',value:Math.round(jackpot).toLocaleString('ja-JP'),lit:'amber'});
  return Object.entries(heat).map(([screen,h])=>({screen,...h})).sort((a,b)=>b.score-a.score);
 }
@@ -114,13 +119,13 @@ export function holdHot(held,ranked,now,wins){
  return {screens:ranked.slice(0,3).map(h=>h.screen),at:now,wins:wins.length>0};
 }
 /** The entrances: what is hot in large, then one line each on the board (KESO COACH adds its own line). */
-function cards(state,{now,wins,race,hot,sample}){
+function cards(state,{now,wins,race,hot,sample,funds}){
  const active=(state.directives??[]).filter(d=>d.status==='active'),mine=active.filter(d=>d.target===state.selfUserId).length;
  const mover=topMover(state),news=newsOf(now),horses=(state.horses??[]).filter(h=>!h.retired_at).length;
- const until=at=>`<span data-home-countdown="${at}">--:--</span>`,clock=until(openRaceStart(now)-CLOSE_BEFORE),ranked=hotOf(state,{now,wins,race}),big=hot??ranked.slice(0,3).map(h=>h.screen);
+ const until=at=>`<span data-home-countdown="${at}">--:--</span>`,clock=until(openRaceStart(now)-CLOSE_BEFORE),ranked=hotOf(state,{now,wins,race,funds}),big=hot??ranked.slice(0,3).map(h=>h.screen);
  const LINES={casino:[`チンチロなど${CASINO_GAMES.length}種類`],race:['締切まで',clock,'amber'],duels:[`今週は${DUEL_GAME_NAMES[duelPickupGame(now)]}`,`${DUEL_PICKUP_MULTIPLE}倍`,'amber'],
   market:[mover?mover.name:'売買',mover?`+${mover.pct.toFixed(1)}%`:'','up'],play:['試合・通話・QUIZ'],directives:[mine?'あなた宛て':active.length?'発令中':'仲間に試合をさせる',mine||active.length?`${mine||active.length}件`:'','amber'],
-  stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚']};
+  stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚'],fund:[funds.length?`『${funds[0].title}』`:'クラウドファンディング',funds.length?fundPercent(funds[0])+'%':'','amber']};
  const value=(text,lit='')=>text?`<b class="led ${lit}">${text}</b>`:'';
  const large=big.map((screen,i)=>{
   const h=ranked.find(x=>x.screen===screen),[sub,number,lit]=h?.why?[(sample&&h.won?'見本・':'')+h.why,h.clock?until(h.clock):h.value,h.lit??'amber']:LINES[screen];
@@ -130,8 +135,8 @@ function cards(state,{now,wins,race,hot,sample}){
   return `<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;}).join('');
 }
 /** race: the open race's card (with entries of members' horses when live). */
-export function homeBody(state,{now=Date.now(),wins=[],losses=[],race=raceCard(openRaceStart(now)),paused=false,sample=false,hot=null}={}){
- const heroes=heroesOf(now,wins,race,heroExtras(state)),task=todayTask(state),debt=state.debt?.amount??0;
- return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{losses,paused,sample})}${boardView(heroes,sample)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}${homeIcon(task.screen)}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,{now,wins,race,hot,sample})}</nav>`;
+export function homeBody(state,{now=Date.now(),wins=[],losses=[],funds=[],race=raceCard(openRaceStart(now)),paused=false,sample=false,hot=null}={}){
+ const heroes=heroesOf(now,wins,race,{...heroExtras(state),funds}),task=todayTask(state),debt=state.debt?.amount??0;
+ return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{losses,paused,sample})}${boardView(heroes,sample)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}${homeIcon(task.screen)}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,{now,wins,race,hot,sample,funds})}</nav>`;
 }
 export const countdownText=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600);return (h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):String(Math.floor(s/60)).padStart(2,'0'))+':'+String(s%60).padStart(2,'0');};

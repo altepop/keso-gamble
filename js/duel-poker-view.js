@@ -1,6 +1,6 @@
 // Poker presentation only. No hidden opponent cards enter the DOM before
 // the server-published showdown. The server remains sole KP/winner authority.
-import {pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-71bd4864692fe830';
+import {pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-65aae2d709f4fa29';
 const h=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export const pokerCardLabel=id=>{
  if(!Number.isInteger(id)||id<0||id>=52)return null;

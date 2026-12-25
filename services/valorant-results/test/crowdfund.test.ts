@@ -4,13 +4,13 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {URL as NodeURL} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
-import {initializeKp,syncKpAccounts} from '../src/kp.ts';
+import {createKpSession,initializeKp,syncKpAccounts} from '../src/kp.ts';
 import type {KpEnv,KpMapping} from '../src/kp.ts';
 import {settleDebts,debtOf} from '../src/kp-debt.ts';
-import {operateKp} from '../src/kp-api.ts';
+import {kpApi,operateKp} from '../src/kp-api.ts';
 import {discordInteractions} from '../src/discord-interactions.ts';
 import type {Env} from '../src/index.ts';
-import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPrice,closeFund,readFund,runFunds,startFund,stockChoices} from '../src/crowdfund.ts';
+import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPrice,closeFund,fundBoard,fundPage,readFund,runFunds,startFund,stockChoices} from '../src/crowdfund.ts';
 import {FUND_COMPONENT,fundModal,runFundInteraction} from '../src/crowdfund-discord.ts';
 import type {FundInteraction} from '../src/crowdfund-discord.ts';
 import {ensureFund} from '../src/crowdfund-store.ts';
@@ -87,7 +87,8 @@ test('half of a reward and all of a donation reach the goal; the third backer co
  const had=f.balance(owner);await runFunds(f.env,guild);assert.equal(f.balance(owner),had,'paid only at the end');
  f.at(T0+7*DAY);await assert.rejects(f.cheer(a,p.id,1_000),/終わって/);
  await runFunds(f.env,guild);await runFunds(f.env,guild);assert.equal(f.balance(owner)-had,107_000,'36,000 + 64,000 + 1,000 + 6,000, once');
- assert.deepEqual(f.posts().map(x=>x.id),['fund-open','fund-goal','fund-end']);assert.match(f.posts()[2].text,/107,000 KP/);assert.ok(f.posts().every(x=>!x.text.includes('@everyone')));
+ assert.deepEqual(f.posts().map(x=>x.id),['fund-open','fund-goal','fund-end']);assert.match(f.posts()[2].text,/107,000 KP/);assert.deepEqual(f.posts().map(x=>x.text.startsWith('@everyone\n')),[true,true,false]);
+ assert.deepEqual(f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'fund-%' ORDER BY at,id").all().map(r=>JSON.parse(String(r.body)).allowed_mentions.parse),[['everyone'],['everyone'],[]]);
 });
 test('a project that ends short refunds every KP and gives nothing',async t=>{
  const f=await fixture(t),before=f.total(),p=await f.start(1_000_000,1);
@@ -314,4 +315,31 @@ test('/item lists what is running, waiting and held; using something asks first 
  assert.ok(card.content.length<=2000);for(const r of card.components as any[])assert.ok(r.components.length<=5);
  assert.match((await f.ui(a,'kf:claim',{values:['bad']})).content,/⚠️/);
  t.mock.timers.setTime(Date.now()+30*DAY);assert.deepEqual((await itemsOf(f.env,guild,a)).running.filter(r=>r.until),[],'expired effects are gone');
+});
+test('the Activity: the page and the board show the same project, and a pledge from there is claimed in Discord',async t=>{
+ const f=await fixture(t),names=new Map([[owner,'発起人'],[a,'甲']]),uuid=(n:number)=>`${String(n).padStart(8,"0")}-0000-4000-8000-0123456789ab`;
+ const p=await f.start(10_000),before=await fundPage(f.env,guild,names,a);
+ assert.deepEqual([before.canStart,(await fundPage(f.env,guild,names,owner)).canStart],[true,false]);assert.equal(before.projects[0].supporters.length,0);
+ assert.ok(before.items.every(i=>i.price<=i.base&&i.counts.includes(1)));assert.ok(!JSON.stringify(before).includes(owner),'no member ids leave the server');
+ await f.pledge(a,p.id,'horse-normal',1,uuid(1));await f.cheer(b,p.id,10_000);await f.cheer(c,p.id,1_000);
+ const page=await fundPage(f.env,guild,names,a);assert.equal(page.projects[0].funded,true);assert.deepEqual(new Set(page.projects[0].supporters),new Set(['甲','メンバー '+b.slice(-4),'メンバー '+c.slice(-4)]));
+ const [claim]=await f.box(a);assert.ok(FUND_COMPONENT.test('kf:give:'+claim.id),'the id fits a Discord button: '+claim.id);
+ await f.claim(a,'horse-normal','ケソノホマレ');assert.equal((await f.box(a)).length,0);
+ const board=await fundBoard(f.env,guild,names,owner);assert.deepEqual([board[0].mine,board[0].raised,board[0].owner],[true,page.projects[0].raised,'発起人']);
+});
+test('over HTTP: starting, the page, the home\'s board and a pledge, only with a session',async t=>{
+ const f=await fixture(t),session=new Map([[owner,await createKpSession(f.env,guild,owner)],[a,await createKpSession(f.env,guild,a)]]);
+ const call=async(user:string,path:string,body?:object)=>{const r=await kpApi(new Request('https://worker.example/api/kp/'+path,{method:body?'POST':'GET',headers:{Origin:'https://altepop.github.io',Authorization:'Bearer '+(session.get(user)??'x'),'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{})}),f.env,mapping);return {status:r!.status,json:await r!.json() as any};};
+ const id=(n:number)=>`${String(n).padStart(8,"0")}-0000-4000-8000-0123456789ab`;
+ assert.equal((await call('nobody','funds')).status,401);
+ assert.equal((await call(owner,'funds',{id:'x',title:'椅子',goal:10_000,days:7})).status,400);
+ assert.match((await call(owner,'funds',{id:id(1),title:'@everyone',goal:10_000,days:7})).json.error,/タイトル/);
+ const started=await call(owner,'funds',{id:id(1),title:'椅子',goal:10_000,days:7});assert.equal(started.status,200);assert.deepEqual([started.json.canStart,started.json.projects[0].mine],[false,true]);
+ assert.equal((await call(owner,'funds',{id:id(1),title:'椅子',goal:10_000,days:7})).json.projects.length,1,'a repeated request starts one');
+ assert.match((await call(owner,'funds',{id:id(2),title:'机',goal:10_000,days:7})).json.error,/月1回/);
+ const project=started.json.projects[0].id;assert.ok(FUND_COMPONENT.test(`kf:buy:${project}:horse-platinum:5:${flake()}`));
+ assert.equal((await call(a,'feed')).json.funds[0].title,'椅子');
+ const paid=await call(a,'operation',{id:'fund-pledge-'+id(3),action:'fund-pledge',args:{project,item:'horse-normal',qty:1}});assert.equal(paid.status,200);
+ assert.equal(f.balance(a),5_000_000-1_800);assert.equal((await call(a,'funds')).json.projects[0].backers,1);
+ assert.match((await call(owner,'operation',{id:'fund-pledge-'+id(4),action:'fund-pledge',args:{project,item:'cheer',amount:1_000}})).json.error,/自分の募集/);
 });

@@ -4,7 +4,7 @@ import {prepareStocks} from './stock-market.ts';
 import {debtOf,DEBT_BLOCKED} from './kp-debt.ts';
 import {changeCry,mayorWord,standingGoods} from './crowdfund-goods.ts';
 import {FUND_BACKERS} from './crowdfund-store.ts';
-import {CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
+import {CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundCounts,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
 import type {Claim,FundItem,Project} from './crowdfund.ts';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
 import {TITLES} from '../../../js/luxury.js';
@@ -26,11 +26,11 @@ export function fundProgress(p:Project){
  return `${'🟩'.repeat(filled)}${'⬜'.repeat(10-filled)} ${percent}%\n**${kp(p.raised)}** / ${kp(p.goal)}　支援者${p.backers}人\n${next}`;
 }
 /** 「普段 60,000 → 36,000 KP（40%OFF）」 */
-export const fundPriceText=(i:FundItem)=>i.limited?`**${kp(fundPrice(i))}**（クラファン限定）`:`普段 ${i.base.toLocaleString('ja-JP')} → **${kp(fundPrice(i))}（${i.off}%OFF）**`;
+export const fundPriceText=(i:FundItem)=>i.limited?`**${kp(fundPrice(i))}**（クラウドファンディング限定）`:`普段 ${i.base.toLocaleString('ja-JP')} → **${kp(fundPrice(i))}（${i.off}%OFF）**`;
 async function listCard(env:KpEnv,guild:string):Promise<Card>{
  const funds=await activeFunds(env,guild);
- if(!funds.length)return {content:'🚀 **クラファン**\nいま募集はないで。`/kurafan start` で始められるで（1人月1回）。',components:[row(button('受取箱を見る','box'))]};
- return {content:['🚀 **クラファン**　支援のお返しは、普通に買うより安いで！','',...funds.slice(0,8).map(p=>`**『${p.title}』**　<@${p.owner}>\n${kp(p.raised)} / ${kp(p.goal)}（${Math.floor(p.raised*100/p.goal)}%）・締切 <t:${Math.floor(p.ends_at/1000)}:R>${p.status==='funded'?' 🎉達成':''}`)].join('\n'),
+ if(!funds.length)return {content:'🚀 **クラウドファンディング**\nいま募集はないで。`/kurafan start` で始められるで（1人月1回）。',components:[row(button('受取箱を見る','box'))]};
+ return {content:['🚀 **クラウドファンディング**　支援のお返しは、普通に買うより安いで！','',...funds.slice(0,8).map(p=>`**『${p.title}』**　<@${p.owner}>\n${kp(p.raised)} / ${kp(p.goal)}（${Math.floor(p.raised*100/p.goal)}%）・締切 <t:${Math.floor(p.ends_at/1000)}:R>${p.status==='funded'?' 🎉達成':''}`)].join('\n'),
   components:[menu('open','👇 募集を選ぶ',funds.map(p=>({label:p.title,value:p.id,description:`${kp(p.raised)} / ${kp(p.goal)}・支援者${p.backers}人`}))),row(button('受取箱を見る','box'))]};
 }
 function projectCard(p:Project,user:string,note=''):Card{
@@ -48,8 +48,7 @@ function categoryCard(p:Project,cat:string):Card{
 }
 async function itemCard(env:KpEnv,guild:string,user:string,p:Project,item:FundItem,nonce:string):Promise<Card>{
  const price=fundPrice(item),balance=(await env.DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(guild,user).first<{balance:number}>())?.balance??0;
- const single=item.gives.some(k=>/^(stock|dodge)-|^ichigeki-(goka|license)$/.test(k)),horses=item.gives.filter(k=>k.startsWith('horse-')).length;
- const counts=[1,2,3,5].filter(n=>n===1||(!single&&n*horses<=3&&(item.id!=='ichigeki-book'||n<=2)&&n*item.gives.length<=15));
+ const counts=fundCounts(item);
  const affordable=counts.filter(n=>price*n<=balance),debt=await debtOf(env,guild,user);
  const line=debt>0?DEBT_BLOCKED:affordable.length?'👇 個数を選ぶと支援が確定するで（取り消しはできへん）':`KPが足りへんで（あと${kp(price-balance)}）`;
  return {content:[`${item.emoji} **${item.name}**`,fundPriceText(item),item.detail,'',`🪙 いまの所持KP　**${kp(balance)}**`,`🚀 『${p.title}』　締切 ${when(p.ends_at)}`,'',line].join('\n'),

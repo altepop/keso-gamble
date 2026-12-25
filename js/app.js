@@ -1,48 +1,49 @@
-import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-71bd4864692fe830';
-import {trioPlayTurn} from './duel-trio.js?v=web-71bd4864692fe830';
-import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-71bd4864692fe830';
-import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-71bd4864692fe830';
-import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-71bd4864692fe830';
-import {steamConnectionMessage} from './steam-view.js?v=web-71bd4864692fe830';
-import {relicsPanel} from './relics-view.js?v=web-71bd4864692fe830';
-import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-71bd4864692fe830';
-import {relicDefaultView} from './relics-v4.js?v=web-71bd4864692fe830';
-import {privateCasinoPanel} from './private-casino-view.js?v=web-71bd4864692fe830';
-import {communityPanel,communityRows} from './community-feed.js?v=web-71bd4864692fe830';
-import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-71bd4864692fe830';
-import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-71bd4864692fe830';
-import {wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-71bd4864692fe830';
-import {makeEscalationWheel} from './escalation-roulette.js?v=web-71bd4864692fe830';
-import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-71bd4864692fe830';
-import { createKpClient } from './kp-client.js?v=web-71bd4864692fe830';
-import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-71bd4864692fe830';
-import { fmt, fmt0 } from './format.js?v=web-71bd4864692fe830';
-import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-71bd4864692fe830';
-import { titleView, homeView, playView, directivesView, escapeHTML } from './progression-views.js?v=web-71bd4864692fe830';
-import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-71bd4864692fe830';
-import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-71bd4864692fe830';
-import { KEY, LEGACY_KEY } from './storage.js?v=web-71bd4864692fe830';
-import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-71bd4864692fe830';
-import { LUXURY } from './luxury.js?v=web-71bd4864692fe830';
-import { raceScreen, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-71bd4864692fe830';
-import { createStore } from './store.js?v=web-71bd4864692fe830';
-import { healthPanel } from './health-view.js?v=web-71bd4864692fe830';
-import {heroExtras,heroesOf,holdHot,hotOf,lossesOf,winsOf} from './home-view.js?v=web-71bd4864692fe830';
-import {alignHero,alignTicker,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-71bd4864692fe830';
-import {demoLosses,demoWins} from './home-demo.js?v=web-71bd4864692fe830';
-import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-71bd4864692fe830';
-import { trendPanel } from './trend-view.js?v=web-71bd4864692fe830';
-import {duelScreen} from './duel-view.js?v=web-71bd4864692fe830';
-import {createMahjongPanel} from './mahjong-east-panel.js?v=web-71bd4864692fe830';
-import {createPachinkoPanel} from './pachinko-panel.js?v=web-71bd4864692fe830';
-import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-71bd4864692fe830';
-import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-71bd4864692fe830';
-import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-71bd4864692fe830';
-import { showBigWin } from './bigwin.js?v=web-71bd4864692fe830';
-import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-71bd4864692fe830';
-import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-71bd4864692fe830';
-import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat, VP_NAMES } from './casino-more.js?v=web-71bd4864692fe830';
-import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView } from './casino-more-view.js?v=web-71bd4864692fe830';
+import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-65aae2d709f4fa29';
+import {trioPlayTurn} from './duel-trio.js?v=web-65aae2d709f4fa29';
+import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-65aae2d709f4fa29';
+import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-65aae2d709f4fa29';
+import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-65aae2d709f4fa29';
+import {steamConnectionMessage} from './steam-view.js?v=web-65aae2d709f4fa29';
+import {relicsPanel} from './relics-view.js?v=web-65aae2d709f4fa29';
+import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-65aae2d709f4fa29';
+import {relicDefaultView} from './relics-v4.js?v=web-65aae2d709f4fa29';
+import {privateCasinoPanel} from './private-casino-view.js?v=web-65aae2d709f4fa29';
+import {communityPanel,communityRows} from './community-feed.js?v=web-65aae2d709f4fa29';
+import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-65aae2d709f4fa29';
+import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-65aae2d709f4fa29';
+import {wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-65aae2d709f4fa29';
+import {makeEscalationWheel} from './escalation-roulette.js?v=web-65aae2d709f4fa29';
+import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-65aae2d709f4fa29';
+import { createKpClient } from './kp-client.js?v=web-65aae2d709f4fa29';
+import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-65aae2d709f4fa29';
+import { fmt, fmt0 } from './format.js?v=web-65aae2d709f4fa29';
+import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-65aae2d709f4fa29';
+import { titleView, homeView, playView, directivesView, escapeHTML } from './progression-views.js?v=web-65aae2d709f4fa29';
+import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-65aae2d709f4fa29';
+import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-65aae2d709f4fa29';
+import { KEY, LEGACY_KEY } from './storage.js?v=web-65aae2d709f4fa29';
+import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-65aae2d709f4fa29';
+import { LUXURY } from './luxury.js?v=web-65aae2d709f4fa29';
+import { raceScreen, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-65aae2d709f4fa29';
+import { createStore } from './store.js?v=web-65aae2d709f4fa29';
+import { healthPanel } from './health-view.js?v=web-65aae2d709f4fa29';
+import {heroExtras,heroesOf,holdHot,hotOf,lossesOf,winsOf} from './home-view.js?v=web-65aae2d709f4fa29';
+import {alignHero,alignTicker,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-65aae2d709f4fa29';
+import {demoFunds,demoLosses,demoWins} from './home-demo.js?v=web-65aae2d709f4fa29';
+import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-65aae2d709f4fa29';
+import { trendPanel } from './trend-view.js?v=web-65aae2d709f4fa29';
+import {duelScreen} from './duel-view.js?v=web-65aae2d709f4fa29';
+import {createMahjongPanel} from './mahjong-east-panel.js?v=web-65aae2d709f4fa29';
+import {createPachinkoPanel} from './pachinko-panel.js?v=web-65aae2d709f4fa29';
+import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-65aae2d709f4fa29';
+import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-65aae2d709f4fa29';
+import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-65aae2d709f4fa29';
+import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-65aae2d709f4fa29';
+import { showBigWin } from './bigwin.js?v=web-65aae2d709f4fa29';
+import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-65aae2d709f4fa29';
+import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-65aae2d709f4fa29';
+import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat, VP_NAMES } from './casino-more.js?v=web-65aae2d709f4fa29';
+import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView } from './casino-more-view.js?v=web-65aae2d709f4fa29';
 const $=(s,el=document)=>el.querySelector(s);
 const wallet=createKpClient();
 const embedded=isDiscordActivity();
@@ -335,7 +336,7 @@ function renderRow(item){
 }
 
 // Bottom tabs and the screens under each. 遊ぶ = 競馬・カジノ・株、使う = 指名・馬主・高級品.
-const GROUPS={race:[['race','競馬'],['casino','カジノ'],['duels','決闘'],['market','株']],directives:[['directives','指名'],['stable','馬主'],['shop','高級品'],['relics','遺物']]};
+const GROUPS={race:[['race','競馬'],['casino','カジノ'],['duels','決闘'],['market','株']],directives:[['directives','指名'],['stable','馬主'],['shop','高級品'],['relics','遺物'],['fund','支援']]};
 const groupOf=id=>Object.keys(GROUPS).find(g=>GROUPS[g].some(([s])=>s===id))??id;
 function tabsFor(group){return `<div class="sub-tabs">${GROUPS[group].map(([id,label])=>`<button class="sub-tab ${screen===id?'active':''}" data-screen="${id}">${label}</button>`).join('')}</div>`;}
 function subTabs(){return tabsFor('race');}
@@ -525,6 +526,47 @@ function useScreen(title,body,{preview=false}={}){
 }
 function screenStable(){return useScreen('馬主',live?ownerPanel(state,Date.now(),pendingHorseSale):'');}
 function screenShop(){return useScreen('高級品',luxuryPanel(state,{readonly:!live,confirmation:luxuryConfirmation}),{preview:true});}
+// クラウドファンディング: loaded when the page opens; the home's board uses the short list that comes with the feed.
+let funds=null,fundsOwner='',fundsLoading=false,fundsError='',fundUi={project:null,cat:'horse',confirm:null};
+async function loadFunds(){
+  if(!live||fundsLoading)return;
+  if(fundsOwner!==state.selfUserId){funds=null;fundsOwner=state.selfUserId;}
+  fundsLoading=true;fundsError='';render();
+  try{funds=await wallet.funds();}catch(error){fundsError=error.message||'募集を読み込めませんでした。';}
+  finally{fundsLoading=false;render();}
+}
+function screenFund(){return useScreen('クラウド<wbr>ファンディング',live?fundPanel(fundsOwner===state.selfUserId?funds:null,{ui:fundUi,loading:fundsLoading,error:fundsError}):fundPanel({projects:demoFund,items:[],categories:[],canStart:false},{readonly:true,sample:true}),{preview:true});}
+async function fundAction(t){
+  const action=t.dataset.action;
+  if(action==='fund-reload'){await loadFunds();return;}
+  if(action==='fund-open'){fundUi={...fundUi,project:fundUi.project===t.dataset.project?null:t.dataset.project,confirm:null};render();return;}
+  if(action==='fund-cat'){fundUi={...fundUi,cat:t.dataset.cat,confirm:null};render();return;}
+  if(action==='fund-cancel'){fundUi={...fundUi,confirm:null};render();return;}
+  if(!live||!funds)throw Error('本番のKP口座をつないでください。');
+  if(action==='fund-pick'){
+    const item=funds.items.find(i=>i.id===t.dataset.item),qty=Number(t.dataset.qty);
+    if(!item||!item.counts.includes(qty))throw Error('お返しを選び直してください。');
+    if(item.price*qty>state.cash)throw Error(`KPが足りません（あと${moneyCompact(item.price*qty-state.cash)}）`);
+    fundUi={...fundUi,confirm:{item:item.id,qty}};render();$('.fund-confirm')?.scrollIntoView({block:'nearest'});return;
+  }
+  if(action==='fund-cheer'){
+    const amount=kpNumber($('#fund-cheer')?.value);
+    if(!(amount>=CHEER_MIN&&amount<=CHEER_MAX))throw Error(`応援は${moneyCompact(CHEER_MIN)}〜${moneyCompact(CHEER_MAX)}です。`);
+    if(amount>state.cash)throw Error('KPが足りません。');
+    fundUi={...fundUi,confirm:{item:'cheer',amount}};render();$('.fund-confirm')?.scrollIntoView({block:'nearest'});return;
+  }
+  if(action==='fund-approve'){
+    const pick=fundUi.confirm,project=fundUi.project;if(!pick||!project)throw Error('お返しを選び直してください。');
+    await liveOperation('fund-pledge',{project,...pick});
+    fundUi={...fundUi,confirm:null};delete drafts['fund-cheer'];render();
+    await loadFunds();toast(funds?.projects.find(p=>p.id===project)?.funded?'支援した！ 目標達成。お返しは持ち物に届く':'支援した！ 達成したら、お返しが持ち物に届く');return;
+  }
+  if(action==='fund-start'){
+    funds=await wallet.startFund({title:$('#fund-title')?.value??'',goal:kpNumber($('#fund-goal')?.value),days:Number($('#fund-days')?.value)});
+    for(const id of ['fund-title','fund-goal','fund-days'])delete drafts[id];
+    render();toast('募集を始めた！ まもなくDiscordにお知らせが出る');
+  }
+}
 function screenRelics(){return useScreen('遺物',relicsPanel(state,{proofs:relicProofs,notice:relicNotice,loading:relicLoading,view:relicView,reveal:relicReveal,summonBusy:relicSummonBusy||wallet.pending}));}
 
 function audioMixCard(){
@@ -539,14 +581,15 @@ function screenAssets(){
 }
 
 // ホーム. The wins come with the feed the home already reads; the demo has its own sample file.
-let communityWins=[],communityLosses=[],homeTickerPaused=0,homeHeroKey='',homeHot=null;
-const demoFeed=demoWins(Date.now()),demoDown=demoLosses(Date.now());
+let communityWins=[],communityLosses=[],communityFunds=[],homeTickerPaused=0,homeHeroKey='',homeHot=null;
+const demoFeed=demoWins(Date.now()),demoDown=demoLosses(Date.now()),demoFund=demoFunds(Date.now());
 function homeData(now=Date.now()){
   const wins=live?winsOf(communityOwner===state.selfUserId?communityEntries:[],communityOwner===state.selfUserId?communityWins:[]):demoFeed,race=openCard(now);
   const losses=!live?demoDown:communityOwner===state.selfUserId?lossesOf(communityEntries,communityLosses):[];
-  homeHot=holdHot(homeHot,hotOf(state,{now,wins,race}),now,wins);
-  homeHeroKey=heroesOf(now,wins,race,heroExtras(state)).map(h=>h.key).join()+'|'+homeHot.screens;
-  return {now,wins,losses,race,hot:homeHot.screens,paused:!!homeTickerPaused,sample:!live};
+  const board=!live?demoFund:communityOwner===state.selfUserId?communityFunds.filter(p=>p.endsAt>now):[];
+  homeHot=holdHot(homeHot,hotOf(state,{now,wins,race,funds:board}),now,wins);
+  homeHeroKey=heroesOf(now,wins,race,{...heroExtras(state),funds:board}).map(h=>h.key).join()+'|'+homeHot.screens;
+  return {now,wins,losses,funds:board,race,hot:homeHot.screens,paused:!!homeTickerPaused,sample:!live};
 }
 setInterval(()=>{
   if(screen!=='home'||document.hidden||detail)return;
@@ -573,7 +616,7 @@ function detailSheet(){
 function render(){
   const activeDuel=duelData?.matches?.find(r=>r.id===duelActiveId)||duelData?.matches?.find(r=>r.status==='active'||r.status==='pending')||duelData?.matches?.[0];
   const gomokuPreviewCell=duelGomokuPreview&&activeDuel&&duelGomokuPreview.id===activeDuel.id&&duelGomokuPreview.version===activeDuel.version&&activeDuel.turn_user===state.selfUserId?duelGomokuPreview.cell:null;
-  let html = screen==='title'?titleView(state,wallet.remembered,autoState,autoMessage,wallet.connected):screen==='home'?homeView(state,bottomNav(),homeData()):screen==='play'?playView(state,drafts,bottomNav(),steamView,hoyoView):screen==='directives'?directivesView(state,drafts,bottomNav(),tabsFor('directives')):screen==='stable'?screenStable():screen==='shop'?screenShop():screen==='relics'?screenRelics():screen==='market'?screenMarket():screen==='casino'?screenCasino():screen==='duels'?duelScreen({info:duelData,user:state.selfUserId,live,cash:state.cash,selectedId:duelActiveId,game:duelGame,stake:duelStake,target:duelTarget,busy:duelBusy,error:duelError,confirmResign:duelResignConfirm,pokerPicks:duelPokerPicks,fallbackMembers:state.members??[],opponentPickerOpen:duelOpponentPickerOpen,loading:duelLoading,gomokuPreviewCell,recentMoves:duelRecentMoves,localMoveHistory:duelMoveHistory,guessDraft:duelGuessDraft,
+  let html = screen==='title'?titleView(state,wallet.remembered,autoState,autoMessage,wallet.connected):screen==='home'?homeView(state,bottomNav(),homeData()):screen==='play'?playView(state,drafts,bottomNav(),steamView,hoyoView):screen==='directives'?directivesView(state,drafts,bottomNav(),tabsFor('directives')):screen==='stable'?screenStable():screen==='shop'?screenShop():screen==='fund'?screenFund():screen==='relics'?screenRelics():screen==='market'?screenMarket():screen==='casino'?screenCasino():screen==='duels'?duelScreen({info:duelData,user:state.selfUserId,live,cash:state.cash,selectedId:duelActiveId,game:duelGame,stake:duelStake,target:duelTarget,busy:duelBusy,error:duelError,confirmResign:duelResignConfirm,pokerPicks:duelPokerPicks,fallbackMembers:state.members??[],opponentPickerOpen:duelOpponentPickerOpen,loading:duelLoading,gomokuPreviewCell,recentMoves:duelRecentMoves,localMoveHistory:duelMoveHistory,guessDraft:duelGuessDraft,
 lastSynced:duelLastGoodFetch,pendingRetry:!!duelPendingAction,historyHasMore:duelHasMore,participantPreview:duelParticipantPreview,participantPreviewError:duelParticipantPreviewError,
   spectatorUi:{matchId:duelSpectatorId||activeDuel?.id||'',
    watching:duelSpectatorWatching,message:duelSpectatorMessage,error:duelSpectatorError,
@@ -1310,7 +1353,7 @@ addEventListener('click',async e=>{
   if(t.matches('[data-bet],[data-race-horse],[data-race-type],[data-race-amount],[data-casino-game],[data-mines-count],[data-number]'))playSfx('tick');
   if(t.dataset.action==='casino-skip'){casinoSkipped=true;skipCasinoPause?.();return;}
   if(casinoBusy&&(t.dataset.screen||t.dataset.casinoGame)){toast('演出をスキップすると移動できます');return;}
-  const mutates=!!t.dataset.approve || !!t.dataset.complete || ['hoyo-status','hoyo-link','hoyo-refresh','hoyo-unlink','relic-market-list','relic-market-cancel','relic-market-buy-confirm','steam-library','steam-status','steam-link','steam-open','steam-confirm','steam-disconnect','steam-game','salary','trade','spin','race-bet','roast-level','horse-buy','horse-sell-approve','luxury-approve','reset','submit-claim','issue-directive','directive-transfer','connect-kp','restore-kp','refresh-kp','retry-kp','disconnect-kp','auto-connect-kp','ml-buy','chinchiro','bj-start','bj-hit','bj-stand','bj-double','mines-start','mines-pick','mines-cashout','slot','vp-deal','vp-draw','baccarat','private-round','private-race','stock-shock','stock-shock-approve','stock-guerrilla-toggle','relic-summon','relic-consumable-use','relic-equip','relic-auto-equip','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-claim-steam','relic-claim-unite','relic-recycle','relic-shop','relic-voucher','relic-voucher-buy'].includes(t.dataset.action);
+  const mutates=!!t.dataset.approve || !!t.dataset.complete || ['hoyo-status','hoyo-link','hoyo-refresh','hoyo-unlink','relic-market-list','relic-market-cancel','relic-market-buy-confirm','steam-library','steam-status','steam-link','steam-open','steam-confirm','steam-disconnect','steam-game','salary','trade','spin','race-bet','roast-level','horse-buy','horse-sell-approve','luxury-approve','fund-approve','fund-start','reset','submit-claim','issue-directive','directive-transfer','connect-kp','restore-kp','refresh-kp','retry-kp','disconnect-kp','auto-connect-kp','ml-buy','chinchiro','bj-start','bj-hit','bj-stand','bj-double','mines-start','mines-pick','mines-cashout','slot','vp-deal','vp-draw','baccarat','private-round','private-race','stock-shock','stock-shock-approve','stock-guerrilla-toggle','relic-summon','relic-consumable-use','relic-equip','relic-auto-equip','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-claim-steam','relic-claim-unite','relic-recycle','relic-shop','relic-voucher','relic-voucher-buy'].includes(t.dataset.action);
   if(mutates && mutationPending){
     if(t.dataset.action==='relic-summon'&&Date.now()-lastSummonBlockToast>1200){toast('召喚結果を確認中。連打しても追加購入されません');lastSummonBlockToast=Date.now();}
     return;
@@ -1561,7 +1604,7 @@ addEventListener('click',async e=>{
       await pachinkoPanel.action(t.dataset.action.slice(9),{route:$('#pachinko-route')?.value,power:power?.valueAsNumber});return;
     }
     if(t.dataset.casinoGame){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}casinoGame=t.dataset.casinoGame;render();return;}
-    if(t.dataset.screen){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}detail=null;pendingHorseSale=null;luxuryConfirmation=null;screen=t.dataset.screen;if(screen==='duels')duelEntryMode='home';render();if(screen==='duels'){void refreshDuelEntryProgress();await refreshDuel(true);void checkDuelOperationsAccess();void loadDuelWeeklyEvent();}else duelOpponentPickerOpen=false;if(screen==='relics'&&live){relicLoading=true;render();try{relicProofs=await wallet.relics();}catch(error){relicNotice='実績データの取得に失敗した。'+(error.message??'');}finally{relicLoading=false;render();}}if(screen==='race')settleRaces();if(screen==='assets')void loadItems();return;}
+    if(t.dataset.screen){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}detail=null;pendingHorseSale=null;luxuryConfirmation=null;screen=t.dataset.screen;if(screen==='duels')duelEntryMode='home';render();if(screen==='duels'){void refreshDuelEntryProgress();await refreshDuel(true);void checkDuelOperationsAccess();void loadDuelWeeklyEvent();}else duelOpponentPickerOpen=false;if(screen==='relics'&&live){relicLoading=true;render();try{relicProofs=await wallet.relics();}catch(error){relicNotice='実績データの取得に失敗した。'+(error.message??'');}finally{relicLoading=false;render();}}if(screen==='race')settleRaces();if(screen==='assets')void loadItems();if(screen==='fund'){fundUi={project:null,cat:'horse',confirm:null};void loadFunds();}return;}
     if(t.dataset.action==='slot-close-reveal'){
       stopTempleReplay();slotReveal=null;slotStage=null;casinoPresentation=null;render();
       relicRewardGate.finish();if(slotPendingToast){toast(slotPendingToast);slotPendingToast='';}
@@ -1593,6 +1636,7 @@ addEventListener('click',async e=>{
     if(t.dataset.action==='home-music'){pressMusic(app,t.dataset.music);return;}
     if(t.dataset.action==='home-ticker'){homeTickerPaused=homeTickerPaused?0:Date.now();setTicker(app,!!homeTickerPaused);return;}
     if(t.dataset.action==='home-hero'){showHero(app,Number(t.dataset.hero));holdHero();return;}
+    if(t.dataset.action?.startsWith('fund-')){await fundAction(t);return;}
     if(t.dataset.action==='load-items'){await loadItems();return;}
     if(t.dataset.action==='load-health'){healthLoading=true;healthError='';render();try{health=await wallet.health();}catch(error){healthError=error.message||'状態を確認できませんでした';}finally{healthLoading=false;render();}return;}
     if(t.dataset.raceType){raceDraft.type=t.dataset.raceType;render();return;}
@@ -1721,6 +1765,7 @@ addEventListener('input', e => {
   if(e.target.dataset.stake!==undefined&&!spinLock){const n=Number(e.target.dataset.stake),amount=Number(e.target.value);numberBets.set(n,amount);document.querySelector('#number-bet-total').textContent=moneyCompact([...numberBets.values()].reduce((a,b)=>a+b,0));const badge=document.querySelector(`[data-number="${n}"] small`);if(badge)badge.textContent=amount+' KP';}
   if(['private-game','private-amount','private-number','private-hand'].includes(e.target.id))drafts[e.target.id]=e.target.value;
   if(e.target.id==='private-game'){delete drafts['private-hand'];render();}
+  if(['fund-title','fund-goal','fund-cheer','fund-days'].includes(e.target.id)){drafts[e.target.id]=e.target.value;if(e.target.id==='fund-cheer'&&fundUi.confirm?.item==='cheer'){fundUi={...fundUi,confirm:null};$('.fund-confirm')?.remove();}}
   if(e.target.id==='horse-name')drafts['horse-name']=e.target.value;
   if(['lux-target','lux-text','lux-title','lux-horse'].includes(e.target.id)){
     drafts[e.target.id]=e.target.value;
@@ -1754,7 +1799,7 @@ async function refreshCommunity(){
  // The title screen has no community panel; never poll the DB for an invisible feed.
  if(communityBusy||!live||!communityRefreshEnabled(screen,document.querySelector('details.community-feed')?.open,!document.hidden,wallet.connected))return;
  const owner=state.selfUserId;
- if(communityOwner!==owner){communityEntries=[];communityWins=[];communityLosses=[];communityOwner=owner;communityRevision=null;communityFullAt=0;lastCommunityPoll=0;}
+ if(communityOwner!==owner){communityEntries=[];communityWins=[];communityLosses=[];communityFunds=[];communityOwner=owner;communityRevision=null;communityFullAt=0;lastCommunityPoll=0;}
  if(Date.now()<communityConserveUntil||Date.now()-lastCommunityPoll<COMMUNITY_REFRESH_INTERVAL)return;
  lastCommunityPoll=Date.now();communityBusy=true;
  try{
@@ -1764,7 +1809,7 @@ async function refreshCommunity(){
   const data=await wallet.feed(since);
   if(!live||state.selfUserId!==owner)return;
   if(!data.unchanged){
-    communityEntries=data.entries;communityWins=data.wins??[];communityLosses=data.losses??[];
+    communityEntries=data.entries;communityWins=data.wins??[];communityLosses=data.losses??[];communityFunds=data.funds??[];
     if(screen==='home'&&!detail)render();
     communityRevision=Number.isSafeInteger(data.revision)?data.revision:null;
     communityFullAt=Date.now();

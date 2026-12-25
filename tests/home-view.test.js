@@ -34,7 +34,7 @@ test('the page escapes names, keeps every entrance, and leaves ticking numbers o
  const state=createInitialState(far),wins=[{...win(50000,0),name:'<img src=x>'}];
  const html=homeView(state,'<nav class="bottom-nav"></nav>',{now:far,wins,race:card});
  assert.doesNotMatch(html,/<img/);
- for(const s of ['casino','race','duels','market','play','directives','stable','shop','relics'])assert.match(html,new RegExp(`class="shortcut[^"]*" data-screen="${s}"`));
+ for(const s of ['casino','race','duels','market','play','directives','stable','shop','relics','fund'])assert.match(html,new RegExp(`class="shortcut[^"]*" data-screen="${s}"`));
  assert.match(html,/<nav class="shortcut-grid"/,'KESO COACH adds itself here');
  assert.equal(homeBody(state,{now:far,wins,race:card}),homeBody(state,{now:far+1000,wins,race:card}));
  assert.match(homeBody(state,{now:near,race:card}),/次のレース[\s\S]*馬券を買いに行く/);
@@ -48,7 +48,7 @@ test('countdowns and the rising stock',()=>{
 });
 
 test('every entrance line has its own picture, drawn on a full 14x14 grid',()=>{
- const names=['casino','race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
+ const names=['fund','casino','race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
  assert.equal(new Set(art).size,names.length);
  for(const svg of art)assert.ok((svg.match(/<rect/g)??[]).length>50);
  const page=homeBody(createInitialState(),{now:far,race:card}),menu=page.slice(page.indexOf('shortcut-grid'));
@@ -84,7 +84,7 @@ test('the large entrances are what is hot now, each with its reason',()=>{
  assert.equal(top([...people,...one])[0],'play','one person playing a lot is not more people');
  assert.doesNotMatch(homeBody(createInitialState(far),{now:near,wins:[{...win(9000,0),label:'競馬の的中'}],race:card,sample:true}),/見本・まもなく締切/);
  const html=homeBody(createInitialState(far),{now:far,wins:people,race:card});
- assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,6);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今いちばん熱い/);
+ assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,7);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今いちばん熱い/);
  assert.doesNotMatch(homeBody(createInitialState(far),{now:far,race:card}),/今いちばん熱い/,'nothing is called hot without a reason');
 });
 test('the large cards keep their places while the member looks',()=>{
@@ -100,4 +100,13 @@ test('the ticker mixes in a few losses; the board and the large cards stay about
  assert.equal((html.match(/class="down">−/g)??[]).length,4);assert.match(html,/<em>\+3,000 KP/);
  assert.equal((tickerView([],{losses:[lose(-2000,1),lose(-9000,2)]}).split('aria-hidden')[0].match(/−/g)??[]).length,1,'one per member and game');
  assert.doesNotMatch(homeBody(createInitialState(far),{now:far,losses,race:card}).split('home-hero')[1],/−/);
+});
+
+test('an open crowdfunding project is on the board, the entrances and the large cards',()=>{
+ const p={id:'p1',title:'馬<b>',owner:'甲',mine:false,goal:50000,raised:36000,backers:2,need:3,funded:false,startedAt:far-3*86400000,endsAt:far+3*86400000};
+ const kinds=(extra,wins=[])=>heroesOf(far,wins,card,{funds:[{...p,...extra}]}).map(h=>h.kind);
+ assert.equal(kinds({},[win(9000,60000)]).indexOf('fund'),1,'after the latest big win');assert.equal(kinds({startedAt:far-1000},[win(9000,60000)])[0],'fund','first on its first day');assert.equal(kinds({endsAt:far+1000},[win(9000,60000)])[0],'fund','and on its last');
+ const html=homeBody(createInitialState(far),{now:far,race:card,funds:[p]});
+ assert.match(html,/72%/);assert.match(html,/あと14,000 KP・あと1人で達成/);assert.doesNotMatch(html,/馬<b>/);assert.match(html,/hot-fund" data-screen="fund"/);
+ assert.match(homeBody(createInitialState(far),{now:far,race:card}),/data-screen="fund">.*クラウドファンディング/);
 });

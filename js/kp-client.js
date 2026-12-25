@@ -105,6 +105,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   pachinkoSpec:()=>api('pachinko/spec'),pachinkoState:()=>api('pachinko'),
   pachinkoHistory:()=>api('pachinko/history?limit=5'),pachinkoOperation:body=>api('pachinko',body),
   feed:revision=>api('feed'+(Number.isSafeInteger(revision)&&revision>=0?'?revision='+revision:'')),
+  funds:()=>api('funds'),startFund:({title,goal,days})=>api('funds',{id:randomId(),title,goal,days}),
   trend:days=>api('trend?days='+days),
   relics:()=>api('relics'),
   privateRace:()=>api('private/race'),
@@ -169,7 +170,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),
   hoyoUnlink:game=>api('hoyo/unlink',{game}),
-  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
+  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:(action==='fund-pledge'?'fund-pledge-':'')+randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
   discardRejected(){if(pending)throw Error('未確認の操作は破棄できません。');},
   async disconnect(){if(pending)throw Error('先に通信結果を確認してください。');if(token){try{await api('logout',{});}catch(error){if(error.status!==401)throw error;}}saveToken(null);token=null;clearSteamLink();},
  };
