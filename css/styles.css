@@ -1492,7 +1492,6 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .music-now>span{min-width:0;display:grid;gap:1px}.music-now small{font-size:11px;font-weight:700;color:#9db2da}.music-now strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:18px;font-weight:900;line-height:1.35}
 .music-disc{flex:none;width:50px;height:50px;border-radius:50%;background:radial-gradient(circle,#0d2146 0 9%,#ffd400 10% 34%,transparent 35%),conic-gradient(#fff3 0 6%,transparent 12% 44%,#fff3 50% 56%,transparent 62%),repeating-radial-gradient(circle,#0a0c10 0 2px,#262b35 2px 3px)}
 .home-music.playing .music-disc{animation:disc 2.4s linear infinite}@keyframes disc{to{transform:rotate(1turn)}}
-.home-music.playing small{color:#4df08a}
 .music-key{flex:none;width:44px;height:44px;padding:0;border:0;background:none;color:#fff;font-size:14px;letter-spacing:-.15em;cursor:pointer}.music-key[data-music=play]{border-radius:50%;background:#fff;color:#0d2146;font-size:15px}
 /* 速報 */
 .home-ticker{display:flex;align-items:stretch;min-height:38px;margin:0;background:var(--board);border-block:3px solid var(--steel)}
@@ -1500,36 +1499,38 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .ticker-window.led{-webkit-mask-size:2px 2px;mask-size:2px 2px}
 .ticker-window{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}.ticker-track{display:flex;width:max-content;animation:ticker var(--ticker) linear infinite}
 .ticker-track>div{display:flex}.ticker-track span{padding-right:40px;white-space:nowrap;color:#fff;font-size:17px;font-weight:900;line-height:1.35}.ticker-track em{margin-left:6px;font-style:normal;color:#ffae1a}
-.home-ticker.paused .ticker-track{animation-play-state:paused}.home-ticker button{flex:none;width:44px;border:0;background:var(--board);color:#8fa3c7;font-size:11px;cursor:pointer}
+.home-ticker.paused .ticker-track{animation-play-state:paused}.home-ticker button{flex:none;width:44px;min-height:44px;margin-block:-3px;border-block:3px solid var(--steel)!important;border:0;background:var(--board);color:#8fa3c7;font-size:11px;cursor:pointer}
 @keyframes ticker{to{transform:translateX(-50%)}}
 
 
 
 /* 掲示板 */
 .home-hero{margin:14px 14px 0;border:6px solid var(--steel);background:var(--board);color:#fff}
-.board{padding:12px 14px 14px}.board-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#a9bbdc}.board-top b{padding:3px 9px;background:#4df08a;color:#04070c;font-size:14px;font-weight:900}
-.home-hero h2{margin:10px 0 6px;font-size:23px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
+.board{padding:12px 14px 14px}.board-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#a9bbdc}.board-top b{color:#fff;font-size:14px;font-weight:700}
+.home-hero h2,.home-task strong{text-wrap:balance;word-break:auto-phrase;font-feature-settings:"palt"}
+.home-hero h2{margin:6px 0 8px;font-size:23px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
 .board-clock{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:14px;color:#a9bbdc}.board-clock strong{font:900 68px/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .last-minute{animation:hero-hurry 1s steps(2) infinite}@keyframes hero-hurry{50%{opacity:.4}}
 .hero-horses{list-style:none;margin:6px 0 0;padding:0}.hero-horses li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;min-height:38px;border-top:1px solid #1d2a42;font-size:16px;font-weight:700}
-.hero-horses i{font-style:normal;color:#4df08a;font-weight:900}.hero-horses span{min-width:0;overflow-wrap:anywhere}.hero-horses b{font:900 25px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
+.hero-horses i{font-style:normal;color:#a9bbdc;font-weight:900}.hero-horses span{min-width:0;overflow-wrap:anywhere}.hero-horses b{font:900 25px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
 .hero-amount{display:block;font:900 44px/1.15 Arial,"Hiragino Sans","Noto Sans JP",sans-serif;letter-spacing:-.03em;overflow-wrap:anywhere}.hero-text{margin:0;font-size:14px;line-height:1.7;color:#c9d6ee}
 .hero-cta{display:block;width:100%;min-height:54px;border:0;border-radius:0;background:#ffd400;color:#04070c;font:inherit;font-size:18px;font-weight:900;cursor:pointer}
 .home-summary{display:flex;flex-wrap:wrap;gap:10px;margin:14px 14px 0}
 .home-summary .owed{flex:1 1 140px;display:grid;gap:4px;padding:12px 14px;border:2px solid #ff6b57;border-radius:0;background:none}.home-summary .owed small{color:#ffb3a7;font-size:12px}.home-summary .owed strong{font-size:20px;color:#ff8a78}
 .home-summary>.home-task{flex:3 1 220px;display:flex;align-items:center;gap:12px;padding:12px 14px;border:0;background:#17305c;color:#fff;font:inherit;text-align:left;cursor:pointer}
 .home-task>span{flex:1;min-width:0;display:grid;gap:2px}.home-task small{color:#a9bbdc;font-size:12px}.home-task strong{font-size:18px;font-weight:900;line-height:1.35}.home-task b{color:#ffd400;white-space:nowrap;font-size:14px}
+.screen[data-view="home"] :is(button,a):focus-visible{outline:3px solid #ffd400;outline-offset:-3px}
 /* 入口 */
 .screen[data-view="home"] .shortcut-grid{display:block;margin:14px 14px;border:6px solid var(--steel);background:var(--board)}
 .screen[data-view="home"] .shortcut{border:0;border-radius:0;text-decoration:none;width:100%}
 .screen[data-view="home"] .casino-sign{position:relative;display:grid;align-content:center;gap:6px;min-height:124px;padding:18px 20px;background:#0c5b3f;color:#fff;border:7px dotted #ffd400!important}
-.casino-sign strong{font-size:36px;font-weight:900;line-height:1}.screen[data-view="home"] .casino-sign small{max-width:calc(100% - 130px);color:#d5f5e5;font-size:13px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.casino-sign small b{white-space:nowrap}.lamp-dice{position:absolute;right:14px;top:50%;width:118px;transform:translateY(-50%)}
+.casino-sign strong{font-size:36px;font-weight:900;line-height:1}.screen[data-view="home"] .casino-sign small{max-width:calc(100% - 130px);color:#d5f5e5;font-size:13px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.lamp-dice{position:absolute;right:14px;top:50%;width:118px;transform:translateY(-50%)}
 .screen[data-view="home"] .shortcut:is(.board-line,[data-coach-entry]){display:grid;grid-template-columns:4.2em minmax(0,1fr) auto;align-items:center;gap:10px;min-height:56px;padding:8px 12px;background:none;color:#fff;border-top:1px solid #1d2a42!important;text-align:left}
 .shortcut:is(.board-line,[data-coach-entry]) strong{order:0;font-size:18px;font-weight:900;white-space:nowrap}.screen[data-view="home"] .shortcut:is(.board-line,[data-coach-entry]) small{color:#a9bbdc;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
 .board-line b{font:900 27px/1.1 Arial,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.screen[data-view="home"] [data-coach-entry] .ico{display:none}
 .shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn{transition:transform .09s ease-out,filter .09s}
-:is(.shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn):not(:disabled):active{transform:scale(.95);filter:brightness(1.18)}
-.screen.entering>:where(:not(.bottom-nav):not(.topbar)){animation:screen-in .18s ease-out}@keyframes screen-in{from{opacity:0}}
+:is(.shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn):not(:disabled):active{transform:scale(.97);filter:brightness(1.18)}
+.screen.entering>:where(:not(.bottom-nav):not(.topbar)){animation:screen-in .12s ease-out}@keyframes screen-in{from{opacity:0}}
 @media(max-width:430px){.screen[data-view="home"] .keso-guide-trigger.docked span{display:none}.screen[data-view="home"] .keso-guide-trigger.docked{padding:6px 8px}.screen[data-view="home"] .toprow{gap:8px}}
 @media(max-width:350px){.screen[data-view="home"] .title{font-size:16px}.screen[data-view="home"] .badge[data-kp-balance]{font-size:11px;padding-inline:7px}.board-clock strong{font-size:54px}.hero-amount{font-size:36px}.lamp-dice{width:92px}}
 @media(prefers-reduced-motion:reduce){.ticker-window{overflow-x:auto}.ticker-track{animation:none}.ticker-track>div+div,.home-ticker button{display:none}.music-disc,.last-minute{animation:none!important}:is(.shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn):active{transform:none!important}}

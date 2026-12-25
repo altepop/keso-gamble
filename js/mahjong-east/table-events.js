@@ -1,6 +1,6 @@
 // AES-256-CTR stream keyed by a unique server-only seed. No external dependencies.
-import {newEast} from './east.js?v=web-1c5ec8c0559c1c1e';
-import {kishinDeal} from './kishin-deal.js?v=web-1c5ec8c0559c1c1e';
+import {newEast} from './east.js?v=web-064a0649d195177e';
+import {kishinDeal} from './kishin-deal.js?v=web-064a0649d195177e';
 const ROUNDS=64,WORDS=256;
 export const newEastSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export async function secureEastGame(secret,boost=false){
