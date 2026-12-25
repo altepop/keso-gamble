@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {duelSkillBoard,skillUp} from '../js/duel-skill-view.js';
 import {earnStatsPanel} from '../js/earn-view.js';
-import {gamePicker} from '../js/casino-view.js';
+import {blackjackView,chinchiroView,gamePicker} from '../js/casino-view.js';
+import {baccaratView,minesView,slotView,videoPokerView} from '../js/casino-more-view.js';
 import {readFileSync} from 'node:fs';
 import {leadScreen} from '../js/home-view.js';
 import {demoFunds,demoGifts,demoHorses,demoJackpot,demoSkills} from '../js/home-demo.js';
@@ -35,8 +36,8 @@ test('the boards only state what the records say',()=>{
  assert.match(gamePicker('roulette',5000),/jackpot-line[\s\S]*5,000 KP/);assert.doesNotMatch(gamePicker('slot',5000),/jackpot-line/);assert.doesNotMatch(gamePicker('roulette'),/jackpot-line/);
  const state={...createInitialState(),serverWallet:true,selfUserId:'a',members:[]};assert.match(ownerPanel(state,now),/page-board[\s\S]*自分の馬を持つ[\s\S]*3,000 KPから/);
  const horse={id:'h',name:'馬<b>',gradeLabel:'下級',style:'front',races:3,wins:1,seconds:0,thirds:0,earnings:900,racesLeft:17,sellValue:10,retired_at:1};
- const board=ownerPanel({...state,horses:[horse]},now);assert.match(board,/page-board[\s\S]*通算 1勝[\s\S]*900 KP/);assert.doesNotMatch(board,/馬<b>/);
- assert.equal((luxuryPanel(state).match(/with-icon/g)||[]).length,10);
+ const board=ownerPanel({...state,horses:[horse,{...horse,id:'i'}]},now);assert.match(board,/page-board[\s\S]*通算 2勝[\s\S]*1,800 KP/);assert.doesNotMatch(ownerPanel({...state,horses:[horse]},now),/page-board/,'one horse is not shown twice');assert.doesNotMatch(board,/馬<b>/);
+ assert.equal((luxuryPanel(state).match(/with-icon/g)||[]).length,9);
 });
 test('the orders are listed with their prices, cheapest first, and one is chosen',()=>{
  const html=directivesView({...createInitialState(),serverWallet:true,selfUserId:'a',members:[]},{'directive-task':'unrated'},'');
@@ -47,7 +48,7 @@ test('指名 leads with what is due: an order for the member, then the ones they
  const H=3600000,members=[{id:'a',name:'甲'},{id:'b',name:'乙<b>'}],d=(target,issuer,hours,more={})=>({id:target+hours,target,issuer,task:'unrated',cost:20000,status:'active',time:now-hours*H,...more}),board=(...directives)=>directiveBoard({selfUserId:'a',directives},members,now);
  assert.match(board(d('b','a',1),d('a','b',.5)),/あなたに指令が来ている[\s\S]*アンレ1試合[\s\S]*あと5時間[\s\S]*\+1,000 KP/);assert.doesNotMatch(board(d('a','b',7)),/1,000 KP/);
  assert.match(board(d('b','a',1)),/乙&lt;b&gt;に[\s\S]*あと23時間[\s\S]*半額/);assert.match(board(d('b','a',30)),/あと18時間[\s\S]*全額戻る/);assert.match(board(d('b','a',50)),/全額返還/);
- assert.match(board(d('b','a',1,{status:'completed'})),/次は誰を/);
+ assert.equal(board(d('b','a',1,{status:'completed'})),'','with nothing running the form leads');
  assert.match(orderTimeline(d('b','a',24),now),/aria-valuenow="50"[\s\S]*あと24時間。過ぎても未達成なら全額/);
 });
 test('the race taking bets leads, unless there is a race to watch',()=>{
@@ -67,9 +68,19 @@ test('the samples are marked, and the rewards among them are the real ones at th
 });
 test('an order the member cannot pay for says how much is missing, and the shop leads with its feature',()=>{
  const poor={...createInitialState(),cash:9550,members:[]};assert.match(directivesView(poor,{},''),/value="unrated" checked[\s\S]*disabled>あと10,450 KPで指名できる/);
- assert.match(luxuryPanel(poor,{now:Date.parse('2026-12-25T20:00:00+09:00')}),/page-board[\s\S]*まもなく発売[\s\S]*業火の一撃札[\s\S]*25,000 KP/);assert.doesNotMatch(luxuryPanel(poor,{now:Date.parse('2026-12-26T00:00:01+09:00')}),/まもなく発売/);
+ assert.match(luxuryPanel(poor,{now:Date.parse('2026-12-25T20:00:00+09:00')}),/page-board[\s\S]*まもなく発売[\s\S]*業火の一撃札[\s\S]*25,000 KP[\s\S]*hero-cta/);assert.equal((luxuryPanel(poor).match(/data-item="ichigeki-goka"/g)??[]).length,1,'the feature is not listed again');
+ const owned={...poor,luxury:{ichigeki:{'ichigeki-goka':{blocked:'もう持っています',held:'1枚'}}}};assert.match(luxuryPanel(owned),/page-board[\s\S]*丁半の回数札[\s\S]*hero-cta[\s\S]*業火の一撃札[\s\S]*もう持っています/,'one that cannot be bought gives up the lead');assert.doesNotMatch(luxuryPanel(poor,{now:Date.parse('2026-12-26T00:00:01+09:00')}),/まもなく発売/);
 });
 test('the large cards leave out what the board already opens on',()=>{
  const race={id:1,start:Date.parse('2026-12-25T12:15:00+09:00'),name:'x',horses:[]},fund={...demoFunds(now)[0],startedAt:now-3600000};
  assert.equal(leadScreen(createInitialState(now),now-0,[],race,[fund]),'fund');
+});
+test('every casino game keeps its stake and button in the bar, with the rules after it',()=>{
+ const s={...createInitialState(),members:[]};
+ for(const [html,action] of [[chinchiroView(s),'chinchiro'],[blackjackView(s),'bj-start'],[minesView(s),'mines-start'],[slotView(s),'slot'],[videoPokerView(s),'vp-deal'],[baccaratView(s),'baccarat']])assert.match(html,new RegExp('class="play-bar"><div class="field">[\\s\\S]*data-action="'+action+'"[\\s\\S]*</div></div>'));
+});
+test('duel games run from the strongest down, and only a real best is called 得意',()=>{
+ const html=duelSkillBoard({live:true,now,progress:{skills:[s('pve','trio',40,4,2),s('pvp','poker',300,9,9)]}});
+ assert.deepEqual([...html.matchAll(/class="skill-card" data-duel-skill="(\w+)"/g)].map(m=>m[1]).slice(0,2),['poker','trio']);assert.equal((html.match(/得意/g)??[]).length,1);
+ assert.doesNotMatch(duelSkillBoard({live:true,now,progress:{skills:[]}}),/得意/);
 });

@@ -1,6 +1,6 @@
 // Samples for the demo. Invented names, never sent anywhere and never mixed with a live wallet.
 export const demoWins=now=>[
- {id:'demo-1',name:'ねぎま',label:'チンチロ',net:12000,time:now-3*60000},
+ {id:'demo-1',name:'ねぎま',label:'ポーカー',net:12000,time:now-3*60000},
  {id:'demo-2',name:'麦茶',label:'アンレ',net:24000,time:now-14*60000},
  {id:'demo-3',name:'深夜の卵',label:'競馬の的中',net:8400,time:now-31*60000},
  {id:'demo-4',name:'ねぎま',label:'決闘',net:10000,time:now-55*60000},
