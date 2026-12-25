@@ -1587,3 +1587,12 @@ a.action-btn{display:grid;place-items:center;text-align:center;text-decoration:n
 .toast{white-space:pre-line}
 @media(prefers-reduced-motion:reduce){.slot-spin-strip,.slot-premium .slot-reel.landing b{animation:none!important;filter:none}}
 .slot-arena:has(.slot-reel.tension) .casino-stage-status{font-size:18px;font-weight:700;color:#ffe08a;text-align:center;text-wrap:balance;word-break:auto-phrase}
+
+/* 掲示板を横に送る */
+.hero-track{display:flex;overflow-x:auto;overscroll-behavior-x:contain;scroll-snap-type:x mandatory;scrollbar-width:none}.hero-track::-webkit-scrollbar{display:none}
+.hero-slide{flex:0 0 100%;min-width:0;display:flex;flex-direction:column;scroll-snap-align:start;scroll-snap-stop:always}.hero-slide .board{flex:1;display:flex;flex-direction:column;justify-content:center}.hero-slide .board-top{margin-bottom:auto}.hero-slide .board>:last-child{margin-bottom:auto}
+.hero-slide.hero-race h2{font-size:20px;margin-block:4px 2px}.hero-slide .board-clock strong{font-size:54px}.hero-slide .hero-horses li{min-height:31px;font-size:15px}.hero-slide .hero-horses b{font-size:21px}
+.hero-dots{display:flex;justify-content:center;background:var(--board)}.hero-dots button{display:grid;place-items:center;width:38px;height:36px;padding:0;border:0;background:none;cursor:pointer}
+.hero-dots i{width:9px;height:9px;border-radius:50%;background:#33435f}.hero-dots [aria-current] i{background:#ffae1a;box-shadow:0 0 6px #ffae1a80}
+@media(min-width:1024px){.hero-track,.hero-slide{flex-grow:1}.hero-track{min-height:0}.hero-slide.hero-race h2{font-size:28px}.hero-slide .board-clock strong{font-size:92px}.hero-slide .hero-horses li{min-height:40px;font-size:17px}}
+@media(max-width:350px){.hero-slide .board-clock strong{font-size:46px}}

@@ -81,7 +81,16 @@ async function auditMedia(context){
  await g.locator('.sub-tab[data-screen=directives]').click();
  assert.equal(await g.locator('.screen').getAttribute('data-view'),'directives');
  await g.locator('.nav-btn[data-screen=home]').click();
- await g.locator('[data-home-countdown]').first().filter({hasText:/^\d+:\d\d/}).waitFor();assert.match(await g.locator('.home-ticker').innerText(),/見本/);await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),1);
+ await g.locator('[data-home-countdown]').first().filter({hasText:/^\d+:\d\d/}).waitFor();assert.match(await g.locator('.home-ticker').innerText(),/見本/);await g.evaluate(()=>{const bar=document.querySelector('.home-music');const was=bar.hidden;window.__bar=bar;window.__barHidden=0;new MutationObserver(()=>{if(bar.hidden!==was||!bar.isConnected)window.__barHidden++;}).observe(document.body,{subtree:true,childList:true,attributes:true});});
+ await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),1);
+ assert.deepEqual(await g.evaluate(()=>[document.querySelector('.home-music')===window.__bar,window.__barHidden]),[true,0],'stopping the news leaves the music bar alone');
+ // The board: a dot turns it, a copy closes the loop, and a redraw keeps the page.
+ const page=()=>g.evaluate(()=>{const t=document.querySelector('[data-home-hero]');return Math.round(t.scrollLeft/t.clientWidth);}),pages=await g.locator('.hero-dots button').count();
+ assert.ok(pages>=2);assert.equal(await g.locator('.hero-slide').count(),pages+1);
+ await g.locator('.hero-dots button').nth(1).click();await g.waitForFunction(()=>document.querySelectorAll('.hero-dots button')[1].hasAttribute('aria-current'));
+ await g.locator('.nav-btn[data-screen=play]').click();await g.locator('.nav-btn[data-screen=home]').click();assert.equal(await page(),1,'the page survives a redraw');
+ await g.evaluate(()=>{const t=document.querySelector('[data-home-hero]');t.scrollTo({left:t.scrollWidth,behavior:'instant'});});await g.waitForFunction(()=>document.querySelector('[data-home-hero]').scrollLeft===0);
+ await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),0);
  assert.match(await g.locator('#app').innerText(),/今日やること[\s\S]*カジノ[\s\S]*競馬[\s\S]*遺物/);assert.doesNotMatch(await g.locator('#app').innerText(),/日経|TOPIX/);
  await g.locator('.nav-btn[data-screen=play]').click();await g.locator('#claim-reference').fill('match-001');await g.locator('[data-action=submit-claim]').click();await g.locator('[data-approve]').waitFor();
  let gameState=await g.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(gameState.cash,10000);await g.locator('[data-approve]').click();await g.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cash===10500,key);

@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
+import {countdownText,heroesOf,mixedWins,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
 import {homeIcon} from '../js/home-icons.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
 import {openRaceStart,raceCard} from '../js/racing.js';
 import {ICHIGEKI_SALE_START} from '../js/luxury.js';
 
+const heroOf=(...args)=>heroesOf(...args)[0];
 const LATER=ICHIGEKI_SALE_START+10*86400000,slot=openRaceStart(LATER); // no shop news then
 const far=slot-60000-10*60000,near=slot-60000-60000,card=raceCard(slot);
 const win=(net,ago,id='w',label='アンレ')=>({id,name:'甲',label,net,time:far-ago});
@@ -51,4 +52,22 @@ test('every entrance line has its own picture, drawn on a full 14x14 grid',()=>{
  assert.equal(new Set(art).size,names.length);
  for(const svg of art)assert.ok((svg.match(/<rect/g)??[]).length>50);
  assert.equal((homeBody(createInitialState(),{now:far,race:card}).match(/class="line-icon"/g)??[]).length,names.length);
+});
+
+test('the board keeps several pages after the shop news is over, most urgent first',()=>{
+ const kinds=(...args)=>heroesOf(...args).map(h=>h.kind);
+ assert.deepEqual(kinds(far,[],card),['duel','race'],'never fewer than two pages');
+ assert.deepEqual(kinds(far,[win(9000,0,'a'),win(8000,0,'b','決闘'),win(7000,0,'c','競馬')],card,{jackpot:50000,mover:{name:'株',pct:2}}),['win','win','duel','race','jackpot','stock']);
+ assert.equal(kinds(near,[win(9000,0)],card)[0],'race');
+ assert.equal(kinds(far,[],card,{mover:{name:'株',pct:.4}}).includes('stock'),false);
+ const html=homeBody(createInitialState(far),{now:far,wins:[win(9000,0)],race:card});
+ assert.equal((html.match(/class="hero-slide /g)??[]).length,(html.match(/data-action="home-hero"/g)??[]).length);
+ assert.equal((html.match(/aria-current="true"/g)??[]).length,1);
+});
+
+test('one member at the slot machine does not push the others off the news line',()=>{
+ const slots=Array.from({length:30},(_,i)=>({id:'s'+i,name:'乙',label:'スロット',net:1000+i,time:far-i})),match={...win(3000,60000,'m'),name:'丙'};
+ assert.deepEqual(mixedWins([...slots,match]).map(w=>w.id),['s28','s29','m']);
+ assert.match(tickerView([...slots,match]),/丙/);
+ assert.deepEqual(heroesOf(far,slots.map(s=>({...s,net:9000+s.net})),card).filter(h=>h.kind==='win').length,1);
 });
