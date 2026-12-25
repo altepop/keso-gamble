@@ -10,9 +10,9 @@ import {initializeKp,newKpState} from './kp.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 import {ensureQuizKp} from './quiz-kp.ts';
 import {ensureLoopKp,LOOP_FIXED_REWARDS} from './loop-kp.ts';
-import {operateKp,previewMlBet} from './kp-api.ts';
+import {operateKp} from './kp-api.ts';
 import {racingView} from './racing-kp.ts';
-import {ML_DATA,closeMl,mlClosed,mlData,mlLineups,mlLineupTimes,mlResults,seasonStats} from './mleague.ts';
+import {mlData} from './mleague.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 import {ensureMahjongClaims} from './mahjong-claims.ts';
 import {ensureUnite,uniteUid} from './unite.ts';
@@ -20,7 +20,7 @@ import {nameGiftHorse,decideEntries} from './racing-horses.ts';
 import {crownFor} from './racing-crowns.ts';
 import {DEBT_INTEREST_TEXT,debtOf,ensureDebt} from './kp-debt.ts';
 // @ts-expect-error Shared browser engine.
-import {mlCard,mlOdds,mlOpen,mlClosesAt,mlStart,hydrateMleague} from '../../../js/mleague.js';
+import {hydrateMleague} from '../../../js/mleague.js';
 // @ts-expect-error Shared browser engine.
 import {openRaceStart,raceCard,raceOdds,placeSlots,payoutFor,hydrateRacing} from '../../../js/racing.js';
 interface Slash {id:string;guild_id?:string;member?:{user?:{id:string}};data?:{name?:string;options?:Array<{name:string;type?:number;options?:unknown[];value?:unknown}>}}
@@ -37,26 +37,8 @@ export function slashRace(time:unknown,id:string){
  return today+86400000===openRaceStart(created)?today+86400000:today;
 }
 const jstDate=(at:number)=>new Date(at+9*3600000).toISOString().slice(0,10);
-/** The match day /mleague and /mbet talk about: today (until midnight), otherwise the next one. */
-export function mlDay(now:number){
- const today=jstDate(now);
- return [...new Set(ML_DATA.fixtures.map(f=>f.date))].sort().find(d=>d>=today)??null;
-}
 const created=(id:string)=>Number((BigInt(id)>>22n)+1420070400000n);
 const friendlyError=(error:unknown,fallback:string)=>{const message=error instanceof Error?error.message:'';return /[ぁ-んァ-ヶ一-龯]/.test(message)&&!/SQL|D1_|kp_/.test(message)?message:fallback;};
-// ---- /mbet: preview → 購入する / やめる ----
-export const MBET_BUTTON=/^mbet:(buy|no):(\d{15,22})$/;
-const MBET_TTL_MIN=10;
-const draftsReady=new WeakSet<object>();
-async function ensureMbetDrafts(env:KpEnv){
- if(draftsReady.has(env.DB))return;
- await env.DB.prepare("CREATE TABLE IF NOT EXISTS ml_bet_drafts(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,match TEXT NOT NULL,player TEXT NOT NULL,amount INTEGER NOT NULL,odds INTEGER NOT NULL,created INTEGER NOT NULL,status TEXT NOT NULL DEFAULT 'open')").run();
- draftsReady.add(env.DB);
-}
-function betLines(d:Awaited<ReturnType<typeof mlData>>,fixture:{date:string;table:number;game:number},bet:{player:string;amount:number;odds:number}){
- const team=d.teams.find(t=>t.players.some(p=>p.name===bet.player));
- return `${Number(fixture.date.slice(5,7))}/${Number(fixture.date.slice(8,10))} ${fixture.table}卓 第${fixture.game}試合・**${clean(bet.player)}**のラス（4位）\nチーム ${clean(team?.name??'—')}\n掛け金 ${money(bet.amount)}／倍率 ${(bet.odds/10).toFixed(1)}倍\n的中時の払戻し ${money(payoutFor(bet.amount,bet.odds))}（掛け金込み）`;
-}
 // ---- /kp bets: the member's own predictions and tickets ----
 type OwnBet={festival?:boolean;match?:string;raceId?:number;player?:string;horse?:number;type:string;amount:number;odds:number;status:string;payout:number;time:number};
 const md=(date:string)=>`${Number(date.slice(5,7))}/${Number(date.slice(8,10))}`;
@@ -83,45 +65,8 @@ async function myBets(env:KpEnv,mapping:KpMapping,user:string){
  lines.push('',`**最近の精算**`);
  lines.push(...done.map(b=>b.status==='won'?`✅ ${label(b)}　的中 +${money(b.payout-b.amount)}（払戻し ${money(b.payout)}）`:b.status==='refunded'?`↩️ ${label(b)}　返金 ${money(b.payout)}`:`❌ ${label(b)}　外れ −${money(b.amount)}`));
  if(!done.length)lines.push('・まだありません');
- lines.push('','-# Mリーグは公式の結果発表後、競馬はゴールの約1分後に自動で精算するで。');
+ lines.push('','-# 競馬はゴールの約1分後に自動で精算するで。');
  return lines.join('\n').slice(0,1990);
-}
-/** A press on the /mbet preview. Buying uses the preview's id as the operation id, so a double press buys once. */
-export async function mbetDecide(env:KpEnv,interaction:Slash&{data?:{custom_id?:string}},override?:KpMapping):Promise<{content:string;components:unknown[]}|null>{
- const m=MBET_BUTTON.exec(interaction.data?.custom_id??''),presser=interaction.member?.user?.id;if(!m||!presser)return null;
- const mapping=await initializeKp(env,override);if(!mapping||interaction.guild_id!==mapping.guildId)return null;
- await ensureMbetDrafts(env);
- const draft=await env.DB.prepare('SELECT id,user,match,player,amount,odds,created,status FROM ml_bet_drafts WHERE id=? AND guild=?').bind(m[2],mapping.guildId).first<{id:string;user:string;match:string;player:string;amount:number;odds:number;created:number;status:string}>();
- if(!draft||draft.user!==presser)return null;
- const d=await mlData(env),fixture=d.fixtures.find(f=>f.id===draft.match);
- const lines=fixture?betLines(d,fixture,draft):'';
- if(m[1]==='no'){
-  await env.DB.prepare("UPDATE ml_bet_drafts SET status='cancelled' WHERE id=? AND status='open'").bind(draft.id).run();
-  const now=await env.DB.prepare('SELECT status FROM ml_bet_drafts WHERE id=?').bind(draft.id).first<{status:string}>();
-  if(now?.status!=='bought')return {content:`↩️ 購入はやめといたで（KPは使ってへんで）\n${lines}`,components:[]};
- }
- if(draft.status==='cancelled')return {content:`↩️ この予想はやめといたで（KPは使ってへんで）。買うならもう一度 /mbet してな。`,components:[]};
- if(draft.status==='open'&&Date.now()>draft.created+MBET_TTL_MIN*60000)return {content:`⌛ 確認から${MBET_TTL_MIN}分を過ぎたから買うてへんで。もう一度 /mbet してな。`,components:[]};
- try{
-  const {result}=await operateKp(env,mapping,presser,'mbet-'+draft.id,'ml-bet',{match:draft.match,player:draft.player,type:'last',amount:draft.amount,odds:draft.odds}) as {result:{bet:{player:string;amount:number;odds:number}}};
-  await env.DB.prepare("UPDATE ml_bet_drafts SET status='bought' WHERE id=?").bind(draft.id).run();
-  const balance=Number((await env.DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(mapping.guildId,presser).first<{balance:number}>())?.balance??0);
-  return {content:[`🀄 **ラス予想を購入したで！**`,fixture?betLines(d,fixture,result.bet):'',`残高 ${money(balance)}`,'出えへんかったら返金するで。結果は公式発表後に自動で反映するから待っといてな。'].join('\n'),components:[]};
- }catch(error){return {content:'⚠️ '+friendlyError(error,'購入結果を確認できへんかったわ。/kp の残高を確かめてな。'),components:[]};}
-}
-async function mleagueView(env:KpEnv,now:number){
- const day=mlDay(now);if(!day)return 'Mリーグのレギュラーシーズンは全部終わったで。';
- const all=await mlResults(env),stats=seasonStats(all),d=await mlData(env),fixtures=d.fixtures.filter(f=>f.date===day),closed=await mlClosed(env),lineups=await mlLineups(env),times=await mlLineupTimes(env);
- const lines=[`🀄 **Mリーグ予想** ${Number(day.slice(5,7))}/${Number(day.slice(8,10))} 19:00開始`];
- for(const table of [...new Set(fixtures.map(f=>f.table))]){
-  const games=fixtures.filter(f=>f.table===table).sort((a,b)=>a.game-b.game);
-  if(!games[0].confirmed){lines.push(`\n**${table}卓**　公式の対戦カードを確認中や（確認できたら受付開始やで）`);continue;}
-  lines.push(`\n**${table}卓**　${games.map(g=>`第${g.game}試合 ${all.has(g.id)?'終了':closed.has(g.id)&&now>=closed.get(g.id)!.at?'締切（開始報告）':mlOpen(d,g,now,all,times)?`受付中${mlClosesAt(g,times)!==null?`（${clock(mlClosesAt(g,times)!)}まで）`:''}`:now<mlStart(g)-19*3600000?'当日0時から':'締切'}`).join('／')}`);
-  for(const g of games)if(lineups.has(g.id))lines.push(`第${g.game}試合 出場：${lineups.get(g.id)!.map(clean).join('・')}`);
-  for(const p of mlCard(d,games[0])){const o=mlOdds(p,stats);lines.push(`${p.no}. ${clean(p.name)}（${clean(p.teamName)}）ラス ${(o.last/10).toFixed(1)}倍`);}
- }
- lines.push('\n買い方やで：/mbet → matchで試合を選んで → playerで選手名・チーム・ラス倍率を確かめて → amountに掛け金（例500）→ 最後に「購入する」や。賭けられるんはラス（4位）予想だけやで。','第1試合は19:00、第2試合は出場の4人が決まってから15分で締切や。始まったら /mclose で締め切ってな。開始後の予想と、出えへんかった選手の分は返金するで。');
- return lines.join('\n');
 }
 /** A user option given as a mention (<@id>, <@!id>) or a bare ID. */
 const discordUser=(value:unknown)=>String(value??'').trim().replace(/^<@!?(\d+)>$/,'$1');
@@ -145,49 +90,6 @@ export async function withinDeadline<T>(work:Promise<T>,ms:number,fallback:()=>T
  let timer:ReturnType<typeof setTimeout>|undefined;
  try{return await Promise.race([work,new Promise<T>(resolve=>{timer=setTimeout(()=>resolve(fallback()),ms);})]);}
  finally{clearTimeout(timer);}
-}
-/** Exact fixture IDs keep a selection stable across midnight. Old table-game codes remain readable. */
-function mbetFixture(d:Awaited<ReturnType<typeof mlData>>,value:unknown,day:string|null){
- const exact=d.fixtures.find(f=>f.id===value);if(exact)return exact;
- const code=/^([12])-([12])$/.exec(String(value??''));
- return code?d.fixtures.find(f=>f.date===day&&f.table===Number(code[1])&&f.game===Number(code[2])):undefined;
-}
-const searchMl=(s:unknown)=>String(s??'').normalize('NFKC').replace(/\s+/g,'').toLocaleLowerCase('ja-JP');
-/** Public race information only. Autocomplete never opens a wallet or buys a prediction. */
-export async function mbetChoices(env:KpEnv,interaction:Slash):Promise<Array<{name:string;value:string}>>{
- const options=interaction.data?.options as Array<{name:string;value?:unknown;focused?:boolean}>|undefined,focused=options?.find(o=>o.focused);
- if(!focused||!['match','player'].includes(focused.name))return [];
- const now=Date.now(),day=mlDay(now),d=await mlData(env);
- const [results,closed,lineups,times]=await Promise.all([mlResults(env),mlClosed(env),mlLineups(env),mlLineupTimes(env)]);
- const open=(f:typeof d.fixtures[number])=>f.confirmed&&!results.has(f.id)&&mlOpen(d,f,now,results,times)&&!(closed.has(f.id)&&now>=closed.get(f.id)!.at);
- const typed=searchMl(focused.value).slice(0,100);
- // An empty list says why in its only entry (value 'none'), instead of leaving the member guessing.
- const why=(name:string)=>[{name:('ℹ️ '+name).slice(0,100),value:'none'}];
- const today=new Date(now+9*3600000).toISOString().slice(0,10);
- if(focused.name==='match'){
-  const day_=d.fixtures.filter(f=>f.date===day);
-  const list=day_.filter(f=>open(f)).map(f=>{
-   const teams=f.teams.map(id=>d.teams.find(t=>t.id===id)?.name??id).join('・');
-   return {name:`${Number(f.date.slice(5,7))}/${Number(f.date.slice(8,10))} ${f.table}卓 第${f.game}試合｜${teams}｜ラス予想`.slice(0,100),value:f.id,search:searchMl(`${f.id} ${f.date} ${f.table}-${f.game} ${f.table}卓 第${f.game}試合 ${teams}`)};
-  });
-  const hits=list.filter(c=>!typed||c.search.includes(typed)).slice(0,25).map(({name,value})=>({name,value}));
-  if(hits.length)return hits;
-  if(list.length)return why(`「${String(focused.value).slice(0,20)}」に合う試合がないで。文字を消して一覧から選んでな`);
-  if(!day||!day_.length)return why('今シーズンで受付できる試合はもうないで');
-  const md_=`${Number(day.slice(5,7))}/${Number(day.slice(8,10))}`;
-  if(day>today)return why(`次の試合は ${md_}やで。受付は当日0時からや（/mleague で出場候補を見られるで）`);
-  if(!day_.every(f=>f.confirmed))return why('公式の対戦カードを確認中や。ちょっと待って、もう一度タップしてな');
-  return why('今日の試合は全部締め切ったで（開始済み・結果待ち・開始報告あり）');
- }
- const chosen=options?.find(o=>o.name==='match')?.value;
- if(!chosen||chosen==='none')return why('先に match で試合を選んでな');
- const fixture=mbetFixture(d,chosen,day);if(!fixture)return why('その試合は見つからへんで。match を選び直してな');
- if(!open(fixture))return why('この試合は締め切ったで。match で別の試合を選んでな');
- const sitting=lineups.get(fixture.id),stats=seasonStats(results);
- const players=mlCard(d,fixture).filter((p:{name:string})=>!sitting||sitting.includes(p.name));
- const hits=players.filter((p:{name:string;teamName:string;no:number})=>!typed||searchMl(`${p.name} ${p.teamName}`).includes(typed)||String(p.no)===typed)
-  .map((p:{name:string;teamName:string})=>({name:`${p.name}｜${p.teamName}｜ラス ${(mlOdds(p,stats).last/10).toFixed(1)}倍｜${sitting?'出場確定':'出場未確定・不出場は返金'}`.slice(0,100),value:p.name})).slice(0,25);
- return hits.length?hits:why(`「${String(focused.value).slice(0,20)}」に合う選手がおらへんで。名前かチーム名の一部で探してな`);
 }
 export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMapping,out?:{components?:unknown[];embeds?:unknown[]}):Promise<string>{
  const mapping=await initializeKp(env,override),user=interaction.member?.user?.id;
@@ -257,11 +159,12 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
  if(command==='kp'){
   const owed=await debtOf(env,mapping.guildId,user);
   const rows=(await env.DB.prepare('SELECT delta,kind,at FROM kp_ledger WHERE guild=? AND user=? ORDER BY at DESC,id DESC LIMIT 5').bind(mapping.guildId,user).all<{delta:number;kind:string;at:number}>()).results;
-  const kinds:Record<string,string>={skirmish:'スカーミッシュの受取',dividend:'株配当','stock-migration':'株の移行端数',voice:'通話',quiz:'QUIZ',match:'試合',operation:'購入・取引',prize:'競馬賞金',mahjong:'雀魂',grant:'手動調整',pvp:'直接対決・キルKP移動',duel:'決闘・賭けKP',unite:'ユナイト',debt:'借KP返済',gift:'プレゼント',ichigeki:'一撃札'};
+  const kinds:Record<string,string>={skirmish:'スカーミッシュの受取',dividend:'株配当','stock-migration':'株の移行端数',voice:'通話',quiz:'QUIZ',match:'試合',operation:'購入・取引',prize:'競馬賞金',mahjong:'雀魂',grant:'手動調整',pvp:'直接対決・キルKP移動',duel:'決闘・賭けKP',unite:'ユナイト',debt:'借KP返済',gift:'プレゼント',ichigeki:'一撃札',crowdfund:'クラファンの受取','crowdfund-refund':'クラファンの返金','crowdfund-doll':'身代わり人形'};
   const challenge=await skirmishState(env,mapping.guildId,user);const prompt=challenge?skirmishPrompt(challenge):null;if(prompt&&out)out.components=prompt.components;
   return (prompt?prompt.content+'\n\n':'')+'🪙 あなたの残高：**'+money(await balance())+'**\n'+(owed?`💸 借KP：**${money(owed)}**（${DEBT_INTEREST_TEXT}、上限なし。入ったKPから自動で返済。返し終わるまで株・馬・馬券・カジノ・高級品・指名は使えません）\n`:'')+(rows.length?'最近の入出金\n'+rows.map(r=>`${clock(r.at)} ${kinds[r.kind]??'口座'} ${r.delta>=0?'+':''}${money(r.delta)}`).join('\n'):'まだ入出金はありません。通話やQUIZで貯められます。')+'\n/keiba で出走表、/bet で馬券を買えます。';
  }
- if(command==='mleague')return mleagueView(env,Date.now());
+ // Discord may show the retired commands until it refreshes its list.
+ if(['mleague','mbet','mclose'].includes(command??''))return 'Mリーグ予想は終了したで。いま買うてある予想は、結果が出たら自動で精算するで。';
  if(command==='horsename'){
   const named=await nameGiftHorse(env,mapping,user,interaction.data?.options?.find(o=>o.name==='name')?.value);
   if(named.post&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'horse-name:'+interaction.id,named.post,created(interaction.id));}
@@ -347,35 +250,6 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
   if(!silent&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'kp-grant:'+interaction.id,`🎁 <@${target}> に ${signed}（${reason}）`,created(interaction.id));}
   return `🎁 <@${target}> に ${signed}（${reason}）。残高 ${money(after)}`+(silent?'\n🤫 通知なし（稼ぎchには投稿していません）':'');
  }
- if(command==='mclose'){
-  const value=(key:string)=>interaction.data?.options?.find(o=>o.name===key)?.value;
-  const now=created(interaction.id),day=mlDay(now),code=/^([12])-([12])$/.exec(String(value('match')??''));
-  const fixture=day&&code?(await mlData(env)).fixtures.find(f=>f.date===day&&f.table===Number(code[1])&&f.game===Number(code[2])):null;
-  if(!fixture)return 'その試合はないで。/mleague で卓と試合を確かめてな。';
-  const text=value('at')===undefined?null:String(value('at')).trim();
-  if(text!==null&&!/^([01]?\d|2[0-3]):[0-5]\d$/.test(text))return '時刻は 21:42 みたいに入れてな。';
-  const at=text===null?now:Date.parse(`${fixture.date}T${text.padStart(5,'0')}:00+09:00`);
-  try{
-   const done=await closeMl(env,mapping,user,fixture,at,now);
-   const label=`${fixture.table}卓 第${fixture.game}試合`,time=clock(done.at);
-   if((env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,`ml-close:${fixture.id}:${done.at}`,`⏰ <@${done.user}> が ${label}の開始（${time}）を報告したで。予想はここで締切や！ ${time}以降の予想は返金するで。`,now);}
-   return `⏰ ${label} を ${time} 開始として締め切ったで。${time}以降に買うた予想は、精算時に返金するで。`;
-  }catch(error){const message=error instanceof Error?error.message:'';return /[ぁ-んァ-ヶ一-龯]/.test(message)?message:'締切を確認できへんかったわ。もう一度試してな。';}
- }
- if(command==='mbet'){
-  // A preview first: nothing is bought until the member presses 購入する on it (mbetDecide).
-  const value=(key:string)=>interaction.data?.options?.find(o=>o.name===key)?.value;
-  const d=await mlData(env),fixture=mbetFixture(d,value('match'),mlDay(created(interaction.id)));
-  if(value('match')==='none'||value('player')==='none')return 'いまは予想できる候補がないで。一覧の理由（ℹ️）を確かめてな。受付状況は /mleague で見られるで。';
-  if(!fixture)return 'その試合はないで。/mleague で卓と試合を確かめてな。';
-  try{
-   const {bet,balanceAfter}=await previewMlBet(env,mapping,user,{match:fixture.id,player:value('player'),type:'last',amount:value('amount')});
-   await ensureMbetDrafts(env);
-   await env.DB.prepare('INSERT OR IGNORE INTO ml_bet_drafts(id,guild,user,match,player,amount,odds,created) VALUES(?,?,?,?,?,?,?,?)').bind(interaction.id,mapping.guildId,user,fixture.id,bet.player,bet.amount,bet.odds,created(interaction.id)).run();
-   if(out)out.components=[{type:1,components:[{type:2,style:3,label:'購入する',custom_id:`mbet:buy:${interaction.id}`},{type:2,style:2,label:'やめる',custom_id:`mbet:no:${interaction.id}`}]}];
-   return [`🀄 **ラス予想の確認**（まだ購入してへんで）`,betLines(d,fixture,bet),`購入後の残高 ${money(balanceAfter)}`,`-# ${MBET_TTL_MIN}分以内に「購入する」を押してな。買うた後は取り消せへんで。倍率が変わってたら買わずに知らせるで。`].join('\n');
-  }catch(error){return friendlyError(error,'予想の内容を確認できへんかったわ。ちょっと待って、もう一度 /mbet してな。');}
- }
  if(command==='keiba'){
   const view=await racingView(env,mapping),open=view.open,card={...raceCard(open.id,undefined,open.entries),...(open.crown?{name:open.crown}:{})},odds=raceOdds(card),festival=festivalRace(card.start);
   return [`🏇 **${clean(card.name)}**`,`-# ${clock(open.id)}発走・${card.size}頭｜締切 ${clock(card.closeAt)}`,
@@ -383,7 +257,7 @@ export async function runKpCommand(env:KpEnv,interaction:Slash,override?:KpMappi
    ...card.horses.map((h:{number:number;name:string})=>`\`${String(h.number).padStart(2)}\` ${clean(h.name)}　${festival?'倍率は非公開':'**'+(odds.win[h.number]/10).toFixed(1)+'倍** / '+(odds.place[h.number]/10).toFixed(1)+'倍'}`),
    ...(festival?['🎆 **祭りの馬券は1人1枚・1,000 KP。オッズはゴールまで秘密や。**']:[]),
    '',`🎫 **買い方**　\`/bet\` と打って、horse で馬を選んでな。amount に掛け金（祭りは1,000、それ以外は例500）を入れて送信や`,
-   `-# 券種は選ばなければ1着当て（${placeSlots(card.size)}着以内当てにもできる）／100 KP単位・1週間で合計40万KPまで（Mリーグ予想と合算）・購入後の取消不可・この返答は本人にだけ表示`].join('\n');
+   `-# 券種は選ばなければ1着当て（${placeSlots(card.size)}着以内当てにもできる）／100 KP単位・1週間で合計40万KPまで・購入後の取消不可・この返答は本人にだけ表示`].join('\n');
  }
  const options=interaction.data?.options??[];
  const value=(key:string)=>options.find(o=>o.name===key)?.value;

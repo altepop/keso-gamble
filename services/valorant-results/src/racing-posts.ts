@@ -38,7 +38,7 @@ export function earningsWebhook(env:PostEnv){
 
 /** How to buy from Discord, with the race's own start time filled in. */
 const howToBet=(start:number)=>[`🎫 **Discordで馬券を買うてな！**　\`/bet\` と打って → **horse** で馬を選んで → **amount** に掛け金（例 500）を入れて送信や`,
- `-# ${clock(start-CLOSE_BEFORE)}まで受付やで。券種を選ばへんかったら1着当てや。100 KP単位・1週間で合計40万KPまで（Mリーグ予想と合算）。買うた後は取り消せへんで。/keiba で出走表を見られるし、アプリの「勝負 → 競馬」でも買えるで`];
+ `-# ${clock(start-CLOSE_BEFORE)}まで受付やで。券種を選ばへんかったら1着当てや。100 KP単位・1週間で合計40万KPまで。買うた後は取り消せへんで。/keiba で出走表を見られるし、アプリの「勝負 → 競馬」でも買えるで`];
 export function cardPost(card:Card,hash:string,festivalHash?:string,lateNamesake=false){
  const festival=card.event?.id==='festival',odds=raceOdds(card),brief=card.start>=FORM_REFORM_FROM&&!festival?raceBrief(card):null;
  return [`🏇 **${clean(card.name)}**`,

@@ -3,12 +3,12 @@ import {predictionCommand} from './discord-command.ts';
 import {GAME_CENTER_COMMANDS} from './game-center.ts';
 import {MUSIC_COMMAND} from './music-command.ts';
 // Register these guild commands individually; never replace /death, /valo or the Activity entry point.
-export const KP_COMMAND_VERSION='kp-slash-v33-ichigeki-wallet';
+export const KP_COMMAND_VERSION='kp-slash-v36-item';
 export const kpCommands=[
  {type:1,name:'kp',description:'KESO PLAY｜KP残高・ランキング',options:[
   {type:1,name:'balance',description:'自分の残高と最近の入出金（本人だけに表示）'},
   {type:1,name:'ranking',description:'サーバーのKP残高ランキング上位10人と借KPをチャットへ公開'},
-  {type:1,name:'bets',description:'自分のMリーグ予想・馬券と精算結果（本人だけに表示）'},
+  {type:1,name:'bets',description:'自分の馬券と精算結果（本人だけに表示）'},
  ]},
  {type:1,name:'spike',description:'KESO PLAY｜スパイクラッシュの育成と覚醒',options:[
   {type:1,name:'status',description:'自分の育成進捗・覚醒状況（試練内容はヒント購入で解禁）',options:[
@@ -37,16 +37,6 @@ export const kpCommands=[
   {type:4,name:'amount',description:'贈るKP（手持ちの範囲で上限なし）',required:true,min_value:1},
   {type:3,name:'message',description:'ひとこと（任意・60文字まで）',required:false,max_length:60},
  ]},
- {type:1,name:'mleague',description:'KESO PLAY｜Mリーグ予想：出場候補・チーム・ラス倍率を確認'},
- {type:1,name:'mbet',description:'KESO PLAY｜Mリーグのラス予想。試合と選手を名前で選ぶ（取消不可）',options:[
-  {type:3,name:'match',description:'受付中の試合（日付・卓・対戦チーム。候補なしは /mleague）',required:true,autocomplete:true},
-  {type:3,name:'player',description:'ラスになる選手（名前・チーム名で検索。倍率も一覧に表示）',required:true,autocomplete:true},
-  {type:4,name:'amount',description:'掛け金（例 500。100 KP単位・競馬と合計で週8万KPまで）',required:true,min_value:100,max_value:80000},
- ]},
- {type:1,name:'mclose',description:'KESO PLAY｜Mリーグ予想：試合が始まったので締め切る（登録メンバー。開始後の予想は返金）',options:[
-  {type:3,name:'match',description:'卓-試合',required:true,choices:['1-1','1-2','2-1','2-2'].map(v=>({name:v.replace(/^(\d)-(\d)$/,'$1卓 第$2試合'),value:v}))},
-  {type:3,name:'at',description:'試合が始まった時刻（例 21:42）。省略すると今',required:false,max_length:5},
- ]},
  {type:1,name:'kpgrant',description:'KESO PLAY｜KPを手動で付与・回収（管理者のみ。通常は稼ぎchに告知）',options:[
   {type:3,name:'user',description:'相手（@メンション または DiscordのユーザーID）',required:true,max_length:40},
   {type:4,name:'amount',description:'付与するKP（一般は±10万。LOOP第2章代替のみ30万）',required:true,min_value:-100000,max_value:300000},
@@ -73,7 +63,19 @@ export const kpCommands=[
   ...GAME_CENTER_COMMANDS,
   MUSIC_COMMAND,
  {type:1,name:'ichigeki',description:'KESO PLAY｜一撃札：直前に稼いだKP（借KPがあれば返済額）を丁半で勝負（勝てば2倍・負ければ没収）'},
+ {type:1,name:'item',description:'KESO PLAY｜持ち物：受取箱・使用中の効果・一撃札・遺物の道具をまとめて見る・使う'},
+ {type:1,name:'kurafan',description:'KESO PLAY｜クラファン：KPを集める・支援して安くリターンをもらう',options:[
+  {type:1,name:'list',description:'募集中のクラファンを見る・支援する'},
+  {type:1,name:'box',description:'届いたリターンを受け取る・使う'},
+  {type:1,name:'start',description:'自分のクラファンを始める（1人月1回・始めたら変更できません）',options:[
+   {type:3,name:'title',description:'タイトル（20文字まで）',required:true,max_length:20},
+   {type:4,name:'goal',description:'目標額＝自分が受け取るKP（1万〜100万）',required:true,min_value:10000,max_value:1000000},
+   {type:4,name:'days',description:'募集期間（1〜7日。選ばなければ7日）',required:false,min_value:1,max_value:7},
+  ]},
+ ]},
 ] as const;
+/** Commands that are gone: removed from Discord if they are still ours. */
+export const RETIRED_COMMANDS=['mleague','mbet','mclose'];
 /** Compares what Discord stores with a definition, ignoring fields Discord adds (ids, localizations, defaults). */
 function shape(value:any):unknown{
  if(Array.isArray(value))return value.map(shape);
@@ -99,6 +101,7 @@ export async function registerKpCommands(applicationId:string,guildId:string,api
   const registered=await api(path,'POST',command);written++;
   if(registered?.name!==command.name||registered?.type!==1||typeof registered?.id!=='string')throw Error('kp_command_registration_unconfirmed');
  }
+ for(const old of existing)if(RETIRED_COMMANDS.includes(old.name)&&String(old.description).startsWith('KESO PLAY｜')&&/^\d{15,22}$/.test(String(old.id)))await api(path+'/'+old.id,'DELETE');
  return written;
 }
 

@@ -14,10 +14,10 @@ test('finished game disables all nine moves and can restart without payments',()
  assert.equal((html.match(/disabled/g)||[]).length,9);
  assert.match(html,/data-duel-trio-reset/);
 });
-test('weekly event displays verified server title but advertises no rewards',()=>{
+test('weekly event displays verified server title and the doubled win bonus',()=>{
  const html=duelWeeklyEventPanel({kind:'weekly-focus',title:'<unsafe>',game:'othello'});
  assert.doesNotMatch(html,/<unsafe>/);
- assert.match(html,/追加KPはありません/);
+ assert.match(html,/勝ちボーナスが<strong>2倍<\/strong>/);
  assert.equal(duelWeeklyEventPanel(null),'');
 });
 test('weekly ranking stays hidden from non-owner and renders only bounded standings',()=>{
@@ -28,5 +28,5 @@ test('weekly ranking stays hidden from non-owner and renders only bounded standi
  assert.match(html,/週間シーズン順位/);
  assert.match(html,/取得上限500試合/);
  assert.match(html,/3勝 1敗/);
- assert.match(html,/追加KPなし/);
+ assert.match(html,/順位への報酬なし/);
 });

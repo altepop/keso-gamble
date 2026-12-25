@@ -30,7 +30,7 @@ let browser;
  await page.locator('[data-guide-finish]').click();
  assert.match(await modal.textContent(),/まずはここから/);
  const all=await page.locator('#keso-guide-select option').allTextContents();
- assert.ok(all.some(x=>x.includes('Mリーグ')));
+ assert.ok(!all.some(x=>x.includes('Mリーグ')));
  assert.ok(all.some(x=>x.includes('遺物')));
  assert.ok(all.some(x=>x.includes('マインズ')));
  const {TOPICS}=await import('../guide/activity-guide.js');

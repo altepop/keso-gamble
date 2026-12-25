@@ -29,7 +29,7 @@ test('flat bell provides fixed 6 KP only on verified positive game reward',()=>{
  assert.equal(result([id],'casino',500).bonus,0);
  assert.equal(result([id],'market',500).bonus,0);
  assert.equal(result([id],'racing',500).bonus,0);
- assert.equal(result([id],'mleague',500).bonus,0);
+ assert.equal(result([id],'mleague',500).bonus,6,'鬼神卓 is a verified game');
  assert.equal(result([id],'competitive',-10).bonus,0);
 });
 test('digit and square root are nonpercentage, integer-safe transformations',()=>{

@@ -1,10 +1,11 @@
 /** Phase 12: read-only 7-day JST duel seasons and event calendar.
  * Existing PvP results are retained on a separate 30-day cleanup policy.
- * Do not invent lifetime rankings or pay seasonal rewards.
+ * Do not invent lifetime rankings or pay seasonal rewards. The pickup game doubles the win bonus (duel-bonus.ts).
  */
 import type {KpEnv} from './kp.ts';
+// @ts-expect-error The shared pure browser engine has no TypeScript declarations.
+import {DUEL_BONUS_MAX,DUEL_PICKUP_MULTIPLE,duelPickupGame} from '../../../js/duel-bonus.js';
 const DAY=86_400_000, WEEK=7*DAY, JST=9*3_600_000;
-const GAMES=['othello','gomoku','connect4','hitblow','bluffdice','poker'] as const;
 const snowflake=/^\d{15,22}$/;
 export const DUEL_SEASON_ROW_CAP=500;
 export function duelSeasonWindow(now=Date.now()){
@@ -18,13 +19,12 @@ export function duelSeasonWindow(now=Date.now()){
 }
 export function duelSeasonEvent(now=Date.now()){
  const season=duelSeasonWindow(now);
- const week=Math.floor((season.startAt+JST)/WEEK);
- const game=GAMES[((week%GAMES.length)+GAMES.length)%GAMES.length];
+ const game:string=duelPickupGame(now);
  return {id:season.id,game,kind:'weekly-focus' as const,
   title:'週間ピックアップ：'+({othello:'オセロ',gomoku:'五目並べ',connect4:'四目並べ',hitblow:'ヒット＆ブロー',bluffdice:'ブラフダイス',poker:'ポーカー'} as Record<string,string>)[game],
   startAt:season.startAt,endAt:season.endAt,
-  extraKp:0,autoEntry:false,
-  description:'既存の決闘を楽しむ週間テーマ。自動参加・勝率補正・追加KPはありません。'};
+  winBonusMultiple:DUEL_PICKUP_MULTIPLE,bonusMax:DUEL_BONUS_MAX,autoEntry:false,
+  description:'今週はこの種目の勝ちボーナスが2倍。月曜0時に種目が変わる。'};
 }
 type RecordRow={user_a:string;user_b:string;winner:string|null;updated_at:number};
 export async function duelSeasonRead(env:Pick<KpEnv,'DB'>,guild:string,now=Date.now()){

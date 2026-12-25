@@ -30,16 +30,16 @@ test('監視：成功・失敗を記録し、失敗の理由はURLやトーク�
  const f=await fixture();t.mock.method(console,'warn',()=>{});
  const T=Date.parse('2026-10-29T12:00:00+09:00');t.mock.timers.enable({apis:['Date'],now:T});
  await track(f.env,'race_settlement',async()=>{});
- await track(f.env,'mleague',async()=>{throw Error('fetch https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz0123 failed');});
- await track(f.env,'mleague',async()=>{throw Error('again');});
+ await track(f.env,'unite_watch',async()=>{throw Error('fetch https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz0123 failed');});
+ await track(f.env,'unite_watch',async()=>{throw Error('again');});
  let r=await healthReport(f.env,guild,T);
  const by=(k:string)=>r.features.find((x:{feature:string})=>x.feature===k)!;
- assert.equal(by('race_settlement').status,'ok');assert.equal(by('mleague').status,'failing');assert.equal(by('mleague').failures,2);
+ assert.equal(by('race_settlement').status,'ok');assert.equal(by('unite_watch').status,'failing');assert.equal(by('unite_watch').failures,2);
  assert.equal(by('voice').status,'unknown');
  assert.equal(scrub(Error('fetch https://discord.com/api/webhooks/123456789012345678/abcdefghijklmnopqrstuvwxyz0123 failed')),'Error: fetch [url] failed');
  assert.doesNotMatch(JSON.stringify(r),/discord\.com|abcdefghijklmnop/);
- t.mock.timers.setTime(T+60000);await track(f.env,'mleague',async()=>{});
- r=await healthReport(f.env,guild,T+60000);assert.equal(by('mleague').status,'ok');assert.equal(by('mleague').failures,0);assert.equal(by('mleague').error,null);
+ t.mock.timers.setTime(T+60000);await track(f.env,'unite_watch',async()=>{});
+ r=await healthReport(f.env,guild,T+60000);assert.equal(by('unite_watch').status,'ok');assert.equal(by('unite_watch').failures,0);assert.equal(by('unite_watch').error,null);
  r=await healthReport(f.env,guild,T+11*60000);assert.equal(by('race_settlement').status,'stale','nothing for 10 minutes');
 });
 
@@ -83,7 +83,7 @@ test('監視：たまっているもの（未精算・承認待ち・借KP・送
  f.sql.prepare('UPDATE kp_state SET data=? WHERE user=?').run(JSON.stringify({mlBets:[pending('m1')]}),two);
  f.sql.prepare("INSERT INTO kp_debt_events VALUES('borrow:z',?,?,300,'borrow',0)").run(guild,one);
  const r=await healthReport(f.env,guild);
- assert.equal(r.backlog.mleagueBets,3);assert.equal(r.backlog.mleagueMatches,2);assert.equal(r.backlog.raceBets,1);assert.equal(r.backlog.debts,1);
+ assert.equal(r.backlog.raceBets,1);assert.equal(r.backlog.debts,1);
  assert.equal(r.backlog.mahjongClaims,null,'a feature never set up shows as unknown, not 0');
  assert.doesNotMatch(JSON.stringify(r),new RegExp(one),'no member ids');
  const res=await kpApi(new Request('https://worker/api/kp/health'),f.env,mapping);assert.equal(res.status,401);

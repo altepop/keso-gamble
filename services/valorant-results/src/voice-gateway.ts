@@ -48,7 +48,7 @@ export class VoiceGateway {
   if(Date.now()<this.apiAfter)throw Error('Discord cooldown');
   const response=await fetch('https://discord.com/api/v10'+path,{method,headers:{Authorization:'Bot '+token,...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(10000)});
   if(response.status===429){const detail=await response.json().catch(()=>null) as {retry_after?:number}|null;const retry=Number(detail?.retry_after??response.headers.get('retry-after'));this.apiAfter=Date.now()+Math.max(1000,(Number.isFinite(retry)&&retry>0?retry:60)*1000);this.nextConnect=Math.max(this.nextConnect,this.apiAfter);throw Error('Discord rate limit');}
-  if(!response.ok)throw Error('discord_http_'+response.status);return await response.json() as any;
+  if(!response.ok)throw Error('discord_http_'+response.status);return response.status===204?null:await response.json() as any;
  }
  private async connect(){
   if(this.socket||!this.token||this.stopped||Date.now()<this.nextConnect)return;

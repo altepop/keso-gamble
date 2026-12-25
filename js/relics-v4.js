@@ -1,4 +1,4 @@
-import {relicCombinationsSection} from './relics-v7.js?v=web-61556da12d90453b';
+import {relicCombinationsSection} from './relics-v7.js?v=web-30a5c3fdd56e07e8';
 // Presentation-only helpers; KP, ownership and equipped slots stay server authoritative.
 const esc=x=>String(x??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 const number=x=>Number(x??0).toLocaleString('ja-JP');
@@ -186,7 +186,7 @@ export function relicBonusDashboard(state,proofs,view={}){
   '<p>元の報酬 '+number(amount)+' KP → 遺物込み <strong>'+number(amount+current.bonus)+' KP</strong>（実効＋'+esc(realPercent)+'%）</p></div>'+
   '<p class="relic-cap-note">発動した効果の合計 '+number(current.gross)+' KP。倍率の合算・追加KPにゲーム内の人工的な上限はない'+
   (Number(current.resonance)>0?' ／ 七重共鳴 ＋'+number(current.resonance)+' KPを含む':'')+
-  '。'+(['casino','racing','market','mleague'].includes(mode)?'取引系は実際に利益が確定した場合に発動する。':'検証済み報酬だけに発動する。')+'</p>'+
+  '。'+(mode==='mleague'?'鬼神卓は純利益に上乗せ（最大で純利益の3倍）。負けた時は、同じ強さだけ減る額も増える。':['casino','racing','market'].includes(mode)?'取引系は実際に利益が確定した場合に発動する。':'検証済み報酬だけに発動する。')+'</p>'+
   relicCombinationsSection(current)+
   '<h3 class="relic-readout-title">装備別の効果</h3>'+
   (lines.length?items:'<p class="helper">遺物を装備すると、ここに各遺物の倍率が表示される。</p>')+

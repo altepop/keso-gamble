@@ -84,7 +84,7 @@ export const TOPICS=[
     "group": "earn",
     "lead": "KPを獲得する中心メニュー。VALORANTの戦績、通話、外部ゲームの達成状況などで報酬を得る。",
     "steps": [
-      "画面下の「稼ぐ」を開き、今の報酬表や参加条件を確認する。",
+      "画面下の「稼ぐ」を開き、「今日まだ取れるKP」と「あなたは何で稼げてる？」（モードごとの1戦平均）を見る。",
       "VALORANTでは対象試合の結果に応じてKPが増減し、速報や口座への反映に少し時間がかかる場合がある。",
       "通話・VCT QUIZ・KESO LOOP・Steam連携などは、各欄に表示された条件を満たす。",
       "支給されたKPは「資産」で確認。未反映なら重複申請せず、入出金履歴を見直す。"
@@ -316,29 +316,10 @@ export const TOPICS=[
     "cautions": [
       "締切後の購入はできない。画面に出ている締切時刻を優先する。",
       "外れれば掛け金を失う。払戻額と利益は違い、利益は払戻額から掛け金を引いた額だ。",
-      "購入上限は他の予想モードと合算の場合がある。最新の残額表示を確認する。",
+      "1週間の購入上限がある。最新の残額表示を確認する。",
       "レースの開催・不成立・結果確定の扱いは現在のゲーム画面を優先する。"
     ],
     "screen": "race"
-  },
-  {
-    "id": "mleague",
-    "title": "Mリーグ：ラスの選手を予想",
-    "group": "play",
-    "lead": "Mリーグ公式戦の各半荘で、4着（ラス）になる選手を予想する。",
-    "steps": [
-      "「遊ぶ」→「Mリーグ」を選び、対象の対局と選手を確認する。",
-      "「ラスになりそうな選手」を1人選ぶ。",
-      "掛け金を入力し、表示された確定倍率・予想内容を見直す。",
-      "確認画面で購入を確定。対局結果の反映後に的中・払戻を確認する。"
-    ],
-    "tip": "100 KP以上、100 KP単位の入力。倍率は購入時に確定する。",
-    "cautions": [
-      "1位を当てるゲームではなく、最下位（4着）を予想するゲームだ。",
-      "競馬との合算購入上限、販売締切、対象となる対局は画面を確認する。",
-      "不的中では掛け金を失う。"
-    ],
-    "screen": "mleague"
   },
   {
     "id": "casino",
@@ -616,22 +597,23 @@ export const TOPICS=[
     "cautions": [
       "召喚は1回200 KP。10連・100連・1000連は合計額を確かめてから押す。",
       "レアリティごとの排出率は異なり、高レア確定の天井がないものもある。",
+      "鬼神卓の遺物は、1局の純利益に1回だけ乗る（最大で純利益の3倍まで）。4位の時は損も増えることがある。",
       "赤い「代償」を持つ遺物は、ほかの効果を弱める場合がある。図鑑での所持だけでは発動せず、装備したうえで各効果の条件を満たす必要がある。"
     ],
     "screen": "relics"
   },
   {
     "id": "assets",
-    "title": "資産：残高・株・履歴を見る",
+    "title": "資産：残高・持ち物・株を見る",
     "group": "manage",
-    "lead": "持っているKPと株、入出金・口座状態を確認する画面。",
+    "lead": "純資産と今日の増減、持ち物、持っている株を確認する画面。",
     "steps": [
       "画面下の「資産」を開く。",
-      "保有KP・株式評価額・純資産を確認する。",
-      "保有株と取引履歴、利用可能な履歴・口座情報を確認する。",
+      "一番上で純資産（保有KP＋株−借KP）と今日の増減、「今日のKPの動き」で何で増えて何で減ったかを見る。",
+      "「持ち物」で使用中の効果・受け取るもの・一撃札・遺物の道具を見る。使う時はDiscordで /item。",
       "借KPや通信確認待ちなどの表示があれば、状況を確かめる。"
     ],
-    "tip": "カジノや株で増減した額が分からなくなったら、まず資産と各モードの履歴を確認する。",
+    "tip": "1件ずつの増減は「稼ぐ」の入出金履歴、株の売買は資産の「株の取引履歴」で確認する。",
     "cautions": [
       "借KPが残っていると、一部の購入や勝負が制限される。",
       "デモの「テストKP補充」は実際にKPを稼ぐ方法ではない。"
@@ -658,7 +640,7 @@ export const TOUR=[
   {
     "badge": "STEP 4 / 5",
     "title": "勝負と使い道がある",
-    "body": "遊ぶ：競馬・Mリーグ・カジノ・株。使う：指名・馬主・高級品・遺物。まずは少額から仕組みを把握しよう。"
+    "body": "遊ぶ：競馬・カジノ・株。使う：指名・馬主・高級品・遺物。まずは少額から仕組みを把握しよう。"
   },
   {
     "badge": "STEP 5 / 5",
@@ -671,7 +653,7 @@ export const CASINO_GAME_IDS = ['roulette','chinchiro','blackjack','mines','slot
 export function topicById(id){return TOPICS.find(t=>t.id===id)||TOPICS[0];}
 export function guideTopicForScreen(screen,casinoGame='roulette'){
  if(screen==='casino')return CASINO_GAME_IDS.includes(casinoGame)?casinoGame:'casino';
- return ({title:'intro',play:'earn',race:'race',mleague:'mleague',market:'market',directives:'directives',stable:'stable',shop:'shop',relics:'relics',assets:'assets',home:'intro'})[screen]||'intro';
+ return ({title:'intro',play:'earn',race:'race',market:'market',directives:'directives',stable:'stable',shop:'shop',relics:'relics',assets:'assets',home:'intro'})[screen]||'intro';
 }
 const STORAGE_KEY='keso-guide-first-tour-20261103-v1';
 const escapeHtml=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -786,7 +768,7 @@ function setupGuide(){
  async function goToTopic(t){
   if(app.querySelector('.title-screen')){if(!press('home'))return;await delay();}
   const destination=t.screen||'home';
-  if(['race','mleague','casino','market'].includes(destination)){
+  if(['race','casino','market'].includes(destination)){
    if(!press(destination)){press('race');await delay();press(destination);}
   }else if(['directives','stable','shop','relics'].includes(destination)){
    if(!press(destination)){press('directives');await delay();press(destination);}

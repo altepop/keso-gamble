@@ -50,7 +50,7 @@ import {ensureRelicMarket,activeRelicListings,listingById,prepareRelicListing,re
 import {recycleNormalRelic,exchangeNormalRelic,exchangeMyHorseVoucher,SHARD_YIELDS,SHARD_PRICES,MY_HORSE_VOUCHER_PRICE} from './relic-exchange.ts';
 import {NORMAL_CONSUMABLES,useNormalConsumable} from './relic-consumables.ts';
 import {STEAM_RELIC_PROOF_SQL,STEAM_RELIC_LIST_SQL,steamRelicListParams,STEAM_RELIC_COMMIT_GUARD,steamRelicDay,requireSteamRelicEligibility,type SteamRelicEvidence} from './steam-relic-eligibility.ts';
-import type {RelicCollection,RelicItem} from './relics.ts';
+import {relicCollection,type RelicCollection,type RelicItem} from './relics.ts';
 import {ensureQuizKp,receiveQuizKp,isKpParticipant,quizKpRates,quizKpLimits} from './quiz-kp.ts';
 import {activityAuthAvailable,createActivityChallenge,authenticateActivity}from './discord-activity-auth.ts';
 import { initializeKp, exchangeKpCode, kpSession, revokeKpSession, kpHash } from './kp.ts';
@@ -71,7 +71,7 @@ import {ordinaryLiveSlotRng} from './slot-ordinary-odds.ts';
 import { enqueue, ensurePosts } from './racing-posts.ts';
 import {transcendentGodPullPost} from './relic-god-pull.ts';
 // @ts-expect-error Shared browser engine.
-import { hydrateMleague, placeMlBet } from '../../../js/mleague.js';
+import { hydrateMleague } from '../../../js/mleague.js';
 import { kpRewardHistory } from './kp-reward-history.ts';
 import { healthReport } from './health.ts';
 import {invalidateCoachRoundReport} from './coach-round-analysis.ts';
@@ -79,7 +79,6 @@ import {resumeVdkRoundBackfill} from './round-backfill.ts';
 import {enableAllMemberArchive,pauseAllMemberArchive,coachMemberCoverage} from './coach-member-archive.ts';
 import {readCoachMemberReport} from './coach-member-report.ts';
 import {ensureCoachMmr,mmrReportView} from './coach-mmr.ts';
-import { mlActivityView, mlClosed, mlData, mlLineupTimes, mlResults, seasonStats } from './mleague.ts';
 import { racingView, raceSeed } from './racing-kp.ts';
 import { defaultRoastLevel, validRoastLevel } from './racing-crowns.ts';
 import { buyHorse, sellHorse, ownedHorses, raceEntries } from './racing-horses.ts';
@@ -90,6 +89,10 @@ import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
+import { claimFund, pledgeFund } from './crowdfund.ts';
+import { itemsOf } from './items.ts';
+import { mayorPost, newsPost } from './crowdfund-goods.ts';
+import { lockedShares } from './crowdfund-store.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
 /** A few tiny reads that change whenever the full state would: the wallet and saved state versions (every ledger
  * row bumps the wallet), 借KP, directives naming the member, and the 5-minute stock tick. The Activity polls this
@@ -122,7 +125,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  const market=await prepareStocks(env,mapping.guildId,user);
  const wallet=await env.DB.prepare('SELECT balance,version FROM kp_wallets WHERE guild=? AND user=?').bind(mapping.guildId,user).first<{balance:number;version:number}>();
  const row=await env.DB.prepare('SELECT data,version FROM kp_state WHERE guild=? AND user=?').bind(mapping.guildId,user).first<{data:string;version:number}>();if(!wallet||!row)throw Error('口座が見つかりません。');
- const state=JSON.parse(row.data);await restoreLegacyExchange(env,mapping.guildId,user,state,Date.now());state.cash=wallet.balance;state.serverWallet=true;state.walletVersion=wallet.version;state.stateVersion=row.version;state.prices=market.prices;state.history=market.history;state.holdings={...Object.fromEntries((MARKET as {id:string}[]).map(s=>[s.id,0])),...state.holdings};state.lastMarketAt=market.at;state.stockMarket=await stockView(env,market,user);state.stockBenefits=await stockBenefits(env,market,user);Object.assign(state,hydrateRacing(state),hydrateMleague(state),hydrateCasino(state),hydrateMoreCasino(state));state.jackpot=await jackpotOf(env,mapping.guildId);if(!validRoastLevel(state.roastLevel))state.roastLevel=defaultRoastLevel(mapping,user);state.racing=await racingView(env,mapping);state.horses=await ownedHorses(env,mapping,user);const riotId=riotIdOf(mapping,user);state.mastery=riotId?await masteryOf(env,riotId,state.roastLevel):[];const members=await kpTargetMembers(env,mapping);state.luxury=await luxuryView(env,mapping,user,Date.now(),new Map(members.map(m=>[m.id,m.name])));for(const h of state.horses)h.statue=state.luxury.statues.includes(h.id);
+ const state=JSON.parse(row.data);if(state.relics)relicCollection(state);await restoreLegacyExchange(env,mapping.guildId,user,state,Date.now());state.cash=wallet.balance;state.serverWallet=true;state.walletVersion=wallet.version;state.stateVersion=row.version;state.prices=market.prices;state.history=market.history;state.holdings={...Object.fromEntries((MARKET as {id:string}[]).map(s=>[s.id,0])),...state.holdings};state.lastMarketAt=market.at;state.stockMarket=await stockView(env,market,user);state.stockBenefits=await stockBenefits(env,market,user);Object.assign(state,hydrateRacing(state),hydrateMleague(state),hydrateCasino(state),hydrateMoreCasino(state));state.jackpot=await jackpotOf(env,mapping.guildId);if(!validRoastLevel(state.roastLevel))state.roastLevel=defaultRoastLevel(mapping,user);state.racing=await racingView(env,mapping);state.horses=await ownedHorses(env,mapping,user);const riotId=riotIdOf(mapping,user);state.mastery=riotId?await masteryOf(env,riotId,state.roastLevel):[];const members=await kpTargetMembers(env,mapping);state.luxury=await luxuryView(env,mapping,user,Date.now(),new Map(members.map(m=>[m.id,m.name])));for(const h of state.horses)h.statue=state.luxury.statues.includes(h.id);
  // Immutable match/quiz/ledger history is cached across an isolate only
  // while kp_wallets.version is unchanged. Recalculate day-specific counters
  // below on every request to handle midnight without a D1 history scan.
@@ -141,8 +144,6 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  state.escalationSpins=(await env.DB.prepare("SELECT s.id,s.kind,s.tier,s.award,s.balance_before AS beforeBalance,s.balance_after AS afterBalance,s.at,COALESCE(e.mode,'escalation') AS mode FROM kp_escalation_spins s LEFT JOIN kp_events e ON e.id=s.id WHERE s.guild=? AND s.user=? ORDER BY s.at DESC LIMIT 12").bind(mapping.guildId,user).all()).results;
  // Every wallet movement, for the 入出金履歴 (claims stay for the older views).
  state.ledger=ledger;
- // The Mリーグ screen; a failure here never blocks the wallet.
- try{state.mleague=await mlActivityView(env);}catch{console.warn('ml_view_pending');state.mleague=null;}
  if(await privateCasinoAllowed(env,mapping.guildId,user)){state.privateCasino=true;state.marketEvents=await guerrillaSettings(env,mapping.guildId);}else{delete state.privateCasino;delete state.marketEvents;}
  state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:null};return state;
 }
@@ -187,22 +188,6 @@ export function casinoPost(user:string,action:string,result:unknown):string|null
  if(done.net<=-5000)return `🃏 <@${user}> ブラックジャック卓で −${yen(done.net)} 溶かした`;
  return null;
 }
-/** The /mbet checks and the bet itself on a wallet state (the caller decides whether the state is saved). */
-async function applyMlBet(env:KpEnv,state:Record<string,unknown>,args:Record<string,unknown>){
- const d=await mlData(env),fixture=d.fixtures.find(f=>f.id===args.match);
- if(fixture&&!fixture.confirmed)throw Error('公式の対戦カードを確認中や。ちょっと待って、もう一度試してな。');
- const closed=fixture?(await mlClosed(env)).get(fixture.id):undefined;
- if(closed&&Date.now()>=closed.at)throw Error('この試合の予想は締め切ったで（メンバーが試合開始を報告）。');
- // Odds use this season's official results; game 2 closes 15 minutes after its players are confirmed (or with its own result).
- return placeMlBet(state,{match:args.match,player:args.player,type:args.type,amount:args.amount},Date.now(),d,await mlResults(env,fixture?[fixture.id]:[]),seasonStats(await mlResults(env)),await mlLineupTimes(env)) as {player:string;type:string;amount:number;odds:number};
-}
-/** What an /mbet would buy, checked exactly like the purchase (balance, weekly limit, 借KP, closing) but never saved. */
-export async function previewMlBet(env:KpEnv,mapping:KpMapping,user:string,args:Record<string,unknown>){
- if(await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
- const state=await readKpState(env,mapping,user),before=state.cash as number;
- const bet=await applyMlBet(env,state,args);
- return {bet,balanceAfter:before-bet.amount};
-}
 export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void){
  if(!/^[a-zA-Z0-9-]{16,80}$/.test(id))throw Error('操作IDが不正です。');
  // Owner-only stock manipulation is a market event, not a wallet transaction.
@@ -229,7 +214,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   const loadoutBefore=snapshotLoadout((state as {relics?:RelicCollection}).relics);let directive:Record<string,unknown>|null=null;let stockTrade:Record<string,unknown>|undefined;
   // 借KP: no bet or purchase at all while any is owed, decided before any draw. Checking the result instead would let a
   // winning roll through and refuse only the losing one. Selling, finishing a blackjack hand and settings stay open.
-  const settles=['directive-transfer','horse-sell','roast-level','bj-hit','bj-stand','mines-pick','mines-cashout','vp-draw','relic-equip','relic-auto-equip','relic-claim-steam','relic-claim-unite','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-recycle','relic-shop','relic-voucher','relic-consumable-use','relic-market-list','relic-market-cancel'].includes(action)||(action==='trade'&&args.side==='sell');
+  const settles=['directive-transfer','horse-sell','roast-level','bj-hit','bj-stand','mines-pick','mines-cashout','vp-draw','relic-equip','relic-auto-equip','relic-claim-steam','relic-claim-unite','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-recycle','relic-shop','relic-voucher','relic-consumable-use','relic-market-list','relic-market-cancel','fund-claim'].includes(action)||(action==='trade'&&args.side==='sell');
   if(!settles&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
   if(ownerRound){const round=privateCasinoRound(state,args);action=round.action;args=round.args;result=round.result;}
   else if(action==='trade'){const order=applyStockOrder(state,args);result=order.result;stockTrade=order.stockTrade;}
@@ -251,10 +236,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    await raceSeed(env,mapping.guildId,bet.raceId); // the hash is fixed before betting closes
    result={bet};
   }else if(action==='ml-bet'){
-   const bet=await applyMlBet(env,state,args);
-   // A purchase confirmed on a preview (/mbet) is bought only at the odds the member saw.
-   if(args.odds!==undefined&&args.odds!==bet.odds)throw Error(`倍率が ${(Number(args.odds)/10).toFixed(1)}倍 から ${(bet.odds/10).toFixed(1)}倍 に変わったから買うてへんで。もう一度 /mbet で確かめてな。`);
-   result={bet};
+   throw Error('Mリーグ予想は終了しました。');
   }else if(action==='horse-buy'){
    useExchange(state,Date.now(),'horse');result=await buyHorse(env,mapping,user,state,args);
   }else if(action==='horse-sell'){
@@ -264,7 +246,9 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   }else if(action==='gift'){
    const to=String(args.to??'');await ensureGift(env);
    result=applyGift(state,user,args,id=>id===to&&knownGiftTarget);
-  }else if(action==='chinchiro')result=playChinchiro(state,args.amount,cryptoDie);
+  }else if(action==='fund-pledge')result=await pledgeFund(env,mapping,user,state,args,id);
+  else if(action==='fund-claim')({result,directive}=await claimFund(env,mapping,user,state,args));
+  else if(action==='chinchiro')result=playChinchiro(state,args.amount,cryptoDie);
   else if(action==='bj-start')result=bjStart(state,args.amount,cryptoCard);
   else if(action==='bj-hit')result=bjHit(state,cryptoCard);
   else if(action==='bj-stand')result=bjStand(state,cryptoCard);
@@ -344,6 +328,8 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   // from the gross proceeds or repeated buys. One owner-indexed query on sells.
   if(action==='trade'&&args.side==='sell'&&stockTrade){
    const sale=stockTrade as {symbol:string;quantity:number;total:number};
+   const locked=await lockedShares(env,mapping.guildId,user,sale.symbol);
+   if(locked.n>0&&state.holdings[sale.symbol]<locked.n)throw Error(`クラファンでもらった${locked.n.toLocaleString('ja-JP')}株は、受け取りから7日間は売れません。`);
    const lots=await env.DB.prepare(`WITH eligible AS (
      SELECT remaining,price,COALESCE(SUM(remaining) OVER (ORDER BY at,id ROWS BETWEEN UNBOUNDED PRECEDING AND 1 PRECEDING),0) AS already
      FROM stock_lots WHERE guild=? AND user=? AND symbol=? AND remaining>0)
@@ -375,7 +361,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    const commitArgs=steamClaim?[String(sourceArgs.event??''),mapping.guildId,user,mapping.guildId,user,steamRelicDay()]:[];
    inserted=await env.DB.prepare(`INSERT INTO kp_operations(id,guild,user,request_hash,response,delta,state,directive,at)
    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_wallets w JOIN kp_state s ON w.guild=s.guild AND w.user=s.user WHERE w.guild=? AND w.user=? AND w.version=? AND s.version=?) AND (?=0 OR EXISTS(SELECT 1 FROM stock_markets WHERE guild=? AND version=?)) ${commitGuard} ON CONFLICT(guild,user,id) DO NOTHING`)
-   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury'].includes(action)?1:0,mapping.guildId,state.stockMarket.version,
+   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,state.stockMarket.version,
     ...commitArgs).run();
   }catch(error){
    if(String((error as Error)?.message).includes('kp_festival_tickets'))throw Error('この祭りレースの馬券は1人1枚です。');
@@ -387,16 +373,19 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    // An operation is already durable. Large win announcements are supplementary:
    // waiting for their D1 queue must not hold the settled bet response open.
    const postNotices=async()=>{
-   if(action==='relic-summon'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){
+   if((action==='relic-summon'||(action==='fund-claim'&&(result as {draw?:unknown}).draw))&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL){
     // Other rarities, foil and mutation outcomes are private to the summon UI.
     // Queued only after the durable operation was committed, once per operation ID.
-    const message=transcendentGodPullPost(user,result as ReturnType<typeof summonRelics>);
+    const message=transcendentGodPullPost(user,(action==='fund-claim'?(result as {draw:unknown}).draw:result) as ReturnType<typeof summonRelics>);
     if(message)try{
      await ensurePosts(env);
      await enqueue(env,'relic-pull:'+mapping.guildId+':'+user+':'+id,message,Date.now());
     }catch{console.warn('relic_transcendent_notice_pending');}
    }
-   if(action==='luxury')try{await luxuryPosts(env,mapping,user,(result as {luxury:Parameters<typeof luxuryPosts>[3]}).luxury);}catch{console.warn('luxury_post_pending');}
+   if(action==='luxury'||(action==='fund-claim'&&(result as {luxury?:unknown}).luxury))try{await luxuryPosts(env,mapping,user,(result as {luxury:Parameters<typeof luxuryPosts>[3]}).luxury);}catch{console.warn('luxury_post_pending');}
+   const news=action==='fund-claim'?(result as {fundNews?:{to:string;text:string}}).fundNews:undefined;
+   if(news)try{await ensurePosts(env);await enqueue(env,'fund-news:'+id,newsPost(user,news,id),Date.now());}catch{console.warn('fund_news_pending');}
+   if(action==='fund-claim'&&(result as {fundEffect?:{kind:string}}).fundEffect?.kind==='mayor'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'fund-mayor:'+id,mayorPost(user),Date.now());}catch{console.warn('fund_mayor_pending');}
    if(action==='gift'&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'gift:'+user+':'+id,giftPost(user,(result as ReturnType<typeof applyGift>).gift),Date.now());}catch{console.warn('gift_post_pending');}
    const big=casinoPost(user,action,result);
    if(big&&(env as {KP_EARNINGS_WEBHOOK_URL?:string}).KP_EARNINGS_WEBHOOK_URL)try{await ensurePosts(env);await enqueue(env,'casino:'+user+':'+id,big,Date.now());}catch{console.warn('casino_post_pending');}
@@ -756,6 +745,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   if(request.method==='GET'&&path==='/api/kp/state')return response(await readKpState(env,mapping,owner.user));
   // 監視状態: members only, aggregates only.
   if(request.method==='GET'&&path==='/api/kp/health')return response(await healthReport(env,mapping.guildId));
+  if(request.method==='GET'&&path==='/api/kp/items')return response(await itemsOf(env,mapping.guildId,owner.user));
   if(request.method==='GET'&&path==='/api/kp/pulse')return response({pulse:await kpPulse(env,mapping.guildId,owner.user)});
   // A recovery check must not execute a previously submitted payment.
   // A missing receipt is inconclusive (in-flight or a special operation); never treat it as a rejection.

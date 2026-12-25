@@ -58,7 +58,7 @@ let browser;
     assert.equal(route.request().headers().authorization,'Bearer '+'a'.repeat(48));
     response={skills:[{mode:'pve',game:'othello',points:14,verified_games:4,wins:3},{mode:'pvp',game:'gomoku',points:7,verified_games:2,wins:1}],today:{game:'othello',level:'strong',started:1,finished:1,wins:1},history:[],sessions:[{id:pveId,game:'othello',level:'normal',updatedAt:Date.now(),status:pveAbandoned?'finished':'active'}]};
    }
-   else if(p.endsWith('/duels/season/event'))response={event:{id:'2026-11-23',title:'週間ピックアップ：オセロ',game:'othello',kind:'weekly-focus',extraKp:0}};
+   else if(p.endsWith('/duels/season/event'))response={event:{id:'2026-11-23',title:'週間ピックアップ：オセロ',game:'othello',kind:'weekly-focus',winBonusMultiple:2}};
   else if(p.endsWith('/duels/events')){
    assert.equal(route.request().headers().authorization,'Bearer '+'a'.repeat(48));
    if(!liveHints)return route.fulfill({status:503,contentType:'application/json',body:JSON.stringify({error:'SSE unavailable'})});
@@ -93,7 +93,7 @@ let browser;
  assert.equal(await page.locator('.duel-create-collapse').evaluate(el=>el.open),false);
  // Real Discord Activity navigation regression: PvE and rewards must stay in
  // this same document, preserving the authenticated wallet and Play categories.
- assert.equal(await page.locator('.sub-tabs .sub-tab').count(),5,'all five Play categories stay visible on duel');
+ assert.deepEqual(await page.locator('.sub-tabs .sub-tab').evaluateAll(els=>els.map(el=>el.dataset.screen)),['race','casino','duels','market'],'all four Play categories stay visible on duel');
  assert.equal(await page.locator('.sub-tab[data-screen=duels]').getAttribute('class').then(x=>x.includes('active')),true);
  const urlBefore=page.url();
   await page.locator('[data-duel-entry-back]').click();

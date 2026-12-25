@@ -10,13 +10,14 @@ let browser;
 (async()=>{
  for(let i=0;i<50;i++){try{if((await fetch('http://127.0.0.1:'+port)).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  const {createInitialState}=await import('../js/engine.js');
- const base=createInitialState(),state={...base,serverWallet:true,cash:24000,selfUserId:'one',members:[{id:'one',name:'本人'},{id:'two',name:'相手'}],ledger:[],voiceRewards:{enabled:true,connected:true,amount:15,dailyCap:720,earned:0},quizRates:{DAILY:100,SOLO:50},quizCompleted:[],rewardRates:{competitive:{win:900,loss:-200,bottom:-400}},mleague:{day:'2026-10-29',fixtures:[1,2].map(table=>({id:'layout-'+table,date:'2026-10-29',table,game:1,start:Date.now()+3600000,status:'open',teams:['チームA','チームB'],players:[1,2,3,4].map(n=>({name:'選手'+table+'-'+n,teamName:'チームA',odds:40,sitting:true}))}))}};
+ const base=createInitialState(),state={...base,serverWallet:true,cash:24000,selfUserId:'one',members:[{id:'one',name:'本人'},{id:'two',name:'相手'}],ledger:[],voiceRewards:{enabled:true,connected:true,amount:15,dailyCap:720,earned:0},quizRates:{DAILY:100,SOLO:50},quizCompleted:[],rewardRates:{competitive:{win:900,loss:-200,bottom:-400}}};
  const errors=[],engineName=process.argv[2]||process.env.PLAYWRIGHT_BROWSER||'chromium';
  browser=await (engineName==='webkit'?webkit:chromium).launch(engineName==='webkit'?{}:{executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox']});
  const ctx=await browser.newContext({viewport:{width:1440,height:1000},reducedMotion:'reduce'});
  await ctx.addInitScript(()=>localStorage.setItem('keso-kp-session-v1','desktop-layout-fixture'));
  let operations=0;
  await ctx.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   if(new URL(route.request().url()).pathname.endsWith('/feed'))return route.fulfill({json:{entries:[]}});
   const path=new URL(route.request().url()).pathname;
   if(path.endsWith('/operation')){operations++;throw Error('Layout verification must not charge a wallet');}
@@ -56,7 +57,7 @@ let browser;
   assert.ok(a.width>0&&b.width>0&&a.height>0&&b.height>0,label+' columns are visible');
   assert.ok(Math.abs(b.x-a.x-a.width-18)<2&&Math.abs(b.y-a.y)<2,label+' has adjacent desktop columns');
  }
- for(const view of ['home','play','race','mleague','market','casino','directives','stable','shop','assets']){
+ for(const view of ['home','play','race','market','casino','directives','stable','shop','assets']){
   const direct=page.locator(`.nav-btn[data-screen="${view}"]`);
   if(await direct.count())await direct.click();else{
    const group=['stable','shop'].includes(view)?'directives':'race';await page.locator(`.nav-btn[data-screen="${group}"]`).click();await page.locator(`.sub-tab[data-screen="${view}"]`).click();
@@ -72,10 +73,6 @@ let browser;
    await page.setViewportSize({width:1440,height:1000});assert.equal(await page.locator('#trade-qty').inputValue(),'7');
    await page.locator('.row[data-open]').first().click();const sheet=await bounds('.sheet');assert.ok(sheet.width>680&&sheet.x>=0&&sheet.x+sheet.width<=1440);await page.locator('[data-close]').first().click();
   }
-  if(view==='mleague'){
-   await sideBySide('.ml-card:nth-child(1)','.ml-card:nth-child(2)','M-League fixtures');
-   await page.locator('.ml-pick').first().click();await sideBySide('.ml-order','.ml-order+.asset-list','prediction and history');
-  }
   if(view==='directives')await sideBySide('.screen>.trade-box','.screen>.panel','directive and history');
   if(view==='casino'){
    await sideBySide('.center-panel','.number-table','roulette and numbers');
@@ -87,6 +84,6 @@ let browser;
   if(capture&&['home','market','casino'].includes(view))await page.screenshot({path:resolve(capture,view+'-'+engineName+'.png'),fullPage:true});
  }
  assert.equal(operations,0);assert.deepEqual(errors,[]);
- console.log('Wide layout passed ('+engineName+'): ten screens, all seven casino games, 320–1920px, desktop columns, modal, resize without losing input, no charges.');
+ console.log('Wide layout passed ('+engineName+'): nine screens, all seven casino games, 320–1920px, desktop columns, modal, resize without losing input, no charges.');
  await ctx.close();
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();server.kill();});

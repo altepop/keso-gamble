@@ -1046,8 +1046,11 @@ test('four mini duels keep other hands secret, and Hit & Blow settles two escrow
  assert.ok(f.queries()<=2,'an indexed two-call room refresh uses at most two D1 reads');
  const win=await boardDuelAction(f.env,mapping,first,{id:id(103),action:'move',duel:invite.id,version:1,guess:secret.privateB});
  assert.equal(win.status,'finished');assert.equal(win.winner,first);
- assert.equal((await readKpState(f.env,mapping,first)).cash,2000);
- assert.equal((await readKpState(f.env,mapping,second)).cash,1000);
+ // The stake moves between the two; the house bonus comes on top (the weekly pick-up game pays the winner double).
+ const bonus=(user:string)=>Number(f.sql.prepare("SELECT COALESCE(SUM(delta),0) AS n FROM kp_ledger WHERE kind='duel-bonus' AND user=?").get(user)!.n);
+ assert.ok([500,1000].includes(bonus(first)));assert.equal(bonus(second),100);
+ assert.equal((await readKpState(f.env,mapping,first)).cash,2000+bonus(first));
+ assert.equal((await readKpState(f.env,mapping,second)).cash,1000+bonus(second));
  assert.equal(f.sql.prepare("SELECT SUM(delta) AS total FROM kp_ledger WHERE kind='duel'").get()!.total,0);
 });
 test('bluff dice and poker are server-authoritative: cannot see opponent hand before settlement',async()=>{
@@ -1094,8 +1097,10 @@ test('Connect Four enforces gravity, rejects wrong turns, and pays only at game 
   room=await boardDuelAction(f.env,mapping,actor,{id:id(310+step),action:'move',duel:invite.id,version:step+1,cell:col});
  }
  assert.equal(room.winner,first);assert.equal(room.status,'finished');
- assert.equal((await readKpState(f.env,mapping,first)).cash,1200);
- assert.equal((await readKpState(f.env,mapping,second)).cash,800);
+ const bonus=(user:string)=>Number(f.sql.prepare("SELECT COALESCE(SUM(delta),0) AS n FROM kp_ledger WHERE kind='duel-bonus' AND user=?").get(user)!.n);
+ assert.ok([200,400].includes(bonus(first)));assert.equal(bonus(second),40);
+ assert.equal((await readKpState(f.env,mapping,first)).cash,1200+bonus(first));
+ assert.equal((await readKpState(f.env,mapping,second)).cash,800+bonus(second));
 });
 test('upgrading a live Othello-only schema preserves active games and upgrades check constraints once',async()=>{
  const {boardDuelAction,ensureBoardDuels}=await import('../src/board-duels.ts');
@@ -1183,11 +1188,14 @@ test('every duel game completes a two-member wager and settles the real SQLite l
   }
   assert.equal(room.status,'finished',game+' must finish');
   assert.ok(room.winner==='draw'||room.winner===one||room.winner===two,game+' winner validated');
-  assert.equal(balance(one)+balance(two),start[0]+start[1],game+' conserves all KP');
+  const paid=f.sql.prepare('SELECT COUNT(*) AS n,COALESCE(SUM(delta),0) AS kp FROM kp_ledger WHERE id LIKE ?').get('duel-bonus:'+room.id+':%') as {n:number;kp:number};
+  assert.equal(balance(one)+balance(two),start[0]+start[1]+paid.kp,game+' conserves all KP apart from its bonus');
+  if(paid.n){assert.equal(paid.n,2);assert.ok((room.winner==='draw'?[200]:[600,1100]).includes(paid.kp),game+' bonus '+paid.kp);}
   assert.equal(f.sql.prepare("SELECT SUM(delta) AS total FROM kp_ledger WHERE kind='duel'").get()!.total,0,game+' never mints or loses virtual currency');
   const count=f.sql.prepare("SELECT COUNT(*) AS n FROM kp_ledger WHERE id LIKE ?").get('duel:%:'+room.id)!.n;
   assert.ok(Number(count)>=3&&Number(count)<=4,game+' exactly two debits and only justified payouts');
  }
+ assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM kp_ledger WHERE kind='duel-bonus'").get()!.n,6,'the same pair earns the bonus three times a day');
  assert.ok(operations>=70,'covered a full Othello plus all other games');
 });
 

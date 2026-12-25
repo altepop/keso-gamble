@@ -1,8 +1,8 @@
-import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-61556da12d90453b';
-import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-61556da12d90453b';
-import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-61556da12d90453b';
-import {relicExchangeSection} from './relic-exchange-view.js?v=web-61556da12d90453b';
-import {relicMarketSection} from './relic-market-view.js?v=web-61556da12d90453b';
+import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-30a5c3fdd56e07e8';
+import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-30a5c3fdd56e07e8';
+import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-30a5c3fdd56e07e8';
+import {relicExchangeSection} from './relic-exchange-view.js?v=web-30a5c3fdd56e07e8';
+import {relicMarketSection} from './relic-market-view.js?v=web-30a5c3fdd56e07e8';
 // Three independent origins: common summons, Steam achievements, and Unite results.
 // Never recommend cross-game combinations or require another game's relic for an upgrade.
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -175,5 +175,5 @@ export function relicsPanel(state,{proofs=null,notice='',loading=false,view={},r
    <p class="helper">サーバーが確定したランク戦の1〜5連勝、または累計10・25・50・100・200勝から獲得。単体で強力な固有能力を持つ。同時装備は1個まで。ガチャ排出・売買・他遺物の解放条件にはしない。</p>
    ${uniteList.map(([id,name,power,condition])=>`<div class="asset-line"><span><strong>${esc(name)}</strong><br><small>${esc(condition)} ・ 戦力 ${yen(power)}</small></span><button type="button" class="action-btn" data-action="relic-claim-unite" data-tier="${esc(id)}" ${!state.serverWallet||owned(id)?'disabled':''}>${owned(id)?'受取済み':'獲得を確認'}</button></div>`).join('')}
  </div></section>
- <p class="helper">※KP上乗せの合算上限は撤廃。VALORANTやクイズ・通話などは検証済みの確定報酬に限る。カジノはプラス精算、株は原価を超えた売却益、競馬とMリーグは賭け金を差し引いた的中利益だけが対象。購入しただけでは報酬を発生させない。</p></div>`;
+ <p class="helper">※KP上乗せの合算上限は撤廃。VALORANTやクイズ・通話などは検証済みの確定報酬に限る。カジノはプラス精算、株は原価を超えた売却益、競馬は賭け金を差し引いた的中利益だけが対象。鬼神卓は1位・2位の純利益に上乗せ（最大で純利益の3倍）、3位・4位は減る額も同じ強さで増える。決闘は勝ちボーナスを最大2倍にする。購入しただけでは報酬を発生させない。</p></div>`;
 }

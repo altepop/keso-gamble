@@ -72,7 +72,7 @@ import { initializeKp, syncKpAccounts, collectKpMatch, drainKpInbox, flushKpDire
 import { kpApi } from './kp-api.ts';
 import { raceSeed,settleKpRaces } from './racing-kp.ts';
 import { queueRacePosts, flushRacePosts, enqueue, ensurePosts } from './racing-posts.ts';
-import { pollMlLineups, pollMlResults, refreshMlCards, settleMl, queueMlPosts, shouldRunMlCron } from './mleague.ts';
+import { finishMl, shouldRunMlCron } from './mleague.ts';
 import { scheduleCrowns } from './racing-crowns.ts';
 import {keepMiaiAwake} from './mahjong-east-api.js';
 import { ensureRaceField, maybeGiftHorse, settleHorsePrizes, shouldSettleHorsePrizes } from './racing-horses.ts';
@@ -87,6 +87,8 @@ import configuredPlayers from '../players.json' with { type: 'json' };
 import { resultMessage, groupNotification } from './results.ts';
 import { settleDebts, queueDebtPosts } from './kp-debt.ts';
 import { ensureIchigeki } from './ichigeki.ts';
+import { runFunds } from './crowdfund.ts';
+import { runFundGoods } from './crowdfund-goods.ts';
 import { queueIchigekiSale } from './ichigeki-launch.ts';
 import { track } from './health.ts';
 import type { Match, Notice } from './results.ts';
@@ -888,19 +890,22 @@ export default {
       // A very rare free horse for someone, drawn once per race slot and announced in the earnings channel.
       await track(env,'horse_gift',async()=>{const gift=await maybeGiftHorse(env,mapping,openRaceStart(Date.now()));if(gift&&env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'horse-gift:'+gift.horse.id,gift.text,Date.now());}});
       await track(env,'race_settlement',async()=>{await settleKpRaces(env,mapping);});
+      // Before the 借KP repayment, so a payout to an owner who owes is repaid in the same run.
+      await track(env,'crowdfund',async()=>{await runFunds(env,mapping.guildId);});
+      await track(env,'crowdfund_goods',async()=>{await runFundGoods(env,mapping.guildId);});
       // 借KP: repay from what came in, then the day's interest. Reaching the cap and paying it all back go to 稼ぎch.
       await track(env,'debt_settlement',async()=>{await ensureIchigeki(env).catch(()=>console.warn('ichigeki_setup_pending'));await settleDebts(env,mapping.guildId);if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await queueDebtPosts(env,mapping.guildId);}});
       await track(env,'ichigeki_sale',async()=>{await queueIchigekiSale(env);});
       // Results are queued after settlement in the same run, then sent.
       let crowns:Awaited<ReturnType<typeof scheduleCrowns>>=[];
       await track(env,'crown_schedule',async()=>{crowns=await scheduleCrowns(env,mapping);});
-      // M.LEAGUE: official results, then settlement, then posts (flushed together with the racing ones).
+      // M.LEAGUE ended: only predictions bought before still get their result, settlement and post.
       // The main cron still runs every minute, but M.LEAGUE only needs DB
       // reads around its 19:00 JST matches. A single 18:00 check also catches
       // stale results and seeds next-day cards following an off-day.
       // Cloudflare may execute a cron a little late; use its intended minute for the 18:00 catch-up.
       if(shouldRunMlCron(_event.scheduledTime??Date.now()))
-        await track(env,'mleague',async()=>{await refreshMlCards(env);await pollMlLineups(env,mapping);await pollMlResults(env);await settleMl(env,mapping);await queueMlPosts(env,mapping);});
+        await track(env,'mleague',async()=>{await finishMl(env,mapping);});
       await track(env,'earnings_post',async()=>{await queueRacePosts(env,mapping,Date.now(),crowns);await queueVdkPearlRoast(env,mapping).catch(()=>console.warn('vdk_pearl_roast_pending'));await queueVdkLossPress(env).catch(()=>console.warn('vdk_loss_press_pending'));await queueCommunityNews(env).catch(()=>console.warn('community_news_pending'));await queueRelicPress(env).catch(()=>console.warn('relic_press_pending'));await flushRacePosts(env);});
       await track(env,'race_broadcast',async()=>{await prepareRaceBroadcast(env,mapping);});
     })().catch(()=>console.warn('race_settlement_pending')));

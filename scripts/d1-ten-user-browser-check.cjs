@@ -25,6 +25,7 @@ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   contexts.push(context);
   await context.addInitScript(t=>localStorage.setItem('keso-kp-session-v1',t),token);
   await context.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
    assert.equal(route.request().headers().authorization,'Bearer '+token,'separate member sessions cannot mix');
    const endpoint=new URL(route.request().url()).pathname;
    if(endpoint.endsWith('/state')){item.stateReads++;return route.fulfill({json:item.state});}

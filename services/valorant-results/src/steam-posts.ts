@@ -20,7 +20,7 @@ export function steamReleasePost(c:SteamConfig){
   '', '全ゲーム合計で1日5,000 KPまで。毎朝9時に更新や。上限で減った分は翌日へ繰り越さへんで。',
   '実績の入金判定はアカンbotがお知らせ。まとめて解除した分は1通にまとめるから、チャンネルを実績で埋め尽くす心配はせんでええ。',
   '', '**貯めたKPは何に使えるん？**',
-  'KESO PLAYのカジノ・株・競馬・Mリーグ予想・指令などで使えるで。現金や商品との交換はできへんゲーム内ポイントや。',
+  'KESO PLAYのカジノ・株・競馬・指令などで使えるで。現金や商品との交換はできへんゲーム内ポイントや。',
   '', 'Activityを閉じても監視は続くで。反映には時間がかかることがあるから、ちょっと待ってな。'].join('\n');
 }
 export function steamAchievementPost(group:Group,games:Game[],items:Item[]){
