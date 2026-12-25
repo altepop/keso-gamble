@@ -102,3 +102,18 @@ test('missing or failed bridge produces no player buttons',()=>{
  assert.equal(musicPanel({message:'接続中'}).components.length,0);
  assert.equal(musicPanel({message:'VCが見つからない'}).embeds.length,0);
 });
+test('/uo is its own command: one hidden song, no panel, and never a /music choice',async()=>{
+ const uo={id,guild_id:guild,member:{user:{id}},data:{name:'uo'}};
+ assert.equal(parseMusic(uo).action,'uo');
+ assert.ok(!JSON.stringify(MUSIC_COMMAND).includes('うお'));
+ assert.throws(()=>parseMusic(command('play','uo')),/曲/);
+ assert.throws(()=>parseMusic(command('uo')),/不正/);
+ let sent:Record<string,unknown>={};
+ const request=async(url:RequestInfo|URL,init?:RequestInit)=>{
+  if(String(url).endsWith('/health'))return Response.json({status:'ready'});
+  sent=JSON.parse(String(init?.body));
+  return Response.json({ok:true,message:'🐟 うおうおうお',view:{current:null,queue:[],elapsedSec:0,volume:20,paused:false,loop:'off',mode:'manual'}});
+ };
+ const card=musicPanel(await runMusicDetails(config,uo,request as typeof fetch));
+ assert.equal(sent.action,'uo');assert.deepEqual([card.content,card.components.length,card.embeds.length],['🐟 うおうおうお',0,0]);
+});

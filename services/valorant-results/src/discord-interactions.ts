@@ -3,7 +3,7 @@ import {isEscalationRanking} from './escalation-rank-command.ts';
 import {SKIRMISH_BUTTON,decideSkirmish,withoutSkirmishButtons} from './skirmish.ts';
 import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement,linkPredictionMessage} from './valo-predictions.ts';
 import {activityLaunchComponents} from './activity-link.ts';
-import {MUSIC_BUTTON,runMusicDetails,musicPanel} from './music-command.ts';
+import {MUSIC_BUTTON,isMusicCommand,runMusicDetails,musicPanel} from './music-command.ts';
 import {queueMusicRecovery} from './music-session.ts';
 import {CHOOSE_BUTTON,RECRUIT_BUTTON,DUEL_BUTTON,GAME_IDS,gameCenterCard,gameDetailCard,duelInviteCard,recruitCard,type GameId} from './game-center.ts';
 import {startDiscordDuel,respondDiscordDuel} from './game-duel.ts';
@@ -181,7 +181,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   const musicButton=interaction.type===3&&MUSIC_BUTTON.test(interaction.data?.custom_id??'');
   if (['kpgrant','paifulink','unitelink'].includes(interaction.data?.name ?? '') && !(permissions & (8n | 32n))) return respond('このコマンドには「管理者」または「サーバー管理」権限が必要です。');
   if ((interaction.data?.name === 'death' || deathSelect) && !(permissions & (8n | 32n))) return respond('開始・終了・状態確認には「管理者」または「サーバー管理」権限が必要です。');
-  if (!ticketClick && !deathSelect && !paifuButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && !ichigekiButton && !fundStep && !itemStep && (interaction.type !== 2 || !['item','kurafan','ichigeki','music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
+  if (!ticketClick && !deathSelect && !paifuButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && !ichigekiButton && !fundStep && !itemStep && (interaction.type !== 2 || !['item','kurafan','ichigeki','uo','music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
   if (!/^\d+$/.test(interaction.id) || typeof interaction.token !== 'string' || !interaction.token.length || interaction.token.length > 4096) return new Response('Invalid interaction', { status: 400 });
   if(fundStep){const modal=fundModal(interaction);if(modal)return Response.json(modal);}
   if(gcChoice){
@@ -241,7 +241,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
     let predictionAnnouncementUser: string|null=null;
     let predictionToLink=false;
     try {
-      if(musicButton||interaction.data?.name==='music'){
+      if(musicButton||isMusicCommand(interaction.data?.name)){
         const origin=new URL(request.url).origin;
         const musicReply=await runMusicDetails(env,interaction,fetch,origin);
         if(musicReply.pending){

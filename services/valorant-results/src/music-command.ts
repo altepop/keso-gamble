@@ -99,7 +99,10 @@ export function musicPanel({message,view}:MusicReply){
  };
  return {content:message.slice(0,1500),embeds:[embed],components:musicControls()};
 }
+// /uo plays one hidden song that is in neither /music nor the Activity player.
+export const isMusicCommand=(name?:string)=>name==='music'||name==='uo';
 export function parseMusic(i:MusicInteraction){
+ if(i.data?.name==='uo')return {action:'uo',track:undefined,volume:undefined,loop:undefined};
  const button=MUSIC_BUTTON.exec(i.data?.custom_id??'');
  if(button)return {action:button[1],track:undefined,volume:undefined,loop:undefined};
  const sub=i.data?.options?.[0];
@@ -152,6 +155,7 @@ export async function runMusicDetails(env:MusicBridgeEnv,i:MusicInteraction,requ
   const data=await response.json() as {ok?:unknown;message?:unknown;view?:unknown};
   if(typeof data.message!=='string'||data.message.length>2000)throw Error('invalid response');
   if(!response.ok||data.ok!==true)return {message:data.message};
+  if(parsed.action==='uo')return {message:data.message};
   return {message:data.message,...(looksLikeView(data.view)?{view:data.view}:{})};
  }catch{return {message:'音楽Botの応答を確認できなかった。二重追加を避けるため、/music queue で状態を確かめてほしい。'};}
 }

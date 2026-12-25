@@ -26,6 +26,14 @@ export class MusicQueue {
     this.upcoming.push({track,requester});
     return this.upcoming.length;
   }
+  // A hidden song (/uo) plays at once in any mode; the interrupted song comes back after it.
+  cutIn(track,requester){
+    if(!validUser(requester))throw Error('ユーザーIDが不正だ。');
+    if(!track?.hidden||typeof track.id!=='string')throw Error('曲を選んでほしい。');
+    if(this.current?.track.hidden)throw Error('いま流れている。');
+    if(this.upcoming.length>LIMIT-2)throw Error('再生待ちがいっぱいだ。');
+    this.upcoming.unshift({track,requester},...(this.current?[this.current]:[]));
+  }
   // Fisher-Yates. Keep the current song untouched; the shuffle only affects waiting tracks.
   shuffled(items){
     const result=[...items];
@@ -70,8 +78,8 @@ export class MusicQueue {
     return this.upcoming.length;
   }
   next({skip=false}={}){
-    if(!skip && this.loop==='one' && this.current)return this.current;
-    const previous=this.current;
+    const previous=this.current?.track.hidden?null:this.current;
+    if(!skip && this.loop==='one' && previous)return previous;
     if(previous && this.loop==='all' && !skip && this.mode!=='radio')this.upcoming.push(previous);
     if(this.mode==='radio'&&!this.upcoming.length)this.refillRadio(previous?.track.id??'');
     this.current=this.upcoming.shift()??null;
@@ -94,8 +102,9 @@ export class MusicQueue {
   // Only catalog IDs and Discord user IDs are durable. Never persist a path,
   // audio buffer, bot token, or other runtime object.
   serialize(channelId){
-    const entry=x=>x?{id:x.track.id,requester:x.requester}:null;
-    return {channelId,current:entry(this.current),upcoming:this.upcoming.map(entry),
+    // A hidden song is never saved: after a restart the normal queue simply goes on.
+    const entry=x=>x&&!x.track.hidden?{id:x.track.id,requester:x.requester}:null;
+    return {channelId,current:entry(this.current),upcoming:this.upcoming.map(entry).filter(Boolean),
       volume:this.volume,loop:this.loop,paused:this.paused,mode:this.mode,
       cycle:this.cycle,radioCatalog:this.radioCatalog.map(t=>t.id),
       radioRequester:this.radioRequester};
