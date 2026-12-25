@@ -9,7 +9,6 @@ export const demoFunds=now=>[{id:'demo-fund',title:'黄金の馬がほしい',ow
 export const demoLosses=now=>[{id:'demo-5',name:'深夜の卵',label:'スイフト',net:-3000,time:now-8*60000}];
 // What the other pages look like with something on them. Display only: nothing here is written to the demo wallet.
 export const demoSkills={skills:[['othello',820,64,41],['connect4',412,38,20],['trio',304,31,17],['poker',156,14,8],['gomoku',96,9,5],['hitblow',40,4,2]].map(([game,points,verified_games,wins])=>({mode:'pve',game,points,verified_games,wins})).concat({mode:'pvp',game:'connect4',points:96,verified_games:8,wins:5})};
-export const demoLedger=now=>[["アンレ","勝ち",12000,20],["ポーカー","フラッシュ",3000,65],["競馬","単勝",-500,130],["決闘","オセロ",10000,300],["スイフト","負け",-300,1500]].map(([label,detail,delta,ago],i)=>({id:"demo-ledger-"+i,label,detail,delta,time:now-ago*60000}));
 export const demoJackpot=184200;
 export const demoHorses=[{id:'demo-horse',name:'ヨナカノラーメン',nickname:'',gradeLabel:'中級',style:2,races:9,wins:3,seconds:2,thirds:1,earnings:24600,racesLeft:11,sellValue:4200,retired_at:null}];
 // A few of the real rewards at their real prices (tests compare them with the server's list).
