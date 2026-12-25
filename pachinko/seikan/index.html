@@ -10823,7 +10823,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.62",
+    batch: "9.63",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -12893,8 +12893,8 @@ const CHAR_LINES = {
   holdRed:["ご報告――星玉が熱を帯びています。これは見逃せません。","その色です。環の振動数も上昇中。……来ていますよ。","赤い反応を確認。熱は本物です。","環が震えています。私の声も、少しだけ。","熱い星玉です。心の準備を。私はもう、できています。","その輝き……ふふ、期待してしまうのは秘書として失格ですか？"],
   holdGold:["ご報告――星玉が熱を帯びています。これは見逃せません。","その色です。環の振動数も上昇中。……来ていますよ。","金色の反応を確認。私の記録でも、上位の兆しです。","環が震えています。私の声も、少しだけ。","熱い星玉です。心の準備を。私はもう、できています。","その輝き……ふふ、期待してしまうのは秘書として失格ですか？"],
   bare:["合図を確認。――これは、来ます。約9割、私が保証します。","星環が告げました。約9割の合図です。信じてください。","聞こえましたか、今の音と光。合図です。間違いありません。","環が勝手に鳴りました。……この合図、外れた記録はほとんどありませんよ。","約9割当たる合図です。さあ、見届けましょう。私と一緒に。","これを外したら私が責任を……いえ、冗談です。でも、それくらい確かな合図です。"],
-  reach:["共鳴まで、あと1つ。状況をご報告します――あとは、最後の星だけです。","二つ、揃いました。ここから先は、私も記録の手を止めて見届けます。","目を逸らさないでください。秘書命令、ではなく、お願いです。","あと1つ。……私の鼓動まで速くなるのは、計算外ですね。","揃った星がこちらを見ています。次が、運命の分かれ目です。","静かに。星が、最後の決断を待っています。"],
-  tap:["その調子です。星環の充填、私も手伝います。","あなたの手で、環を満ちさせてください。速さは十分です。","押すたびに充填が進んでいます。記録にも、はっきりと。","もっと。……ええ、秘書のくせに欲張りで、すみません。"],
+  reach:["二つ、揃いました。","目を逸らさないで。……お願いです。","次が、運命の分かれ目です。","静かに。星が、迷っています。","……私の鼓動まで、速いです。","あと一つ。見届けます。"],
+  tap:["その調子です。","あなたの手で、満たしてください。","もっと。……欲張りですみません。","私も、手伝います。"],
   tapGood:["充填、ほぼ完了。あなたの手際、見事でした。","星環が満ちました。……少し、感動しています。仕事中ですが。","ここまで満ちるとは。記録係として、特筆しておきます。"],
   super:["ご覧ください。星環が、開きます。","大きく巡ります。手は離さないで。","星々が集結中です。傍を離れません。","参ります。私の本領を、お見せします。","環よ、開け。あなたのためです。"],
   climax:["あと僅かです。充填99%。","止まってください。お願いです、星よ――。","星環は満ちました。最後まで見届けます。","そこです。……止まれ、止まれ。","満ちました。あなたの運を信じます。"],
@@ -12906,10 +12906,10 @@ const CHAR_LINES = {
   stHit:["当たり、確認。連星、続いています。この調子です。","当選です。進み具合は順調。次も参りましょう。","続いた……！星は連なっています。","やりましたね。応援が届きましたか。"],
   stMiss:["外れです。刻は終わっていません。","大丈夫です。刻はまだ終わっていません。","揺らがないでください。傍にいます。","……悔しいですね。でも、記録はまだ途中です。次へ。"],
   stWarn:["ご報告――残りの巡がわずかです。一巡ずつ、大事に。","刻が閉じかけています。集中してください。私も全力で支えます。","残りわずか。終わらせたくないのは、私も同じです。","一巡ずつ、大事に巡りましょう。最後まで傍にいます。"],
-  miss:["……届きませんでした。ですが星は巡り続けます。記録にも、そう残します。","惜しい結果でした。環の震えは本物でしたよ。私が見ています。","顔を上げてください。記録しました。次も、傍で見届けます。","外れ、と記録します。……環の震えは、本物でした。","悔しいですね。私もです。だから次は、共に掴みましょう。","記録しました。次も、傍で見届けます。","しょんぼりしないでください。……あなたのそういう顔、私は放っておけないので。"],
-  revive:["――まだです。星は諦めていません。反転を確認！","反転しました。これが星環の意地。記録を書き換えます。","戻ってきました……！ 私も、思わず声が。失礼しました。","ほら、ご覧ください。星が戻ってきた。あなたの粘り勝ちです。"],
+  miss:["……届きませんでした。","惜しかった。……悔しいですね。","顔を上げて。次も、傍にいます。","環の震えは、本物でした。","次は、共に掴みましょう。"],
+  revive:["――まだです。星は、諦めていません。","反転しました。これが、星環の意地。","戻ってきました……！"],
   stEnd:["連星の刻は閉じました。良い巡航でした。お疲れさまです。","終了のご報告です。星はまた巡ります。記録は大切に保管します。","終わりましたね。……いい時間でした。私にとっても。","お疲れさまでした。60巡の付き添い、光栄でしたよ。","刻は閉じましたが、また一緒に。秘書はいつでも、ここで待っています。"],
-  mini:["セイラです。見ていますよ。","ん……？ 今の反応、記録すべき兆しです。","星が瞬きました。……気づきましたか。","環が反応しています。観測を続けます。","今のは――少し、熱いかもしれません。","ふふ、油断していましたね。今の、見逃しましたよ。"],
+  mini:["セイラです。見ていますよ。","ん……？ 今の、気になります。","星が、瞬きました。","環が、反応しています。","今のは、少し熱いです。","ふふ。今の、見逃しましたね。"],
 };
 /* セイラの声は合成音声を不採用としたため無し。セリフは文字表示のみ。
    声を付ける場合は人が実際に演じた肉声の録音に限る */
@@ -13138,7 +13138,10 @@ function cuePages935(text, max){
   return pack(out);
 }
 /* 9.62: 1つの文は読み終わるまで消さず、後から来た軽い文は出さない */
-function readMs962(t){ return Math.min(3600, Math.max(1500, 700 + String(t||"").replace(/\s/g,"").length*150)); }
+function readMs962(t){
+  let n=0; for(const c of String(t||"")) n += /[一-龠々]/.test(c) ? 1.9 : /[ぁぃぅぇぉゃゅょァィゥェォャュョ「」\s]/.test(c) ? 0 : /[、，]/.test(c) ? 1.8 : /[。！？…―]/.test(c) ? 2 : 1;
+  return Math.min(5200, Math.max(1500, Math.round(500 + n*140)));
+}
 let lineUntil962 = 0, aoriUntil962 = 0;
 function lineBusy962(){ return performance.now() < lineUntil962; }
 function lineRest962(max){ return new Promise(r=>setTimeout(r, Math.max(0, Math.min(max, lineUntil962-performance.now())))); }
@@ -14855,7 +14858,7 @@ function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(rea
     burstFx("dust", [meta.color,"#fff6d8","#ffffff"], 70);
     $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),500);
   }
-  await sleep(level>=2 ? 2300 : Math.max(2100, lineUntil962-performance.now()));
+  await sleep(Math.max(level>=2 ? 2300 : 2100, lineUntil962-performance.now()));
   card.classList.remove("show");
   if(gaugeEl && gaugeWas) gaugeEl.classList.add("show");
   if(progEl && progWas) progEl.classList.add("show");
@@ -15728,7 +15731,7 @@ nails.push({x:144,y:334,r:2.6},{x:155,y:354,r:2.6},{x:166,y:374,r:2.6},
 /* 【9.31 TD-47】分水釘は最後に登録し、釘処理順序を測定器（sim929/sim931）と統一する
    （順次走査で座標・速度をその場更新するため順序が結果に影響し得る） */
 nails.push({x:DIVIDER928.x, y:DIVIDER928.y, r:DIVIDER928.r});
-const START = {x:196, y:388, w:52, h:16};   /* 始動口 */
+const START = {x:196, y:388, w:16, h:16};   /* 9.63: 玉の半径5を足して受け皿の幅26と一致する（以前は皿の外を通る玉も入賞していた） */   /* 始動口 */
 
 /* ================================================================
    【第5次監査・第2弾】C2（実機型・液晶と盤面の一体化）専用の物理設定。
@@ -16158,8 +16161,8 @@ function launchBall(){
                 railSpeed:rndPhys(560,640), exitX:exitX, railPath:buildRailPathR(exitX), spin:rndPhys(-0.4,0.4),
                 born:performance.now(), side:"right"});
   } else {
-    const exitX = (C2.active || C21.active) ? rndPhys(96,296) : rndPhys(150,205);
-    balls.push({x:22, y:H-16, vx:0, vy:0, r:5, state:"rail", railD:0, slowT:0, age:0,
+    const exitX = (C2.active || C21.active) ? rndPhys(96,296) : rndPhys(80,170);
+    balls.push({x:22, y:H-16, vx:0, vy:0, r:5, state:"rail", railD:0, slowT:0, age:0, soft:!C2.active && !C21.active,
                 railSpeed:rndPhys(560,640), exitX:exitX, railPath:buildRailPath(exitX), spin:rndPhys(-0.4,0.4),
                 born:performance.now(), side:"left"});
   }
@@ -16246,7 +16249,8 @@ function stepBallPhysics(b, dt){
   if(b.state==="rail"){
     /* 発射直後は短い助走で加速してレール速度へ滑らかに乗る。
        発射位置でいきなり全速になる段差が、玉の「跳び出し」に見えていた */
-    const eff = b.railSpeed * Math.min(1, 0.30 + b.railD/130);
+    let eff = b.railSpeed * Math.min(1, 0.30 + b.railD/130);
+    if(b.soft){ const q=Math.max(0, Math.min(1, (b.railD/b.railPath.total-.55)/.45)); eff *= 1-.7*q*q*(3-2*q); }   /* 9.63: 登りきる手前で勢いを失い、左側へこぼれる */
     /* レール上の玉同士にも間隔を保つ：速い玉が遅い玉に追いついて
        重なったまま滑る「レールの詰まり」を防ぐ（先行玉の15px後ろまで） */
     let nd = b.railD + eff * dt;
@@ -17163,28 +17167,28 @@ const C931_ORDER=["INTENT_VISIBLE","CONTACT_L_VISIBLE","CONTACT_R_VISIBLE","CONT
    表示矩形+object-fit:cover切り抜きで写像して配置する(D6) */
 const C931_CUES={
 lock931:{grade:3,role:"主機関制御者・完全締結",cues:[
-{e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！",face:"serious",lineMs:1190},
+{e:"INTENT_VISIBLE",t:0,line:"星環機関、完全同期に入る！",face:"serious",lineMs:3600},
 {e:"CONTACT_L_VISIBLE",t:1.25,discrete:true,contactL:[.60,.42],note:"9.32素材: 左指先が左環内側へ離散接触(24fps密フレーム実測)"},
-{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.80,.26],line:"押し返します……！",face:"serious",lineMs:1010,note:"左右差40ms"},
+{e:"CONTACT_R_VISIBLE",t:1.29,discrete:true,contactR:[.80,.26],note:"左右差40ms"},
 {e:"TRANSFER_START",t:1.41,contactL:[.60,.42],contactR:[.80,.26]},
-{e:"CONSTRAINT_START",t:2.4,line:"締結！",face:"serious",lineMs:780},
-{e:"LOCK_COMPLETE",t:3.0,line:"あとは……！",face:"serious",lineMs:1600,holdMs:1633}]},
+{e:"CONSTRAINT_START",t:2.4},
+{e:"LOCK_COMPLETE",t:3.0,holdMs:1633}]},
 recover931:{grade:2,role:"復旧操縦者・八角門化禁止",cues:[
 {e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文はmidカットイン専用文(傾き、抑えます！)が担う。吹き出し文は置かない(カットイン競合回避)"},
 {e:"CONTACT_VISIBLE",t:.30,discrete:true,contact:[.80,.26],contactL:[.66,.30],contactR:[.84,.24],note:"9.34素材: 開始時両手非接触、0.25-0.375s帯で両手が左右辺中点を把持(離散接触)。カットイン表示中のため吹き出し文なし"},
 {e:"TRANSFER_START",t:.42,contact:[.80,.26],contactL:[.66,.30],contactR:[.84,.24]},
 {e:"CONSTRAINT_START",t:1.9,line:"まだ、傾いています。",face:"resolve",lineMs:1800,note:"9.34: HOLD_CONFIRM相当(t=3.2,holdMs617)は既存キュー種別(C931_ORDER)に無いためnote化のみ"}]},
 adjust931:{grade:1,role:"調整者・片手微調整",cues:[
-{e:"INTENT_VISIBLE",t:0,line:"微調整します。",face:"main",lineMs:780},
-{e:"CONTACT_VISIBLE",t:.88,contact:[.52,.73],line:"触れました。",face:"main",lineMs:820,note:"9.32素材: 人差し指が小ダイヤルへ接触"},
+{e:"INTENT_VISIBLE",t:0,line:"……もう少し。支えます。",face:"main",lineMs:2800},
+{e:"CONTACT_VISIBLE",t:.88,contact:[.52,.73],note:"9.32素材: 人差し指が小ダイヤルへ接触"},
 {e:"TRANSFER_START",t:1.0,contact:[.52,.73]},
-{e:"CONSTRAINT_START",t:1.8,line:"位置、安定。",face:"main",lineMs:1000}]},
+{e:"CONSTRAINT_START",t:1.8}]},
 fail931:{grade:0,role:"失敗反応(開示後のみ)",cues:[{e:"REACTION_VISIBLE",t:0}]},
 revive931:{grade:0,role:"復活・再起動(開示後のみ)",cues:[
-{e:"INTENT_VISIBLE",t:0,line:"星核、もう一度触れます。",face:"resolve",lineMs:1500},
-{e:"CONTACT_VISIBLE",t:1.61,contact:[.68,.80],line:"触れた……！",face:"resolve",lineMs:1000},
+{e:"INTENT_VISIBLE",t:0,line:"もう一度、触れます。",face:"resolve",lineMs:2700},
+{e:"CONTACT_VISIBLE",t:1.61,contact:[.68,.80]},
 {e:"TRANSFER_START",t:1.73,contact:[.68,.80]},
-{e:"CONSTRAINT_START",t:2.92,line:"応えています！",face:"resolve",lineMs:900}]},
+{e:"CONSTRAINT_START",t:2.92,line:"応えています！",face:"resolve",lineMs:1900}]},
 stsearch931:{grade:0,role:"ST共鳴探索",cues:[
 {e:"INTENT_VISIBLE",t:0,note:"9.33: INTENT文なし(ST突入カットインが意図宣言を担う)"},
 {e:"CONTACT_VISIBLE",t:3.8,contact:[.72,.70],line:"反応、ここです。",face:"main",lineMs:1700,lineOnce:true,note:"9.32 hflip是正素材: 接触x座標0.28→0.72へ反転。初回ループのみ"},
@@ -20264,7 +20268,7 @@ async function padBeats935(level, pad){
   const say=(face,text)=>guideSay(face, text, 1900, {pri:2, lineId:"guide:pad935", gen:gen});
   const beats=[
     ()=>aoriShow("決まれ…決まれ…！！", level>=2),
-    ()=>{ say("resolve", level>=2 ? "この星環は、離しません。" : "もう少し……支えます。"); },
+    ()=>{ say("resolve", level>=2 ? "この星環は、離しません。" : "まだ、離しません。"); },
     ()=>aoriShow("星環、限界まで高まる…！", level>=2),
     ()=>{ say("serious", "次が、最後の星です。"); lampFlash(); },
     ()=>aoriShow("最後の星へ――！", level>=2)
@@ -20818,9 +20822,9 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
       routeProgShow(perf.route);
       const rstory0=ROUTE_STORY[perf.route]||ROUTE_STORY.orbit;
       sexPlay("storyCard");   /* EX-02：物語導入カード専用SE */
-      await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 3200);
+      await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 4000);
       if(!alive()) return;
-      await sleep(1100);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
+      await sleep(300);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
     }
     aoriShow("星環、震えている…！", false);
     await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
@@ -20966,7 +20970,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     $("lcdState").textContent = S.mode==="st" ? "STAR CHAIN" : "SEIKAN SYSTEM";
   }
 
-  if(!isHit && !fast && plan!=="miss") await lineRest962(1800);
+  if(!isHit && !fast && plan!=="miss") await lineRest962(2500);
   stopHeartbeat();
   stopReachMovie();
  forceResetReachGlow("cleanup", spinGen927); /* 開始時捕捉の世代で判定する */
