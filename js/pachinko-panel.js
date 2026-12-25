@@ -1,4 +1,4 @@
-import {escapeHTML} from './progression-views.js?v=web-064a0649d195177e';
+import {escapeHTML} from './progression-views.js?v=web-25dc0bf8fc748a77';
 
 const kp = value => Number(value).toLocaleString('ja-JP') + ' KP';
 const signed = value => (value > 0 ? '+' : '') + kp(value);

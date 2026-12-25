@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
+import {homeIcon} from '../js/home-icons.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
 import {openRaceStart,raceCard} from '../js/racing.js';
@@ -43,4 +44,11 @@ test('countdowns and the rising stock',()=>{
  const s=createInitialState(1),id=MARKET[1].id;s.history[id]=[100,100];s.prices[id]=110;
  for(const m of MARKET)if(m.id!==id){s.history[m.id]=[100,90];s.prices[m.id]=90;}
  assert.deepEqual(topMover(s),{name:MARKET[1].name,pct:10});s.prices[id]=100;assert.equal(topMover(s),null);
+});
+
+test('every entrance line has its own picture, drawn on a full 14x14 grid',()=>{
+ const names=['race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
+ assert.equal(new Set(art).size,names.length);
+ for(const svg of art)assert.ok((svg.match(/<rect/g)??[]).length>50);
+ assert.equal((homeBody(createInitialState(),{now:far,race:card}).match(/class="line-icon"/g)??[]).length,names.length);
 });

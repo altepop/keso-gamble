@@ -1,9 +1,9 @@
 // 最終打牌の推定点数比較。通常巡目の和了率や、相手の隠れた聴牌を仮定しない。
-import{notenPayments}from'../engine/scoring.js?v=web-064a0649d195177e';
-import{kindOf,isRed,doraFromIndicator}from'./tiles.js?v=web-064a0649d195177e';
-import{ronProbability}from'./ron-risk.js?v=web-064a0649d195177e';
-import{visibleCounts,waitShapeSupport}from'./wait-shapes.js?v=web-064a0649d195177e';
-import{TERMINAL_LOSS_MODEL}from'./terminal-loss-model.js?v=web-064a0649d195177e';
+import{notenPayments}from'../engine/scoring.js?v=web-25dc0bf8fc748a77';
+import{kindOf,isRed,doraFromIndicator}from'./tiles.js?v=web-25dc0bf8fc748a77';
+import{ronProbability}from'./ron-risk.js?v=web-25dc0bf8fc748a77';
+import{visibleCounts,waitShapeSupport}from'./wait-shapes.js?v=web-25dc0bf8fc748a77';
+import{TERMINAL_LOSS_MODEL}from'./terminal-loss-model.js?v=web-25dc0bf8fc748a77';
 
 /** リーチ者以外の聴牌/不聴を全組合せで列挙。均等確率を付けない。 */
 export function terminalSettlements(v,target,ready){

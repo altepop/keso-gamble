@@ -1,10 +1,11 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {MARKET} from './engine.js?v=web-064a0649d195177e';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-064a0649d195177e';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-064a0649d195177e';
-import {ORDERS} from './progression.js?v=web-064a0649d195177e';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-064a0649d195177e';
+import {homeIcon} from './home-icons.js?v=web-25dc0bf8fc748a77';
+import {MARKET} from './engine.js?v=web-25dc0bf8fc748a77';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-25dc0bf8fc748a77';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-25dc0bf8fc748a77';
+import {ORDERS} from './progression.js?v=web-25dc0bf8fc748a77';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-25dc0bf8fc748a77';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -75,7 +76,7 @@ const DICE=`<svg class="lamp-dice" viewBox="0 0 122 58" aria-hidden="true"><g fi
 function cards(state,now){
  const active=(state.directives??[]).filter(d=>d.status==='active'),mine=active.filter(d=>d.target===state.selfUserId).length;
  const mover=topMover(state),news=newsOf(now),horses=(state.horses??[]).filter(h=>!h.retired_at).length;
- const line=(screen,label,sub,value='',lit='')=>`<button type="button" class="shortcut board-line" data-screen="${screen}"><strong>${label}</strong><small>${sub}</small>${value?`<b class="led ${lit}">${value}</b>`:''}</button>`;
+ const line=(screen,label,sub,value='',lit='')=>`<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${label}</strong><small>${sub}</small>${value?`<b class="led ${lit}">${value}</b>`:''}</button>`;
  return `<button type="button" class="shortcut casino-sign" data-screen="casino"><strong>カジノ</strong><small>チンチロなど7種類</small>${DICE}</button>`
   +line('race','競馬','締切まで',`<span data-home-countdown="${openRaceStart(now)-CLOSE_BEFORE}">--:--</span>`,'amber')
   +line('duels','決闘',`今週は${DUEL_GAME_NAMES[duelPickupGame(now)]}`,`${DUEL_PICKUP_MULTIPLE}倍`,'amber')
