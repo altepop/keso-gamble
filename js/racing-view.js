@@ -1,10 +1,10 @@
-import {stockPrice} from './stock-view.js?v=web-4d05ea9ce1776e59';
-import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-4d05ea9ce1776e59';
-import {homeIcon} from './home-icons.js?v=web-4d05ea9ce1776e59';
-import {pageBoard} from './page-board.js?v=web-4d05ea9ce1776e59';
+import {stockPrice} from './stock-view.js?v=web-edea863d9d3c87dd';
+import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-edea863d9d3c87dd';
+import {homeIcon} from './home-icons.js?v=web-edea863d9d3c87dd';
+import {pageBoard} from './page-board.js?v=web-edea863d9d3c87dd';
 const RESULT_NOTE=`結果は発走の約${Math.round(RUN_MS/60000)||1}分後`;
-import { ICHIGEKI_SALE_START, LUXURY, TITLES } from './luxury.js?v=web-4d05ea9ce1776e59';
-import { escapeHTML } from './progression-views.js?v=web-4d05ea9ce1776e59';
+import { ICHIGEKI_SALE_START, LUXURY, TITLES } from './luxury.js?v=web-edea863d9d3c87dd';
+import { escapeHTML } from './progression-views.js?v=web-edea863d9d3c87dd';
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 const odd=v=>(v/10).toFixed(1)+'倍';
 export const SILKS=[['#f5f5f5','#111'],['#1f1f1f','#fff'],['#e03131','#fff'],['#1864ab','#fff'],['#fcc419','#111'],['#237032','#fff'],['#f76707','#111'],['#f783ac','#111'],['#845ef7','#fff'],['#20c997','#111'],['#6c757d','#fff'],['#ff922b','#111'],['#ae3ec9','#fff'],['#15aabf','#111'],['#d9480f','#fff'],['#e64980','#fff']];

@@ -1,5 +1,5 @@
 /** Authenticated Worker-only P9.4b server-authoritative PvE sessions.
- * No client CPU, KP payout, relic, or browser practice can supply a result.
+ * No client CPU, relic, or browser practice can supply a result. A win pays KP (duel-cpu-kp.ts).
  * D1 isolates opponent secrets; only public snapshots cross the API boundary.
  */
 import type {KpEnv,KpMapping} from './kp.ts';
@@ -8,6 +8,7 @@ import {ensureVerifiedPveProgression} from './duel-pve-progression.ts';
 import {duelDailyChallenge} from './duel-daily-challenge.ts';
 import {ensureTrioGameConstraint} from './duel-trio-schema.ts';
 import {ensureDuelDailyHistory} from './duel-history.ts';
+import {duelCpuReward} from './duel-cpu-kp.ts';
 
 export const DUEL_PVE_SESSION_DDL=[
  `CREATE TABLE IF NOT EXISTS kp_duel_pve_sessions(
@@ -71,11 +72,11 @@ function randomInt(n:number){
 const randomFraction=()=>randomInt(4294967296)/4294967296;
 type SessionRow={id:string;game:TrustedPveState['game'];difficulty:TrustedPveState['level'];
  board:string;data:string|null;turn:TrustedPveState['turn'];winner:TrustedPveState['winner'];
- version:number;human_moves:number;cpu_moves:number;request_id:string};
+ version:number;human_moves:number;cpu_moves:number;request_id:string;updated_at?:number};
 async function find(env:KpEnv,guild:string,user:string,id:string):Promise<SessionRow|null>{
  if(!uuid.test(id))throw Error('CPU戦IDが不正です。');
  const row=await env.DB.prepare(`SELECT s.id,s.game,s.difficulty,s.board,s.turn,s.winner,
-   s.version,s.human_moves,s.cpu_moves,s.request_id,x.data
+   s.version,s.human_moves,s.cpu_moves,s.request_id,s.updated_at,x.data
    FROM kp_duel_pve_sessions s JOIN kp_duel_pve_secrets x
    ON x.id=s.id AND x.guild=s.guild AND x.user=s.user
    WHERE s.id=? AND s.guild=? AND s.user=?`).bind(id,guild,user).first<SessionRow>();
@@ -87,13 +88,17 @@ function trusted(row:SessionRow):TrustedPveState{
   humanMoves:row.human_moves,cpuMoves:row.cpu_moves};
 }
 function publicMatch(row:SessionRow){return {id:row.id,...pvePublicSnapshot(trusted(row))};}
+/** With what it paid, once it was played to its end. */
+async function finishedMatch(env:KpEnv,guild:string,user:string,row:SessionRow){
+ return {...publicMatch(row),...(row.turn==='finished'&&row.winner?{reward:await duelCpuReward(env,guild,user,row.id,Number(row.updated_at))}:{})};
+}
 export async function serverPveOperation(env:KpEnv,guild:string,user:string,body:Record<string,unknown>){
  const action=String(body.action??'');
  await ensureServerPveTables(env);
  if(action==='get'){
   const row=await find(env,guild,user,String(body.session??''));
   if(!row)throw Error('CPU戦が見つかりません。');
-  return publicMatch(row);
+  return finishedMatch(env,guild,user,row);
  }
  if(action==='abandon'){
   const id=String(body.session??'');
@@ -174,7 +179,7 @@ export async function serverPveOperation(env:KpEnv,guild:string,user:string,body
   if(earlier.guild!==guild||earlier.user!==user||earlier.session_id!==session)throw Error('操作IDの再利用はできません。');
   const prior=await find(env,guild,user,session);
   if(!prior)throw Error('CPU戦が見つかりません。');
-  return publicMatch(prior);
+  return finishedMatch(env,guild,user,prior);
  }
  const old=await find(env,guild,user,session);
  if(!old)throw Error('CPU戦が見つかりません。');
@@ -201,7 +206,7 @@ export async function serverPveOperation(env:KpEnv,guild:string,user:string,body
  }
  const result=await find(env,guild,user,session);
  if(!result||result.version!==old.version+1)throw Error('操作結果を確認できません。再取得してください。');
- return publicMatch(result);
+ return finishedMatch(env,guild,user,result);
 }
 export async function serverPveApi(request:Request,env:KpEnv,m:KpMapping,user:string,headers:Record<string,string>={}){
  const respond=(v:unknown,status=200)=>Response.json(v,{status,headers:{...headers,'Cache-Control':'no-store'}});

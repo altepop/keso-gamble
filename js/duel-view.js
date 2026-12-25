@@ -1,11 +1,11 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-4d05ea9ce1776e59';
-import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-4d05ea9ce1776e59';
-import {demoSkills} from './home-demo.js?v=web-4d05ea9ce1776e59';
-import {duelSkillBoard} from './duel-skill-view.js?v=web-4d05ea9ce1776e59';
-import {homeIcon} from './home-icons.js?v=web-4d05ea9ce1776e59';
-import {miniBoardView} from './duel-mini-view.js?v=web-4d05ea9ce1776e59';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-4d05ea9ce1776e59';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-4d05ea9ce1776e59';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelCpuBoard} from './duel-phase11-12-view.js?v=web-edea863d9d3c87dd';
+import {duelBonusFor,duelBonusText,duelCpuLeft,duelCpuTodayGame,duelPickupGame,DUEL_BONUS_MAX,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-edea863d9d3c87dd';
+import {demoSkills} from './home-demo.js?v=web-edea863d9d3c87dd';
+import {duelSkillBoard} from './duel-skill-view.js?v=web-edea863d9d3c87dd';
+import {homeIcon} from './home-icons.js?v=web-edea863d9d3c87dd';
+import {miniBoardView} from './duel-mini-view.js?v=web-edea863d9d3c87dd';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-edea863d9d3c87dd';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-edea863d9d3c87dd';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;
@@ -147,7 +147,7 @@ function boardView(r,info,user,busy,confirmResign,gomokuPreviewCell=null,recentM
  return section;
 }
 /** Three explicit choices and verified progression. No invented ranks. */
-export function duelEntryPanel({info=null,user='',live=false,progress=null,busy=false,error='',delta=null}={}){
+export function duelEntryPanel({cpu=null,debt=0,info=null,user='',live=false,progress=null,busy=false,error='',delta=null}={}){
  const matches=Array.isArray(info?.matches)?info.matches:[];
  const self=matches.filter(m=>m.user_a===user||m.user_b===user);
  const active=self.filter(m=>m.status==='active').length;
@@ -168,8 +168,8 @@ export function duelEntryPanel({info=null,user='',live=false,progress=null,busy=
  const today=progress?.today;
  const count=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):0;
  const items=[
-  ['pve','🤖','CPU戦（PvE）','コンピューターに勝って報酬。今日のチャレンジもここ',
-   today?'今日 '+count(today.finished)+'回完了・'+count(today.wins)+'勝':!live?'':busy?'チャレンジ状況を取得中…':'今日の進捗は未取得',
+  ['pve','🤖','CPU戦（PvE）','参加費なし、負けても減らない。'+(debt>0?'借KPがあっても遊べる':'7種目を全部勝つとさらに増える'),
+   live&&cpu?'今日あと最大 '+kp(duelCpuLeft(cpu).total):today?'今日 '+count(today.finished)+'回完了・'+count(today.wins)+'勝':!live?'':busy?'チャレンジ状況を取得中…':'今日の進捗は未取得',
    format('pve',points('pve'))],
   ['pvp','⚔️','対人戦（PvP）','仲間にKPを賭けた勝負を申し込む・受ける',
    '対局中 '+active+'件 ／ 招待 '+invited+'件',format('pvp',points('pvp'))],
@@ -189,11 +189,12 @@ export function duelEntryPanel({info=null,user='',live=false,progress=null,busy=
 }
 const sportsGames=[['trio','❎','三目並べ'],['othello','⚫','オセロ'],['gomoku','⚪','五目並べ'],['connect4','🔴','四目並べ'],['hitblow','🔢','ヒット＆ブロー'],['bluffdice','🎲','ブラフダイス'],['poker','🃏','５カードポーカー']];
 /** Each skill is confirmed by the authenticated history API; never infer points from local games. */
-export function duelSportPicker({mode='pve',progress=null,selected='othello',practice=false}={}){
+export function duelSportPicker({mode='pve',progress=null,selected='othello',practice=false,cpu=null}={}){
+ const left=duelCpuLeft(cpu),today=duelCpuTodayGame();
  const loaded=Array.isArray(progress?.skills);
  const games=practice?sportsGames.filter(([id])=>id!=='trio'):sportsGames;
  return '<section class="duel-sports" aria-label="'+(practice?'練習':mode==='pve'?'CPU攻略':'対人戦')+'の種目選択">'+
- '<div class="duel-sports-heading"><h3>種目を選ぶ</h3><span>'+(practice?'練習専用。KPも熟練度も変わらない':'数字は種目ごとの熟練度')+'</span></div>'+
+ '<div class="duel-sports-heading"><h3>種目を選ぶ</h3><span>'+(practice?'練習専用。KPも熟練度も変わらない':mode==='pve'?'黄色は今日まだ取れるKP':'数字は種目ごとの熟練度')+'</span></div>'+
  '<div class="duel-sports-grid">'+games.map(([id,emoji,label])=>{
  const skill=loaded?progress.skills.find(s=>s.mode===mode&&s.game===id):null;
  const points=loaded?Math.max(0,Number(skill?.points)||0)+' pt':'未取得';
@@ -202,13 +203,14 @@ export function duelSportPicker({mode='pve',progress=null,selected='othello',pra
  return '<button type="button" class="duel-sport-tile'+(picked&&!practice?' is-selected':'')+'" '+action+
  ' aria-pressed="'+(picked&&!practice)+'" aria-label="'+esc(label)+' 熟練度 '+(practice?'記録対象外':esc(points))+'">'+
  '<span class="duel-sport-emoji" aria-hidden="true">'+homeIcon(id)+'</span><span class="duel-sport-name">'+esc(label)+'</span>'+
+ (practice||mode!=='pve'?'':'<span class="duel-sport-kp">'+(left.games[id]?'<small>今日 最大</small> +'+left.games[id].toLocaleString('ja-JP')+(id===today?'<em>'+DUEL_CPU_TODAY_MULTIPLE+'倍</em>':''):'今日は制覇 ✓')+'</span>')+
  (practice?'':'<span class="duel-sport-points">'+(loaded?'熟練度 '+esc(points):'熟練度 未取得')+'</span>')+
  '<span class="duel-sport-hint">'+(practice?'練習する ›':picked?'選択中 ✓':'この種目を選ぶ')+'</span></button>';
  }).join('')+'</div>'+
  (mode==='pvp'&&!practice?'<ol class="duel-steps"><li>種目を選ぶ</li><li>下で相手と賭け金を選ぶ</li><li>申し込む。相手が受けると始まる</li></ol>':'')+
  (!loaded&&!practice?'<p class="duel-sports-note">熟練度は本人の記録を取得できたときだけ表示する。</p>':'')+'</section>';
 }
-export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=1000,target='',busy=false,error='',confirmResign=false,pokerPicks=[],fallbackMembers=[],opponentPickerOpen=false,loading=false,nav='',gomokuPreviewCell=null,recentMoves=null,localMoveHistory=null,guessDraft='',riskConfirm='',lastSynced=0,pendingRetry=false,historyHasMore=false,participantPreview=null,participantPreviewError='',spectatorUi=null,pveUi=null,operationsUi=null,trioUi=null,seasonUi=null,eventUi=null,tabs='',mode='pvp',entryProgress=null,entryProgressBusy=false,entryProgressError='',entryProgressDelta=null}){
+export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=1000,target='',busy=false,error='',confirmResign=false,pokerPicks=[],fallbackMembers=[],opponentPickerOpen=false,loading=false,nav='',gomokuPreviewCell=null,recentMoves=null,localMoveHistory=null,guessDraft='',riskConfirm='',lastSynced=0,pendingRetry=false,historyHasMore=false,participantPreview=null,participantPreviewError='',spectatorUi=null,pveUi=null,operationsUi=null,trioUi=null,seasonUi=null,eventUi=null,cpu=null,debt=0,tabs='',mode='pvp',entryProgress=null,entryProgressBusy=false,entryProgressError='',entryProgressDelta=null}){
  const matches=info?.matches??[],chosen=matches.find(r=>r.id===selectedId)||matches.find(r=>r.status==='active'||r.status==='pending')||matches[0];
  const members=(info?.members?.length?info.members:fallbackMembers).filter(m=>m&&typeof m.id==='string'&&m.id!==user);
  const invited=chosen?.status==='pending',mine=chosen?.user_a===user;
@@ -221,10 +223,10 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  info={...info,members:[...(info?.members??[]),...members.filter(m=>!(info?.members??[]).some(x=>x.id===m.id))]};
  const header='<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">決闘</h1><div class="small-actions"><span class="badge">'+kp(cash)+'</span></div></div></header>'+tabs;
  const back='<button type="button" class="action-btn duel-entry-back" data-duel-entry-back="1">‹ 3つのモードに戻る</button>';
- if(mode==='home')return header+duelEntryPanel({info,user,live,progress:entryProgress,busy:entryProgressBusy,error:entryProgressError,delta:entryProgressDelta})+nav+'</div>';
+ if(mode==='home')return header+duelEntryPanel({info,user,live,cpu,debt,progress:entryProgress,busy:entryProgressBusy,error:entryProgressError,delta:entryProgressDelta})+nav+'</div>';
  if(mode==='pve')return header+back+
-  '<section class="duel-mode-header"><h2>🤖 PvE・CPU攻略</h2><p>今日のチャレンジか好きな種目を選んで始めよう。</p></section>'+
-  duelWeeklyEventPanel(eventUi)+duelSportPicker({mode:'pve',progress:entryProgress,selected:pveUi?.game})+duelPvePanel({...pveUi,live,open:true})+
+  '<section class="duel-mode-header"><h2>🤖 PvE・CPU攻略</h2><p>種目と強さを選んで勝つと、その場でKPが入る。</p></section>'+
+  duelCpuBoard({status:cpu,debt})+duelSportPicker({mode:'pve',progress:entryProgress,selected:pveUi?.game,cpu})+duelPvePanel({...pveUi,cpu,live,open:true})+
   '<details class="panel duel-secondary"><summary>報酬・詳しい戦績</summary><div class="card-body"><p class="helper">確定済みの履歴は「7種目の対局履歴・熟練度を見る」から確認できる。</p>'+
   '<button type="button" class="action-btn" data-duel-pve-rewards="1">報酬・戦績を取得</button></div></details>'+nav+'</div>';
  if(mode==='practice')return header+back+

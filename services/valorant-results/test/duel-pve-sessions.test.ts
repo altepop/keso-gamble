@@ -8,6 +8,8 @@ import {duelDailyChallenge} from '../src/duel-daily-challenge.ts';
 
 function fixture(){
  const db=new DatabaseSync(':memory:');
+ // A finished match looks for the member's wallet (duel-cpu-kp.ts); these members have none.
+ db.exec('CREATE TABLE kp_wallets(guild TEXT,user TEXT,balance INTEGER);CREATE TABLE kp_ledger(id TEXT PRIMARY KEY,guild TEXT,user TEXT,delta INTEGER,kind TEXT,at INTEGER)');
  let batches=0;
  const prepare=(sql:string)=>{
   const stmt=db.prepare(sql);
@@ -116,11 +118,10 @@ test('schema has dedicated secrets and immutable action identity',()=>{
  assert.ok(DUEL_PVE_SESSION_DDL.some(sql=>sql.includes('PRIMARY KEY')&&sql.includes('kp_duel_pve_actions')));
 });
 
-test('Phase 11 daily challenge starts server-selected six-mode CPU battle without bonus KP',async()=>{
+test('Phase 11 daily challenge starts server-selected six-mode CPU battle',async()=>{
  const {db,env}=fixture();
  try{
   const preview=duelDailyChallenge(Date.now());
-  assert.equal(preview.bonusKp,0);
   const req=randomUUID();
   const one=await serverPveOperation(env,'guild','alice',{action:'daily',requestId:req,game:'invalid',level:'invalid'});
   assert.equal(one.game,preview.game);
@@ -129,7 +130,6 @@ test('Phase 11 daily challenge starts server-selected six-mode CPU battle withou
   const replay=await serverPveOperation(env,'guild','alice',{action:'daily',requestId:req});
   assert.equal(one.id,replay.id);
   assert.equal(db.prepare('SELECT COUNT(*) AS n FROM kp_duel_pve_sessions').get()?.n,1);
-  assert.equal(Object.hasOwn(one,'bonusKp'),false);
  }finally{db.close();}
 });
 
