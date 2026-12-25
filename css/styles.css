@@ -1777,6 +1777,6 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .fund-sum span{white-space:normal!important;text-wrap:balance;word-break:auto-phrase}
 .fund-card h2{text-wrap:balance;word-break:auto-phrase}
 .trade-fields{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)}.trade-fields .field:first-child{padding-right:0}
-.screen[data-view="play"] :is(.panel,.trade-box){background:#0e0d10;border-color:#3b332a}.screen[data-view="play"] .asset-line strong{color:#ffd23e}
+.screen[data-view="play"]{--t-bg:#0b0a0d;--t-panel1:#17161b;--t-panel2:#0f0e12;--t-line:#3a3630;--t-soft:#1c1a1e}.screen[data-view="play"] .asset-line strong{color:#ffd23e}
 .relic-samples strong{text-wrap:balance}.luxury-list .helper{word-break:auto-phrase}.race-type-segment small{text-wrap:balance;word-break:auto-phrase}
 @media(max-width:350px){.horse-boxes .line-icon{width:22px;height:22px}.horse-boxes label>span{padding-right:20px}.trade-fields{grid-template-columns:minmax(0,1fr)}.trade-fields .field:first-child{padding-right:16px}}

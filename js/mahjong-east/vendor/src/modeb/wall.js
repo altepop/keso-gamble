@@ -1,6 +1,6 @@
 // モードB：牌山と配牌。seedから同じ山を再現できる。
-import { createRng } from '../engine/rng.js?v=web-6c74319167296876';
-import { TILE_COUNT } from './tiles.js?v=web-6c74319167296876';
+import { createRng } from '../engine/rng.js?v=web-43ae09fe8cc3567e';
+import { TILE_COUNT } from './tiles.js?v=web-43ae09fe8cc3567e';
 
 export const DEAD_WALL = 14;
 
