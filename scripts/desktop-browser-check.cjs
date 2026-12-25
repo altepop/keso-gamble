@@ -39,7 +39,7 @@ let browser;
   const sizes=await page.evaluate(()=>({screen:document.querySelector('.screen').getBoundingClientRect().width,nav:document.querySelector('.bottom-inner').getBoundingClientRect().width,client:document.documentElement.clientWidth,overflow:document.documentElement.scrollWidth>innerWidth}));
   if(width>=1024)assert.ok(Math.abs(sizes.screen-sizes.client)<2,view+' fills desktop width '+width);
   else assert.ok(sizes.screen<=(width<720?520:680)+1,view+' keeps its narrow layout');
-  assert.equal(sizes.overflow,false,view+' horizontal overflow '+width);
+  assert.equal(sizes.overflow,false,view+' horizontal overflow '+width+': '+(sizes.overflow?await page.evaluate(()=>[...document.querySelectorAll('.screen *')].filter(e=>e.getBoundingClientRect().right>innerWidth+.5).slice(0,6).map(e=>e.tagName+'.'+(e.getAttribute('class')??'')+' '+Math.round(e.getBoundingClientRect().right)).join(', ')):''));
  }
  async function sideBySide(left,right,label){
   // The race view replaces its DOM at each 15-minute race boundary. Two

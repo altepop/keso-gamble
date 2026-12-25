@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {wheelOrder,outcomeAngle,wheelView,covered} from '../js/roulette-view.js';
+import {ballView,wheelOrder,outcomeAngle,wheelView,covered} from '../js/roulette-view.js';
 test('wheel has each European pocket once and stops its winning pocket beneath the top pointer',()=>{
  assert.equal(new Set(wheelOrder).size,37);
  for(let n=0;n<37;n++){
@@ -14,4 +14,7 @@ test('every selected area highlights exactly the numbers that receive a payout',
   assert.equal(wheelOrder.filter(n=>covered(type,0,n)).length,count);
   assert.equal((wheelView(type,0).match(/class="wheel-pocket selected"/g)||[]).length,count);
  }
+});
+test('the ball waits on the track and rests in the top pocket once a number is out',()=>{
+ assert.match(ballView(undefined),/top:5\.8%/);assert.match(ballView({outcome:0}),/top:17%/);
 });

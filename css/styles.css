@@ -94,9 +94,6 @@ button{cursor:pointer}
 .stock-name{font-size:17px;font-weight:600}
 .stock-code{font-size:12px;color:var(--muted);margin-top:4px}
 .center-panel{padding:20px 14px}
-.roulette-board{margin:0 auto;width:min(320px,86vw);aspect-ratio:1;border-radius:50%;position:relative;background:#071126;border:8px solid #86734a;box-shadow:0 0 0 4px #55431f inset}
-.roulette-center{position:absolute;inset:25%;border-radius:50%;display:grid;place-items:center;background:radial-gradient(circle at 30% 30%,#0b1635,#030611);border:3px solid #cab06a;font-size:36px;font-weight:800}
-.pointer{position:absolute;left:50%;top:-4px;transform:translateX(-50%);width:0;height:0;border-left:12px solid transparent;border-right:12px solid transparent;border-top:22px solid #e8eefc;filter:drop-shadow(0 4px 4px rgba(0,0,0,.35))}
 .bet-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:14px 16px}
 .bet-grid button{appearance:none;border:1px solid #284875;background:#08142d;color:#fff;border-radius:10px;padding:12px 10px}
 .bet-grid button.active{border-color:#e8eefc;background:#e8eefc;color:#07142f}
@@ -198,7 +195,7 @@ button:disabled{cursor:not-allowed}
 
 .number-table{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;padding:14px;background:#064e3b;border-radius:16px;margin:12px 0}.number-cell{min-height:44px;border:1px solid #ffffff70;border-radius:6px;color:white;font-weight:800;font-size:18px;touch-action:manipulation}.number-cell.green{grid-column:1/-1;background:#078650}.number-cell.red{background:#b42338}.number-cell.black{background:#111827}.number-cell.selected{outline:3px solid #ffd166;outline-offset:-3px;box-shadow:0 0 12px #ffd16680}
 
-.roulette-board svg{display:block;width:100%;height:100%;overflow:visible}.wheel-pocket path{stroke:#ffffff50;stroke-width:.7}.wheel-pocket text{fill:#fff;font-size:12px;font-weight:800;pointer-events:none}.wheel-pocket.selected path{stroke:#ffd166;stroke-width:2.5;filter:brightness(1.55)}.wheel-pocket.selected text{fill:#fff3b0}.roulette-center{inset:34%;font-size:30px;pointer-events:none}.pointer{z-index:2}.bet-grid button.active{outline:2px solid #ffd166;box-shadow:0 0 14px #ffd16680}
+.bet-grid button.active{outline:2px solid #ffd166;box-shadow:0 0 14px #ffd16680}
 
 .number-cell small{display:block;font-size:10px;color:#fff3b0;font-weight:600;margin-top:3px}
 
@@ -386,7 +383,6 @@ button.vp-card{cursor:pointer}.vp-card.held{background:#e9c66e26;outline:1px sol
   .screen[data-view="casino"]>.center-panel,.screen[data-view="casino"]>.number-table{grid-column:span 6;margin:0}
   .screen[data-view="casino"]>.number-table{grid-template-columns:repeat(6,minmax(0,1fr))}
   .screen[data-view="casino"]>.bet-grid{grid-column:span 8;margin:0;padding:0;grid-template-columns:repeat(4,minmax(0,1fr))}
-  .screen[data-view="casino"] .roulette-board{width:100%}
   .casino-games{grid-template-columns:repeat(9,minmax(0,1fr))}
   .casino-arena .playing-card{width:76px;height:108px}
   .casino-arena .mines-grid{max-width:560px;margin-inline:auto}
@@ -1704,7 +1700,7 @@ a.action-btn{display:grid;place-items:center;text-align:center;text-decoration:n
 .play-bar{position:sticky;bottom:calc(69px + env(safe-area-inset-bottom,0px));z-index:12;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:8px 10px;align-items:end;padding:10px 14px 12px;background:var(--t-bg,#07142f);border-block:2px solid var(--t-tab-line,#31466b)}
 .play-bar>:is(.bar-line,strong){grid-column:1/-1}.play-bar .field{padding:0;margin:0}.play-bar .field label{display:block;margin:0 0 4px;font-size:12px;white-space:nowrap}.play-bar .input{width:100%;min-height:48px;margin:0;box-sizing:border-box}.play-bar>.action-row,.play-bar>.bj-actions{padding:0;margin:0;min-width:0}.play-bar>.action-row:nth-last-child(1):not(.field+*){grid-column:1/-1}.play-bar .action-btn{min-height:48px;padding:10px 12px!important;width:100%}.play-bar>.bj-actions{grid-column:1/-1}
 .bar-line{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:14px;color:#dfe8fa}.bar-line>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.bar-line strong{white-space:nowrap;font-variant-numeric:tabular-nums}.bar-line .won{color:#ffd23e}.bar-line .lost{color:#ff8b82}.race-left{color:#ffae1a}
-.race-bar.idle{position:static}.trade-box:has(.play-bar){overflow:visible}.center-panel{scroll-margin-top:80px}
+.race-bar.idle{position:static}.trade-box:not(.casino-controls):has(.play-bar){overflow:visible}.center-panel{scroll-margin-top:80px}
 .race-favs button{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;min-height:44px;padding:2px 6px;border:1px solid #31466b;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.race-favs button[aria-pressed="true"]{border-color:#ffd400}.race-favs li{display:block}.race-card .race-table tbody tr{cursor:pointer}
 .page-board .hero-cta{margin:12px 0 0;width:100%}.page-board .hero-cta:disabled{background:#26334d;color:#c3cede;font-size:15px}
 .horse-sell-row{grid-column:2;justify-self:end}.quiet-btn{min-height:44px;padding:6px 10px;border:0;background:none;color:#c3cede;font:inherit;font-size:13px;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.quiet-btn:disabled{opacity:.6}
@@ -1714,3 +1710,8 @@ a.action-btn{display:grid;place-items:center;text-align:center;text-decoration:n
 @media(min-width:1000px){.play-bar{border:0;background:none}.casino-controls .play-bar,.race-bar{position:static}.casino-games button{flex-direction:column}.casino-games{grid-template-columns:repeat(9,minmax(0,1fr))}}
 .center-panel{overflow-x:clip}.skill-card b{word-break:keep-all}
 @media(max-width:999px){body:has(.play-bar) .toast{bottom:220px}}
+/* Roulette: a rendered table. The bowl and its light stay still, the wheel turns in it, the ball marks the result. */
+.roulette-table{position:relative;width:var(--roulette-size,min(348px,92vw));aspect-ratio:1;margin:0 auto 14px;border-radius:50%;background:#3a160b url(../assets/roulette/bowl.webp) center/100% 100%;box-shadow:0 14px 34px #000a}
+.roulette-board{position:absolute;inset:0;border-radius:50%;background:url(../assets/roulette/rotor.webp) center/100% 100%}.roulette-board svg{display:block;width:100%;height:100%}
+.wheel-pocket{fill:none}.wheel-pocket.selected{fill:#ffd16614;stroke:#ffdc6b;stroke-width:1.8}
+.ball-orbit{position:absolute;inset:0;pointer-events:none}.roulette-ball{position:absolute;left:50%;width:4.5%;aspect-ratio:1;translate:-50% -50%;border-radius:50%;background:radial-gradient(circle at 36% 28%,#fff 12%,#f1ede2 45%,#a9a294 82%,#7d7668);box-shadow:1px 3px 4px #000b}
