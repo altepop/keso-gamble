@@ -1,9 +1,9 @@
-import {lampBar,pageBoard} from './page-board.js?v=web-7e081b904132cd2e';
-import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-7e081b904132cd2e';
-import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-7e081b904132cd2e';
-import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-7e081b904132cd2e';
-import {relicExchangeSection} from './relic-exchange-view.js?v=web-7e081b904132cd2e';
-import {relicMarketSection} from './relic-market-view.js?v=web-7e081b904132cd2e';
+import {lampBar,pageBoard} from './page-board.js?v=web-434f0fc32c5d5a41';
+import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-434f0fc32c5d5a41';
+import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-434f0fc32c5d5a41';
+import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-434f0fc32c5d5a41';
+import {relicExchangeSection} from './relic-exchange-view.js?v=web-434f0fc32c5d5a41';
+import {relicMarketSection} from './relic-market-view.js?v=web-434f0fc32c5d5a41';
 // Three independent origins: common summons, Steam achievements, and Unite results.
 // Never recommend cross-game combinations or require another game's relic for an upgrade.
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');

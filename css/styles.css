@@ -178,7 +178,7 @@ body{overscroll-behavior-y:contain}
 
 :focus-visible{outline:2px solid var(--blue);outline-offset:3px}
 button:disabled{cursor:not-allowed}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition:none!important}}
 .history-entry{padding:12px 0;border-bottom:1px solid var(--line);line-height:1.6}
 .history-entry:last-child{border-bottom:0}
 #trade-estimate .asset-line{flex-wrap:wrap;gap:6px}
