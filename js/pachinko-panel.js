@@ -1,4 +1,5 @@
-import {escapeHTML} from './progression-views.js?v=web-5ab1e2cd1aaa2762';
+import {pageBoard} from './page-board.js?v=web-9c142d4d933be07a';
+import {escapeHTML} from './progression-views.js?v=web-9c142d4d933be07a';
 
 const kp = value => Number(value).toLocaleString('ja-JP') + ' KP';
 const signed = value => (value > 0 ? '+' : '') + kp(value);
@@ -39,10 +40,9 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
     const retry = pending ? `<div class="action-row">${button('retry','同じ操作の結果を確認')}</div>` : '';
     const history = items.length ? '<h3 class="panel-title">最近の精算</h3><ul>' +
       items.map(item => '<li>確定収支 ' + signed(item.netKp) + ' ／ 発射 ' + escape(item.fired) + '玉</li>').join('') + '</ul>' : '';
-    return `<section class="asset-card" aria-label="パチンコ">
+    return `${session?.status==='open'?'':pageBoard({icon:'pachinko',label:'初号機',title:'まずは試し打ち',note:'KPは減らない。演出も全部見られる。'})}<section class="asset-card" aria-label="パチンコ">
       <h2 class="panel-title">パチンコ</h2>
-      <p>KPを使わず、初号機の試射と演出を体験できます。</p>
-      <div class="action-row"><a class="action-btn primary" href="./tools/pachinko-demo/" target="_blank" rel="noopener">デモを開く</a>
+      <div class="action-row"><a class="action-btn primary" href="./tools/pachinko-demo/" target="_blank" rel="noopener">試し打ちする</a>
       <a class="action-btn" href="./tools/pachinko-records/" target="_blank" rel="noopener">暫定条件と精算例</a></div>
       ${controls}${terms}${view}${start}${retry}${history}
       <p class="helper" role="status">${busy ? '確認中です。' : escape(ui.error)}</p>

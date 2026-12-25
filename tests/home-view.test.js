@@ -84,8 +84,8 @@ test('the large entrances are what is hot now, each with its reason',()=>{
  assert.equal(top([...people,...one])[0],'play','one person playing a lot is not more people');
  assert.doesNotMatch(homeBody(createInitialState(far),{now:near,wins:[{...win(9000,0),label:'競馬の的中'}],race:card,sample:true}),/見本・まもなく締切/);
  const html=homeBody(createInitialState(far),{now:far,wins:people,race:card});
- assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,7);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今いちばん熱い/);
- assert.doesNotMatch(homeBody(createInitialState(far),{now:far,race:card}),/今いちばん熱い/,'nothing is called hot without a reason');
+ assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,7);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今熱い/);
+ assert.doesNotMatch(homeBody(createInitialState(far),{now:far,race:card}),/hot-tag/,'nothing is called hot without a reason');
 });
 test('the large cards keep their places while the member looks',()=>{
  const a=[{screen:'casino'},{screen:'race'},{screen:'duels'}],b=[{screen:'play'},...a],first=holdHot(null,a,0,[]);

@@ -66,7 +66,7 @@ let browser;
   for(const width of [320,390,768,1023,1024,1440,1920])await fit(view,width);
   await page.setViewportSize({width:1440,height:1000});
   if(view==='play')await sideBySide('.screen>.panel:nth-of-type(1)','.screen>.panel:nth-of-type(2)','reward cards');
-  if(view==='race')await sideBySide('.race-stage','.screen>.trade-box','race and betting');
+  if(view==='race')await sideBySide('.screen>.trade-box','.race-stage','race and betting');
   if(view==='market'){
    await sideBySide('.screen>.list','.screen>.trade-box','stocks and order');
    await page.locator('#trade-qty').fill('7');await page.setViewportSize({width:390,height:1000});assert.equal(await page.locator('#trade-qty').inputValue(),'7');
@@ -75,7 +75,7 @@ let browser;
   }
   if(view==='directives')await sideBySide('.screen>.trade-box','.screen>.panel','directive and history');
   if(view==='casino'){
-   await sideBySide('.center-panel','.number-table','roulette and numbers');
+   await sideBySide('.center-panel','.bet-grid','roulette and bets');
    for(const game of ['chinchiro','blackjack','mines','slot','poker','baccarat']){
     await page.locator(`[data-casino-game="${game}"]`).click();await sideBySide('.casino-arena','.casino-controls',game+' and controls');
     await fit(game,390);await fit(game,1440);

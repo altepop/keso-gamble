@@ -1,7 +1,8 @@
-import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-5ab1e2cd1aaa2762';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-5ab1e2cd1aaa2762';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-5ab1e2cd1aaa2762';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-5ab1e2cd1aaa2762';
+import {pageBoard} from './page-board.js?v=web-9c142d4d933be07a';
+import {capture,receipt,newEastSecret,secureEastGame} from './mahjong-east/table-events.js?v=web-9c142d4d933be07a';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-9c142d4d933be07a';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-9c142d4d933be07a';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-9c142d4d933be07a';
 const RETRY_WAITS=[500,1500,3000];
 // Practice and authenticated formal play remain separate. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -55,9 +56,9 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  const format=n=>n.toLocaleString('ja-JP');
  const lobby=()=>'<div class="mahjong-lobby">'+ENTRY_OPTIONS.map(n=>button('start',format(n)+' KP 練習卓',n)).join('')+'</div><p class="helper">正式卓の純収支：1位＋200%、2位＋50%、3位−25%、4位−100%。練習中はKP移動なし。</p>';
  function practiceDisplay(){
-  const top='<div class="asset-card"><h2 class="panel-title">🀄 麻雀・鬼神卓</h2><p class="helper">四人東風戦・CPU3人。練習対局ではKP増減なし。正式卓は別の入口から利用できます。</p>';
+  const top='<div class="asset-card"><h2 class="panel-title">麻雀・鬼神卓</h2><p class="helper">四人東風戦・CPU3人。練習対局ではKP増減なし。正式卓は別の入口から利用できます。</p>';
   if(error)return top+'<p role="alert">対局を中断しました。KPの変更はありません。</p>' +lobby()+'</div>';
-  if(!game||!step)return top+lobby()+'</div>';
+  if(!game||!step)return pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人東風戦',title:'1位なら参加費の2倍が増える',note:'相手はCPU3人。練習卓ならKPは動かない。'})+top+lobby()+'</div>';
   const result=lastRound(game);
   const show=playback(practice,result,'練習卓',false);
   if(show)return show;
@@ -70,7 +71,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
 
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-5ab1e2cd1aaa2762');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-9c142d4d933be07a');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
  }
  function formalDisplay(){
@@ -212,7 +213,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(type==='start'){
     practice=newControls();
     if(!ENTRY_OPTIONS.includes(Number(index)))throw Error('invalid entry');entry=Number(index);
-    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-5ab1e2cd1aaa2762'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-5ab1e2cd1aaa2762')]);
+    const [{playEast,createBossAgent,lastRound:readRound},{kindJa,kindOf,isRed}]=await Promise.all([import('./mahjong-east/east.js?v=web-9c142d4d933be07a'),import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-9c142d4d933be07a')]);
     tileLabel=id=>kindJa(kindOf(id),isRed(id));kindLabel=kind=>kindJa(kind);
     lastRound=readRound;game=await secureEastGame(newEastSecret(),true);it=playEast(game);step=it.next();steps=0;agent=createBossAgent();
    }else{finishClock(practice);practice.selected=null;practice.riichiMode=false;if(++steps>20000)throw Error('action limit');const move=actions[Number(index)][1];step=it.next(move);if(move.type==='discard')tileClack(0,move.id);}

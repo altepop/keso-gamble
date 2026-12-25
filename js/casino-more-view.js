@@ -1,6 +1,7 @@
-import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-5ab1e2cd1aaa2762';
-import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-5ab1e2cd1aaa2762';
-import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-5ab1e2cd1aaa2762';
+import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
+import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-9c142d4d933be07a';
+import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-9c142d4d933be07a';
+import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-9c142d4d933be07a';
 // Screens for マインズ・スロット・ビデオポーカー・バカラ. They only show what the wallet already holds; every draw and
 // payout is decided by casino-more.js (the server's for live wallets).
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
@@ -70,16 +71,17 @@ export function slotCeremony(reveal){
 export const SLOT_FIRST_STOP=600,SLOT_STOP_GAP=320,SLOT_HOLD=Object.freeze({cherry:900,lemon:1000,bell:1200,star:1500,seven:1900,diamond:2200});
 export const slotPair=reels=>reels?.[0]&&reels[0]===reels[1]?reels[0]:null;
 export const slotLastGap=reels=>SLOT_HOLD[slotPair(reels)]??SLOT_STOP_GAP;
-const slotPairText=id=>{const face=SYMBOL[id],pay=SLOT_SYMBOLS.find(s=>s[0]===id)[3];
- return `${face}${face} ${id==='diamond'?'黄金神殿ボーナス確定！':id==='cherry'?'1.5倍確定！':'リーチ！'} あと1つで${pay}倍`;};
-const SLOT_STRIP=`<span class="slot-spin-strip">${[...SLOT_SYMBOLS,...SLOT_SYMBOLS].map(([,face])=>`<i>${face}</i>`).join('')}</span>`;
+const slotPairText=id=>{const pay=SLOT_SYMBOLS.find(s=>s[0]===id)[3];
+ return `${id==='diamond'?'黄金神殿ボーナス確定！':id==='cherry'?'1.5倍確定！':'リーチ！'} あと1つで${pay}倍`;};
+const reelArt=id=>homeIcon('reel-'+id);
+const SLOT_STRIP=`<span class="slot-spin-strip">${[...SLOT_SYMBOLS,...SLOT_SYMBOLS].map(([id])=>`<i>${reelArt(id)}</i>`).join('')}</span>`;
 function slotReels(last,busy,stage){
- if(!stage&&!busy)return (last?.reels??['star','seven','diamond']).map(r=>`<span class="slot-reel ${last?.reels.every(x=>x===r)?'slot-matched':''}" role="img" aria-label="${SYMBOL[r]}"><b>${SYMBOL[r]}</b></span>`).join('');
+ if(!stage&&!busy)return (last?.reels??['star','seven','diamond']).map(r=>`<span class="slot-reel ${last?.reels.every(x=>x===r)?'slot-matched':''}" role="img" aria-label="${SYMBOL[r]}"><b>${reelArt(r)}</b></span>`).join('');
  const stopped=stage?.stopped??0,pair=stopped>=2?slotPair(stage.reels):null,all=stopped===3&&pair===stage.reels[2];
  return [0,1,2].map(i=>{
   if(i>=stopped)return `<span class="slot-reel spinning ${pair?'tension':''}" aria-hidden="true"><b>${SLOT_STRIP}</b></span>`;
   const r=stage.reels[i],lit=pair&&(all||stopped===2);
-  return `<span class="slot-reel ${i===stopped-1?'landing':''} ${lit?'slot-matched':''}" role="img" aria-label="${SYMBOL[r]}"><b>${SYMBOL[r]}</b></span>`;
+  return `<span class="slot-reel ${i===stopped-1?'landing':''} ${lit?'slot-matched':''}" role="img" aria-label="${SYMBOL[r]}"><b>${reelArt(r)}</b></span>`;
  }).join('');
 }
 /** `stage` = {reels,stopped} while a settled spin is being shown; without it the reels all spin (busy) or rest on the last result. */
@@ -89,12 +91,11 @@ export function slotView(state,{busy=false,jackpot=null,drafts={},reveal=null,st
  const pool=jackpot?`<div class="slot-jackpot"><span>◆ COMMUNITY JACKPOT ◆</span><strong>${kp(jackpot.amount)}</strong><small>賭け金の${JACKPOT_PERCENT}%を積立 · 💎💎💎 で獲得（${JACKPOT_FULL_BET.toLocaleString('ja-JP')} KP以上の賭けで全額）</small></div>`:'<div class="slot-jackpot demo"><span>◆ JACKPOT は本番口座限定 ◆</span></div>';
  const label=last&&!busy?(last.bonus?`黄金神殿の祝福 +${kp(last.bonus.total)}`:last.jackpot?`ジャックポット ${kp(last.jackpot)}！`:last.payout?'当たり':'はずれ'):'';
  const arena=`<section class="casino-arena slot-arena slot-premium ${last&&!busy?(last.net>0?'win':'lose'):''}" aria-label="KESO黄金スロット"><div class="casino-masthead"><span>KESO GOLDEN VAULT</span><span class="slot-mast-light">✦ ✦ ✦</span></div>
- <div class="slot-marquee"><span>★</span><strong>GOLDEN VAULT</strong><span>★</span><small>FORTUNE · TEMPLE · JACKPOT</small></div>
- ${pool}<div class="slot-machine"><div class="slot-machine-top">✧ ✦ ✧　 GOLD REELS 　✧ ✦ ✧</div><div class="slot-window">${reels}</div><div class="slot-machine-bottom"><span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span></div></div>
+ ${pool}<div class="slot-machine"><div class="slot-window">${reels}</div><div class="slot-machine-bottom"><span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span></div></div>
  ${tier&&last&&!busy?`<div class="slot-tier-flag flag-${tier}">${tier.toUpperCase()} WIN <span>· ${slotMultiplier(last)}×</span></div>`:''}
  ${label?verdict(label,last.net):`<div class="casino-stage-status" role="status">${busy?(stage?.stopped===2&&slotPair(stage.reels)?slotPairText(stage.reels[0]):stage?.stopped===3?'':'リール回転中…'):'賭け金を入れて黄金を狙え！'}</div>`}
  ${slotCeremony(reveal)}</section>`;
- const table=`<div class="asset-card slot-paytable"><h2 class="panel-title">配当・神殿フィーチャー</h2><div class="slot-feature-card"><strong>💎💎 ＋ 任意の絵柄 → 黄金神殿ボーナス</strong><span>5列×3段の黄金コインを固定して空きマスだけを再抽選。新しいコインで残り3回に回復、0回で精算。15マス全部埋まると特等賞200倍！（その回の払戻総額）</span></div>${SLOT_SYMBOLS.slice().reverse().map(([id,face,,pay])=>`<div class="asset-line"><span>${face}${face}${face}</span><strong>${pay}倍${id==='diamond'?'＋ジャックポット':''}</strong></div>`).join('')}<div class="asset-line"><span>🍒が2つ</span><strong>1.5倍</strong></div><p class="helper">BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）。倍率は掛け金に対する払戻総額で判定。黄金神殿の結果もサーバー側の元のスピンで確定し、再抽選演出で追加決済は発生しない。</p></div>`;
+ const table=`<div class="asset-card slot-paytable"><h2 class="panel-title">配当・神殿フィーチャー</h2><div class="slot-feature-card"><strong>💎💎 ＋ 任意の絵柄 → 黄金神殿ボーナス</strong><span>5列×3段の黄金コインを固定して空きマスだけを再抽選。新しいコインで残り3回に回復、0回で精算。15マス全部埋まると特等賞200倍！（その回の払戻総額）</span></div>${SLOT_SYMBOLS.slice().reverse().map(([id,,,pay])=>`<div class="asset-line"><span class="pay-art" role="img" aria-label="${SYMBOL[id]}3つ">${reelArt(id).repeat(3)}</span><strong>${pay}倍${id==='diamond'?'＋ジャックポット':''}</strong></div>`).join('')}<div class="asset-line"><span class="pay-art">${reelArt('cherry').repeat(2)}<small>2つ</small></span><strong>1.5倍</strong></div><p class="helper">BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）。倍率は掛け金に対する払戻総額で判定。黄金神殿の結果もサーバー側の元のスピンで確定し、再抽選演出で追加決済は発生しない。</p></div>`;
  return `${arena}<div class="trade-box casino-controls">${stakeField('slot-amount',draft(drafts,'slot-amount',500))}<div class="action-row"><button class="action-btn primary casino-play slot-pull" data-action="${busy&&stage?'casino-skip':'slot'}" ${(busy&&!(stage?.stopped<3))||!!reveal?'disabled':''}>${busy?(stage?.stopped<3?'すぐ止める':stage?'結果を確認中…':'リール回転中…'):reveal?'演出を確認中…':'⚡ SPIN — 黄金を解き放て'} <span>↗</span></button></div></div>${table}`;
 }
 export function videoPokerView(state,{busy=false,hold=[],drafts={}}={}){

@@ -1,13 +1,13 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-5ab1e2cd1aaa2762';
-import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
-import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-5ab1e2cd1aaa2762';
-import {MARKET} from './engine.js?v=web-5ab1e2cd1aaa2762';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-5ab1e2cd1aaa2762';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-5ab1e2cd1aaa2762';
-import {ORDERS} from './progression.js?v=web-5ab1e2cd1aaa2762';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-5ab1e2cd1aaa2762';
+import {CASINO_GAMES} from './casino-view.js?v=web-9c142d4d933be07a';
+import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-9c142d4d933be07a';
+import {MARKET} from './engine.js?v=web-9c142d4d933be07a';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-9c142d4d933be07a';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-9c142d4d933be07a';
+import {ORDERS} from './progression.js?v=web-9c142d4d933be07a';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-9c142d4d933be07a';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -46,6 +46,8 @@ export function heroesOf(now,wins,race,{jackpot=0,mover=null,funds=[]}={}){
  return [closing&&racing,...hotFund,...fresh,...pages.filter(h=>!hotFund.includes(h)),news&&{kind:'news',key:'news:'+news.kind,news},...big.filter(h=>!fresh.includes(h)),{kind:'duel',key:'duel:'+game,game},
   !closing&&racing,jackpot>0&&{kind:'jackpot',key:'jackpot',amount:jackpot},mover?.pct>=1&&{kind:'stock',key:'stock',mover}].filter(Boolean);
 }
+/** The page the board opens on, so the large cards below it can show something else. */
+export const leadScreen=(state,now,wins,race,funds=[])=>{const h=heroesOf(now,wins,race,{...heroExtras(state),funds})[0];return {race:'race',news:'shop',fund:'fund',jackpot:'casino',stock:'market',duel:'duels'}[h.kind]??screenOf(h.win.label);};
 export const heroExtras=state=>({jackpot:state.jackpot?.amount??0,mover:topMover(state)});
 const HERO_NAMES={race:'次のレース',win:'大当たり',news:'新商品',duel:'今週の決闘',jackpot:'ジャックポット',stock:'値上がり株',fund:'クラウドファンディング'};
 const frame=(kind,body,screen,cta)=>`<div class="board">${body}</div><button type="button" class="hero-cta" data-screen="${screen}">${cta}</button>`;
@@ -128,8 +130,8 @@ function cards(state,{now,wins,race,hot,sample,funds}){
   stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚'],fund:[funds.length?`『${funds[0].title}』`:'クラウドファンディング',funds.length?fundRate(funds[0]):'','amber']};
  const value=(text,lit='')=>text?`<b class="led ${lit}">${text}</b>`:'';
  const large=big.map((screen,i)=>{
-  const h=ranked.find(x=>x.screen===screen),[sub,number,lit]=h?.why?[(sample&&h.won?'見本・':'')+h.why,h.clock?until(h.clock):h.value,h.lit??'amber']:LINES[screen];
-  return `<button type="button" class="shortcut hot-card hot-${screen}" data-screen="${screen}">${i===0&&h?.why?'<i class="hot-tag">今いちばん熱い</i>':''}${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;
+  const h=ranked.find(x=>x.screen===screen),[sub,number,lit]=h?.why?[h.why,h.clock?until(h.clock):h.value,h.lit??'amber']:LINES[screen];
+  return `<button type="button" class="shortcut hot-card hot-${screen}" data-screen="${screen}">${i===0&&h?.why?`<i class="hot-tag">今熱い${sample?'（見本）':''}</i>`:''}${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;
  }).join('');
  return `<div class="hot-cards" role="group" aria-label="今熱いもの">${large}</div>`+Object.keys(ENTRANCES).filter(s=>!big.includes(s)).map(screen=>{const [sub,number,lit]=LINES[screen];
   return `<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;}).join('');

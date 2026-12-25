@@ -1,5 +1,5 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText} from './home-view.js?v=web-5ab1e2cd1aaa2762';
+import {countdownText} from './home-view.js?v=web-9c142d4d933be07a';
 let player=null,played=false;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */
@@ -31,8 +31,8 @@ export function alignTicker(root,at=Date.now()){
  const track=root.querySelector('[data-home-ticker]');if(!track)return;
  const span=parseFloat(track.style.getPropertyValue('--ticker'))*1000;track.style.animationDelay=-(at%span)+'ms';
 }
-// The board's pages: swipe, dots, or a turn every few seconds. The page in view survives redraws.
-const TURN_MS=6000,HOLD_MS=15000;
+// The board's pages: swipe, dots, or a slow turn that stops for three minutes once someone touches it. The page in view survives redraws.
+const TURN_MS=9000,HOLD_MS=180000;
 let heroKey='',turnAt=0,turned=false; // until something turns the board, news that arrives late still opens on the first page
 const pagesOf=track=>[...track.children].filter(el=>!el.inert);
 const pageAt=track=>Math.round(track.scrollLeft/Math.max(1,track.clientWidth));
