@@ -1,6 +1,6 @@
 // 指名: the order that matters now, who and what to choose, and how far each order has come. Times and refunds are the
 // server's rules (kp-directive-lifecycle.ts): 6 hours early bonus for the target, half back at 24 hours, all at 48.
-import {pageBoard} from './page-board.js?v=web-ebe5783953ff8757';
+import {pageBoard} from './page-board.js?v=web-1600190c311f42a8';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HOUR=3600000,kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const ORDER_SHORT={competitive:'コンペ1試合',unrated:'アンレ1試合',solo_competitive:'ソロコンペ',solo_death_unrated:'ソロデスアンレ',steam:'Steam実績'};

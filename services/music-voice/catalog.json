@@ -103,5 +103,10 @@
     "id": "ichigeki",
     "title": "一撃丁半",
     "file": "ichigeki-chohan.mp3"
+  },
+  {
+    "id": "gobyo",
+    "title": "5秒の鬼神",
+    "file": "gobyo-no-kishin.mp3"
   }
 ]
