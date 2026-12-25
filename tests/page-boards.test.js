@@ -3,7 +3,10 @@ import assert from 'node:assert/strict';
 import {duelSkillBoard,skillUp} from '../js/duel-skill-view.js';
 import {earnStatsPanel} from '../js/earn-view.js';
 import {gamePicker} from '../js/casino-view.js';
-import {ownerPanel,luxuryPanel} from '../js/racing-view.js';
+import {readFileSync} from 'node:fs';
+import {leadScreen} from '../js/home-view.js';
+import {demoFunds,demoGifts,demoHorses,demoJackpot,demoSkills} from '../js/home-demo.js';
+import {ownerPanel,luxuryPanel,raceStageFirst} from '../js/racing-view.js';
 import {directivesView} from '../js/progression-views.js';
 import {directiveBoard,orderTimeline} from '../js/directive-view.js';
 import {createInitialState} from '../js/engine.js';
@@ -30,7 +33,7 @@ test('the boards only state what the records say',()=>{
  assert.match(earnStatsPanel({ledger:[row('1','VALORANT アンレ',3000),row('2','VALORANT アンレ',1000)]}),/page-board[\s\S]*アンレ[\s\S]*\+2,000 KP[\s\S]*2戦/);
  assert.doesNotMatch(earnStatsPanel({ledger:[row('1','VALORANT アンレ',-3000)]}),/page-board/,'nothing is called the best while it loses KP');
  assert.match(gamePicker('roulette',5000),/jackpot-line[\s\S]*5,000 KP/);assert.doesNotMatch(gamePicker('slot',5000),/jackpot-line/);assert.doesNotMatch(gamePicker('roulette'),/jackpot-line/);
- const state={...createInitialState(),serverWallet:true,selfUserId:'a',members:[]};assert.doesNotMatch(ownerPanel(state,now),/page-board/);
+ const state={...createInitialState(),serverWallet:true,selfUserId:'a',members:[]};assert.match(ownerPanel(state,now),/page-board[\s\S]*自分の馬を持つ[\s\S]*3,000 KPから/);
  const horse={id:'h',name:'馬<b>',gradeLabel:'下級',style:'front',races:3,wins:1,seconds:0,thirds:0,earnings:900,racesLeft:17,sellValue:10,retired_at:1};
  const board=ownerPanel({...state,horses:[horse]},now);assert.match(board,/page-board[\s\S]*通算 1勝[\s\S]*900 KP/);assert.doesNotMatch(board,/馬<b>/);
  assert.equal((luxuryPanel(state).match(/with-icon/g)||[]).length,10);
@@ -46,4 +49,27 @@ test('指名 leads with what is due: an order for the member, then the ones they
  assert.match(board(d('b','a',1)),/乙&lt;b&gt;に[\s\S]*あと23時間[\s\S]*半額/);assert.match(board(d('b','a',30)),/あと18時間[\s\S]*全額戻る/);assert.match(board(d('b','a',50)),/全額返還/);
  assert.match(board(d('b','a',1,{status:'completed'})),/次は誰を/);
  assert.match(orderTimeline(d('b','a',24),now),/aria-valuenow="50"[\s\S]*あと24時間。過ぎても未達成なら全額/);
+});
+test('the race taking bets leads, unless there is a race to watch',()=>{
+ const card={id:900000},bets={raceBets:[{raceId:900000}]};
+ assert.equal(raceStageFirst({card,runs:false},bets),false,'a race nobody bet on is never the lead');
+ assert.equal(raceStageFirst({card,runs:true,finished:false},{}),true);assert.equal(raceStageFirst({card,runs:true,finished:true},{}),false);
+ assert.equal(raceStageFirst({card,runs:true,finished:true},{},900000),true,'the result stays where the member watched it');assert.equal(raceStageFirst({card,runs:true,finished:true},bets),true);
+});
+test('the samples are marked, and the rewards among them are the real ones at their real prices',()=>{
+ assert.match(duelSkillBoard({live:false,sample:demoSkills}),/見本<\/em>[\s\S]*820/);assert.doesNotMatch(duelSkillBoard({live:true,progress:null,sample:demoSkills}),/見本|820/,'a live wallet never shows them');
+ const state={...createInitialState(),members:[],horses:demoHorses},html=ownerPanel(state,now,null,{sample:true});
+ assert.match(html,/見本<\/em>/);assert.equal((html.match(/data-action="horse-(?:sell|buy)"[^>]*disabled/g)??[]).length,(html.match(/data-action="horse-(?:sell|buy)"/g)??[]).length);
+ const real=JSON.parse(readFileSync(new URL('../services/valorant-results/kp-crowdfund.json',import.meta.url),'utf8')).items;
+ for(const i of demoGifts.items){const r=real.find(x=>x.id===i.id);assert.deepEqual([i.cat,i.name,i.base,i.off,i.detail,i.price,i.limited],[r.cat,r.name,r.base,r.off,r.detail,r.base*(100-r.off)/100,!!r.limited]);}
+ assert.deepEqual([...new Set(demoGifts.items.map(i=>i.cat))].sort(),demoGifts.categories.map(c=>c.id).sort());
+ assert.match(gamePicker('roulette',demoJackpot,true),/見本/);assert.doesNotMatch(gamePicker('roulette',5000),/見本/);
+});
+test('an order the member cannot pay for says how much is missing, and the shop leads with its feature',()=>{
+ const poor={...createInitialState(),cash:9550,members:[]};assert.match(directivesView(poor,{},''),/value="unrated" checked[\s\S]*disabled>あと10,450 KPで指名できる/);
+ assert.match(luxuryPanel(poor,{now:Date.parse('2026-12-25T20:00:00+09:00')}),/page-board[\s\S]*まもなく発売[\s\S]*業火の一撃札[\s\S]*25,000 KP/);assert.doesNotMatch(luxuryPanel(poor,{now:Date.parse('2026-12-26T00:00:01+09:00')}),/まもなく発売/);
+});
+test('the large cards leave out what the board already opens on',()=>{
+ const race={id:1,start:Date.parse('2026-12-25T12:15:00+09:00'),name:'x',horses:[]},fund={...demoFunds(now)[0],startedAt:now-3600000};
+ assert.equal(leadScreen(createInitialState(now),now-0,[],race,[fund]),'fund');
 });

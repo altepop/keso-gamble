@@ -3,6 +3,13 @@ const INK={b:'#c98a4b',d:'#7a4a22',k:'#04070c',w:'#e8f0ff',y:'#ffc93c',g:'#ff625
 const ART={
  casino:['.wwwwwwwwwwww.','wwwwwwwwwwwwww','wwggwwwwwwggww','wwggwwwwwwggww','wwwwwwwwwwwwww','wwwwwwwwwwwwww','wwwwwwggwwwwww','wwwwwwggwwwwww','wwwwwwwwwwwwww','wwwwwwwwwwwwww','wwggwwwwwwggww','wwggwwwwwwggww','wwwwwwwwwwwwww','.wwwwwwwwwwww.'],
  fund:['......ww......','.....wwww.....','....wwwwww....','....wwccww....','....wcttcw....','....wwccww....','....wwwwww....','...gwwwwwwg...','..ggwwwwwwgg..','..ggwwwwwwgg..','..g..wwww..g..','.....yyyy.....','......yy......','......gg......'],
+ // The slot's reels.
+ 'reel-cherry':['........eee...','......eeeeee..','.....ee.eee...','....e..e......','...e...e......','..ee....e.....','.gggg...ee....','gggggg.gggg...','gwgggggggggg..','gwgggggwgggg..','gggggggwgggg..','.gggg.gggggg..','.......gggg...','..............'],
+ 'reel-lemon':['..........ee..','.........eeee.','....yyyyyee...','..yyyyyyyyy...','.yyywyyyyyyy..','.yywyyyyyyyyy.','yyywyyyyyyyyyy','yyyyyyyyyyyyyy','yyyyyyyyyyyyy.','.yyyyyyyyyyyb.','.yyyyyyyyybb..','..byyyyybbb...','....bbbbb.....','..............'],
+ 'reel-bell':['......yy......','.....yyyy.....','....yyyyyy....','...yywyyyyy...','...ywyyyyyy...','...ywyyyyyy...','..yywyyyyyyy..','..yywyyyyyyy..','..yyyyyyyyyy..','.yyyyyyyyyyyy.','bbbbbbbbbbbbbb','yyyyyyyyyyyyyy','.....dddd.....','......dd......'],
+ 'reel-star':['......yy......','......yy......','.....yyyy.....','.....yyyy.....','yyyyyyyyyyyyyy','.yyywyyyyyyyy.','..ywyyyyyyyy..','...yyyyyyyy...','...yyyyyyyy...','..yyyyyyyyyy..','..yyyyyyyyyy..','.yyyyy..yyyyy.','.yyy......yyy.','.y..........y.'],
+ 'reel-seven':['.gggggggggggg.','.gggggggggggg.','.gggggggggggg.','.ggg....ggggg.','.gg.....gggg..','........gggg..','.......gggg...','......gggg....','......gggg....','.....gggg.....','.....gggg.....','....ggggg.....','....ggggg.....','....ggggg.....'],
+ 'reel-diamond':['..............','...tttttttt...','..tlltttttct..','.tllltttttcct.','tlllttttttcccc','tttttttttttttt','.tlltttttccct.','..tlttttccct..','...tltttccc...','....ttttcc....','.....tttc.....','......tc......','..............','..............'],
  // The seven duel games and the casino.
  othello:['eeeeeeeeeeeeee','eeewweeeeekeee','eewwwweekkkkke','ewwwwwwekkkkke','ewwwwwwekkkkke','eewwwweekkkkke','eeewweeeeekeee','eeeeeeeeeeeeee','eekkkkeeewwwee','eekkkkeewwwwwe','ekkkkkkewwwwwe','eekkkkeewwwwwe','eekkkkeeewwwee','eeeeeeeeeeeeee'],
  gomoku:['bdbbdbbdbbdbbd','ddkdddddwddwdd','bkkkdbbwwwwwwd','bdkbdbbdwbdwbd','dddddkdddddwdd','bdbbkkkdbbwwwd','bdbbdkbdbbdwbd','ddwdddddkddddd','bwwwdbbkkkdbbd','bdwbdbbdkbdbbd','dddddddddddkdd','bdbbdbbdbbkkkd','bdbbdbbdbbdkbd','dddddddddddddd'],

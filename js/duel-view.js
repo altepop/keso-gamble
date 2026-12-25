@@ -1,10 +1,11 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-5ab1e2cd1aaa2762';
-import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-5ab1e2cd1aaa2762';
-import {duelSkillBoard} from './duel-skill-view.js?v=web-5ab1e2cd1aaa2762';
-import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
-import {miniBoardView} from './duel-mini-view.js?v=web-5ab1e2cd1aaa2762';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-5ab1e2cd1aaa2762';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-5ab1e2cd1aaa2762';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-9c142d4d933be07a';
+import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-9c142d4d933be07a';
+import {demoSkills} from './home-demo.js?v=web-9c142d4d933be07a';
+import {duelSkillBoard} from './duel-skill-view.js?v=web-9c142d4d933be07a';
+import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
+import {miniBoardView} from './duel-mini-view.js?v=web-9c142d4d933be07a';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-9c142d4d933be07a';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-9c142d4d933be07a';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;
@@ -176,7 +177,7 @@ export function duelEntryPanel({info=null,user='',live=false,progress=null,busy=
    '熟練度・ランクは変わらない／戦績は保存しない']
  ];
  return '<main id="duel-entry-home" class="duel-entry" aria-label="決闘のモード選択">'+
- duelSkillBoard({live,progress,busy,error})+
+ duelSkillBoard({live,sample:demoSkills,progress,busy,error})+
  items.map(([id,icon,name,desc,state,detail])=>'<button type="button" class="duel-entry-card" data-duel-entry="'+id+'"'+
  ' aria-label="'+esc(name)+'：'+esc(desc)+'"><span class="duel-entry-icon" aria-hidden="true">'+icon+'</span>'+
  '<span class="duel-entry-body"><strong>'+name+'</strong><span class="duel-entry-desc">'+esc(desc)+'</span>'+

@@ -1,9 +1,10 @@
-import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
-import { CASINO_MIN, CASINO_MAX, CHINCHIRO_HANDS, RANKS, SUITS, bjTotal } from './casino.js?v=web-5ab1e2cd1aaa2762';
+import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
+import { CASINO_MIN, CASINO_MAX, CHINCHIRO_HANDS, RANKS, SUITS, bjTotal } from './casino.js?v=web-9c142d4d933be07a';
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
 const signed=n=>(n>0?'+':n<0?'−':'±')+kp(n);
 export const CASINO_GAMES=[['roulette','ルーレット'],['chinchiro','チンチロ'],['blackjack','ブラックジャック'],['mines','マインズ'],['slot','スロット'],['poker','ポーカー'],['baccarat','バカラ'],['pachinko','パチンコ'],['mahjong','麻雀']];
-export function gamePicker(game,jackpot=0){return `${jackpot>0&&game!=='slot'?`<button type="button" class="jackpot-line" data-casino-game="slot">${homeIcon('slot')}<span>ジャックポット</span><strong class="led amber">${kp(jackpot)}</strong></button>`:''}<div class="segment casino-games" role="tablist">${CASINO_GAMES.map(([id,label])=>`<button role="tab" data-casino-game="${id}" class="${game===id?'active':''}" aria-selected="${game===id}">${homeIcon(id)}<span>${label}</span></button>`).join('')}</div>`;}
+/** sample: the demo has no shared pool, so its amount is marked as made up. */
+export function gamePicker(game,jackpot=0,sample=false){return `${jackpot>0&&game!=='slot'?`<button type="button" class="jackpot-line" data-casino-game="slot">${homeIcon('slot')}<span>ジャックポット${sample?'<em class="sample">見本</em>':''}</span><strong class="led amber">${kp(jackpot)}</strong></button>`:''}<div class="segment casino-games" role="tablist">${CASINO_GAMES.map(([id,label])=>`<button role="tab" data-casino-game="${id}" class="${game===id?'active':''}" aria-selected="${game===id}">${homeIcon(id)}<span>${label}</span></button>`).join('')}</div>`;}
 const stakeField=(id,label='賭け金')=>`<div class="field"><label for="${id}">${label}（${CASINO_MIN}〜${CASINO_MAX.toLocaleString('ja-JP')} KP）</label><input id="${id}" class="input" type="number" min="${CASINO_MIN}" max="${CASINO_MAX}" step="100" value="500" inputmode="numeric"></div>`;
 const skip=busy=>busy?'<button class="casino-skip" data-action="casino-skip">演出をスキップ ›</button>':'';
 const particles='<div class="casino-sparks" aria-hidden="true">'+Array.from({length:12},(_,i)=>`<i style="--i:${i}"></i>`).join('')+'</div>';

@@ -13,7 +13,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  const until=async(check,label)=>{for(let i=0;i<80;i++){if(await check())return;await new Promise(r=>setTimeout(r,50));}assert.fail(label);};
  const cashIs=n=>until(async()=>await cash()===n,`cash ${n}`);
  const count=(selector,n)=>until(async()=>await page.locator(selector).count()===n,`${selector} ×${n}`);
- const game=id=>page.locator(`[data-casino-game=${id}]`).click();
+ const game=id=>page.locator(`.casino-games [data-casino-game=${id}]`).click();
  const noOverflow=async label=>{
   for(const width of [320,390,1280]){
    await page.setViewportSize({width,height:844});
@@ -115,7 +115,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
 
  before=await cash();
  await game('pachinko');
- assert.equal(await page.getByRole('link',{name:'デモを開く'}).getAttribute('href'),'./tools/pachinko-demo/');
+ assert.equal(await page.getByRole('link',{name:'試し打ちする'}).getAttribute('href'),'./tools/pachinko-demo/');
  assert.equal(await page.getByRole('link',{name:'暫定条件と精算例'}).getAttribute('href'),'./tools/pachinko-records/');
  assert.equal(await page.locator('[data-action=pachinko-start]').count(),0);
  await cashIs(before);

@@ -50,7 +50,7 @@ let browser;
  assert.match(await modal.textContent(),/デモではKPは増減しません/);
  await page.locator('[data-guide-go="pachinko"]').click();
  await page.waitForSelector('.casino-games [data-casino-game="pachinko"].active');
- await page.getByRole('link',{name:'デモを開く'}).waitFor();
+ await page.getByRole('link',{name:'試し打ちする'}).waitFor();
  await page.reload();
  await page.getByRole('button',{name:/デモで試す/}).click();
  assert.equal(await page.locator('[data-guide-overlay]').count(),0,'first-run guide should be shown once per device');

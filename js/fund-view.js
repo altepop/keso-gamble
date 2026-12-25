@@ -1,6 +1,6 @@
 // クラウドファンディング: the open projects, what backing one gives, and the form that starts one. The same rules as
 // /kurafan; the server checks everything again when KP moves.
-import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
+import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const DAY=86400000,HOUR=3600000;
@@ -33,12 +33,12 @@ const ART={horse:'race',relic:'relics',order:'directives',joke:'joke',ichigeki:'
 const PICKS=[['set-start','最初の1つに'],['ichigeki-goka','次の試合で勝負'],['horse-gold','愛馬をレースへ'],['goods-mayor','いちばん目立つ']];
 const price=i=>`<span class="gift-price"><b>${kp(i.price)}</b>${i.limited?'<em>ここだけ</em>':`<em>${i.off}%引き</em><s>${kp(i.base)}</s>`}</span>`;
 /** Everything a backer can get, also for someone who has nothing to back right now. */
-function catalog(data,ui){
+function catalog(data,ui,readonly){
  if(!data.items.length)return '';
- const cat=data.categories.find(c=>c.id===ui.cat)??data.categories[0],most=Math.max(...data.items.map(i=>i.off)),can=data.projects.some(p=>!p.mine);
+ const cat=data.categories.find(c=>c.id===ui.cat)??data.categories[0],most=Math.max(...data.items.map(i=>i.off)),can=!readonly&&data.projects.some(p=>!p.mine);
  const picks=PICKS.map(([id,why])=>({item:data.items.find(i=>i.id===id),why})).filter(x=>x.item);
  const tag=(i,body,cls)=>can?`<button type="button" class="${cls}" data-action="fund-want" data-item="${i.id}" aria-label="${esc(i.name)}で支援する">${body}</button>`:`<div class="${cls}">${body}</div>`;
- return `<section class="gifts" aria-labelledby="gifts-title"><h2 id="gifts-title">支援でもらえるお返し</h2><p class="helper">${most?`普通に買うより最大${most}%安い。`:''}${can?'押すと、それで支援できる。':'募集が出たら、ここから選んで支援できる。'}</p>
+ return `<section class="gifts" aria-labelledby="gifts-title"><h2 id="gifts-title">支援でもらえるお返し</h2><p class="helper">${most?`普通に買うより最大${most}%安い。`:''}${can?'押すと、それで支援できる。':readonly?'本番の口座をつなぐと支援できる。':'募集が出たら、ここから選んで支援できる。'}</p>
   ${picks.length?`<div class="gift-picks">${picks.map(({item:i,why})=>tag(i,`${homeIcon(ART[i.cat])}<small>${why}</small><strong>${esc(i.name)}</strong>${price(i)}`,`gift-pick gift-${i.cat}`)).join('')}</div>`:''}
   <div class="gift-cats" role="group" aria-label="お返しの種類">${data.categories.map(c=>`<button type="button" data-action="fund-cat" data-cat="${c.id}" aria-pressed="${c.id===cat.id}">${homeIcon(ART[c.id])}<span>${esc(c.name)}</span></button>`).join('')}</div>
   <div class="gift-list">${data.items.filter(i=>i.cat===cat.id).map(i=>tag(i,`<span class="gift-name"><strong>${esc(i.name)}</strong><small>${esc(i.detail)}</small></span>${price(i)}`,'gift')).join('')}</div></section>`;
@@ -55,7 +55,7 @@ const RULES=[['1','支援する','お返しは馬・遺物・指名券など。�
 export function fundPanel(data,{ui={},loading=false,error='',readonly=false,sample=false,now=Date.now()}={}){
  if(!data)return `<div class="fund-empty">${homeIcon('fund')}<p>${error?esc(error):'募集を読み込み中…'}</p>${error?'<button type="button" class="action-btn" data-action="fund-reload">もう一度読み込む</button>':''}</div>`;
  const form=readonly?'':data.canStart?`<details class="panel fund-start"><summary class="card-body">自分の募集を始める</summary><div class="card-body"><label for="fund-title">タイトル（20文字まで）</label><input id="fund-title" class="input" maxlength="20" placeholder="例 新しい馬がほしい" autocomplete="off"><label for="fund-goal">目標のKP（1万〜100万）</label><input id="fund-goal" class="input" type="text" inputmode="numeric" placeholder="例 50000" autocomplete="off"><label for="fund-days">募集する日数</label><select id="fund-days" class="select">${[7,6,5,4,3,2,1].map(n=>`<option value="${n}">${n}日</option>`).join('')}</select><p class="helper">1人月1回。始めた後は変えられない。Discordの全員にお知らせが届く。</p><button type="button" class="action-btn primary" data-action="fund-start">募集を始める</button></div></details>`:'<p class="helper fund-note">今月はもう募集を始めた。次は来月から。</p>';
- return `<div class="fund-page" aria-busy="${loading}">${error?`<p class="helper fund-note" role="alert">${esc(error)}</p>`:''}${data.projects.length?data.projects.map(p=>projectCard(p,data,ui,{now,readonly,sample})).join(''):`<div class="fund-empty">${homeIcon('fund')}<p>いま募集は無い。${data.canStart&&!readonly?'最初の募集を始められる。':''}</p></div>`}${data.projects.some(p=>p.id===ui.project&&!p.mine)?'':catalog(data,ui)}${form}<ol class="fund-rules">${RULES.map(([n,title,text])=>`<li><b>${n}</b><span><strong>${title}</strong>${text}</span></li>`).join('')}</ol></div>`;
+ return `<div class="fund-page" aria-busy="${loading}">${error?`<p class="helper fund-note" role="alert">${esc(error)}</p>`:''}${data.projects.length?data.projects.map(p=>projectCard(p,data,ui,{now,readonly,sample})).join(''):`<div class="fund-empty">${homeIcon('fund')}<p>いま募集は無い。${data.canStart&&!readonly?'最初の募集を始められる。':''}</p></div>`}${data.projects.some(p=>p.id===ui.project&&!p.mine)?'':catalog(data,ui,readonly)}${form}<ol class="fund-rules">${RULES.map(([n,title,text])=>`<li><b>${n}</b><span><strong>${title}</strong>${text}</span></li>`).join('')}</ol></div>`;
 }
 /** Free text from the KP boxes: 「5,000 KP」 and full-width digits are fine. */
 export const kpNumber=text=>{const s=String(text??'').normalize('NFKC').replace(/[,\sKPkp]/g,'');return /^\d+$/.test(s)?Number(s):NaN;};

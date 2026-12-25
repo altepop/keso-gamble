@@ -12,7 +12,7 @@ test('Phase 16 never opens a KP operation when disconnected or disabled', async 
     async pachinkoOperation() { writes++; },
   };
   const panel = createPachinkoPanel({wallet,context:()=>({live:loggedIn,owner:'fixture'}),render(){},refreshWallet(){}});
-  assert.match(panel.display(),/デモを開く/);
+  assert.match(panel.display(),/試し打ちする/);
   await panel.action('start');
   assert.equal(reads,0);
   loggedIn = true;
