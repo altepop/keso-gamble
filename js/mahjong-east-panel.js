@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-edea863d9d3c87dd';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-edea863d9d3c87dd';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-edea863d9d3c87dd';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-edea863d9d3c87dd';
+import {pageBoard} from './page-board.js?v=web-39a14441a403d44b';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-39a14441a403d44b';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-39a14441a403d44b';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-39a14441a403d44b';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -25,7 +25,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-edea863d9d3c87dd');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-39a14441a403d44b');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  function formalDisplay(){

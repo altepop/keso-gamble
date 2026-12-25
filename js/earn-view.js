@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-edea863d9d3c87dd';
-import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-edea863d9d3c87dd';
+import {pageBoard} from './page-board.js?v=web-39a14441a403d44b';
+import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-39a14441a403d44b';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';

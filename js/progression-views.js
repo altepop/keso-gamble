@@ -1,12 +1,12 @@
-import {ORDER_NOTE,ORDER_SHORT,directiveBoard,orderTimeline,targetPicker} from './directive-view.js?v=web-edea863d9d3c87dd';
-import {homeBody} from './home-view.js?v=web-edea863d9d3c87dd';
-import {earnGuide,earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-edea863d9d3c87dd';
-import {escalationRankPanel} from './escalation-rank-view.js?v=web-edea863d9d3c87dd';
-import {hoyoPanel} from './hoyo-view.js?v=web-edea863d9d3c87dd';
-import {steamPanel} from './steam-view.js?v=web-edea863d9d3c87dd';
-import {stockPrice} from './stock-view.js?v=web-edea863d9d3c87dd';
-import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-edea863d9d3c87dd';
-import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-edea863d9d3c87dd';
+import {ORDER_NOTE,ORDER_SHORT,directiveBoard,orderTimeline,targetPicker} from './directive-view.js?v=web-39a14441a403d44b';
+import {homeBody} from './home-view.js?v=web-39a14441a403d44b';
+import {earnGuide,earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-39a14441a403d44b';
+import {escalationRankPanel} from './escalation-rank-view.js?v=web-39a14441a403d44b';
+import {hoyoPanel} from './hoyo-view.js?v=web-39a14441a403d44b';
+import {steamPanel} from './steam-view.js?v=web-39a14441a403d44b';
+import {stockPrice} from './stock-view.js?v=web-39a14441a403d44b';
+import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-39a14441a403d44b';
+import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-39a14441a403d44b';
 export const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 // A history amount with its own sign: +900 KP / −200 KP / ±0 KP.

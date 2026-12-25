@@ -40,3 +40,8 @@ test('ヒット＆ブロー: four digits pass the check before a guess is sent',
  const source=readFileSync(new URL('../js/app.js',import.meta.url),'utf8'),rule=source.match(/if\(!(\/.*?\/)\.test\(guess\)/);
  assert.ok(rule);const pattern=new RegExp(rule[1].slice(1,-1));assert.ok(pattern.test('0123'));assert.ok(!pattern.test('012'));
 });
+test('the duel view keeps the text the post-deploy check looks for',()=>{
+ const view=readFileSync(new URL('../js/duel-view.js',import.meta.url),'utf8'),smoke=readFileSync(new URL('../scripts/post-deploy-smoke.mjs',import.meta.url),'utf8');
+ const wanted=[...smoke.matchAll(/viewCode\.includes\('([^']+)'\)/g)].map(m=>m[1]);
+ assert.ok(wanted.length>=3);for(const text of wanted)assert.ok(view.includes(text),text);
+});
