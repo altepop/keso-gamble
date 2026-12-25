@@ -1,5 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-b00d1974ac9abe19';
+import {pageBoard} from './page-board.js?v=web-5ab1e2cd1aaa2762';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-5ab1e2cd1aaa2762';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -32,8 +33,8 @@ export function earnStats(ledger=[]){
  return [...modes.values()].map(m=>({...m,average:Math.round(m.total/m.games)})).sort((a,b)=>b.average-a.average||b.games-a.games);
 }
 export function earnStatsPanel(state){
- const rows=earnStats(state.ledger);
- return `<div class="panel earn-stats"><div class="card-body"><h2 class="panel-title">📊 あなたは何で稼げてる？</h2>${rows.length?`${rows.map((m,i)=>`<div class="asset-line"><span>${i===0&&m.average>0?'👑 ':''}<b>${esc(m.label.replace(/^VALORANT /,''))}</b><br><small>${m.games}戦・最高 ${signedKp(m.best)}</small></span><strong class="${m.average>0?'earn-up':m.average<0?'earn-down':''}">${signedKp(m.average)}<br><small>1戦の平均</small></strong></div>`).join('')}<p class="helper">直近${state.ledger.length}件の入出金から計算。遺物の増減も含む。</p>`:'<p class="helper">試合の記録が入ると、モードごとの平均が出ます。</p>'}</div></div>`;
+ const rows=earnStats(state.ledger),best=rows[0]?.average>0?rows[0]:null;
+ return `${best?pageBoard({icon:/決闘/.test(best.label)?'duels':/鬼神卓|麻雀|雀魂/.test(best.label)?'mahjong':'play',label:'いちばん稼げてるモード',aside:'1戦の平均',title:esc(best.label.replace(/^VALORANT /,'')),value:signedKp(best.average),note:`${best.games}戦・最高 ${signedKp(best.best)}`}):''}<div class="panel earn-stats"><div class="card-body"><h2 class="panel-title">📊 あなたは何で稼げてる？</h2>${rows.length?`${rows.map((m,i)=>`<div class="asset-line"><span>${i===0&&m.average>0?'👑 ':''}<b>${esc(m.label.replace(/^VALORANT /,''))}</b><br><small>${m.games}戦・最高 ${signedKp(m.best)}</small></span><strong class="${m.average>0?'earn-up':m.average<0?'earn-down':''}">${signedKp(m.average)}<br><small>1戦の平均</small></strong></div>`).join('')}<p class="helper">直近${state.ledger.length}件の入出金から計算。遺物の増減も含む。</p>`:'<p class="helper">試合の記録が入ると、モードごとの平均が出ます。</p>'}</div></div>`;
 }
 const go=(screen,label)=>`<button type="button" class="action-btn" data-screen="${screen}">${label}</button>`;
 /** What can still be collected today, and this week's reasons to play something else. */
@@ -61,7 +62,7 @@ export function netWorthCard(state,stocks,now=Date.now()){
  const debt=state.debt?.amount??0,net=state.cash+stocks-debt,flow=todayFlow(state.ledger,now),whole=Math.max(1,state.cash+stocks+debt);
  const part=(cls,n)=>n>0?`<i class="${cls}" style="width:${(n*100/whole).toFixed(2)}%"></i>`:'';
  const line=(cls,label,n)=>`<span><i class="${cls}"></i>${label} <b>${n}</b></span>`;
- return `<section class="networth" aria-label="純資産"><small>純資産</small><strong>${net<0?'−':''}${kp(Math.abs(net))}</strong>${Array.isArray(state.ledger)?`<p class="${flow.net>0?'earn-up':flow.net<0?'earn-down':''}">今日 ${signedKp(flow.net)}${flow.partial?'（直近100件ぶん）':''}</p>`:''}
+ return `<section class="networth" aria-label="純資産"><small>純資産</small><strong class="led amber">${net<0?'−':''}${kp(Math.abs(net))}</strong>${Array.isArray(state.ledger)?`<p class="${flow.net>0?'earn-up':flow.net<0?'earn-down':''}">今日 ${signedKp(flow.net)}${flow.partial?'（直近100件ぶん）':''}</p>`:''}
  <div class="networth-bar" aria-hidden="true">${part('nw-cash',state.cash)}${part('nw-stock',stocks)}${part('nw-debt',debt)}</div>
  <div class="networth-key">${line('nw-cash','保有KP',kp(state.cash))}${line('nw-stock','株',kp(stocks))}${debt>0?line('nw-debt','借KP','−'+kp(debt)):''}</div>${debt>0?`<p class="helper">💸 ${state.debt.intervalMinutes}分ごとに利子${state.debt.interestPercent}%。入ったKPから自動で返済します。</p>`:''}</section>`;
 }

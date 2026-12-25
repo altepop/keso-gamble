@@ -1,8 +1,10 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-b00d1974ac9abe19';
-import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-b00d1974ac9abe19';
-import {miniBoardView} from './duel-mini-view.js?v=web-b00d1974ac9abe19';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-b00d1974ac9abe19';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-b00d1974ac9abe19';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-5ab1e2cd1aaa2762';
+import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-5ab1e2cd1aaa2762';
+import {duelSkillBoard} from './duel-skill-view.js?v=web-5ab1e2cd1aaa2762';
+import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
+import {miniBoardView} from './duel-mini-view.js?v=web-5ab1e2cd1aaa2762';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-5ab1e2cd1aaa2762';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-5ab1e2cd1aaa2762';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;
@@ -165,16 +167,16 @@ export function duelEntryPanel({info=null,user='',live=false,progress=null,busy=
  const today=progress?.today;
  const count=value=>Number.isSafeInteger(Number(value))&&Number(value)>=0?Number(value):0;
  const items=[
-  ['pve','🤖','PvE','サーバーCPU攻略・今日のチャレンジ',
+  ['pve','🤖','CPU戦（PvE）','サーバーCPU攻略・今日のチャレンジ',
    today?'今日 '+count(today.finished)+'回完了・'+count(today.wins)+'勝':busy?'チャレンジ状況を取得中…':'今日の進捗は未取得',
    format('pve',points('pve'))],
-  ['pvp','⚔️','PvP','招待して対戦・相手の招待を承諾',
+  ['pvp','⚔️','対人戦（PvP）','招待して対戦・相手の招待を承諾',
    '対局中 '+active+'件 ／ 招待 '+invited+'件',format('pvp',points('pvp'))],
   ['practice','🎯','練習','無料でCPUと遊ぶ','KP・報酬の消費なし',
    '熟練度・ランクは変わらない／戦績は保存しない']
  ];
  return '<main id="duel-entry-home" class="duel-entry" aria-label="決闘のモード選択">'+
- '<div class="duel-entry-lead"><h2>今日は何をする？</h2><p>3つのモードから選んで始めよう。</p></div>'+
+ duelSkillBoard({live,progress,busy,error})+
  items.map(([id,icon,name,desc,state,detail])=>'<button type="button" class="duel-entry-card" data-duel-entry="'+id+'"'+
  ' aria-label="'+esc(name)+'：'+esc(desc)+'"><span class="duel-entry-icon" aria-hidden="true">'+icon+'</span>'+
  '<span class="duel-entry-body"><strong>'+name+'</strong><span class="duel-entry-desc">'+esc(desc)+'</span>'+
@@ -199,7 +201,7 @@ export function duelSportPicker({mode='pve',progress=null,selected='othello',pra
  const action=practice?'data-duel-practice-game="'+id+'"':'data-duel-sport="'+id+'" data-duel-sport-mode="'+mode+'"';
  return '<button type="button" class="duel-sport-tile'+(picked&&!practice?' is-selected':'')+'" '+action+
  ' aria-pressed="'+(picked&&!practice)+'" aria-label="'+esc(label)+' 熟練度 '+(practice?'記録対象外':esc(points))+'">'+
- '<span class="duel-sport-emoji" aria-hidden="true">'+emoji+'</span><span class="duel-sport-name">'+esc(label)+'</span>'+
+ '<span class="duel-sport-emoji" aria-hidden="true">'+homeIcon(id)+'</span><span class="duel-sport-name">'+esc(label)+'</span>'+
  '<span class="duel-sport-points">'+(practice?'練習専用':loaded?'熟練度 '+esc(points):'熟練度 未取得')+'</span>'+
  '<span class="duel-sport-hint">'+(practice?'選んで練習へ':picked?'選択中 ✓':'この種目を選ぶ')+'</span></button>';
  }).join('')+'</div>'+

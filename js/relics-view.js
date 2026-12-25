@@ -1,8 +1,9 @@
-import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-b00d1974ac9abe19';
-import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-b00d1974ac9abe19';
-import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-b00d1974ac9abe19';
-import {relicExchangeSection} from './relic-exchange-view.js?v=web-b00d1974ac9abe19';
-import {relicMarketSection} from './relic-market-view.js?v=web-b00d1974ac9abe19';
+import {lampBar,pageBoard} from './page-board.js?v=web-5ab1e2cd1aaa2762';
+import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-5ab1e2cd1aaa2762';
+import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-5ab1e2cd1aaa2762';
+import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-5ab1e2cd1aaa2762';
+import {relicExchangeSection} from './relic-exchange-view.js?v=web-5ab1e2cd1aaa2762';
+import {relicMarketSection} from './relic-market-view.js?v=web-5ab1e2cd1aaa2762';
 // Three independent origins: common summons, Steam achievements, and Unite results.
 // Never recommend cross-game combinations or require another game's relic for an upgrade.
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -94,7 +95,9 @@ export function relicsPanel(state,{proofs=null,notice='',loading=false,view={},r
  const nav='<nav class="relic-v8-nav" aria-label="遺物画面の切替">'+tabs.map(([id,label])=>
   '<button type="button" class="relic-v8-tab'+(section===id?' active':'')+'" data-action="relic-tab" data-tab="'+id+'" aria-current="'+(section===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
  const pane=(id)=>'<div class="relic-v8-pane'+(section===id?' active':'')+'" data-pane="'+id+'">';
- return relicRevealPanel(reveal)+nav+pane('summon')+`<section class="panel"><div class="card-body"><h2 class="panel-title">🔮 遺物召喚</h2>
+ const total=catalog.length,have=catalog.filter(d=>owned(d.id)).length,worn=equipped.map(id=>collection.items[id]?.name).filter(Boolean);
+ const board=state.serverWallet&&total?pageBoard({icon:'relics',label:'遺物図鑑',aside:`召喚レベル ${level}`,title:have===total?'全部そろった':`あと${yen(total-have)}種類`,value:`${yen(have)}/${yen(total)}`,note:worn.length?'装備中：'+worn.map(esc).join('、'):'まだ何も装備していない。装備すると試合のKPが増える。',extra:lampBar(Math.floor(have*100/total),'集めた割合')}):'';
+ return relicRevealPanel(reveal)+board+nav+pane('summon')+`<section class="panel"><div class="card-body"><h2 class="panel-title">🔮 遺物召喚</h2>
    <p><strong>200 KP／1回</strong> · 召喚レベル ${level} · 累計 ${yen(collection.totalSummons)}回</p>
    <div class="relic-level-progress"><strong>${nextMilestone===null?'Lv10到達！':'次のLvまで あと'+yen(toNext)+'回'}</strong><div class="relic-progress-rail"><span style="width:${nextMilestone===null?100:Math.floor(100*(collection.totalSummons-milestones[level-1])/(nextMilestone-milestones[level-1]))}%"></span></div><small>段階別の累計目標：${milestones.map((n,i)=>'Lv'+(i+1)+' '+yen(n)+'回').join(' / ')}</small></div>
    <p class="helper">召喚した累計回数でレベルが上昇する。Lv10到達は累計8,100回。以前の召喚回数・獲得遺物はそのまま残る。Lv10では一般0%、上質4%、超越${rate(maxRates?.transcendent??0.01)}%。超越の確定天井はない。</p>

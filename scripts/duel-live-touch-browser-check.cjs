@@ -97,6 +97,11 @@ let browser;
  assert.equal(await page.locator('.sub-tab[data-screen=duels]').getAttribute('class').then(x=>x.includes('active')),true);
  const urlBefore=page.url();
   await page.locator('[data-duel-entry-back]').click();
+  // The skill board opens the game it shows.
+  assert.equal(await page.locator('.skill-card').count(),7);await page.locator('.skill-card[data-duel-skill="hitblow"]').click();
+  assert.equal(await page.locator('[data-duel-sport="hitblow"][data-duel-sport-mode="pve"]').getAttribute('aria-pressed'),'true');
+  await page.locator('[data-duel-entry-back]').click();await page.locator('.skill-card[data-duel-skill="othello"]').click();
+  assert.equal(await page.locator('[data-duel-sport="othello"][data-duel-sport-mode="pve"]').getAttribute('aria-pressed'),'true');await page.locator('[data-duel-entry-back]').click();
   await page.locator('[data-duel-entry="pve"]').click();
   assert.equal(page.url(),urlBefore,'PvE stays in authenticated Activity');
   await page.locator('#duel-pve-section .duel-pve-stage-head').waitFor();

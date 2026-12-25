@@ -1,13 +1,13 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-b00d1974ac9abe19';
-import {homeIcon} from './home-icons.js?v=web-b00d1974ac9abe19';
-import {fundBar,fundLeft,fundPercent,fundUntil} from './fund-view.js?v=web-b00d1974ac9abe19';
-import {MARKET} from './engine.js?v=web-b00d1974ac9abe19';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-b00d1974ac9abe19';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-b00d1974ac9abe19';
-import {ORDERS} from './progression.js?v=web-b00d1974ac9abe19';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-b00d1974ac9abe19';
+import {CASINO_GAMES} from './casino-view.js?v=web-5ab1e2cd1aaa2762';
+import {homeIcon} from './home-icons.js?v=web-5ab1e2cd1aaa2762';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-5ab1e2cd1aaa2762';
+import {MARKET} from './engine.js?v=web-5ab1e2cd1aaa2762';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-5ab1e2cd1aaa2762';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-5ab1e2cd1aaa2762';
+import {ORDERS} from './progression.js?v=web-5ab1e2cd1aaa2762';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-5ab1e2cd1aaa2762';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -64,7 +64,7 @@ function heroView(hero,sample){
  }
  if(hero.kind==='win')return frame('win',`<div class="board-top"><b>大当たり${sample?'<em class="sample">見本</em>':''}</b><span>${esc(hero.win.label)}</span></div>${picture(screenOf(hero.win.label))}<h2>${esc(hero.win.name)}</h2><strong class="hero-amount led amber">+${kp(hero.win.net)}</strong>`,screenOf(hero.win.label),`自分も${esc(hero.win.label)}をやる`);
  if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div>${picture('shop')}<h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):'<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>'}`,'shop','高級品を見る');
- if(hero.kind==='fund')return frame('fund',`<div class="board-top"><b>クラウドファンディング${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(hero.fund,Date.now())}</span></div>${picture('fund')}<h2>${esc(hero.fund.title)}</h2><div class="hero-fund"><p><strong class="hero-amount led amber">${fundPercent(hero.fund)}%</strong><span>${fundLeft(hero.fund)}</span></p>${fundBar(hero.fund)}</div>`,'fund',hero.fund.mine?'自分の募集を見る':'支援する');
+ if(hero.kind==='fund')return frame('fund',`<div class="board-top"><b>クラウドファンディング${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(hero.fund,Date.now())}</span></div>${picture('fund')}<h2>${esc(hero.fund.title)}</h2><div class="hero-fund"><p><strong class="hero-amount led amber">${fundRate(hero.fund)}</strong><span>${fundLeft(hero.fund)}</span></p>${fundBar(hero.fund)}</div>`,'fund',hero.fund.mine?'自分の募集を見る':'支援する');
  if(hero.kind==='jackpot')return frame('jackpot',`<div class="board-top"><b>ジャックポット</b><span>スロットで💎3つ</span></div>${picture('casino')}<h2>いま貯まってる額</h2><strong class="hero-amount led amber">${kp(hero.amount)}</strong>`,'casino','カジノで狙う');
  if(hero.kind==='stock')return frame('stock',`<div class="board-top"><b>値上がり株</b><span>前の更新から</span></div>${picture('market')}<h2>${esc(hero.mover.name)}</h2><strong class="hero-amount led up">+${hero.mover.pct.toFixed(1)}%</strong>`,'market','株を見に行く');
  return frame('duel',`<div class="board-top"><b>今週の決闘</b><span>勝てば最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}</span></div>${picture('duels')}<h2>${DUEL_GAME_NAMES[hero.game]}</h2><strong class="hero-amount led amber">ボーナス${DUEL_PICKUP_MULTIPLE}倍</strong>`,'duels','決闘の相手を選ぶ');
@@ -108,7 +108,7 @@ export function hotOf(state,{now,wins=[],race,funds=[]}){
  if(mover?.pct>=1)add('market',Math.min(60,mover.pct*6),{why:mover.name,value:`+${mover.pct.toFixed(1)}%`,lit:'up'});
  if(news)add('shop',45,{why:news.title,...(news.kind==='soon'?{clock:news.at}:{})});
  if(mine)add('directives',80,{why:'あなた宛て',value:`${mine}件`,lit:'amber'});
- for(const p of funds)add('fund',35+fundPercent(p)*.35+(p.endsAt-now<24*HOUR||now-p.startedAt<24*HOUR?30:0),{won:true,why:`『${p.title}』`,value:fundPercent(p)+'%'});
+ for(const p of funds)add('fund',35+Math.min(100,fundPercent(p))*.35+(p.endsAt-now<24*HOUR||now-p.startedAt<24*HOUR?30:0),{won:true,why:`『${p.title}』`,value:fundRate(p)});
  if(jackpot>0)add('casino',Math.min(40,jackpot/10000),{why:'ジャックポット',value:Math.round(jackpot).toLocaleString('ja-JP'),lit:'amber'});
  return Object.entries(heat).map(([screen,h])=>({screen,...h})).sort((a,b)=>b.score-a.score);
 }
@@ -125,7 +125,7 @@ function cards(state,{now,wins,race,hot,sample,funds}){
  const until=at=>`<span data-home-countdown="${at}">--:--</span>`,clock=until(openRaceStart(now)-CLOSE_BEFORE),ranked=hotOf(state,{now,wins,race,funds}),big=hot??ranked.slice(0,3).map(h=>h.screen);
  const LINES={casino:[`チンチロなど${CASINO_GAMES.length}種類`],race:['締切まで',clock,'amber'],duels:[`今週は${DUEL_GAME_NAMES[duelPickupGame(now)]}`,`${DUEL_PICKUP_MULTIPLE}倍`,'amber'],
   market:[mover?mover.name:'売買',mover?`+${mover.pct.toFixed(1)}%`:'','up'],play:['試合・通話・QUIZ'],directives:[mine?'あなた宛て':active.length?'発令中':'仲間に試合をさせる',mine||active.length?`${mine||active.length}件`:'','amber'],
-  stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚'],fund:[funds.length?`『${funds[0].title}』`:'クラウドファンディング',funds.length?fundPercent(funds[0])+'%':'','amber']};
+  stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚'],fund:[funds.length?`『${funds[0].title}』`:'クラウドファンディング',funds.length?fundRate(funds[0]):'','amber']};
  const value=(text,lit='')=>text?`<b class="led ${lit}">${text}</b>`:'';
  const large=big.map((screen,i)=>{
   const h=ranked.find(x=>x.screen===screen),[sub,number,lit]=h?.why?[(sample&&h.won?'見本・':'')+h.why,h.clock?until(h.clock):h.value,h.lit??'amber']:LINES[screen];
