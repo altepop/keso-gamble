@@ -23,7 +23,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
     return innerWidth===width&&getComputedStyle(screen).maxWidth===(width>=1024?'none':'520px')&&Math.abs(screen.getBoundingClientRect().width-nav.getBoundingClientRect().width)<2;
    },width);
    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
-   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,`${label} at ${width}px`);
+   const wide=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth?`${document.documentElement.scrollWidth}: ${[...document.querySelectorAll('.screen *')].filter(e=>e.getBoundingClientRect().right>innerWidth+.5).slice(0,6).map(e=>e.tagName+'.'+(e.getAttribute('class')??'')+' '+Math.round(e.getBoundingClientRect().right)).join(', ')}`:'');assert.equal(wide,'',`${label} at ${width}px: ${wide}`);
   }
   await page.setViewportSize({width:390,height:844});
  };

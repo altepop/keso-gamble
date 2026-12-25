@@ -1,7 +1,7 @@
 // 決闘 skill, shown like a sports game's results: one number per game. Pure markup from the server's own records.
-import {DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-9c142d4d933be07a';
-import {homeIcon} from './home-icons.js?v=web-9c142d4d933be07a';
-import {lampBar} from './page-board.js?v=web-9c142d4d933be07a';
+import {DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-434f0fc32c5d5a41';
+import {homeIcon} from './home-icons.js?v=web-434f0fc32c5d5a41';
+import {lampBar} from './page-board.js?v=web-434f0fc32c5d5a41';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const count0=v=>Math.max(0,Math.floor(Number(v)||0));
 /** Skill per game, the number in front. A game has one number for CPU matches and one for people; the higher one leads.
@@ -12,12 +12,12 @@ export function duelSkillBoard({live=false,sample=null,progress=null,busy=false,
  if(!live&&sample)progress=sample;else sample=null;
  const loaded=(live||sample)&&Array.isArray(progress?.skills),pickup=duelPickupGame(now);
  const row=(mode,game)=>{const s=progress.skills.find(x=>x.mode===mode&&x.game===game);return {mode,points:count0(s?.points),games:count0(s?.verified_games),wins:count0(s?.wins)};};
- // The wide first place goes to the member's best game.
- const best=([game])=>loaded?Math.max(row('pve',game).points,row('pvp',game).points):0,games=Object.entries(DUEL_GAME_NAMES),lead=games.reduce((a,b)=>best(b)>best(a)?b:a);games.splice(games.indexOf(lead),1);games.unshift(lead);
+ // Strongest first; the wide first place is the member's best game.
+ const best=([game])=>loaded?Math.max(row('pve',game).points,row('pvp',game).points):0,games=Object.entries(DUEL_GAME_NAMES).sort((a,b)=>best(b)-best(a));
  const card=([game,label])=>{
   if(!loaded)return '<button type="button" class="skill-card" data-duel-skill="'+game+'">'+homeIcon(game)+'<b>'+esc(label)+'</b><strong class="led amber">--</strong></button>';
   const cpu=row('pve',game),people=row('pvp',game),top=people.points>cpu.points?people:cpu,other=top===cpu?people:cpu,next=(Math.floor(top.points/100)+1)*100,name=m=>m==='pve'?'CPU戦':'対人戦';
-  return '<button type="button" class="skill-card" data-duel-skill="'+game+'" aria-label="'+esc(label)+' '+name(top.mode)+'の熟練度 '+top.points+'">'+homeIcon(game)+'<b>'+esc(label)+(top.points>=SKILL_PRO?'<em>プロ</em>':'')+'</b><strong class="led amber">'+top.points.toLocaleString('ja-JP')+'</strong>'+
+  return '<button type="button" class="skill-card" data-duel-skill="'+game+'" aria-label="'+esc(label)+' '+name(top.mode)+'の熟練度 '+top.points+'">'+homeIcon(game)+'<b>'+esc(label).replace(/カード|ブラフ/,'$&<wbr>')+(top.points>=SKILL_PRO?'<em>プロ</em>':'')+(game===games[0][0]&&top.points?'<em>得意</em>':'')+'</b><strong class="led amber">'+top.points.toLocaleString('ja-JP')+'</strong>'+
    lampBar(top.points%100,'次の'+next+'まで')+'<small>'+(top.points?name(top.mode)+' '+top.games+'戦'+top.wins+'勝・'+next.toLocaleString('ja-JP')+'まであと'+(next-top.points)+(other.points?'<br>'+name(other.mode)+' '+other.points:''):'最初の1勝を取りに行く')+'</small></button>';
  };
  return '<section class="skills" aria-labelledby="skills-title"><div class="skills-head"><h2 id="skills-title">種目ごとの熟練度'+(sample?'<em class="sample">見本</em>':'')+'</h2><p>'+(loaded?'勝つほど上がり、負けても下がらない。'+SKILL_PRO.toLocaleString('ja-JP')+'でプロ。':!live?'KP口座をつなぐと、自分の数字が出る。':busy?'読み込み中…':error?'読み込めなかった。モードを開くと遊べる。':'読み込み中…')+'</p></div>'+

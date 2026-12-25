@@ -1,6 +1,6 @@
 // 指名: the order that matters now, who and what to choose, and how far each order has come. Times and refunds are the
 // server's rules (kp-directive-lifecycle.ts): 6 hours early bonus for the target, half back at 24 hours, all at 48.
-import {pageBoard} from './page-board.js?v=web-9c142d4d933be07a';
+import {pageBoard} from './page-board.js?v=web-434f0fc32c5d5a41';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HOUR=3600000,kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const ORDER_SHORT={competitive:'コンペ1試合',unrated:'アンレ1試合',solo_competitive:'ソロコンペ',solo_death_unrated:'ソロデスアンレ',steam:'Steam実績'};
@@ -22,7 +22,7 @@ export function directiveBoard(state,members,now=Date.now()){
   const d=sent[0],step=nextStep(d,now);
   return pageBoard({icon:'directives',label:'あなたの指令',aside:more(sent.length),title:`${esc(name(d.target))}に${esc(orderName(d.task))}`,value:step?left(step.at-now):'全額返還',note:step?step.text:'期限は過ぎた。指令は続いている'});
  }
- return pageBoard({icon:'directives',label:'指名',title:'次は誰を試合に送る？',note:'相手の画面とDiscordに指令が届く。達成されなければKPは戻る。'});
+ return ''; // nothing is running: the form itself is the next step
 }
 /** Everyone who can be chosen, by name. */
 export const targetPicker=(members,self,chosen)=>`<fieldset class="orders targets"><legend>誰に</legend>${members.filter(m=>m.id!==self).map(m=>`<label class="${chosen===m.id?'on':''}"><input type="radio" name="directive-target" value="${esc(m.id)}" ${chosen===m.id?'checked':''}><span>${esc(m.name)}</span></label>`).join('')}</fieldset>`;
