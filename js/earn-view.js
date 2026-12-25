@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-4d05ea9ce1776e59';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-4d05ea9ce1776e59';
+import {pageBoard} from './page-board.js?v=web-edea863d9d3c87dd';
+import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-edea863d9d3c87dd';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -17,6 +17,7 @@ export function gameOf(row,known){
  if(['match','unite','mahjong','skirmish'].includes(row.kind))return {key:id,label:row.label};
  if(row.kind==='duel')return {key:'duel:'+id.split(':').at(-1),label:'決闘'};
  if(row.kind==='duel-bonus')return {key:'duel:'+id.split(':')[1],label:'決闘'};
+ if(row.kind==='duel-pve')return {key:id,label:id.startsWith('duel-pve-all:')?'CPU戦・7種目制覇':'CPU戦'};
  if(String(row.kind).startsWith('mahjong-east'))return {key:id.split(':').slice(0,2).join(':'),label:'鬼神卓'};
  return null;
 }
@@ -25,7 +26,7 @@ export function earnStats(ledger=[]){
  const known=new Map(),games=new Map();
  for(const r of ledger)if(r.kind!=='relic'){const g=gameOf(r,known);if(g)known.set(String(r.id),g);}
  for(const r of ledger){
-  const g=gameOf(r,known);if(!g)continue;
+  const g=gameOf(r,known);if(!g||g.key.startsWith('duel-pve-all:'))continue; // the seven-game prize is not a match
   const x=games.get(g.key)??{label:g.label,delta:0};x.delta+=Number(r.delta);games.set(g.key,x);
  }
  const modes=new Map();
@@ -41,6 +42,7 @@ const go=(screen,label)=>`<button type="button" class="action-btn" data-screen="
 export function earnGuide(state){
  const r=state.rewardRates??{},v=state.voiceRewards,quiz=Object.values(state.quizRates??{});
  const rows=[r.unrated&&['アンレに勝つ','1,000〜100,000 KP',1000],r.competitive&&['コンペに勝つ','+'+kp(r.competitive.win),r.competitive.win],r.swiftplay&&['スイフトに勝つ','+'+kp(r.swiftplay.win),r.swiftplay.win],r.teamdeathmatch&&['チーデスに勝つ','+'+kp(r.teamdeathmatch.win),r.teamdeathmatch.win],
+  state.serverWallet&&['CPU戦に勝つ',kp(DUEL_CPU_KP.easy).replace(' KP','')+'〜'+kp(DUEL_CPU_KP.strong*DUEL_CPU_TODAY_MULTIPLE),DUEL_CPU_KP.strong],
   quiz.length&&['VCT QUIZを最後まで','最大 +'+kp(Math.max(...quiz)),Math.max(...quiz)],v?.enabled&&['通話に5分いる','+'+kp(v.amount??15),v.amount??15]].filter(Boolean).sort((a,b)=>b[2]-a[2]);
  return rows.length?`<div class="panel earn-guide"><div class="card-body"><h2 class="panel-title">1回でいくら</h2>${rows.map(([what,value])=>`<div class="asset-line"><span>${what}</span><strong>${value}</strong></div>`).join('')}<p class="helper">試合は負けると減る。遺物を装備すると増える。</p></div></div>`:'';
 }
@@ -49,15 +51,16 @@ export function earnTodayPanel(state,now=Date.now()){
  const v=state.voiceRewards,voiceLeft=v?.enabled?Math.max(0,(v.dailyCap??720)-(v.earned??0)):0;
  const quiz=Object.entries(state.quizRates??{}).map(([mode,amount])=>amount*Math.max(0,(state.quizLimits?.[mode]??1)-(state.quizCounts?.[mode]??0))).reduce((a,b)=>a+b,0);
  const row=(icon,name,sub,value,button='')=>`<div class="asset-line earn-row"><span>${icon} <b>${name}</b><br><small>${sub}</small></span>${value?`<strong>${value}</strong>`:''}${button}</div>`;
- const pickup=duelPickupGame(now);
+ const pickup=duelPickupGame(now),cpu=duelCpuLeft(state.duelCpu,now),owed=state.debt?.amount>0;
  return `<div class="panel earn-today"><div class="card-body"><h2 class="panel-title">🎯 今日まだ取れるKP</h2>${
+  state.duelCpu?row('🤖','CPU戦',`${cpu.total?`<strong>最大 ${kp(cpu.total)}</strong>`:'✅ 今日の分は受取済み'}<br>${owed?'借KPがあっても遊べる':'参加費なし'}・${cpu.cleared}/${cpu.count}種目 達成<br>今日は${DUEL_GAME_NAMES[duelCpuTodayGame(now)]}が${DUEL_CPU_TODAY_MULTIPLE}倍`,'',go('duels','CPU戦へ')):''}${
   row('🎧','通話',voiceLeft?'VCにいるだけ。朝9時に更新':'今日の分は受取済み',voiceLeft?'あと '+kp(voiceLeft):'✅')}${
   state.quizRates?row('🧠','VCT QUIZ',quiz?'朝9時に更新':'今日の分は受取済み',quiz?'最大 '+kp(quiz):'✅'):''}${
   row('⚔️',`決闘（今週は${DUEL_GAME_NAMES[pickup]}が熱い）`,`勝ちボーナス ${DUEL_PICKUP_MULTIPLE}倍・最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}`,'',go('duels','決闘へ'))}${
   row('🀄','鬼神卓','1位で参加費の3倍。遺物でさらに増える','',go('casino','カジノへ'))}${
   row('🔮','遺物','装備すると試合のKPが増える','',go('relics','遺物へ'))}</div></div>`;
 }
-const SOURCES=[['VALORANT',r=>r.kind==='match'||r.kind==='skirmish'||r.kind==='pvp'],['遺物',r=>r.kind==='relic'],['麻雀',r=>r.kind==='mahjong'||String(r.kind).startsWith('mahjong-east')],['ユナイト',r=>r.kind==='unite'],['決闘',r=>r.kind==='duel'||r.kind==='duel-bonus'],['一撃札',r=>r.kind==='ichigeki'],['通話・QUIZ',r=>r.kind==='voice'||r.kind==='quiz'],['借KPの返済',r=>r.kind==='debt'],['株・競馬・カジノ・買い物',r=>['game','dividend','prize','pachinko-start','pachinko-settle'].includes(r.kind)]];
+const SOURCES=[['VALORANT',r=>r.kind==='match'||r.kind==='skirmish'||r.kind==='pvp'],['遺物',r=>r.kind==='relic'],['麻雀',r=>r.kind==='mahjong'||String(r.kind).startsWith('mahjong-east')],['ユナイト',r=>r.kind==='unite'],['決闘',r=>r.kind==='duel'||r.kind==='duel-bonus'||r.kind==='duel-pve'],['一撃札',r=>r.kind==='ichigeki'],['通話・QUIZ',r=>r.kind==='voice'||r.kind==='quiz'],['借KPの返済',r=>r.kind==='debt'],['株・競馬・カジノ・買い物',r=>['game','dividend','prize','pachinko-start','pachinko-settle'].includes(r.kind)]];
 /** Today's net KP (JST) and where it came from. partial: the oldest row we have is already from today. */
 export function todayFlow(ledger=[],now=Date.now()){
  const from=dayStart(now),rows=ledger.filter(r=>r.time>=from),sums=new Map();

@@ -1,6 +1,6 @@
 # VCT QUIZの日課KP
 
-デイリー100、ソロ50、ランク100、SURVIVAL/HELL/ESCALATION/WHO_AM_I/TIMELINE/AGENT各50 KP。ランクは1日10回・他は各枠1日1回、JST09:00（UTC00:00）更新。ユーザー確認済み。
+デイリー3,000、ソロ1,500、ランク1,000、SURVIVAL/HELL/ESCALATION/WHO_AM_I/TIMELINE/AGENT各1,500 KP（2026-12-25に増額。1日最大23,500 KP。額は `quiz-kp-policy.json`）。ランクは1日10回・他は各枠1日1回、JST09:00（UTC00:00）更新。ユーザー確認済み。
 
 送信元の結果とoutbox保存はvalo-quiz PR82。同じDiscord本人へ支給する。受信側は専用Ed25519公開鍵だけを保持し、秘密鍵は既存Renderサービスの環境変数に置く。公開鍵の用途を他のBot認証と共用しない。送信時刻±5分と本文署名、モード・報酬日・本人ID・試合IDを検証する。支給額を送信者やブラウザーに指定させない。
 

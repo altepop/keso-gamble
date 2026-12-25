@@ -1,9 +1,10 @@
 /** Natural end of a server-authoritative PvE CPU match produces exactly
- * one training progress receipt. No KP, relics, client practice or outcomes
- * from API payloads can be credited by this module.
+ * one training progress receipt. Its KP is the trigger in duel-cpu-kp.ts. Relics, client
+ * practice or outcomes from API payloads are never credited.
  */
 import type {KpEnv} from './kp.ts';
 import {ensureDuelRewards} from './duel-rewards.ts';
+import {DUEL_CPU_KP_DDL} from './duel-cpu-kp.ts';
 export const DUEL_PVE_PROGRESSION_TRIGGERS=[
  `DROP TRIGGER IF EXISTS kp_duel_pve_skill_apply`,
  `CREATE TRIGGER kp_duel_pve_skill_apply
@@ -58,7 +59,7 @@ export async function ensureVerifiedPveProgression(env:Pick<KpEnv,'DB'>){
  const task=(async()=>{
   await ensureDuelRewards(env);
   // Atomic trigger replacement: never leave a gap where a finished match has no skill handler.
-  await env.DB.batch(DUEL_PVE_PROGRESSION_TRIGGERS.map(sql=>env.DB.prepare(sql)));
+  await env.DB.batch([...DUEL_CPU_KP_DDL,...DUEL_PVE_PROGRESSION_TRIGGERS].map(sql=>env.DB.prepare(sql)));
  })();
  ready.set(env.DB,task);
  try{await task;}catch(error){ready.delete(env.DB);throw error;}

@@ -1,14 +1,14 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-4d05ea9ce1776e59';
-import {homeIcon} from './home-icons.js?v=web-4d05ea9ce1776e59';
-import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-4d05ea9ce1776e59';
-import {MARKET} from './engine.js?v=web-4d05ea9ce1776e59';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-4d05ea9ce1776e59';
-import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-4d05ea9ce1776e59';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-4d05ea9ce1776e59';
-import {ORDERS} from './progression.js?v=web-4d05ea9ce1776e59';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-4d05ea9ce1776e59';
+import {CASINO_GAMES} from './casino-view.js?v=web-edea863d9d3c87dd';
+import {homeIcon} from './home-icons.js?v=web-edea863d9d3c87dd';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-edea863d9d3c87dd';
+import {MARKET} from './engine.js?v=web-edea863d9d3c87dd';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-edea863d9d3c87dd';
+import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-edea863d9d3c87dd';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-edea863d9d3c87dd';
+import {ORDERS} from './progression.js?v=web-edea863d9d3c87dd';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelPickupGame} from './duel-bonus.js?v=web-edea863d9d3c87dd';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -87,6 +87,9 @@ export function todayTask(state){
  const mine=(state.directives??[]).find(d=>d.status==='active'&&d.target===state.selfUserId);
  if(mine){const from=(state.members??[]).find(m=>m.id===mine.issuer)?.name;return {title:ORDERS.find(o=>o.id===mine.task)?.name.replace('を1試合プレイさせる','を1試合プレイする').replace('解除させる','解除する')??mine.task,sub:from?`${from} からの指名`:'あなたへの指名',screen:'directives'};}
  const quiz=Object.entries(state.quizRates??{}).reduce((n,[mode,amount])=>n+amount*Math.max(0,(state.quizLimits?.[mode]??1)-(state.quizCounts?.[mode]??0)),0);
+ const cpu=state.duelCpu?duelCpuLeft(state.duelCpu):null,owed=state.debt?.amount>0;
+ // Whichever has more left. 借KP blocks spending, not CPU戦.
+ if(cpu?.total&&(owed||cpu.total>=quiz))return {title:owed?'CPU戦に勝って借KPを返す':'CPU戦に勝つ',sub:`参加費なし・${cpu.cleared}/${cpu.count}種目 達成`,value:`最大 +${kp(cpu.total)}`,screen:'duels'};
  if(quiz)return {title:'VCT QUIZに答える',sub:'今日の残り',value:`最大 +${kp(quiz)}`,screen:'play'};
  const v=state.voiceRewards,voice=v?.enabled?Math.max(0,(v.dailyCap??0)-(v.earned??0)):0;
  if(voice)return {title:'通話に入る',sub:'今日の残り',value:`+${kp(voice)}`,screen:'play'};

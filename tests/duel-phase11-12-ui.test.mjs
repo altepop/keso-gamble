@@ -2,13 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {duelPvePanel,duelOperationsPanel} from '../js/duel-phase11-12-view.js';
 
-test('daily challenge remains KP-authenticated with honest zero-bonus disclosure',()=>{
+test('daily challenge remains KP-authenticated and says what it pays',()=>{
  const off=duelPvePanel({live:false});
  assert.match(off,/KP口座への接続が必要/);
  assert.doesNotMatch(off,/data-duel-pve-start/);
  const on=duelPvePanel({live:true,preview:{day:'20261123',game:'othello',level:'strong'}});
  assert.match(on,/data-duel-pve-start/);
- assert.match(on,/日替わり特別KPはない/);
+ assert.match(on,/報酬が2倍/);
  assert.match(on,/オセロ/);
 });
 test('all 6 server-owned game modes expose actionable controls without rendering secrets',()=>{

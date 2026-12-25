@@ -22,7 +22,7 @@ test('new CPU match and no-reward abandonment have distinct server paths',()=>{
 test('game screen separates daily and chosen game and loops after finished result',()=>{
  const base={id,game:'othello',level:'normal',version:1,humanMoves:4,board:'.'.repeat(64),turn:'finished',winner:'human'};
  const html=duelPvePanel({live:true,match:base,skillSummary:{points:7,delta:1},rewardsOpen:true,rewards:{policy:[{mode:'pve',win_bps:1200,loss_bps:100,draw_bps:0,daily_cap:null}],rolls:[{mode:'pve',match_id:id,game:'othello',roll:777,chance_bps:1200}],skills:[],collection:[]}});
- for(const fragment of ['今日の種目','好きな種目','もう一局','確定 7pt','+1pt','12.00%','ドロップ当選'])assert.ok(html.includes(fragment),fragment);
+ for(const fragment of ['今日の種目','好きな種目','もう一局','>7</strong>','>+1</em>','勝利','12.00%','ドロップ当選'])assert.ok(html.includes(fragment),fragment);
  assert.match(html,/data-duel-pve-custom-start/);
 });
 test('no policy and no roll is not misrepresented as an item reward',()=>{
