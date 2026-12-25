@@ -1,50 +1,50 @@
-import {pageBoard} from './page-board.js?v=web-43ae09fe8cc3567e';
-import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-43ae09fe8cc3567e';
-import {trioPlayTurn} from './duel-trio.js?v=web-43ae09fe8cc3567e';
-import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-43ae09fe8cc3567e';
-import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-43ae09fe8cc3567e';
-import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-43ae09fe8cc3567e';
-import {steamConnectionMessage} from './steam-view.js?v=web-43ae09fe8cc3567e';
-import {relicsPanel} from './relics-view.js?v=web-43ae09fe8cc3567e';
-import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-43ae09fe8cc3567e';
-import {relicDefaultView} from './relics-v4.js?v=web-43ae09fe8cc3567e';
-import {privateCasinoPanel} from './private-casino-view.js?v=web-43ae09fe8cc3567e';
-import {communityPanel,communityRows} from './community-feed.js?v=web-43ae09fe8cc3567e';
-import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-43ae09fe8cc3567e';
-import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-43ae09fe8cc3567e';
-import {ballView,rollBall,wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-43ae09fe8cc3567e';
-import {makeEscalationWheel} from './escalation-roulette.js?v=web-43ae09fe8cc3567e';
-import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-43ae09fe8cc3567e';
-import { createKpClient } from './kp-client.js?v=web-43ae09fe8cc3567e';
-import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-43ae09fe8cc3567e';
-import { fmt, fmt0 } from './format.js?v=web-43ae09fe8cc3567e';
-import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-43ae09fe8cc3567e';
-import { titleView, homeView, playView, ledgerRows,directivesView, escapeHTML } from './progression-views.js?v=web-43ae09fe8cc3567e';
-import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-43ae09fe8cc3567e';
-import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-43ae09fe8cc3567e';
-import { KEY, LEGACY_KEY } from './storage.js?v=web-43ae09fe8cc3567e';
-import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-43ae09fe8cc3567e';
-import { LUXURY } from './luxury.js?v=web-43ae09fe8cc3567e';
-import { raceScreen,RACE_DEFAULT_AMOUNT, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-43ae09fe8cc3567e';
-import { createStore } from './store.js?v=web-43ae09fe8cc3567e';
-import { healthPanel } from './health-view.js?v=web-43ae09fe8cc3567e';
-import {heroExtras,heroesOf,holdHot,hotOf,leadScreen,lossesOf,winsOf} from './home-view.js?v=web-43ae09fe8cc3567e';
-import {alignHero,alignTicker,clearFloat,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-43ae09fe8cc3567e';
-import {demoFunds,demoGifts,demoRelics,demoHorses,demoJackpot,demoLosses,demoWins} from './home-demo.js?v=web-43ae09fe8cc3567e';
-import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-43ae09fe8cc3567e';
-import { trendPanel } from './trend-view.js?v=web-43ae09fe8cc3567e';
-import {duelScreen} from './duel-view.js?v=web-43ae09fe8cc3567e';
-import {createMahjongPanel} from './mahjong-east-panel.js?v=web-43ae09fe8cc3567e';
-import {createPachinkoPanel} from './pachinko-panel.js?v=web-43ae09fe8cc3567e';
-import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-43ae09fe8cc3567e';
-import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-43ae09fe8cc3567e';
-import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-43ae09fe8cc3567e';
-import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-43ae09fe8cc3567e';
-import { showBigWin } from './bigwin.js?v=web-43ae09fe8cc3567e';
-import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-43ae09fe8cc3567e';
-import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-43ae09fe8cc3567e';
-import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat } from './casino-more.js?v=web-43ae09fe8cc3567e';
-import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView, bacDeal } from './casino-more-view.js?v=web-43ae09fe8cc3567e';
+import {pageBoard} from './page-board.js?v=web-39de1c0865c11a02';
+import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-39de1c0865c11a02';
+import {trioPlayTurn} from './duel-trio.js?v=web-39de1c0865c11a02';
+import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-39de1c0865c11a02';
+import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-39de1c0865c11a02';
+import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-39de1c0865c11a02';
+import {steamConnectionMessage} from './steam-view.js?v=web-39de1c0865c11a02';
+import {relicsPanel} from './relics-view.js?v=web-39de1c0865c11a02';
+import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-39de1c0865c11a02';
+import {relicDefaultView} from './relics-v4.js?v=web-39de1c0865c11a02';
+import {privateCasinoPanel} from './private-casino-view.js?v=web-39de1c0865c11a02';
+import {communityPanel,communityRows} from './community-feed.js?v=web-39de1c0865c11a02';
+import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-39de1c0865c11a02';
+import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-39de1c0865c11a02';
+import {ballView,rollBall,wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-39de1c0865c11a02';
+import {makeEscalationWheel} from './escalation-roulette.js?v=web-39de1c0865c11a02';
+import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-39de1c0865c11a02';
+import { createKpClient } from './kp-client.js?v=web-39de1c0865c11a02';
+import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-39de1c0865c11a02';
+import { fmt, fmt0 } from './format.js?v=web-39de1c0865c11a02';
+import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-39de1c0865c11a02';
+import { titleView, homeView, playView, ledgerRows,directivesView, escapeHTML } from './progression-views.js?v=web-39de1c0865c11a02';
+import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-39de1c0865c11a02';
+import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-39de1c0865c11a02';
+import { KEY, LEGACY_KEY } from './storage.js?v=web-39de1c0865c11a02';
+import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-39de1c0865c11a02';
+import { LUXURY } from './luxury.js?v=web-39de1c0865c11a02';
+import { raceScreen,RACE_DEFAULT_AMOUNT, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-39de1c0865c11a02';
+import { createStore } from './store.js?v=web-39de1c0865c11a02';
+import { healthPanel } from './health-view.js?v=web-39de1c0865c11a02';
+import {heroExtras,heroesOf,holdHot,hotOf,leadScreen,lossesOf,winsOf} from './home-view.js?v=web-39de1c0865c11a02';
+import {alignHero,alignTicker,clearFloat,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-39de1c0865c11a02';
+import {demoFunds,demoGifts,demoRelics,demoHorses,demoJackpot,demoLedger,demoLosses,demoWins} from './home-demo.js?v=web-39de1c0865c11a02';
+import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-39de1c0865c11a02';
+import { trendPanel } from './trend-view.js?v=web-39de1c0865c11a02';
+import {duelScreen} from './duel-view.js?v=web-39de1c0865c11a02';
+import {createMahjongPanel} from './mahjong-east-panel.js?v=web-39de1c0865c11a02';
+import {createPachinkoPanel} from './pachinko-panel.js?v=web-39de1c0865c11a02';
+import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-39de1c0865c11a02';
+import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-39de1c0865c11a02';
+import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-39de1c0865c11a02';
+import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-39de1c0865c11a02';
+import { showBigWin } from './bigwin.js?v=web-39de1c0865c11a02';
+import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-39de1c0865c11a02';
+import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-39de1c0865c11a02';
+import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat } from './casino-more.js?v=web-39de1c0865c11a02';
+import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView, bacDeal } from './casino-more-view.js?v=web-39de1c0865c11a02';
 const $=(s,el=document)=>el.querySelector(s);
 const wallet=createKpClient();
 const embedded=isDiscordActivity();
@@ -536,8 +536,8 @@ let minesCount=3,vpHold=[false,false,false,false,false];
 const pachinkoPanel = createPachinkoPanel({wallet, context:()=>({live,owner:state.selfUserId}), render, refreshWallet:()=>refreshWallet(false)});
 const mahjongPanel=createMahjongPanel({render,wallet,context:()=>({live,owner:state.selfUserId}),refreshWallet:()=>refreshWallet(false)});
 const BET_NAMES={red:'赤',black:'黒',even:'偶数',odd:'奇数',low:'1〜18',high:'19〜36',dozen1:'1〜12',dozen2:'13〜24',dozen3:'25〜36',column1:'1列目',column2:'2列目',column3:'3列目'};
-/** What the next spin bets on, and what the last one brought: the bets and the wheel may be off the screen. */
-const rouletteLine=(bet,recent)=>`<p class="bar-line"><span>${bet}に賭ける</span>${recent&&!rouletteRolling?`<strong class="${recent.payout>recent.amount?'won':recent.payout<recent.amount?'lost':''}">出目${recent.outcome} ${recent.payout>=recent.amount?'+':'−'}${moneyCompact(Math.abs(recent.payout-recent.amount))}</strong>`:''}</p>`;
+/** What the next spin bets on: the bets may be off the screen. The result is said once, under the wheel. */
+const rouletteLine=bet=>`<p class="bar-line"><span>${bet}に賭ける</span></p>`;
 function screenCasino(){
   const visible=casinoPresentation??state;
   const head=`<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">カジノ</h1><div class="small-actions"><span class="badge">${moneyCompact(visible.cash)}</span></div></div></header>${subTabs()}${gamePicker(casinoGame,live?state.jackpot?.amount??0:demoJackpot,!live)}`;
@@ -550,7 +550,7 @@ function screenCasino(){
   if(casinoGame==='poker')return head+videoPokerView(visible,{busy:casinoBusy,hold:vpHold,drafts,played:casinoPlayed.has('poker')})+bottomNav()+'</div>';
   if(casinoGame==='baccarat')return head+baccaratView(visible,{busy:casinoBusy,drafts,played:casinoPlayed.has('baccarat'),deal:bacStage})+bottomNav()+'</div>';
   const recent=casinoPlayed.has('roulette')?visible.spins?.[0]:null,betName=betType==='number'?(numberBets.size?[...numberBets.keys()].join('・'):'数字を選ぶ'):BET_NAMES[betType];
-  return `${head}<div class="center-panel"><div class="roulette-table"><div class="roulette-board" id="wheel" style="transform:rotate(${rotation}deg)">${wheelView(betType==='number'?'numbers':betType,betNumber,[...numberBets.keys()])}</div>${ballView(recent&&!rouletteRolling)}</div>${rouletteRolling?'<p class="wheel-result" role="status">回っています…</p>':recent?`<p class="wheel-result" role="status">出目 <b class="${recent.outcome===0?'green':redNumbers.has(recent.outcome)?'red':'black'}">${recent.outcome}</b> ${recent.payout>0?'当たり':'はずれ'}</p>`:'<p class="wheel-result">賭け先を選んで回す</p>'}</div>${recent?.bets&&!rouletteRolling?`<p class="helper">前回の賭け：${recent.bets.map(b=>b.number+' に '+moneyCompact(b.amount)).join('・')}</p>`:''}<div class="bet-grid bet-groups">${[['2倍',[['red','赤'],['black','黒'],['even','偶数'],['odd','奇数'],['low','1〜18'],['high','19〜36']]],['3倍',[['dozen1','1〜12'],['dozen2','13〜24'],['dozen3','25〜36'],['column1','1列目'],['column2','2列目'],['column3','3列目']]],['36倍',[['number','数字指定']]]].map(([group,bets])=>`<div class="bet-group"><span class="bet-group-label">${group}</span><div class="bet-group-buttons">${bets.map(([id,label])=>`<button data-bet="${id}" class="${betType===id?'active':''}">${label}</button>`).join('')}</div></div>`).join('')}</div><div class="trade-box casino-controls">${betType==='number'?`<p class="helper">下の表か盤面から数字を選んでください。</p>${[...numberBets].map(([n,amount])=>`<div class="field"><label for="number-stake-${n}">${n} の掛け金</label><input id="number-stake-${n}" data-stake="${n}" class="input" type="number" min="100" max="100000" step="1" value="${amount}"></div>`).join('')}<div class="play-bar">${rouletteLine(betName,recent)}<strong>合計 <span id="number-bet-total">${moneyCompact([...numberBets.values()].reduce((a,b)=>a+b,0))}</span></strong>`:`<div class="play-bar">${rouletteLine(betName,recent)}<div class="field"><label for="bet-amount">賭け金</label><input id="bet-amount" class="input" type="number" min="100" max="100000" step="1" value="500"></div>`}<div class="action-row"><button class="action-btn primary" data-action="spin" ${spinLock?'disabled':''}>${rouletteRolling?'回っています…':recent?'もう一度回す':'ルーレットを回す'}</button></div></div></div>${betType==='number'?'':'<p class="helper number-key"><i></i>いまの賭けで当たる数字。タップすると、その数字に賭ける</p>'}<div class="number-table" aria-label="ルーレットの数字">${Array.from({length:37},(_,n)=>`<button data-number="${n}" aria-pressed="${betType==='number'&&numberSelected(n)}" class="number-cell ${n===0?'green':redNumbers.has(n)?'red':'black'} ${numberSelected(n)?betType==='number'?'selected':'covered':''}">${n}${betType==='number'&&numberBets.has(n)?`<small>${numberBets.get(n)} KP</small>`:''}</button>`).join('')}</div><p class="helper">ヨーロピアン式・0は緑。数字36倍／赤黒・偶奇・前半後半2倍／ダズン・列3倍（掛け金込み）。数字は複数選択OK。数字をもう一度タップすると解除。数字ごと100 KP以上、合計100,000 KPまで。</p>${bottomNav()}</div>`;
+  return `${head}<div class="center-panel"><div class="roulette-table"><div class="roulette-board" id="wheel" style="transform:rotate(${rotation}deg)">${wheelView(betType==='number'?'numbers':betType,betNumber,[...numberBets.keys()])}</div>${ballView(recent&&!rouletteRolling)}</div>${rouletteRolling?'<p class="wheel-result" role="status">回っています…</p>':recent?`<p class="wheel-result" role="status">出目 <b class="${recent.outcome===0?'green':redNumbers.has(recent.outcome)?'red':'black'}">${recent.outcome}</b> ${recent.payout>0?'当たり':'はずれ'}</p>`:'<p class="wheel-result">賭け先を選んで回す</p>'}</div>${recent?.bets&&!rouletteRolling?`<p class="helper">前回の賭け：${recent.bets.map(b=>b.number+' に '+moneyCompact(b.amount)).join('・')}</p>`:''}<div class="bet-grid bet-groups">${[['2倍',[['red','赤'],['black','黒'],['even','偶数'],['odd','奇数'],['low','1〜18'],['high','19〜36']]],['3倍',[['dozen1','1〜12'],['dozen2','13〜24'],['dozen3','25〜36'],['column1','1列目'],['column2','2列目'],['column3','3列目']]],['36倍',[['number','数字指定']]]].map(([group,bets])=>`<div class="bet-group"><span class="bet-group-label">${group}</span><div class="bet-group-buttons">${bets.map(([id,label])=>`<button data-bet="${id}" class="${betType===id?'active':''}">${label}</button>`).join('')}</div></div>`).join('')}</div><div class="trade-box casino-controls">${betType==='number'?`<p class="helper">下の表か盤面から数字を選んでください。</p>${[...numberBets].map(([n,amount])=>`<div class="field"><label for="number-stake-${n}">${n} の掛け金</label><input id="number-stake-${n}" data-stake="${n}" class="input" type="number" min="100" max="100000" step="1" value="${amount}"></div>`).join('')}<div class="play-bar">${rouletteLine(betName)}<strong>合計 <span id="number-bet-total">${moneyCompact([...numberBets.values()].reduce((a,b)=>a+b,0))}</span></strong>`:`<div class="play-bar">${rouletteLine(betName)}<div class="field"><label for="bet-amount">賭け金</label><input id="bet-amount" class="input" type="number" min="100" max="100000" step="1" value="500"></div>`}<div class="action-row"><button class="action-btn primary" data-action="spin" ${spinLock?'disabled':''}>${rouletteRolling?'回っています…':recent?'もう一度回す':'ルーレットを回す'}</button></div></div></div>${betType==='number'?'':'<p class="helper number-key"><i></i>いまの賭けで当たる数字。タップすると、その数字に賭ける</p>'}<div class="number-table" aria-label="ルーレットの数字">${Array.from({length:37},(_,n)=>`<button data-number="${n}" aria-pressed="${betType==='number'&&numberSelected(n)}" class="number-cell ${n===0?'green':redNumbers.has(n)?'red':'black'} ${numberSelected(n)?betType==='number'?'selected':'covered':''}">${n}${betType==='number'&&numberBets.has(n)?`<small>${numberBets.get(n)} KP</small>`:''}</button>`).join('')}</div><p class="helper">ヨーロピアン式・0は緑。数字36倍／赤黒・偶奇・前半後半2倍／ダズン・列3倍（掛け金込み）。数字は複数選択OK。数字をもう一度タップすると解除。数字ごと100 KP以上、合計100,000 KPまで。</p>${bottomNav()}</div>`;
 }
 
 function useScreen(title,body,{preview=false}={}){
@@ -613,7 +613,7 @@ function audioMixCard(){
 function screenAssets(){
   // 🔒 The two owner-only menus: shown only to the account the server confirmed (state.privateCasino), kept together and closed.
   const owner=live&&state.privateCasino?`<section class="owner-tools" aria-label="オーナー専用"><h2 class="panel-title">🔒 オーナー専用</h2>${privateStockOperator(MARKET,{selection:stockShockSelection,notice:stockShockNotice,confirmation:stockShockConfirmation,events:state.marketEvents})}${privateCasinoPanel(drafts,privateRacePreview,privateRoundMessage)}</section>`:'';
-  const demo=live?'':'<div class="market-disclaimer">この端末だけのデモ口座</div>',ledger=live&&Array.isArray(state.ledger)?`<details class="asset-card trade-history"><summary class="panel-title">KPの入出金（直近${state.ledger.length}件）</summary>${ledgerRows(state.ledger)}</details>`:'';
+  const demo=live?'':'<div class="market-disclaimer">この端末だけのデモ口座</div>',ledger=live&&Array.isArray(state.ledger)?`<details class="asset-card trade-history"><summary class="panel-title">KPの入出金（直近${state.ledger.length}件）</summary>${ledgerRows(state.ledger)}</details>`:`<details class="asset-card trade-history"><summary class="panel-title">KPの入出金<em class="sample">見本</em></summary><p class="helper">本番の口座では、自分の試合・カジノ・競馬・決闘のKPがここに並ぶ。</p>${ledgerRows(demoLedger(Date.now()))}</details>`;
   const demoTools=live?'':'<details class="demo-tools"><summary>デモのKPを足す・最初からやり直す</summary><div class="action-row"><button class="action-btn" data-action="salary">デモのKPを600足す</button></div><p class="helper">やり直すと、この端末のデモのKP・株・馬券・指名がすべて最初の状態に戻る。本番の口座は変わらない。</p><div class="action-row"><button class="action-btn" data-action="reset">デモを最初からやり直す</button></div></details>';
   return `<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">資産</h1></div></header>${netWorthCard(state,portfolioValue(state))}${demo}<div class="asset-list">${owner}${live?flowCard(state):''}${live?itemsCard(items,{loading:itemsLoading,error:itemsError}):''}${holdingsCard(state,MARKET)}${live?trendPanel(trend,trendView):''}${ledger}${tradeHistory()}<h2 class="panel-title settings-title">⚙️ 設定</h2>${live?roastPanel(state):''}${audioMixCard()}${live?healthPanel(health,healthLoading,healthError):''}<div class="asset-card"><h2 class="panel-title">口座</h2>${live?'<div id="connection-slot"></div>':''}${demoTools}<button class="title-back" data-screen="title">タイトルへ戻る</button></div></div>${bottomNav()}</div>`;
 }
@@ -1662,7 +1662,7 @@ addEventListener('click',async e=>{
       const power=$('#pachinko-power');
       await pachinkoPanel.action(t.dataset.action.slice(9),{route:$('#pachinko-route')?.value,power:power?.valueAsNumber});return;
     }
-    if(t.dataset.casinoGame){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}casinoGame=t.dataset.casinoGame;clearMessages();render();return;}
+    if(t.dataset.casinoGame){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}casinoGame=t.dataset.casinoGame;clearMessages();render();window.scrollTo?.({top:0,behavior:'instant'});return;}
     if(t.dataset.screen){if(spinLock||casinoBusy||slotReveal){toast('演出を閉じてから切り替えてください');return;}detail=null;pendingHorseSale=null;luxuryConfirmation=null;screen=t.dataset.screen;if(screen==='duels')duelEntryMode='home';render();if(screen==='duels'){void refreshDuelEntryProgress();await refreshDuel(true);void checkDuelOperationsAccess();void loadDuelWeeklyEvent();}else duelOpponentPickerOpen=false;if(screen==='relics'&&live){relicLoading=true;render();try{relicProofs=await wallet.relics();}catch(error){relicNotice='実績データの取得に失敗した。'+(error.message??'');}finally{relicLoading=false;render();}}if(screen==='race')settleRaces();if(screen==='assets')void loadItems();if(screen==='fund'){fundUi={project:null,cat:'horse',confirm:null};void loadFunds();}return;}
     if(t.dataset.action==='slot-close-reveal'){
       stopTempleReplay();slotReveal=null;slotStage=null;casinoPresentation=null;render();

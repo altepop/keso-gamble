@@ -295,7 +295,7 @@ details.asset-card.rules{margin:14px}
 .casino-verdict{position:relative;overflow:hidden;display:grid;justify-items:center;gap:5px;margin:8px 15px 16px;padding:20px 8px 16px;border-top:1px solid #e3ca8733}.verdict-label{font-size:18px;font-weight:700;letter-spacing:.1em;z-index:1}.casino-verdict .casino-net{display:block;font-size:clamp(30px,8vw,42px);font-weight:800;letter-spacing:-.03em;margin:0;line-height:1.2;font-variant-numeric:tabular-nums;z-index:1}.verdict-note{font-size:9px;letter-spacing:.24em;color:#b7ac8c;z-index:1}.casino-verdict.won .casino-net{color:#ffe39a;text-shadow:0 0 30px #f4c45b44}.casino-verdict.lost .casino-net{color:#f09ba2}.casino-verdict.draw .casino-net{color:#c8d7db}
 .casino-verdict.fresh{animation:verdict-enter .5s cubic-bezier(.16,1,.3,1) both}.casino-verdict.won.fresh{background:radial-gradient(ellipse at 50% 45%,#d6a84324,transparent 70%)}
 .casino-sparks{position:absolute;inset:0;pointer-events:none}.casino-sparks i{position:absolute;width:4px;height:7px;left:calc(8% + var(--i)*7.6%);top:80%;background:#ebc974;opacity:0}.fresh .casino-sparks i{animation:casino-spark .95s ease-out both;animation-delay:calc(var(--i)*.025s)}
-.casino-controls h3{letter-spacing:.03em}.casino-play{display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px 20px!important;background:linear-gradient(110deg,#deb963,#b4893e)!important;color:#191b12!important;box-shadow:0 5px 18px #b78c3520}.casino-play span{font-size:22px;font-weight:400}.casino-controls .input:focus{border-color:#d0ad64}
+.casino-controls h3{letter-spacing:.03em}.casino-play{display:flex;justify-content:space-between;align-items:center;width:100%;padding:16px 20px!important;box-shadow:0 5px 18px #b78c3520}.casino-play span{font-size:22px;font-weight:400}.casino-controls .input:focus{border-color:#d0ad64}
 @keyframes dice-tumble{0%{transform:translate(-3px,-7px) rotate(-28deg) rotateY(-35deg)}100%{transform:translate(3px,4px) rotate(32deg) rotateX(35deg)}}
 @keyframes hand-reveal{from{opacity:0;transform:translateY(6px) scale(.85)}to{opacity:1;transform:none}}
 @keyframes card-deal{0%{opacity:0;transform:translate(100px,-55px) rotate(16deg) rotateY(-85deg)}45%{opacity:1}100%{opacity:1;transform:none}}
@@ -827,7 +827,7 @@ body:has(.screen[data-view]){background:var(--body-bg,linear-gradient(180deg,#07
 .screen[data-view="play"]{--t-bg:#140b02;--t-top1:#3a2006;--t-top2:#2a1604;--t-panel1:#24160a;--t-panel2:#170d04;--t-line:rgba(156,98,34,.55);--t-soft:#2a1806;--t-soft-text:#d6b07a;--t-tab:#25170a;--t-tab-text:#f3d9b0;--t-tab-line:rgba(156,98,34,.6);--t-accent:#f39a1d;--t-accent2:#c56f05;--t-on-accent:#1f1200;--t-pill:#ffcf7a;--t-on-pill:#2a1600;--t-glow:rgba(243,154,29,.18)}
 /* 競馬: turf green, faint mown stripes */
 .screen[data-view="race"]{--t-bg:#03140a;--t-top1:#0a3a1d;--t-top2:#072b15;--t-panel1:#0a2615;--t-panel2:#05170c;--t-line:rgba(46,140,82,.5);--t-soft:#06240f;--t-soft-text:#93c9a4;--t-tab:#082414;--t-tab-text:#c9ecd3;--t-tab-line:rgba(46,140,82,.6);--t-accent:#15803d;--t-accent2:#0f6a31;--t-on-accent:#fff;--t-pill:#bff0cf;--t-on-pill:#06301a;--t-glow:rgba(31,168,85,.2);
-  --t-pattern:repeating-linear-gradient(90deg,rgba(255,255,255,.018) 0 48px,transparent 48px 96px)}
+  --t-pattern:none}
 /* カジノ: dark felt red with gold */
 .screen[data-view="casino"]{--t-bg:#12030a;--t-top1:#3d0718;--t-top2:#2c0512;--t-panel1:#260a14;--t-panel2:#16040b;--t-line:rgba(212,160,60,.42);--t-soft:#2a0812;--t-soft-text:#e6c48a;--t-tab:#240913;--t-tab-text:#f4dcae;--t-tab-line:rgba(212,160,60,.45);--t-accent:#e0b042;--t-accent2:#b5841c;--t-on-accent:#2a1500;--t-pill:#f4d27a;--t-on-pill:#3a1a00;--t-glow:rgba(224,176,66,.16);
   --t-pattern:radial-gradient(circle at 50% 120%,rgba(160,20,50,.35),transparent 60%)}
@@ -1479,7 +1479,8 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .screen[data-view="home"]{--board:#04070c;--steel:#33476b;--amber:#ffae1a;--green:#4df08a}
 .screen[data-view="home"] .title{font-size:20px;font-weight:900;overflow:visible;flex:none}
 /* Letters made of round lamps. */
-.led{-webkit-mask:radial-gradient(circle,#000 66%,rgba(0,0,0,.62) 78%) 0 0/3px 3px;mask:radial-gradient(circle,#000 66%,rgba(0,0,0,.62) 78%) 0 0/3px 3px}
+/* The dots are laid over plain bright letters: where a browser cannot draw them, the letters stay bright. */
+:where(.led){position:relative}.led::after{content:"";position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle,rgba(4,7,12,0) 66%,rgba(4,7,12,.3) 78%) 0 0/3px 3px}
 .led.amber{color:#ffc53d}.led.up{color:#ff8176}
 .badge[data-kp-balance]{font-variant-numeric:tabular-nums}
 .badge.kp-up{animation:kp-up .9s}.badge.kp-down{animation:kp-down .9s}
@@ -1493,7 +1494,7 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 /* 速報 */
 .home-ticker{display:flex;align-items:stretch;min-height:38px;margin:0;background:var(--board);border-block:3px solid var(--steel)}
 .ticker-stamp{flex:none;display:grid;place-content:center;padding:0 10px;background:#ffae1a;color:#04070c;font-size:14px;font-weight:900;line-height:1.1;text-align:center}.ticker-stamp small{display:block;font-size:10px}
-.ticker-window.led{-webkit-mask-size:2px 2px;mask-size:2px 2px}
+.ticker-window.led::after{background-size:2px 2px}
 .ticker-window{flex:1;min-width:0;overflow:hidden;display:flex;align-items:center}.ticker-track{display:flex;width:max-content;animation:ticker var(--ticker) linear infinite}
 .ticker-track>div{display:flex}.ticker-track span{padding-right:64px;white-space:nowrap;color:#fff;font-size:17px;font-weight:900;line-height:1.35}.ticker-track em{margin-left:6px;font-style:normal;color:#ffae1a}
 .home-ticker.paused .ticker-track{animation-play-state:paused}.home-ticker button{flex:none;width:44px;min-height:44px;margin-block:-3px;border-block:3px solid var(--steel)!important;border:0;background:var(--board);color:#8fa3c7;font-size:11px;cursor:pointer}
@@ -1533,7 +1534,7 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 @media(prefers-reduced-motion:reduce){.ticker-window{overflow-x:auto}.ticker-track{animation:none}.ticker-track>div+div,.home-ticker button{display:none}.music-disc,.last-minute{animation:none!important}:is(.shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn):active{transform:none!important}}
 @media(min-width:1024px){
  .screen[data-view="home"]>:is(.home-hero,.home-ticker,.home-music,.home-summary){margin:0;width:auto}.screen[data-view="home"]{grid-auto-flow:dense}
- .home-ticker{min-height:52px}.ticker-track span{font-size:24px}.ticker-window.led{-webkit-mask-size:2.5px 2.5px;mask-size:2.5px 2.5px}.ticker-stamp{font-size:18px;padding:0 16px}
+ .home-ticker{min-height:52px}.ticker-track span{font-size:24px}.ticker-window.led::after{background-size:2.5px 2.5px}.ticker-stamp{font-size:18px;padding:0 16px}
  .screen[data-view="home"]>.home-hero{grid-column:span 7;align-self:stretch;display:flex;flex-direction:column}.home-hero .board{flex:1}.screen[data-view="home"]>.home-summary{grid-column:span 7;padding:0;align-self:start}
  .screen[data-view="home"]>.shortcut-grid{grid-column:span 5;grid-row:span 2;margin:0;padding:0;align-self:start}
  .board{padding:20px 24px}.home-hero h2{font-size:30px}.board-clock strong{font-size:110px}.hero-amount{font-size:80px}
@@ -1762,7 +1763,6 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .how{margin:4px 0 14px;padding-left:22px;display:grid;gap:8px;font-size:14px;line-height:1.6}
 .terms{display:block;margin-top:4px;color:#ffd98a;font-size:12px}
 .horse-boxes{margin:12px 0}.horse-boxes i{position:absolute;right:8px;top:8px}.horse-boxes .line-icon{width:34px;height:34px}.horse-boxes small{display:flex;flex-wrap:wrap;gap:0 8px;color:#c3cede;font-size:12px;line-height:1.5}.horse-boxes small span{white-space:nowrap}.horse-boxes label>span{padding-right:36px}
-.box-silver{filter:grayscale(1) brightness(1.7)}.box-gold{filter:saturate(2.2) brightness(1.5) hue-rotate(10deg)}.box-platinum{filter:grayscale(1) brightness(2.1) sepia(.5) hue-rotate(150deg) saturate(2.4)}.box-legend{filter:hue-rotate(235deg) saturate(1.6) brightness(1.3)}.box-apex{filter:hue-rotate(330deg) saturate(3) brightness(1.15)}
 .quiet-btn{min-width:88px;padding:8px 14px;border:1px solid var(--t-line,#5b6f95);border-radius:10px;background:#0a1220;color:#fff;font-weight:700;text-decoration:none}.quiet-btn:disabled{opacity:1;border-color:#26334d;background:none;color:#7f8ca6}
 .orders small{color:#c3cede;font-size:12px;line-height:1.45}
 .duel-entry-go{align-self:center;flex:none;padding:10px 12px;border-radius:8px;background:#ffd400;color:#04070c;font-size:14px;font-weight:900;white-space:nowrap}
@@ -1780,3 +1780,8 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .screen[data-view="play"]{--t-bg:#0b0a0d;--t-panel1:#17161b;--t-panel2:#0f0e12;--t-line:#3a3630;--t-soft:#1c1a1e}.screen[data-view="play"] .asset-line strong{color:#ffd23e}
 .relic-samples strong{text-wrap:balance}.luxury-list .helper{word-break:auto-phrase}.race-type-segment small{text-wrap:balance;word-break:auto-phrase}
 @media(max-width:350px){.horse-boxes .line-icon{width:22px;height:22px}.horse-boxes label>span{padding-right:20px}.trade-fields{grid-template-columns:minmax(0,1fr)}.trade-fields .field:first-child{padding-right:16px}}
+.race-bar .action-btn{display:grid;align-content:center;gap:1px;min-width:0;line-height:1.2}.race-bar .action-btn small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:600}
+@media(max-width:999px){.race-bar{padding-block:8px}.mines-arena .mines-grid{width:min(100%,calc(100svh - 400px));min-width:280px;margin-inline:auto;box-sizing:border-box}}
+.casino-play:not(:disabled){background:linear-gradient(110deg,#deb963,#b4893e)!important;color:#191b12!important}
+/* Money in and out: one short row each. */
+.trade-history .history-entry:has(>.badge+h3+.helper+strong){display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:2px 10px;padding:10px 0}.trade-history .history-entry:has(>.badge+h3+.helper+strong)>:is(h3,p,strong){margin:0}.trade-history .history-entry>.badge+h3{font-size:15px}.trade-history .history-entry>.badge+h3+.helper{grid-column:2;grid-row:2;font-size:12px;line-height:1.45}.trade-history .history-entry>.badge+h3+.helper+strong{grid-column:3;grid-row:1/3;white-space:nowrap}.trade-history .history-entry>.badge:has(+h3){grid-row:1/3}
