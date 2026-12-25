@@ -17,6 +17,7 @@ const port=18771,server=spawn('python3',['-m','http.server',String(port),'--bind
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
  await ctx.addInitScript(()=>{localStorage.setItem('keso-kp-session-v1','a'.repeat(48));for(const name of ['Audio','AudioContext','RTCPeerConnection'])Object.defineProperty(window,name,{value:()=>{throw Error('media requested')}});});
  await ctx.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   const url=new URL(route.request().url()),p=url.pathname;let result;
   if(p.endsWith('/feed'))result={entries:[]};
   else if(p.endsWith('/state'))result=state;

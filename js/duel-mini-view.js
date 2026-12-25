@@ -1,7 +1,8 @@
-import {hitBlowView} from './duel-hitblow-view.js?v=web-74db8faf5c306e02';
-import {pokerView} from './duel-poker-view.js?v=web-74db8faf5c306e02';
-import {bluffDiceView} from './duel-bluff-view.js?v=web-74db8faf5c306e02';
-import {connect4LegalMoves,connect4WinningLine,pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-74db8faf5c306e02';
+import {duelBonusText} from './duel-bonus.js?v=web-30a5c3fdd56e07e8';
+import {hitBlowView} from './duel-hitblow-view.js?v=web-30a5c3fdd56e07e8';
+import {pokerView} from './duel-poker-view.js?v=web-30a5c3fdd56e07e8';
+import {bluffDiceView} from './duel-bluff-view.js?v=web-30a5c3fdd56e07e8';
+import {connect4LegalMoves,connect4WinningLine,pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-30a5c3fdd56e07e8';
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeData=r=>{try{return JSON.parse(r.board);}catch{return {};}};
 const privateValue=r=>{try{return JSON.parse(r.private_hand);}catch{return r.private_hand??null;}};
@@ -36,7 +37,7 @@ export function miniBoardView(r,info,user,busy,picks=[],confirmResign=false,gues
   content=pokerView({r,state,hand,picks,turn,finished,a,b,name});
   note='各自5枚を配り、0〜3枚を1回だけ交換できる。両者の交換が終わったら役を比較。同点は引き分け。';
  }
- const outcome=finished?(r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：受取 '+kp(r.stake*2)+'（差引 +'+kp(r.stake)+'）':'敗北：差引 −'+kp(r.stake)):'';
+ const outcome=finished?(r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：受取 '+kp(r.stake*2)+'（差引 +'+kp(r.stake)+'）':'敗北：差引 −'+kp(r.stake))+duelBonusText(r,user):'';
  return `<div class="duel-arena duel-mini-arena">
  <div class="duel-arena-head"><div><span class="duel-tag">${h(info.games?.[r.game]?.name||r.game)}</span><strong>${kp(r.stake)} × 2</strong></div><span class="duel-state">${r.status==='finished'?'終了':'対戦中'}</span></div>
  <div class="duel-players"><span>① ${h(name(a))}</span><span>VS</span><span>② ${h(name(b))}</span></div>

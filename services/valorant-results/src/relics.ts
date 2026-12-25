@@ -100,10 +100,10 @@ export const STEAM_RELIC_ARCHETYPES=[
  {name:'相場の残響',mode:'market',skill:'rescue',ability:'株の小さな取引'},
  {name:'知識の紋章',mode:'quiz',skill:'master',ability:'VCT QUIZの完走'},
  {name:'戦場の記憶',mode:'competitive',skill:'sovereign',ability:'コンペ勝利'},
- {name:'卓上の誓い',mode:'mleague',skill:'highroll',ability:'Mリーグ予想'},
+ {name:'卓上の誓い',mode:'mleague',skill:'highroll',ability:'鬼神卓'},
  {name:'夜話の灯火',mode:'voice',skill:'spark',ability:'通話への参加'},
  {name:'七番目の勝負符',mode:'fortune',skill:'lucky7',ability:'報酬の末尾が7の時に輝く'},
- {name:'循環の金貨',mode:'finance',skill:'advance',ability:'株・競馬・カジノ・Mリーグ'},
+ {name:'循環の金貨',mode:'finance',skill:'advance',ability:'株・競馬・カジノ・鬼神卓'},
  {name:'薄氷の護符',mode:'universal',skill:'rescue',ability:'全体の低額獲得を補助'},
  {name:'突破者の楯',mode:'unrated',skill:'master',ability:'アンレの勝利'},
 ] as const;
@@ -163,6 +163,8 @@ export function relicCollection(state: {relics?: RelicCollection}): RelicCollect
   // Old items keep their original ids, duplicate counts and equipped slots.
   // Their obsolete generic descriptions are upgraded to the new mode-specific catalog.
   for (const [id,item] of Object.entries(state.relics.items)) {
+    // Steam relics store their text; the ones of the ended M.LEAGUE predictions now work at 鬼神卓.
+    if(item.mode==='mleague'&&item.origin!=='normal')item.ability=item.ability.replace('Mリーグ予想','鬼神卓').replace('Mリーグ','鬼神卓');
     const definition = NORMAL_RELIC_BY_ID.get(id);
     if (!definition || item.origin !== 'normal') continue;
     item.name=definition.name;
@@ -240,14 +242,14 @@ function voiceResonanceReady(c:RelicCollection,equipped:Set<string>):boolean {
    &&(c.items[id]?.count??0)>0);
 }
 const RELIC_ABILITY_MODES=new Set(['competitive','unrated','swiftplay','spikerush','teamdeathmatch',
- 'escalation','deathmatch','skirmish','quiz','voice','mahjong','unite','steam','loop','dmchallenge']);
+ 'escalation','deathmatch','skirmish','quiz','voice','mahjong','mleague','unite','steam','loop','dmchallenge','duel']);
 const safeReward=(n:number)=>Number.isFinite(n)?Math.max(0,Math.min(Number.MAX_SAFE_INTEGER-1,Math.floor(n))):0;
 const MODE_THRESHOLDS:Record<string,readonly [number,number]>={
  competitive:[200,400],unrated:[200,400],swiftplay:[70,180],spikerush:[40,100],
  teamdeathmatch:[50,100],escalation:[50,150],deathmatch:[50,500],skirmish:[50,250],
  racing:[100,500],casino:[100,500],market:[50,200],mleague:[100,500],
  quiz:[30,100],voice:[10,15],
- mahjong:[100,400],unite:[100,400],steam:[100,500],loop:[1000,50000],dmchallenge:[1000,5000],
+ mahjong:[100,400],unite:[100,400],steam:[100,500],loop:[1000,50000],dmchallenge:[1000,5000],duel:[1000,10000],
 };
 const compatibleRelic=(sourceMode:string|undefined,mode:string)=>sourceMode===mode||
  sourceMode==='universal'||sourceMode==='fortune'||
@@ -577,7 +579,7 @@ export function nativeRelicLoss(
 /**
  * Verified receipts (games, voice, Steam, LOOP, …): how relics act, by how much risk the mode carries
  * (owner decision 2026-11-05, replacing the chance-based #342):
- * - THRILL modes (コンペ・アンレ・エスカレーション・デスマッチ・DM一発勝負・スカーミッシュ・雀魂): a WIN gets the full relic bonus with no
+ * - THRILL modes (コンペ・アンレ・エスカレーション・デスマッチ・DM一発勝負・スカーミッシュ・雀魂・鬼神卓): a WIN gets the full relic bonus with no
  *   cap ("数倍"). A normal loss keeps its base reward with no bonus. A NEGATIVE result (最下位・ラス・大勝負の負け) grows by the same
  *   relic strength: the extra loss is taken even beyond the balance, as 借KP (borrowShortfall), like the base penalty.
  * - SAFE modes (スパイクラッシュ〔基礎だけ〕・TDM・スイフト・レプリケーション・ユナイト・通話・QUIZ): ordinarily at most the base reward; Spike Rush up to 10x base, voice up to 400x base only on verified 20-minute receipts.
@@ -590,7 +592,9 @@ export function nativeRelicLoss(
  * the previous loadout is used); for a LOSS the strongest loadout of the last 24 hours counts (no taking relics off).
  */
 export const FOIL_ODDS=5000;
-export const THRILL_MODES=new Set(['competitive','unrated','escalation','deathmatch','dmchallenge','skirmish','mahjong']);
+export const THRILL_MODES=new Set(['competitive','unrated','escalation','deathmatch','dmchallenge','skirmish','mahjong','mleague']);
+/** 鬼神卓 (its relics keep the old id 'mleague'): the table pays on its own, so relics add or take at most 3 times the net result. */
+export const TABLE_RELIC_MULTIPLE=3;
 export const ONE_OFF_CAPS:Readonly<Record<string,{receipt:number;daily?:number}>>={loop:{receipt:20000},steam:{receipt:20000,daily:30000}};
 export const RELIC_EQUIP_LEAD_MS=90*60_000;
 export function relicModeClass(mode:string):'thrill'|'safe'|'oneoff'{
@@ -728,6 +732,7 @@ export async function creditVerifiedRelicBonus(
  let bonus=Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),kind==='thrill'));
  // Spike Rush keeps its 40/20 calculation base; only its final payout ceiling is raised.
  if(kind==='safe'&&mode!=='unite')bonus=Math.min(bonus,amount*(mode==='voice'?400:mode==='spikerush'?10:1));
+ if(mode==='mleague')bonus=Math.min(bonus,amount*TABLE_RELIC_MULTIPLE);
  if(kind==='oneoff'){
   const cap=ONE_OFF_CAPS[mode]!;
   bonus=Math.min(bonus,cap.receipt);
@@ -769,7 +774,7 @@ export async function creditVerifiedRelicLoss(
  const loadout=lossLoadout(c,mode,loss,at);
  // Win-only relics count as if their condition were met: the loss mirrors what the same amount would have won.
  const raw=evaluateRelicBonus(loadout,mode,{amount:loss,win:true}).bonus;
- const extra=Math.floor(raw*relicLossFactor(relicFlags(loadout)));
+ const extra=Math.min(Math.floor(raw*relicLossFactor(relicFlags(loadout))),mode==='mleague'?loss*TABLE_RELIC_MULTIPLE:Number.MAX_SAFE_INTEGER);
  if(!Number.isSafeInteger(extra)||extra<=0)return 0;
  const id='relic:'+receipt;
  const saved=await env.DB.prepare(`INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at)

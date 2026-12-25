@@ -12,6 +12,7 @@ const server=spawn('python3',['-m','http.server','8813','--bind','127.0.0.1'],{c
  const status={available:true,enabled:false,account:null,apps:[{id:123,title:'Game <img src=x onerror=alert(1)>'}],games:[]};const link={state:'fixture-state',url:'https://steamcommunity.com/openid/login?fixture=1'};let verified=false,operations=0,failGame=true,statusDelay=0,failPending=false;
  await ctx.route('https://steamcommunity.com/**',async route=>{assert(!route.request().headers().authorization);assert(!route.request().url().includes('fixture-wallet-secret'));await route.fulfill({contentType:'text/html',body:'Steam login fixture'});});
  await ctx.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   const path=new URL(route.request().url()).pathname;let result;
   assert.equal(route.request().headers().authorization,'Bearer fixture-wallet-secret');
   if(path.endsWith('/state'))result=state;

@@ -1,7 +1,7 @@
-import {duelLegalMoves} from './duel-rules.js?v=web-74db8faf5c306e02';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-74db8faf5c306e02';
-import {bluffDie} from './duel-bluff-view.js?v=web-74db8faf5c306e02';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-74db8faf5c306e02';
+import {duelLegalMoves} from './duel-rules.js?v=web-30a5c3fdd56e07e8';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-30a5c3fdd56e07e8';
+import {bluffDie} from './duel-bluff-view.js?v=web-30a5c3fdd56e07e8';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-30a5c3fdd56e07e8';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP.
  */
@@ -140,7 +140,7 @@ function controls(match,busy,{selectedCell=null,pokerPicks=[],animationSlots=[]}
 export function duelWeeklyEventPanel(event){
  if(!event||event.kind!=='weekly-focus')return '';
  return '<div class="panel"><div class="card-body"><strong>🏆 週間イベント</strong><p>'+safe(event.title)+'</p>'+
- '<p class="helper">毎週月曜日に切替。今回のテーマはおすすめ種目であり、イベント専用の勝率補正・自動参加・追加KPはありません。</p></div></div>';
+ '<p class="helper">毎週月曜日に切替。対人戦でこの種目に勝つと、勝ちボーナスが<strong>2倍</strong>（最大40,000 KP）。CPU戦は対象外。</p></div></div>';
 }
 /** Read-only, member-scoped historical progress; never guesses a reward from an unfinished game. */
 export function duelHistoryPanel({open=false,busy=false,data=null,error='',mode='all',game='all'}={}){
@@ -226,7 +226,7 @@ export function duelOperationsPanel({available=false,busy=false,report=null,erro
  '<ol>'+((s.rankings??[]).slice(0,20).map(r=>'<li>登録ID '+safe(r.user)+'：'+safe(r.wins)+'勝 '+safe(r.losses)+'敗 '+safe(r.draws)+'分</li>').join('')||'<li>該当試合なし</li>')+'</ol></details>').join('')||'<p>確定済みシーズンの保存記録はまだありません。次の週次確定後に反映されます。</p>')+'</div></section>':'')+
 
  (season?'<div role="region" aria-label="週間決闘シーズン" class="panel"><div class="card-body">'+
- '<h3>週次シーズン '+safe(season.season?.id)+'</h3><p class="helper">'+safe(season.event?.title)+' ／ 追加KPなし</p>'+
+ '<h3>週次シーズン '+safe(season.season?.id)+'</h3><p class="helper">'+safe(season.event?.title)+' ／ 順位への報酬なし</p>'+
  '<p class="helper">実データから集計した所有者限定の暫定順位。試合履歴の保存期間と取得上限により、全期間の確定順位ではない。</p>'+
  (season.partial?'<p role="alert">取得上限500試合のため順位は一部集計です。</p>':'')+
  '<ol>'+((season.rankings??[]).slice(0,20).map(row=>'<li>登録ID '+safe(row.user)+'：'+safe(row.wins)+'勝 '+safe(row.losses)+'敗 '+safe(row.draws)+'分</li>').join('')||'<li>対象試合はありません。</li>')+'</ol>'+

@@ -104,6 +104,13 @@ async function readView(env:KpEnv,guild:string,user:string,now:number){
   ON CONFLICT(guild,user) DO UPDATE SET free=CASE WHEN granted=0 THEN free ELSE MIN(${ICHIGEKI_TICKETS},free+excluded.granted-granted) END,granted=excluded.granted WHERE granted<excluded.granted`).bind(month,guild,user).run();
  return env.DB.prepare(`SELECT s.free,${LEFT.goka} AS goka,${LEFT.book} AS book,${LEFT.license(now)} AS license,${bought('license')} AS licensed,s.receipt,s.amount,s.repaid_at,(s.since=COALESCE(d.since,-1)) AS current,COALESCE(d.amount,0) AS debt,w.balance,COALESCE(e.amount,0) AS earned,COALESCE(e.at,0) AS earned_at FROM kp_ichigeki_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user LEFT JOIN kp_debts d ON d.guild=s.guild AND d.user=s.user LEFT JOIN kp_ichigeki_earned e ON e.guild=s.guild AND e.user=s.user WHERE s.guild=? AND s.user=?`).bind(guild,user).first<View>();
 }
+/** What /item lists: the tickets held now, with what is left of each. */
+export async function ichigekiHeld(env:KpEnv,guild:string,user:string,now=Date.now()){
+ await ensureIchigeki(env);
+ const v=await readView(env,guild,user,now);
+ return v?heldTickets(v).map(t=>({...ICHIGEKI_KINDS[t.kind],kind:t.kind,left:ticketLeft(t)})):[];
+}
+const ticketLeft=(t:{kind:IchigekiKind;count:number})=>t.kind==='book'?`残り${t.count}回`:t.kind==='license'?`今週あと${t.count}回`:t.kind==='goka'?'負けたら燃え尽きる':`残り${t.count}枚`;
 /** Today's draws, newest first. */
 const rollsOf=async(env:KpEnv,guild:string,user:string,now:number)=>(await env.DB.prepare('SELECT ticket,day,receipt,stake,die1,die2,debt_before,interaction,at FROM kp_ichigeki_rolls WHERE guild=? AND user=? AND day=? ORDER BY at DESC').bind(guild,user,ichigekiDay(now)).all<Roll>()).results;
 /** How many of each bought ticket this member has, and why another one cannot be bought now (null: it can). `full` leaves out the
@@ -123,7 +130,7 @@ export async function ichigekiCard(env:KpEnv,guild:string,user:string,now=Date.n
  await ensureIchigeki(env);
  const v=await readView(env,guild,user,now);
  if(!v)return {content:'KP口座が見つからへんで。口座のあるメンバーだけ使えるで。',components:[]};
- const left=(t:{kind:IchigekiKind;count:number})=>t.kind==='book'?`残り${t.count}回`:t.kind==='license'?`今週あと${t.count}回`:t.kind==='goka'?'負けたら燃え尽きる':`残り${t.count}枚`;
+ const left=ticketLeft;
  const held=heldTickets(v),names=held.map(t=>ICHIGEKI_KINDS[t.kind].name+(t.kind==='book'?` ${t.count}回`:t.kind==='license'?`（${left(t)}）`:` ${t.count}枚`));
  if(v.licensed&&v.license<=0)names.push(ICHIGEKI_KINDS.license.name+'（今週はもう使い切った）');
  const head=`🎴 **一撃札**　${names.join('・')||'なし'}\n-# お試し札は毎月最初の土曜0時に1枚届く（最大${ICHIGEKI_TICKETS}枚）・使えるのは1日1回${v.goka>0?'（業火の一撃札だけは勝つ限り何度でも）':''}`;

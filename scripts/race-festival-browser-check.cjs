@@ -14,6 +14,7 @@ const server=spawn('python3',['-m','http.server','8821','--bind','127.0.0.1'],{c
  await ctx.addInitScript(()=>localStorage.setItem('keso-kp-session-v1','fixture-wallet-secret'));
  const page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));
  await ctx.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   const path=new URL(route.request().url()).pathname;let body;
   if(path.endsWith('/state'))body=state;
   else if(path.endsWith('/pulse'))body={pulse:'fixed'};

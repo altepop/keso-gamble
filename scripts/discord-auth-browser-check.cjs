@@ -129,7 +129,7 @@ let browser;
     // WebKit on busy CI runners can take more than 2.5 s to settle the animated mobile button.
     // Retain a real (non-forced) touch so overlays or blocked input still fail the test.
     }else await page.locator('.title-start').tap({timeout:10000});
-    await page.locator('.nav-btn[data-screen=play]').waitFor({timeout:10000});await page.locator('.nav-btn[data-screen=play]').tap();assert.match(await page.locator('#app').innerText(),/プレイで稼ぐ/);
+    await page.locator('.nav-btn[data-screen=play]').waitFor({timeout:10000});await page.locator('.nav-btn[data-screen=play]').tap();assert.match(await page.locator('#app').innerText(),/今日まだ取れるKP/);
    }
    if(scenario==='success'){
     await page.locator('.title-start').filter({hasText:'900'}).click();

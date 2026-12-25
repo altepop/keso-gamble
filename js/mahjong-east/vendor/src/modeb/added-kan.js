@@ -1,6 +1,6 @@
 // 役牌の余剰1枚を加槓する狭い方針。実際の山/補充牌/新ドラは参照しない。
-import { kindOf, toCounts } from './tiles.js?v=web-74db8faf5c306e02';
-import { ukeire } from './shanten.js?v=web-74db8faf5c306e02';
+import { kindOf, toCounts } from './tiles.js?v=web-30a5c3fdd56e07e8';
+import { ukeire } from './shanten.js?v=web-30a5c3fdd56e07e8';
 
 export function chooseAddedKan(req, discard, visible) {
   const v = req.view, o = req.options;

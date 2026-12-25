@@ -6,6 +6,7 @@ import {debtOf} from './kp-debt.ts';
 import {checkDuelLedger} from '../../../js/duel-kp-audit.js';
 import {kpTargetMembers,kpTargetAllowed} from './kp-target-members.ts';
 import {ensureVerifiedPvpProgression} from './duel-progression-commit.ts';
+import {finishDuelBonus,type DuelBonus} from './duel-bonus.ts';
 import {ensureTrioGameConstraint} from './duel-trio-schema.ts';
 import {startTrustedTrio,advanceTrustedTrio} from './duel-trio-server.ts';
 // @ts-expect-error Shared pure browser-side rules (no declaration file).
@@ -28,6 +29,8 @@ export interface BoardDuel{
  status:DuelStatus;board:string;black_user:string|null;turn_user:string|null;
  winner:string|null;version:number;created_at:number;updated_at:number;deadline_at:number;
  private_hand?:string|null;
+ /** Only in the response to the last move. */
+ bonus?:DuelBonus[];
 }
 interface DuelAction{ id:string;guild:string;duel_id:string;actor:string;kind:string;version:number;at:number;
  board:string|null;next_turn:string|null;winner:string|null;first_user:string|null;deadline_at:number; }
@@ -342,6 +345,7 @@ export async function boardDuelAction(env:KpEnv,m:KpMapping,user:string,body:Rec
  if((kind==='accept'&&latest.status==='active')||
     (['move','resign','timeout'].includes(kind)&&latest.status==='finished'))
   await verifyDuelLedger(env,latest);
+ if(kind==='move'&&latest.status==='finished')return {...latest,bonus:await finishDuelBonus(env,latest)};
  return latest;
 }
 

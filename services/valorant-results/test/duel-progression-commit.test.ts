@@ -1,4 +1,5 @@
 import {DUEL_REWARD_DDL} from '../src/duel-rewards.ts';
+import {DUEL_BONUS_TRIGGERS} from '../src/duel-bonus.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
@@ -107,7 +108,7 @@ test('trigger installation is idempotent for the same server D1 handle',async()=
   const env={DB:{prepare(sql:string){return {run:async()=>{ddlRuns++;db.exec(sql);},bind:(...args:unknown[])=>({first:async()=>db.prepare(sql).get(...args as [])}),sql};},batch:async(statements:Array<{sql:string}>)=>{for(const item of statements){ddlRuns++;db.exec(item.sql);}return [];}}};
   await Promise.all([ensureVerifiedPvpProgression(env as never),ensureVerifiedPvpProgression(env as never)]);
   await ensureVerifiedPvpProgression(env as never);
-  assert.equal(ddlRuns,DUEL_PROGRESSION_DDL.length+DUEL_REWARD_DDL.length+DUEL_PVP_FINALIZATION_TRIGGERS.length);
+  assert.equal(ddlRuns,DUEL_PROGRESSION_DDL.length+DUEL_REWARD_DDL.length+DUEL_PVP_FINALIZATION_TRIGGERS.length+DUEL_BONUS_TRIGGERS.length);
  }finally{db.close();}
 });
 

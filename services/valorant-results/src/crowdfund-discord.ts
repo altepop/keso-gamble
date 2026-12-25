@@ -17,6 +17,8 @@ type Card={content:string;components:unknown[]};
 const button=(label:string,id:string,style=2)=>({type:2,style,label,custom_id:'kf:'+id});
 const row=(...components:unknown[])=>({type:1,components});
 const menu=(id:string,placeholder:string,options:Array<{label:string;value:string;description?:string;emoji?:{name:string}}>)=>row({type:3,custom_id:'kf:'+id,placeholder,options:options.slice(0,25).map(o=>({...o,label:o.label.slice(0,100),...(o.description?{description:o.description.slice(0,100)}:{})}))});
+/** Back to /item, which lists everything a member holds. */
+const ITEMS_BUTTON={type:2,style:2,label:'持ち物へ',emoji:{name:'🎒'},custom_id:'it:open'};
 const when=(t:number)=>`<t:${Math.floor(t/1000)}:f>（<t:${Math.floor(t/1000)}:R>）`;
 export function fundProgress(p:Project){
  const percent=Math.min(100,Math.floor(p.raised*100/p.goal)),filled=Math.floor(percent/10),left=p.goal-p.raised,people=FUND_BACKERS-p.backers;
@@ -58,7 +60,7 @@ async function boxCard(env:KpEnv,guild:string,user:string,note=''):Promise<Card>
  for(const c of claims)kinds.set(c.key,[...(kinds.get(c.key)??[]),c]);
  const own=await standingGoods(env,guild,user),head=note?note+'\n\n':'';
  const tail=[own.cry!==null?`📣 永久・勝ち名乗り「${own.cry}」`:'',own.mayor?`👑 市長の任期は <t:${Math.floor(own.mayor.until/1000)}:f> まで${own.mayor.spoken?'（今日のひとことは済み）':''}`:''].filter(Boolean).map(x=>'\n'+x).join('');
- const actions=row(...(own.cry!==null?[button('決めゼリフを変える','recry')]:[]),...(own.mayor&&!own.mayor.spoken?[button('市長のひとこと','word',1)]:[]),button('募集の一覧へ','list'));
+ const actions=row(...(own.cry!==null?[button('決めゼリフを変える','recry')]:[]),...(own.mayor&&!own.mayor.spoken?[button('市長のひとこと','word',1)]:[]),button('募集の一覧へ','list'),ITEMS_BUTTON);
  if(!claims.length)return {content:head+'📦 **受取箱**\nいまは空っぽや。支援した募集が達成すると、ここにリターンが届くで。'+tail,components:[actions]};
  return {content:[head+'📦 **受取箱**　受け取るものを選んでな','',...[...kinds].map(([k,list])=>`${fundItem(k)!.emoji} ${fundItem(k)!.name} ×${list.length}${list[0].expires_at?`（期限 <t:${Math.floor(list[0].expires_at/1000)}:D>）`:''}`)].join('\n').slice(0,1700)+tail,
   components:[menu('claim','👇 受け取る・使う',[...kinds].map(([k,list])=>({label:`${fundItem(k)!.name} ×${list.length}`,value:`${list[0].id}|${k}`,emoji:{name:fundItem(k)!.emoji},description:fundItem(k)!.detail}))),actions]};
@@ -67,6 +69,7 @@ const TASK:Record<string,string>={unrated:'アンレ',competitive:'コンペ'};
 /** The second step for a reward that needs a member, a stock, a horse, a title or an order. */
 async function claimCard(env:KpEnv,mapping:KpMapping,user:string,claim:string,key:string):Promise<Card>{
  const item=fundItem(key)!,head=`${item.emoji} **${item.name}**\n${item.detail}\n\n`,back=row(button('戻る','box')),guild=mapping.guildId;
+ if(claimNeed(key)==='none')return {content:head+'👇 押すとすぐ受け取るで（取り消しはできへん）',components:[row(button('受け取る・使う','give:'+claim,1),button('戻る','box'))]};
  if(claimNeed(key)==='user')return {content:head+'👇 相手を選ぶとすぐ実行するで（取り消しはできへん）',components:[row({type:5,custom_id:'kf:give:'+claim,placeholder:'相手を選ぶ'}),back]};
  if(claimNeed(key)==='news')return {content:head+'👇 号外の主役を選ぶと、見出しを書く画面が出るで',components:[row({type:5,custom_id:'kf:press:'+claim,placeholder:'主役を選ぶ（自分もOK）'}),back]};
  let options:Parameters<typeof menu>[2]=[],empty='';
@@ -135,8 +138,9 @@ export async function runFundInteraction(env:KpEnv,mapping:KpMapping,i:FundInter
   if(step==='wordok'){await mayorWord(env,guild,user,field(i.data?.components));return await boxCard(env,guild,user,'✅ まもなく稼ぎchに流れるで。');}
   if(step==='claim'||step==='give'||step==='news'){
    const [claim,key]=step==='claim'?value.split('|'):[first,''];
-   if(step==='claim'&&claimNeed(key)!=='none')return await claimCard(env,mapping,user,claim,key);
-   const got=await operateKp(env,mapping,user,'fund-claim-'+claim,'fund-claim',{claim,value:step==='claim'?'':step==='news'?itemId+'|'+field(i.data?.components):i.type===5?field(i.data?.components):value}) as {result:{note:string}};
+   if(step==='claim'&&(!key||!fundItem(key)))throw Error('このリターンは選べません。');
+   if(step==='claim')return await claimCard(env,mapping,user,claim,key);
+   const got=await operateKp(env,mapping,user,'fund-claim-'+claim,'fund-claim',{claim,value:step==='news'?itemId+'|'+field(i.data?.components):i.type===5?field(i.data?.components):value}) as {result:{note:string}};
    return await boxCard(env,guild,user,'✅ '+got.result.note);
   }
   return await listCard(env,guild);

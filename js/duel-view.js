@@ -1,7 +1,8 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-74db8faf5c306e02';
-import {miniBoardView} from './duel-mini-view.js?v=web-74db8faf5c306e02';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-74db8faf5c306e02';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-74db8faf5c306e02';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-30a5c3fdd56e07e8';
+import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-30a5c3fdd56e07e8';
+import {miniBoardView} from './duel-mini-view.js?v=web-30a5c3fdd56e07e8';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-30a5c3fdd56e07e8';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-30a5c3fdd56e07e8';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;
@@ -52,7 +53,7 @@ function trioBoardView(r,info,user,busy,confirmResign){
  const canPlay=myTurn&&!busy&&timeLeft(r.deadline_at)>0;
  const mine=r.black_user===user?'X':'O';
  const tokens={X:'×',O:'○','.':'・'};
- const result=r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：'+kp(r.stake*2)+' KP受取':r.winner?'敗北：賭け金を失いました':'';
+ const result=r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：'+kp(r.stake*2)+'受取'+duelBonusText(r,user):r.winner?'敗北：賭け金を失いました'+duelBonusText(r,user):'';
  const cells=/^[.XO]{9}$/.test(r.board)?[...r.board]:[];
  return '<section class="panel"><div class="card-body"><h2>三目並べ・認証済み対人戦</h2>'+
  '<p class="helper">あなたは'+tokens[mine]+'。サーバーが着手・勝敗・KPを確定する。先に3つ並べた側が勝利する。</p>'+
@@ -110,7 +111,7 @@ function boardView(r,info,user,busy,confirmResign,gomokuPreviewCell=null,recentM
  </div>
  <p class="duel-othello-coach">${canPlay?`置ける場所 ${legal.length}か所。丸の数字はひっくり返せる石の数。`:r.status==='finished'?'対局終了。確定した石数と勝敗を表示している。':'黒と白の石数を表示中。相手の着手を待とう。'}</p>
  </div>`:'';
- const result=r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：受取 '+kp(r.stake*2)+'（差引 +'+kp(r.stake)+'）':r.winner?'敗北：差引 −'+kp(r.stake):'';
+ const result=r.winner==='draw'?'引き分け：賭け金を返金':r.winner===user?'勝利：受取 '+kp(r.stake*2)+'（差引 +'+kp(r.stake)+'）'+duelBonusText(r,user):r.winner?'敗北：差引 −'+kp(r.stake)+duelBonusText(r,user):'';
  const expired=timeLeft(r.deadline_at)===0;
  const section=`<div class="duel-arena">
  <div class="duel-arena-head"><div><span class="duel-tag">${esc(title(r))}</span><strong>${kp(r.stake)} × 2</strong></div>
@@ -230,6 +231,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
   '<a class="action-btn primary" href="./duel-demo.html?cpu=1">CPU練習を始める</a></div>'+
   duelTrioPanel(trioUi??{})+nav+'</div>';
  const focus=chosen?.status==='active'||chosen?.status==='pending';
+ const pickup=duelPickupGame(),bonus=duelBonusFor(stake,'win',game===pickup);
  const formMarkup=`<div class="duel-new panel"><div class="card-body">
  <h2 class="panel-title">対戦を申し込む</h2><div class="duel-formrow">
  <label>ゲーム<select id="duel-game" class="select"><option value="trio" ${game==='trio'?'selected':''}>❎ 三目並べ</option><option value="othello" ${game==='othello'?'selected':''}>⚫ オセロ</option><option value="gomoku" ${game==='gomoku'?'selected':''}>⚪ 五目並べ</option><option value="connect4" ${game==='connect4'?'selected':''}>🔴 四目並べ</option><option value="hitblow" ${game==='hitblow'?'selected':''}>🔢 Hit & Blow</option><option value="bluffdice" ${game==='bluffdice'?'selected':''}>🎲 ブラフダイス</option><option value="poker" ${game==='poker'?'selected':''}>🃏 5カードポーカー</option></select></label>
@@ -244,7 +246,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
   ${!info?.members?.length&&members.length?'<p class="duel-opponent-help">口座に登録されたメンバーを表示しています</p>':''}
  ${error?'<p class="duel-opponent-help" role="alert">'+esc(error)+'</p>':''}
  </div>
- <div class="duel-explainer"><strong>勝てば +${kp(stake)} / 負ければ −${kp(stake)}</strong><br>申し込み時にはKPは減らない。相手が承認すると双方から${kp(stake)}ずつ引かれる。</div>
+ <div class="duel-explainer"><strong>勝てば +${kp(stake+bonus)} / 負ければ −${kp(stake-duelBonusFor(stake,'loss'))}</strong><br>内訳：賭け金 +${kp(stake)}、勝ちボーナス +${kp(bonus)}${game===pickup?'（今週のピックアップで2倍！）':''}。負けた人にも ${kp(duelBonusFor(stake,'loss'))} 戻る。遺物があれば勝ちボーナスがさらに最大2倍。最後まで打った対戦が対象（投了・時間切れは対象外）、同じ相手とは1日3戦まで。<br>申し込み時にはKPは減らない。相手が承認すると双方から${kp(stake)}ずつ引かれる。</div>
  ${stake>=50000&&riskConfirm==='create'?'<p class="duel-risk-note" role="alert">高額対戦の確認：相手と金額を確認し、もう一度押すと申し込みます。</p>':''}
   <button type="button" class="action-btn primary duel-full" data-duel-act="create" ${busy||!target||cash<stake?'disabled':''}>${stake>=50000&&riskConfirm==='create'?'確認して申し込む':'対戦を申し込む'}</button>
  </div></div>`;
@@ -301,7 +303,8 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  ${chosen.status!=='pending'&&chosen.status!=='cancelled'?(chosen.game==='trio'?trioBoardView(chosen,info,user,busy,confirmResign):Object.hasOwn(EXTRA_DUEL_GAMES,chosen.game)?miniBoardView(chosen,info,user,busy,pokerPicks,confirmResign,guessDraft):boardView(chosen,info,user,busy,confirmResign,gomokuPreviewCell,recentMoves?.get(chosen.id),localMoveHistory?.get(chosen.id)??[])):''}
  ${chosen?.status==='finished'&&live&&(chosen.user_a===user||chosen.user_b===user)?`<div class="duel-rematch panel"><div class="card-body"><button type="button" class="action-btn primary" data-duel-rematch="${esc(chosen.id)}" ${busy?'disabled':''}>同じ相手・同じ金額で再戦を準備</button><p class="helper">申し込み内容を確認して送信すると、相手の承認後に新しい対戦が始まる。自動でKPは賭けられない。</p></div></div>`:''}
  </div>`:''}
- ${!chosen?'<div class="duel-intro"><span>対人ゲーム</span><h2>KPを賭けて対戦</h2><p>ゲームと対戦相手、賭け金を選んで申し込む。相手が承認すると対戦が始まり、勝った人が双方の賭け金を受け取る。引き分けは返金。</p></div>':''}
+ ${!focus?`<div class="panel duel-pickup"><div class="card-body"><strong>🔥 今週のピックアップ：${DUEL_GAME_NAMES[pickup]}</strong><p class="helper">この種目の勝ちボーナスは2倍（最大${kp(DUEL_BONUS_MAX*2)}）。月曜0時に入れ替わる。</p></div></div>`:''}
+ ${!chosen?'<div class="duel-intro"><span>対人ゲーム</span><h2>KPを賭けて対戦</h2><p>ゲームと対戦相手、賭け金を選んで申し込む。相手が承認すると対戦が始まり、勝った人が双方の賭け金と勝ちボーナスを受け取る。引き分けは返金。</p></div>':''}
  ${error?`<div class="storage-warning duel-error" role="alert">${esc(error)}</div>`:''}
  ${focus?` <div class="duel-history panel"><div class="card-body">
  <div class="duel-heading"><h2 class="panel-title">対戦ルーム</h2><small>最近の戦績：${stats.win}勝 ${stats.lose}敗 ${stats.draw}分（読み込み済み${matches.length}件内）</small><button class="action-btn" data-duel-refresh="1" ${busy?'disabled':''}>更新 ↻</button></div>
@@ -315,7 +318,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  <div class="duel-heading"><h2 class="panel-title">対戦ルーム</h2><button class="action-btn" data-duel-refresh="1" ${busy?'disabled':''}>更新 ↻</button></div>
  ${matches.length?matches.map(r=>summary(r,info,user)).join(''):'<p class="helper">対戦履歴はまだありません。</p>'}
  </div></div>`:''}
- ${live?`<div class="panel"><div class="card-body"><h2 class="panel-title">対戦ルール</h2><p class="helper">1手の制限時間は10分。制限時間を過ぎた場合と投了した場合は負けになる。対戦開始後は賭け金を取り消せない。引き分けでは双方に賭け金を返金する。遺物の補正や借KPは使えない。CPU練習は別画面で遊べる。CPU戦のKPは練習用で、本番の残高には反映しない。</p></div></div>`:''}
+ ${live?`<div class="panel"><div class="card-body"><h2 class="panel-title">対戦ルール</h2><p class="helper">1手の制限時間は10分。制限時間を過ぎた場合と投了した場合は負けになる。対戦開始後は賭け金を取り消せない。引き分けでは双方に賭け金を返金する。最後まで打つと、勝った人に賭け金と同額（最大20,000 KP、今週のピックアップ種目は2倍）、負けた人と引き分けの両者に賭け金の20%（最大4,000 KP）のボーナスが付く。同じ相手とは1日3戦まで。遺物は勝ちボーナスにだけ効く（最大2倍）。借KPがあると対戦できない。CPU練習は別画面で遊べる。CPU戦のKPは練習用で、本番の残高には反映しない。</p></div></div>`:''}
  ${duelOperationsPanel(operationsUi??{})}
  ${nav}</div>`;
 }

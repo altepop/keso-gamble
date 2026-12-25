@@ -13,7 +13,7 @@ test('JST weekly season changes precisely on Monday midnight',()=>{
 });
 test('weekly focus event never makes unapproved bonus KP payments',()=>{
  const ev=duelSeasonEvent(Date.parse('2026-11-23T01:00:00Z'));
- assert.equal(ev.extraKp,0);assert.equal(ev.autoEntry,false);
+ assert.equal(ev.winBonusMultiple,2);assert.equal(ev.autoEntry,false);
  assert.equal(ev.kind,'weekly-focus');
  assert.match(ev.title,/週間ピックアップ/);
 });

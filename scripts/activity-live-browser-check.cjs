@@ -19,6 +19,7 @@ const server=spawn('python3',['-m','http.server','8768','--bind','127.0.0.1'],{c
   if(p.endsWith('/state')){seen.push('S');result=state;}
   else if(p.endsWith('/pulse')){seen.push('p');result={pulse};}
   else if(p.endsWith('/health')){seen.push('h');result={at:T0,features:[{feature:'racing',label:'競馬の精算',status:'failing',lastOk:T0-3600000,lastError:T0-60000,error:'Error: timeout',failures:2},{feature:'voice',label:'通話の計測',status:'ok',lastOk:T0,lastError:null,error:null,failures:0}],backlog:{raceBets:1,mahjongClaims:0,debts:0,earningsPosts:0,alertPosts:0,kpInbox:0}};}
+  else if(p.endsWith('/items')){seen.push('i');result={running:[{emoji:'🪆',name:'身代わり人形',detail:'次の負けを肩代わり',until:T0+3600000}],box:[{id:'1|horse',emoji:'🐎',name:'馬ボックス<b>',count:2,detail:'愛馬',expires:null}],tickets:[],relic:[]};}
   else throw Error('Unexpected endpoint '+p);
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
  });
@@ -29,6 +30,7 @@ const server=spawn('python3',['-m','http.server','8768','--bind','127.0.0.1'],{c
  await page.locator('.nav-btn[data-screen=play]').click();
  const history=await page.locator('.panel').filter({hasText:'入出金履歴'}).innerText();
  assert.match(history,/減額\s*雀魂[\s\S]*−600 KP/);assert.match(history,/入金\s*ポケモンユナイト[\s\S]*\+200 KP/);assert.match(history,/手動調整<b>x<\/b>[\s\S]*\+5,000 KP/);assert.match(history,/VALORANT コンペ[\s\S]*match-1[\s\S]*−200 KP/);
+ assert.match(await page.locator('.earn-today').innerText(),/今日まだ取れるKP[\s\S]*決闘/);assert.match(await page.locator('.earn-stats').innerText(),/ポケモンユナイト[\s\S]*コンペ[\s\S]*雀魂/);
  assert.doesNotMatch(history,/\+-|支給済み/);
  // Mリーグ predictions ended: the race group has no such tab.
  await page.locator('.nav-btn[data-screen=race]').click();assert.equal(await page.locator('.sub-tab[data-screen=mleague]').count(),0);
@@ -40,6 +42,9 @@ const server=spawn('python3',['-m','http.server','8768','--bind','127.0.0.1'],{c
  assert.ok(ticks[5].includes('S'),'a changed pulse fetches the state at once');
  // 資産 → システムの状態: loaded only when asked for.
  await page.locator('.nav-btn[data-screen=assets]').click();assert.equal(seen.filter(x=>x==='h').length,0);
+ await page.locator('.items-card').filter({hasText:'身代わり人形'}).waitFor();assert.match(await page.locator('.items-card').innerText(),/馬ボックス<b>[\s\S]*×2[\s\S]*\/item/);
+ assert.match(await page.locator('.networth').innerText(),/20,000 KP/);assert.match(await page.locator('.flow-card').innerText(),/その他\s*\+5,000 KP[\s\S]*麻雀\s*−600 KP/);
+ assert.equal(await page.locator('.owner-tools').count(),0,'owner menus are never drawn for other members');
  await page.locator('[data-action=load-health]').click();await page.locator('.health-card').filter({hasText:'1件の処理に問題があります'}).waitFor();
  assert.match(await page.locator('.health-card').innerText(),/競馬の精算\s*失敗中[\s\S]*連続失敗 2回[\s\S]*競馬の未精算の馬券\s*1枚/);
  for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'width '+width);}

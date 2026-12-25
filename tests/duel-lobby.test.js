@@ -60,7 +60,7 @@ test('high-value duel requires a visible second confirmation, with net wager exp
  const html=render({cash:200000,stake:50000,target:friend,riskConfirm:'create'});
  assert.match(html,/高額対戦の確認/);
  assert.match(html,/確認して申し込む/);
- assert.match(html,/勝てば \+50,000 KP \/ 負ければ −50,000 KP/);
+ assert.match(html,/勝てば \+(?:70,000|90,000) KP \/ 負ければ −46,000 KP/); // the pick-up game pays a double bonus
  const invite={id:'room',game:'othello',stake:100000,status:'pending',user_a:friend,user_b:self,deadline_at:Date.now()+60000,version:4};
  const pending=render({info:{matches:[invite],members:users,games:{}},selectedId:'room',riskConfirm:'accept'});
  assert.match(pending,/金額を確認して承認/);

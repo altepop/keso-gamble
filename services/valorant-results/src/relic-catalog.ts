@@ -16,7 +16,7 @@ export const RELIC_MODE_NAMES = {
   "racing": "競馬",
   "casino": "カジノ",
   "market": "株式市場",
-  "mleague": "Mリーグ",
+  "mleague": "鬼神卓",
   "quiz": "VCT QUIZ",
   "voice": "Discord通話",
   "universal": "全ゲーム共通",
@@ -344,11 +344,12 @@ const TACTICAL_SKILLS:Readonly<Record<RelicMode,readonly string[]>> = {
     'master',
     'sovereign'
   ],
+  // 鬼神卓: the net results are 50 / 200 … 10,000, so every condition here can come true at some table.
   'mleague': [
-    'lucky7',
-    'triple',
+    'quarter',
+    'advance',
     'square',
-    'mod13',
+    'double',
     'highroll',
     'master',
     'sovereign'
@@ -466,9 +467,9 @@ export const NORMAL_RELICS:ReadonlyArray<NormalRelicDefinition> = names.flatMap(
       mahjong:[100,400],unite:[100,400],steam:[100,500],loop:[1000,50000],dmchallenge:[1000,5000],
     };
     const [low,high]=base[mode]!;
-    const isNative=['racing','casino','market','mleague'].includes(mode);
+    const isNative=['racing','casino','market'].includes(mode);
     const source:Record<string,string>={
-      racing:'馬券購入・確定配当',casino:'カジノでのプラス精算',market:'株の買付',mleague:'予想購入・確定配当',
+      racing:'馬券購入・確定配当',casino:'カジノでのプラス精算',market:'株の買付',mleague:'鬼神卓の純利益',
       quiz:'クイズ完走',voice:'通話20分ごとの確定枠',skirmish:'スカーミッシュのKP受取',
       mahjong:'雀魂の確定KP',unite:'ユナイトの確定KP',steam:'Steam実績KP',loop:'KESO LOOPの到達KP',dmchallenge:'デスマッチ一発勝負の成功',
     };

@@ -10,6 +10,7 @@ import {startDiscordDuel,respondDiscordDuel} from './game-duel.ts';
 import {createRecruit,changeRecruit,linkRecruitMessage} from './game-recruit.ts';
 import {isKpRanking} from './kp-command.ts';
 import {FUND_COMPONENT,fundModal,runFundInteraction} from './crowdfund-discord.ts';
+import {ITEM_COMPONENT,runItem} from './items.ts';
 import {ICHIGEKI_BUTTON,ICHIGEKI_LATER,ichigekiCard,playIchigeki} from './ichigeki.ts';
 import { betChoices, betFallbackChoices, runKpCommand, withinDeadline } from './kp-slash.ts';
 // Leaves time for the request to reach Discord inside its three seconds.
@@ -170,6 +171,8 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   if(ichigekiButton&&ICHIGEKI_BUTTON.exec(interaction.data!.custom_id!)?.[3]!==interaction.member?.user?.id)return respond('本人だけが切れる札です。');
   const fundStep=(interaction.type===3||interaction.type===5)&&FUND_COMPONENT.test(interaction.data?.custom_id??'');
   if(fundStep&&(!interaction.member?.user?.id||!((interaction.message?.flags??0)&64)))return respond('自分の /kurafan から操作してください。');
+  const itemStep=interaction.type===3&&ITEM_COMPONENT.test(interaction.data?.custom_id??'');
+  if(itemStep&&(!interaction.member?.user?.id||!((interaction.message?.flags??0)&64)))return respond('自分の /item から操作してください。');
   const vpButton = interaction.type === 3 && PREDICTION_BUTTON.test(interaction.data?.custom_id ?? '');
   const vpModal = interaction.type === 5 && PREDICTION_MODAL.test(interaction.data?.custom_id ?? '');
   const gcChoice=interaction.type===3&&CHOOSE_BUTTON.test(interaction.data?.custom_id??'');
@@ -178,7 +181,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
   const musicButton=interaction.type===3&&MUSIC_BUTTON.test(interaction.data?.custom_id??'');
   if (['kpgrant','paifulink','unitelink'].includes(interaction.data?.name ?? '') && !(permissions & (8n | 32n))) return respond('このコマンドには「管理者」または「サーバー管理」権限が必要です。');
   if ((interaction.data?.name === 'death' || deathSelect) && !(permissions & (8n | 32n))) return respond('開始・終了・状態確認には「管理者」または「サーバー管理」権限が必要です。');
-  if (!ticketClick && !deathSelect && !paifuButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && !ichigekiButton && !fundStep && (interaction.type !== 2 || !['kurafan','ichigeki','music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
+  if (!ticketClick && !deathSelect && !paifuButton && !skirmishButton && !vpButton && !vpModal && !gcChoice && !gcRecruit && !gcDuel && !musicButton && !ichigekiButton && !fundStep && !itemStep && (interaction.type !== 2 || !['item','kurafan','ichigeki','music','play','duel','recruit','predict','death', 'valo', 'esca', 'kp', 'spike', 'dm', 'keiba', 'bet', 'paifu', 'mleague', 'mbet', 'mclose', 'kpgrant', 'paifulink', 'unitelink', 'horsename', 'give'].includes(interaction.data?.name ?? ''))) return respond('対応していないコマンドです。');
   if (!/^\d+$/.test(interaction.id) || typeof interaction.token !== 'string' || !interaction.token.length || interaction.token.length > 4096) return new Response('Invalid interaction', { status: 400 });
   if(fundStep){const modal=fundModal(interaction);if(modal)return Response.json(modal);}
   if(gcChoice){
@@ -303,6 +306,10 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
         const mapping=await initializeKp(env);
         if(!mapping||mapping.guildId!==config.guildId||!interaction.member?.user?.id)throw Error('KP unavailable');
         result=await runFundInteraction(env,mapping,interaction);
+      } else if(itemStep||interaction.data?.name==='item'){
+        const mapping=await initializeKp(env);
+        if(!mapping||mapping.guildId!==config.guildId||!interaction.member?.user?.id)throw Error('KP unavailable');
+        result=await runItem(env,mapping.guildId,interaction.member.user.id,interaction.data?.custom_id);
       } else if(interaction.data?.name==='ichigeki'){
         const mapping=await initializeKp(env);
         if(!mapping||mapping.guildId!==config.guildId||!interaction.member?.user?.id)throw Error('KP unavailable');
@@ -399,5 +406,5 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
     } catch { console.warn('discord_command_reply_failed'); }
     if (notice) await whisper(notice);
   })());
-  return Response.json(fundStep || ticketClick || deathSelect || paifuButton || skirmishButton || gcRecruit || gcDuel ? { type: 6 } : { type: 5, data: { flags: isKpRanking(interaction) || isEscalationRanking(interaction) || interaction.data?.name === 'paifu' || ['play','duel','recruit','predict'].includes(interaction.data?.name??'') ? 0 : 64 } });
+  return Response.json(itemStep || fundStep || ticketClick || deathSelect || paifuButton || skirmishButton || gcRecruit || gcDuel ? { type: 6 } : { type: 5, data: { flags: isKpRanking(interaction) || isEscalationRanking(interaction) || interaction.data?.name === 'paifu' || ['play','duel','recruit','predict'].includes(interaction.data?.name??'') ? 0 : 64 } });
 }

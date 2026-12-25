@@ -35,7 +35,7 @@ export async function ensureRankCommand(env: RankRegistrationEnv,
   const credentials = await tokenReply.json() as { access_token?: unknown; token_type?: unknown };
   if (typeof credentials.access_token !== 'string' || !credentials.access_token
     || credentials.token_type !== 'Bearer') throw Error('Rank command credentials invalid');
-  const commands=[ESCA_COMMAND,...['kp','ichigeki','kurafan'].map(name=>kpCommands.find(c=>c.name===name)!)];
+  const commands=[ESCA_COMMAND,...['kp','ichigeki','kurafan','item'].map(name=>kpCommands.find(c=>c.name===name)!)];
   for(const command of commands){
   // Upsert only this guild-level command. No token is written to the database.
   const response = await request('https://discord.com/api/v10/applications/' + discord.applicationId

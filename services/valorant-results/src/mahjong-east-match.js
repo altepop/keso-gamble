@@ -3,11 +3,27 @@
 import {createDurableEast} from './mahjong-east-durable.js';
 import {createEastEscrow} from './mahjong-east-escrow.js';
 import {boundCpu,requireReadyC3} from './mahjong-east-api.js';
+import {creditTableRelic} from './table-relic.ts';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export class MahjongEastMatch{
  constructor(ctx,env){
   this.ctx=ctx;this.env=env;
   this.match=createDurableEast({storage:ctx.storage,escrow:createEastEscrow(env.DB),chooseCpu:boundCpu(env),ready:()=>requireReadyC3(env),canStart:()=>['durable-isolated','durable-live'].includes(env.KP_MAHJONG_EAST_MODE)});
+ }
+ // Relics on the settled result. The intent is stored when the last move finishes the match, so a failed credit is retried when the
+ // table is opened again, and matches from before this existed are never touched.
+ async relic(owner,session,finishing){
+  if(session?.status!=='finished')return session;
+  let saved=await this.ctx.storage.get('relic');
+  if(saved?.matchId!==session.matchId){
+   if(!finishing)return session;
+   saved={matchId:session.matchId,at:Date.now(),bonus:null};await this.ctx.storage.put('relic',saved);
+  }
+  if(saved.bonus===null)try{
+   saved={...saved,bonus:await creditTableRelic(this.env,owner,session.matchId,session.settlement.net,saved.at)};
+   await this.ctx.storage.put('relic',saved);
+  }catch{console.warn('mahjong_east_relic_pending');}
+  return saved.bonus===null?session:{...session,relic:saved.bonus};
  }
  async fetch(request){
   const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -19,9 +35,9 @@ export class MahjongEastMatch{
    const expected=this.env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user);
    if(String(expected)!==String(this.ctx.id))return reply({error:'not found'},404);
    const action=cmd.action;
-   if(action==='get')return reply({session:await this.match.get(owner),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
+   if(action==='get')return reply({session:await this.relic(owner,await this.match.get(owner),false),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
-   const session=await this.match[action](owner,cmd);
+   const session=await this.relic(owner,await this.match[action](owner,cmd),action==='move');
    return reply({session});
   }catch(error){
    const message=String(error?.message??error);

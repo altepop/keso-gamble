@@ -15,6 +15,7 @@ const server=spawn('python3',['-m','http.server',String(port),'--bind','127.0.0.
  await context.addInitScript(()=>localStorage.setItem('keso-kp-session-v1','fixture-session'));
  const page=await context.newPage();page.on('pageerror',e=>{errors.push(e.message);console.error('browser:',e.message);});let fixture;
  await page.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   if(new URL(route.request().url()).pathname.endsWith('/operation')){
    const order=route.request().postDataJSON();assert.equal(order.action,'trade');const a=order.args;assert.equal(a.pricingVersion,1);
    const q=stockOrderQuote({priceUnits:fixture.stockMarket.orderQuotes[a.symbol],initialPrice:MARKET.find(s=>s.id===a.symbol).initialPrice,side:a.side,quantity:a.quantity});

@@ -9,6 +9,7 @@ const server=spawn('python3',['-m','http.server','8793','--bind','127.0.0.1'],{c
  const ctx=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});await ctx.addInitScript(()=>localStorage.setItem('keso-kp-session-v1','a'.repeat(48)));
  let calls=0,fail=false,conserve=false,ops=0,revision=0,fullReads=0,unchangedResponses=0;const entries=[];
  await ctx.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  if(new URL(route.request().url()).pathname.endsWith('/items'))return route.fulfill({json:{running:[],box:[],tickets:[],relic:[]}});
   assert.equal(route.request().headers().authorization,'Bearer '+'a'.repeat(48));const path=new URL(route.request().url()).pathname;
   let result;
   if(path.endsWith('/state'))result=state;

@@ -17,6 +17,7 @@ import {ensureFund} from '../src/crowdfund-store.ts';
 import {mayorWord,newsPost,runFundGoods} from '../src/crowdfund-goods.ts';
 import {ichigekiShop} from '../src/ichigeki.ts';
 import {titlesOf} from '../src/luxury.ts';
+import {itemCard,itemsOf} from '../src/items.ts';
 import {RELIC_SUMMON_COST} from '../src/relics.ts';
 import {ensureDirectiveLifecycle} from '../src/kp-directive-lifecycle.ts';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
@@ -254,7 +255,7 @@ test('goods: the extra asks for a member, then a headline, and respects 控え�
 });
 test('Discord: from the list to the box, every step has a valid card, and money only moves on the final button',async t=>{
  const f=await fixture(t),menus=(card:{components:unknown[]})=>JSON.parse(JSON.stringify(card.components)).flatMap((r:any)=>r.components);
- const check=(card:{content:string;components:unknown[]})=>{assert.ok(card.content.length<=2000,'length');assert.ok(card.components.length<=5);const all=menus(card);for(const x of all){assert.match(x.custom_id,FUND_COMPONENT);assert.ok(x.custom_id.length<=100);if(x.label)assert.ok(x.label.length<=80);for(const o of x.options??[]){assert.ok(o.label.length<=100&&o.value.length<=100&&(o.description??'').length<=100);}}assert.equal(new Set(all.map((x:any)=>x.custom_id)).size,all.length);return all;};
+ const check=(card:{content:string;components:unknown[]})=>{assert.ok(card.content.length<=2000,'length');assert.ok(card.components.length<=5);const all=menus(card);for(const x of all){if(x.custom_id!=='it:open')assert.match(x.custom_id,FUND_COMPONENT);assert.ok(x.custom_id.length<=100);if(x.label)assert.ok(x.label.length<=80);for(const o of x.options??[]){assert.ok(o.label.length<=100&&o.value.length<=100&&(o.description??'').length<=100);}}assert.equal(new Set(all.map((x:any)=>x.custom_id)).size,all.length);return all;};
  check(await f.command(a,'list'));
  const begun=await f.command(owner,'start',[{name:'title',value:'新しいマイク'},{name:'goal',value:10_000}]);check(begun);assert.match(begun.content,/募集を始めた/);
  const id=String(f.sql.prepare('SELECT id FROM kp_fund_projects').get()!.id);
@@ -292,4 +293,25 @@ test('signed requests: the command is private, menus update in place, text boxes
  assert.deepEqual(await send({type:3,message:{flags:64},data:{custom_id:'kf:open:'+p.id}}),{type:6});assert.match(sent.at(-1).content,/発起人/);
  assert.equal((await send({type:3,message:{flags:64},data:{custom_id:'kf:cheer:'+p.id}})).type,9);
  assert.match((await send({type:3,message:{flags:0},data:{custom_id:'kf:open:'+p.id}})).data.content,/自分の/);
+ assert.deepEqual(await send({type:2,data:{name:'item'}}),{type:5,data:{flags:64}});assert.match(sent.at(-1).content,/持ち物[\s\S]*お試し札　残り2枚/);
+ assert.deepEqual(await send({type:3,message:{flags:64},data:{custom_id:'it:ichigeki'}}),{type:6});assert.match(sent.at(-1).content,/🎴 \*\*一撃札/);
+ assert.match((await send({type:3,message:{flags:0},data:{custom_id:'it:open'}})).data.content,/自分の \/item/);
+});
+test('/item lists what is running, waiting and held; using something asks first and spends it once',async t=>{
+ const f=await fixture(t);
+ let card=await itemCard(f.env,guild,b);assert.match(card.content,/一撃札\*\*\n🎴 お試し札　残り2枚/);assert.doesNotMatch(card.content,/使用中|受け取る・使う|空っぽ/);
+ await f.funded(a,'goods-doll','shard-200','horse-gold');
+ card=await itemCard(f.env,guild,a);
+ for(const text of ['📦 受け取る・使う','🪆 身代わり人形 ×1','ゴールド'])assert.ok(card.content.includes(text),text);
+ const menu=(card.components[0] as any).components[0],doll=menu.options.find((o:any)=>o.value.endsWith('|goods-doll'));assert.equal(menu.custom_id,'kf:claim');
+ const ask=await f.ui(a,'kf:claim',{values:[doll.value]}),press=(ask.components[0] as any).components[0];
+ assert.match(ask.content,/取り消しはできへん/);assert.ok((await f.box(a)).some(x=>x.key==='goods-doll'),'nothing is used by looking');
+ assert.match((await f.ui(a,press.custom_id)).content,/✅/);await f.ui(a,press.custom_id);assert.equal(f.sql.prepare("SELECT COUNT(*) AS n FROM kp_fund_effects WHERE kind='doll'").get()!.n,1,'pressing twice uses one');
+ const x=await itemsOf(f.env,guild,a);assert.deepEqual(x.running.map(r=>r.name),['身代わり人形']);assert.ok(!x.box.some(i=>i.name==='身代わり人形'));
+ const shards=x.box.find(i=>i.id.includes('|shard-'))!;await f.ui(a,'kf:give:'+shards.id.split('|')[0]);
+ assert.equal((await itemsOf(f.env,guild,a)).relic.find(i=>i.id==='shards')!.count,200);
+ card=await itemCard(f.env,guild,a);assert.match(card.content,/⏳ 使用中\*\*\n🪆 身代わり人形/);assert.match(card.content,/💠 遺物の欠片 ×200/);
+ assert.ok(card.content.length<=2000);for(const r of card.components as any[])assert.ok(r.components.length<=5);
+ assert.match((await f.ui(a,'kf:claim',{values:['bad']})).content,/⚠️/);
+ t.mock.timers.setTime(Date.now()+30*DAY);assert.deepEqual((await itemsOf(f.env,guild,a)).running.filter(r=>r.until),[],'expired effects are gone');
 });

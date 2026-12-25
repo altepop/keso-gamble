@@ -1447,3 +1447,34 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .mahjong-seat{min-width:0;font-size:11px;overflow-wrap:anywhere}.mahjong-seat.seat-0{grid-area:south}.mahjong-seat.seat-1{grid-area:east}.mahjong-seat.seat-2{grid-area:north}.mahjong-seat.seat-3{grid-area:west}
 .mahjong-center{grid-area:center;display:grid;align-content:center;text-align:center;background:#102d26;border:1px solid #bda56d;border-radius:6px;padding:4px;gap:4px;min-width:0;overflow-wrap:anywhere}
 .mahjong-river,.mahjong-hand{display:flex;flex-wrap:wrap;gap:3px;margin:5px 0}.mahjong-tile{display:inline-flex;justify-content:center;align-items:center;background:#f8f4e4;color:#202c29;box-shadow:0 2px #a99d7c;border-radius:3px;padding:3px;min-width:22px;font-size:11px;font-weight:700;white-space:nowrap}.mahjong-hand .mahjong-tile{font-size:14px;min-height:33px;min-width:28px}
+/* 稼ぐ・資産: the member's own numbers (js/earn-view.js) */
+.earn-up{color:#5fe0a0!important}.earn-down{color:#ff8b8b!important}
+.asset-card .asset-line>strong{text-align:right;flex-shrink:0;max-width:55%}
+.earn-stats .helper{padding:8px 0 0}
+.earn-stats .asset-line,.earn-today .asset-line{align-items:center}
+.earn-stats .asset-line strong{text-align:right;white-space:nowrap}
+.earn-stats small,.earn-today small,.asset-card .asset-line small{font-size:11px;font-weight:400;opacity:.8}
+.earn-row>span{flex:1;min-width:0}.earn-row>strong{white-space:nowrap}
+.earn-row .action-btn{flex:none;width:auto;min-height:40px;padding:8px 12px;font-size:12px;white-space:nowrap}
+.networth{margin:14px 14px 0;padding:16px;border:1px solid var(--t-line);border-radius:14px;background:linear-gradient(180deg,var(--t-panel1),var(--t-panel2))}
+.networth>small{color:#aebcd8}.networth>strong{display:block;font-size:30px;line-height:1.25;overflow-wrap:anywhere}
+.networth>p{margin:4px 0 0;font-weight:700}.networth>p.helper{padding:0;margin-top:8px;font-weight:400}
+.networth-bar{display:flex;gap:2px;height:10px;margin:12px 0 8px;border-radius:5px;overflow:hidden;background:rgba(140,165,210,.18)}
+.networth-bar i{display:block;min-width:3px}
+.networth-key{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:#c5d0e6}
+.networth-key i{display:inline-block;width:9px;height:9px;margin-right:5px;border-radius:2px}
+.nw-cash{background:#4f8ef7}.nw-stock{background:#e0a52e}.nw-debt{background:#e25b5b}
+.flow-row{display:grid;grid-template-columns:minmax(0,1fr) 64px minmax(96px,auto);gap:10px;align-items:center;padding:8px 0;font-size:13px}
+.flow-row strong{text-align:right}
+.flow-track{height:8px;border-radius:4px;background:rgba(140,165,210,.14);overflow:hidden}
+.flow-track i{display:block;height:100%;border-radius:4px}.flow-track .up{background:#2fae74}.flow-track .down{background:#d35b5b}
+.items-title{margin:12px 0 2px;font-size:13px;color:#c5d0e6}
+.asset-card>.helper{padding:0;margin:8px 0}
+.trade-history>summary{cursor:pointer}
+.settings-title{margin:22px 0 0;color:#aebcd8}
+.owner-tools{margin-top:14px;padding:12px;border:1px dashed rgba(224,165,46,.55);border-radius:14px}
+.owner-tools details.asset-card,.owner-tools details.asset-card.rules{margin:10px 0 0}
+@media(min-width:1024px){
+  .screen>.networth{margin:0;grid-column:1/-1}
+  .screen[data-view="assets"]>.asset-list>:is(.owner-tools,.settings-title){margin:0;grid-column:1/-1}
+}

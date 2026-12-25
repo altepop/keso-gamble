@@ -19,7 +19,7 @@ function fixture() {
   const db={prepare:(sql:string)=>new Q(sql)} as unknown as D1Database;
   return {db,records,queries};
 }
-test('OAuth command registration upserts only /esca, the cleaned /kp, /ichigeki and /kurafan, stores only version, and is idempotent',async()=>{
+test('OAuth command registration upserts only /esca, the cleaned /kp, /ichigeki, /kurafan and /item, stores only version, and is idempotent',async()=>{
   const f=fixture(),calls: Array<{url:string;method:string;authorization:string;body:string}>=[];
   const request=async(input:RequestInfo|URL,init?:RequestInit)=>{
     const url=String(input),method=init?.method??'GET',headers=new Headers(init?.headers);
@@ -27,7 +27,7 @@ test('OAuth command registration upserts only /esca, the cleaned /kp, /ichigeki 
     if(url.endsWith('/oauth2/token'))return Response.json({access_token:'short-lived-fixture-credential',token_type:'Bearer'});
     if(url.endsWith('/commands')) {
       const payload=JSON.parse(String(init?.body));
-      assert(['esca','kp','ichigeki','kurafan'].includes(payload.name));
+      assert(['esca','kp','ichigeki','kurafan','item'].includes(payload.name));
       if(['esca','kp'].includes(payload.name))assert.equal(payload.options[0].name,payload.name==='esca'?'rank':'balance');
       if(payload.name==='kp')assert(!payload.options.some((o:any)=>['rank','ranks'].includes(o.name)));
       return Response.json({id:'345678901234567890',application_id:discord.applicationId,guild_id:discord.guildId,name:payload.name,type:1});
@@ -36,7 +36,7 @@ test('OAuth command registration upserts only /esca, the cleaned /kp, /ichigeki 
   };
   const env={DB:f.db,DISCORD_CLIENT_SECRET:'client-secret-fixture'};
   assert.equal(await ensureRankCommand(env,request as typeof fetch),true);
-  assert.equal(calls.length,5);
+  assert.equal(calls.length,6);
   assert.match(calls[0].url,/oauth2\/token$/);
   assert.match(calls[0].body,/applications.commands.update/);
   assert.match(calls[0].authorization,/^Basic /);
@@ -47,7 +47,7 @@ test('OAuth command registration upserts only /esca, the cleaned /kp, /ichigeki 
   assert.equal(f.records.get(RANK_REGISTRATION_KEY),RANK_COMMAND_VERSION);
   assert.equal([...f.records.values()].join('').includes('credential'),false);
   assert.equal(await ensureRankCommand(env,request as typeof fetch),true);
-  assert.equal(calls.length,5,'no new API calls after success');
+  assert.equal(calls.length,6,'no new API calls after success');
 });
 test('without client credentials, no network or registration marker is created',async()=>{
   const f=fixture();

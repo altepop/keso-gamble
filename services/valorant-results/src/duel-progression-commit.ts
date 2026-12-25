@@ -9,6 +9,7 @@
  */
 import type {KpEnv} from './kp.ts';
 import {ensureDuelRewards} from './duel-rewards.ts';
+import {DUEL_BONUS_TRIGGERS} from './duel-bonus.ts';
 
 export const DUEL_PVP_FINALIZATION_TRIGGERS=[
  `DROP TRIGGER IF EXISTS kp_duel_pvp_skill_apply`,
@@ -69,7 +70,7 @@ export async function ensureVerifiedPvpProgression(env:Pick<KpEnv,'DB'>):Promise
  const work=(async()=>{
   await ensureDuelRewards(env);
   // Atomic replacement preserves exactly-once receipt handling across the upgrade.
-  await db.batch(DUEL_PVP_FINALIZATION_TRIGGERS.map(sql=>db.prepare(sql)));
+  await db.batch([...DUEL_PVP_FINALIZATION_TRIGGERS,...DUEL_BONUS_TRIGGERS].map(sql=>db.prepare(sql)));
  })();
  initialized.set(db,work);
  try{await work;}catch(error){initialized.delete(db);throw error;}
