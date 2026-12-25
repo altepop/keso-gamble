@@ -5,3 +5,4 @@ export const demoWins=now=>[
  {id:'demo-3',name:'テスト丸',label:'競馬の的中',net:8400,time:now-31*60000},
  {id:'demo-4',name:'さんぷる太郎',label:'決闘',net:10000,time:now-55*60000},
 ];
+export const demoLosses=now=>[{id:'demo-5',name:'テスト丸',label:'スイフト',net:-3000,time:now-8*60000}];

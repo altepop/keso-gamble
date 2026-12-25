@@ -1,11 +1,11 @@
-import {homeBody} from './home-view.js?v=web-67627086fa118f78';
-import {earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-67627086fa118f78';
-import {escalationRankPanel} from './escalation-rank-view.js?v=web-67627086fa118f78';
-import {hoyoPanel} from './hoyo-view.js?v=web-67627086fa118f78';
-import {steamPanel} from './steam-view.js?v=web-67627086fa118f78';
-import {stockPrice} from './stock-view.js?v=web-67627086fa118f78';
-import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-67627086fa118f78';
-import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-67627086fa118f78';
+import {homeBody} from './home-view.js?v=web-71bd4864692fe830';
+import {earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-71bd4864692fe830';
+import {escalationRankPanel} from './escalation-rank-view.js?v=web-71bd4864692fe830';
+import {hoyoPanel} from './hoyo-view.js?v=web-71bd4864692fe830';
+import {steamPanel} from './steam-view.js?v=web-71bd4864692fe830';
+import {stockPrice} from './stock-view.js?v=web-71bd4864692fe830';
+import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-71bd4864692fe830';
+import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-71bd4864692fe830';
 export const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 // A history amount with its own sign: +900 KP / −200 KP / ±0 KP.

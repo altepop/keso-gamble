@@ -93,7 +93,8 @@ async function auditMedia(context){
  await g.locator('.nav-btn[data-screen=play]').click();await g.locator('.nav-btn[data-screen=home]').click();assert.equal(await page(),1,'the page survives a redraw');
  await g.evaluate(()=>{const t=document.querySelector('[data-home-hero]');t.scrollTo({left:t.scrollWidth,behavior:'instant'});});await g.waitForFunction(()=>document.querySelector('[data-home-hero]').scrollLeft===0);
  await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),0);
- assert.match(await g.locator('#app').innerText(),/今日やること[\s\S]*カジノ[\s\S]*競馬[\s\S]*遺物/);assert.doesNotMatch(await g.locator('#app').innerText(),/日経|TOPIX/);
+ // The large cards follow what is hot now, so the entrances have no fixed order.
+ assert.match(await g.locator('#app').innerText(),/今日やること/);assert.deepEqual((await g.locator('.shortcut[data-screen] strong').allInnerTexts()).sort(),['カジノ','競馬','決闘','株','稼ぐ','指名','馬主','高級品','遺物'].sort());assert.doesNotMatch(await g.locator('#app').innerText(),/日経|TOPIX/);
  await g.locator('.nav-btn[data-screen=play]').click();await g.locator('#claim-reference').fill('match-001');await g.locator('[data-action=submit-claim]').click();await g.locator('[data-approve]').waitFor();
  let gameState=await g.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(gameState.cash,10000);await g.locator('[data-approve]').click();await g.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cash===10500,key);
  await g.locator('#claim-activity').selectOption('steam');await g.locator('#claim-game').fill('Portal 2');await g.locator('#claim-achievement').fill('<img src=x onerror=alert(1)>');await g.locator('#claim-reference').fill('proof-001');await g.locator('[data-action=submit-claim]').click();await g.locator('[data-approve]').click();await g.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cash===11300,key);assert.equal(await g.locator('.history-entry img').count(),0);

@@ -697,7 +697,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    if(since!==null&&/^\d{1,16}$/.test(since)&&Number(since)===revision)
     return response({unchanged:true,revision});
    const known=await names();
-   return response({...await communityFeed(env,mapping.guildId,known),wins:await recentWins(env,mapping.guildId,known).catch(()=>[]),revision});
+   return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),revision});
   }
   if(request.method==='GET'&&path==='/api/kp/trend'){
    if(await d1OptionalMode(env))return Response.json({error:'D1節約モード中です。資産推移は次のリセット後に確認できます。'},{status:429,headers:{...headers,'Retry-After':'120'}});
