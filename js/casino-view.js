@@ -1,5 +1,5 @@
-import {homeIcon} from './home-icons.js?v=web-8fdc6b9d28ad8901';
-import { CASINO_MIN, CASINO_MAX, CHINCHIRO_HANDS, RANKS, SUITS, bjTotal } from './casino.js?v=web-8fdc6b9d28ad8901';
+import {homeIcon} from './home-icons.js?v=web-ebe5783953ff8757';
+import { CASINO_MIN, CASINO_MAX, CHINCHIRO_HANDS, RANKS, SUITS, bjTotal } from './casino.js?v=web-ebe5783953ff8757';
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
 const signed=n=>(n>0?'+':n<0?'−':'±')+kp(n);
 export const CASINO_GAMES=[['roulette','ルーレット'],['chinchiro','チンチロ'],['blackjack','ブラックジャック'],['mines','マインズ'],['slot','スロット'],['poker','ポーカー'],['baccarat','バカラ'],['pachinko','パチンコ'],['mahjong','麻雀']];

@@ -18,7 +18,7 @@ export function duelBonusText(match,user){
 }
 // CPU戦のKP: the first win of the day in each game, more for a stronger CPU, with no entry fee and nothing for a loss.
 // A later win over a stronger CPU pays the difference, so starting on the easy one costs nothing.
-export const DUEL_CPU_KP={easy:1000,normal:3000,strong:5000},DUEL_CPU_TRIO_KP={easy:300,normal:1000,strong:1500},DUEL_CPU_TODAY_MULTIPLE=2,DUEL_CPU_SWEEP=15000,DUEL_CPU_EXTRA=500,DUEL_CPU_EXTRA_DAILY=10;
+export const DUEL_CPU_KP={easy:1000,normal:3000,strong:5000},DUEL_CPU_TRIO_KP={easy:300,normal:1000,strong:1500},DUEL_CPU_TODAY_MULTIPLE=2,DUEL_CPU_SWEEP=18500,DUEL_CPU_EXTRA=500,DUEL_CPU_EXTRA_DAILY=10;
 export const DUEL_CPU_LEVELS={easy:'かんたん',normal:'ふつう',strong:'つよい'};
 const cpuDay=now=>Math.floor((now+32400000)/86400000),cpuGames=Object.keys(DUEL_GAME_NAMES);
 /** Today's double game: the same one as the server's daily challenge (changes at 0:00 JST; 三目並べ is never picked). */

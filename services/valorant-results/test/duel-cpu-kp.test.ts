@@ -37,21 +37,21 @@ async function fixture(t:TestContext){
  };
  return {env,sql,balance,finish};
 }
-test('the numbers: 1,000 / 3,000 / 5,000, double in the game of the day, at most 56,500 a day and 27,300 with easy wins only',async t=>{
+test('the numbers: 1,000 / 3,000 / 5,000, double in the game of the day, at most 60,000 a day and 30,800 with easy wins only',async t=>{
  assert.deepEqual(['easy','normal','strong'].map(l=>duelCpuKp('poker',l,T0)),[1000,3000,5000]);
  assert.deepEqual(['easy','normal','strong'].map(l=>duelCpuKp('trio',l,T0)),[300,1000,1500]);
  assert.equal(duelCpuKp('othello','strong',T0),10_000);
- assert.equal(duelCpuLeft(null,T0).total,56_500);
+ assert.equal(duelCpuLeft(null,T0).total,60_000);
  for(let i=0;i<12;i++)assert.equal(duelCpuTodayGame(T0+i*DAY),duelDailyChallenge(T0+i*DAY).game,'the double game is the server challenge');
  const f=await fixture(t);let easy=0;
  for(const game of GAMES)easy+=f.finish(game,'easy');
  for(let i=0;i<14;i++)easy+=f.finish('poker','easy');
- assert.equal(easy,27_300);
+ assert.equal(easy,30_800);
 });
-test('a full day of strong wins pays exactly 56,500 and then nothing; the next day starts again',async t=>{
+test('a full day of strong wins pays exactly 60,000 and then nothing; the next day starts again',async t=>{
  const f=await fixture(t);let sum=0;
  for(const game of GAMES)sum+=f.finish(game,'strong');
- assert.equal(sum,51_500);
+ assert.equal(sum,55_000);
  assert.equal(duelCpuLeft(await duelCpuDay(f.env,guild,a),T0).total,5000);
  assert.equal(f.finish('trio','strong','draw'),0,'a repeated 三目並べ draw pays nothing');assert.equal(f.finish('trio','easy'),0);
  assert.equal(duelCpuNext(await duelCpuDay(f.env,guild,a),'trio','strong',T0),0);
@@ -63,7 +63,7 @@ test('a full day of strong wins pays exactly 56,500 and then nothing; the next d
  const midnight=Math.floor((T0+32400000)/DAY)*DAY+DAY-32400000;
  assert.equal(f.finish('trio','easy','human',midnight-1),0);
  assert.equal(f.finish('trio','easy','human',midnight),300);
- assert.equal(duelCpuLeft(status,midnight).total,56_500,'an old status from yesterday hides nothing');
+ assert.equal(duelCpuLeft(status,midnight).total,60_000,'an old status from yesterday hides nothing');
 });
 test('a stronger CPU later pays only the difference, and what the screen promises is what is paid',async t=>{
  const f=await fixture(t);
@@ -120,10 +120,10 @@ test('someone who owes 借KP can play and win: the KP goes to the debt at the ne
  await borrowShortfall(f.env,'loss',-Number(f.sql.prepare("SELECT delta FROM kp_ledger WHERE id='loss'").get()!.delta)+8000).run();
  assert.equal(await debtOf(f.env,guild,a),8000);
  for(const game of GAMES)f.finish(game,'easy');
- assert.equal(f.balance(),22_300);
+ assert.equal(f.balance(),25_800);
  await settleDebts(f.env,guild,Date.now()+60_000);
- assert.equal(await debtOf(f.env,guild,a),0);assert.equal(f.balance(),14_300);
+ assert.equal(await debtOf(f.env,guild,a),0);assert.equal(f.balance(),17_800);
  assert.equal((await ledgerHistory(f.env,guild,a)).filter(r=>r.label==='⚔️ CPU戦の報酬').length,8);
  const rows=f.sql.prepare("SELECT id,user,delta,kind,at,NULL AS mode FROM kp_ledger WHERE kind='duel-pve'").all() as never[];
- assert.ok(resultsFrom(rows,new Map([[a,'甲']])).wins.some(w=>w.label==='CPU戦・7種目制覇'&&w.net===15_000));
+ assert.ok(resultsFrom(rows,new Map([[a,'甲']])).wins.some(w=>w.label==='CPU戦・7種目制覇'&&w.net===18_500));
 });
