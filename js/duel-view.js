@@ -1,8 +1,8 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-8c6eac3f17582b65';
-import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-8c6eac3f17582b65';
-import {miniBoardView} from './duel-mini-view.js?v=web-8c6eac3f17582b65';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-8c6eac3f17582b65';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-8c6eac3f17582b65';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-85afccee0e4fa254';
+import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-85afccee0e4fa254';
+import {miniBoardView} from './duel-mini-view.js?v=web-85afccee0e4fa254';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-85afccee0e4fa254';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-85afccee0e4fa254';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;

@@ -27,6 +27,28 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   }
   await page.setViewportSize({width:390,height:844});
  };
+ // Reels lock left to right; a matching pair holds the last one, the balance waits for it, and the quick stop skips the wait.
+ const slotPlayback=async()=>{
+  await page.emulateMedia({reducedMotion:'no-preference'});await game('slot');await page.locator('#slot-amount').fill('100');
+  const spin=async(draws,skip=false)=>{
+   const before=await cash();await rig(draws);
+   await page.evaluate(()=>{window.__slot=[];const t0=performance.now();let seen=-1;window.__slotTimer=setInterval(()=>{const reels=[...document.querySelectorAll('.slot-reel')],n=reels.filter(r=>!r.classList.contains('spinning')).length;if(document.querySelector('.slot-pull')?.textContent.includes('SPIN')&&seen<3)return;if(n!==seen){seen=n;window.__slot.push({n,left:reels.every((r,i)=>r.classList.contains('spinning')===(i>=n)),at:performance.now()-t0,cash:document.querySelector('.badge').textContent,status:document.querySelector('.casino-stage-status')?.textContent??''});}},8);});
+   await page.locator('[data-action=slot]').click();
+   if(skip)await page.locator('.slot-pull[data-action=casino-skip]').click();
+   await page.locator('.casino-verdict,.slot-ceremony').first().waitFor();
+   const log=await page.evaluate(()=>{clearInterval(window.__slotTimer);return window.__slot;});
+  if(!skip)assert.deepEqual(log.map(x=>x.n),[0,1,2,3]);
+   assert.ok(log.every(x=>x.left),'left to right');assert.equal(new Set(log.map(x=>x.cash)).size,1,'the balance does not move before the reels stop');
+   return {log,before,wait:log.at(-1).at-(log.find(x=>x.n===2)??log.at(-1)).at};
+  };
+  const lose=await spin([0,6,11]);await cashIs(lose.before-100);                       // 🍒🍋🔔
+  const pair=await spin([18,18,0]);await cashIs(pair.before-100);                      // 7️⃣7️⃣🍒
+  assert.match(pair.log[2].status,/リーチ！ あと1つで100倍/);
+  assert.ok(lose.wait<900&&pair.wait>1500&&pair.wait>lose.wait+900,`pair holds longer: ${lose.wait} / ${pair.wait}`);
+  const quick=await spin([18,18,0],true);await cashIs(quick.before-100);
+  assert.ok(quick.log.at(-1).at<pair.log.at(-1).at-900,'quick stop skips the wait');
+  await page.emulateMedia({reducedMotion:'reduce'});await page.locator('[data-action=slot]:not([disabled])').waitFor();
+ };
  await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').click();
  await page.locator('.nav-btn[data-screen=race]').click();await page.locator('.sub-tab[data-screen=casino]').click();
  assert.deepEqual(await page.locator('.casino-games [data-casino-game]').evaluateAll(tabs=>tabs.map(t=>t.dataset.casinoGame)),
@@ -49,6 +71,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await page.locator('.casino-verdict').filter({hasText:'地雷を踏んだ'}).waitFor();await cashIs(start-1000+1250-1000);
  await noOverflow('mines');
 
+ await slotPlayback();
  // スロット: 💎💎💎 in demo pays 300×; KP and relic popups are hidden until the celebration closes.
  let before=await cash();
  await game('slot');assert.match(await page.locator('.slot-jackpot').innerText(),/本番口座限定/);
