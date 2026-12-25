@@ -24,6 +24,10 @@ function performanceBonus(win:boolean,p:UnitePerformance|null|undefined){
  const disrupt=Number.isSafeInteger(p.int)&&p.int!>=0?p.int!:0;
  const high=actions>=25||p.ast>=16||heal>=100_000||taken>=120_000;
  const active=high||actions>=18||p.ast>=11||heal>=60_000||taken>=85_000;
+ const attacker=p.pokemon==='Cinderace'?'🔥 エースバーン':p.pokemon==='Decidueye'?'🏹 ジュナイパー':'';
+ const attack=attacker
+  ?p.ko>=12&&dealt>=100_000?460:p.ko>=8&&dealt>=80_000?380:p.ko>=5&&dealt>=60_000?240:0
+  :0;
  const crustle=p.pokemon==='Crustle';
  const stoneAssist=crustle&&p.ast>=4&&(taken>=50_000||disrupt>=1||dealt>=40_000);
  const zoneElite=crustle&&p.ast>=7&&(taken>=80_000||(disrupt>=2&&dealt>=40_000)||dealt>=65_000);
@@ -33,9 +37,10 @@ function performanceBonus(win:boolean,p:UnitePerformance|null|undefined){
  if(win){
   const normal=high?300:active?160:0;
   const special=fullLock?460:wallAndRocks?300:zoneElite?380:stoneAssist?240:0;
-  const contribution=Math.max(normal,special);
+  const contribution=Math.max(normal,special,attack);
   const margin=p.ours-p.theirs>=200?120:0;
-  const name=contribution===460?'🪨 がんせき封鎖・ステロ制圧'
+  const name=attack>normal?attacker+(attack===460?'無双':attack===380?'猛攻':'活躍')
+   :contribution===460?'🪨 がんせき封鎖・ステロ制圧'
    :rockBuild&&contribution===300&&wallAndRocks?'🪨 岩壁＆ステロ支援'
    :contribution===380&&zoneElite?'🪨 鉄壁のイワパレス'
    :contribution===240&&stoneAssist?'🪨 岩壁サポート'
@@ -47,8 +52,8 @@ function performanceBonus(win:boolean,p:UnitePerformance|null|undefined){
  // Losses can only be eased; a defeat can never pay positive KP.
  const close=!p.surrendered&&p.theirs>=p.ours&&p.theirs-p.ours<=80;
  const rockContribution=crustle&&(stoneAssist||zoneElite||wallAndRocks||fullLock);
- const bonus=(active||rockContribution?100:0)+(fullLock?100:0)+(close?100:0);
- const parts=[...rockContribution?['🪨 岩壁で奮闘']:active?['奮闘']:[],...close?['接戦']:[]];
+ const bonus=(active||rockContribution||attack?100:0)+(fullLock||attack===460?100:0)+(close?100:0);
+ const parts=[...attack?[attacker+'奮闘']:rockContribution?['🪨 岩壁で奮闘']:active?['奮闘']:[],...close?['接戦']:[]];
  return {bonus,note:bonus?`（${parts.join('・')}）`:''};
 }
 export function uniteQuote(win:boolean,wins:number,losses:number,seed:string,reset=false,performance?:UnitePerformance){
