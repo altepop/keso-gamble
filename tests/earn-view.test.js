@@ -26,7 +26,7 @@ test('今日の動き uses the Japanese day and says when the 100 rows do not re
  const full=Array.from({length:100},(_,i)=>row('r'+i,'voice','',15));assert.equal(todayFlow(full,NOW).partial,true);assert.match(flowCard({ledger:full},NOW),/直近100件ぶん/);
 });
 test('純資産 subtracts 借KP; only held stocks are listed, with a profit only when the kept trades explain them',()=>{
- const html=netWorthCard({cash:1000,ledger:[],debt:{amount:5000,intervalMinutes:10,interestPercent:1}},2000,NOW);assert.match(html,/<strong>−2,000 KP<\/strong>/);assert.match(html,/借KP <b>−5,000 KP/);
+ const html=netWorthCard({cash:1000,ledger:[],debt:{amount:5000,intervalMinutes:10,interestPercent:1}},2000,NOW);assert.match(html,/<strong class="led amber">−2,000 KP<\/strong>/);assert.match(html,/借KP <b>−5,000 KP/);
  const t=(side,quantity,price,fee=0)=>({symbol:'a',side,quantity,price,fee}),trades=[t('sell',5,30),t('buy',10,20,10)]; // newest first
  assert.equal(stockCost(trades,'a',5),105);assert.equal(stockCost(trades,'a',9),null);assert.equal(stockCost([t('sell',1,10)],'a',0),null);
  const card=holdingsCard({holdings:{a:5,b:0},prices:{a:30,b:9},trades},[{id:'a',name:'甲'},{id:'b',name:'乙'}]);assert.match(card,/甲/);assert.match(card,/\+45 KP/);assert.doesNotMatch(card,/乙/);

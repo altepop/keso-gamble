@@ -1,7 +1,8 @@
-import {duelLegalMoves} from './duel-rules.js?v=web-50aeced0d7905e4e';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-50aeced0d7905e4e';
-import {bluffDie} from './duel-bluff-view.js?v=web-50aeced0d7905e4e';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-50aeced0d7905e4e';
+import {skillUp} from './duel-skill-view.js?v=web-5ab1e2cd1aaa2762';
+import {duelLegalMoves} from './duel-rules.js?v=web-5ab1e2cd1aaa2762';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-5ab1e2cd1aaa2762';
+import {bluffDie} from './duel-bluff-view.js?v=web-5ab1e2cd1aaa2762';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-5ab1e2cd1aaa2762';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP.
  */
@@ -198,7 +199,7 @@ export function duelPvePanel({live=false,busy=false,preview=null,match=null,erro
  (error?'<p role="alert">'+safe(error)+'</p>':'')+(pending?'<p class="helper">直前の送信結果が未確定です。別の操作をせず、同じ操作IDで確認してください。</p><button type="button" class="action-btn primary" data-duel-pve-retry="1" '+(busy?'disabled':'')+'>前回の操作を確認</button>':'')+(message?'<p role="status">'+safe(message)+'</p>':'')+
  (active?'<div class="duel-pve-arena" data-duel-pve-state="'+safe(match.turn)+'"><div class="duel-pve-arena-top"><span>LIVE MATCH · '+safe(names[match.game]??match.game)+'</span><span>第'+safe(match.version)+'版</span></div><h3>'+safe(resultName[match.winner]??(match.turn==='human'?'あなたの手番':'CPU処理中'))+'</h3><p class="duel-pve-turn">あなたの手数 '+safe(match.humanMoves)+' · '+(match.turn==='finished'?'対局終了':'サーバー判定で対局中')+'</p>'+
  controls(match,busy,{selectedCell,pokerPicks,animationSlots})+
- (match.turn==='finished'?'<div class="duel-pve-after"><h3>対局結果</h3><p>熟練度：'+(skillSummary?'確定 '+safe(skillSummary.points)+'pt'+(skillSummary.delta===null?'（前回値未取得）':'（確認済みの前回値から '+(skillSummary.delta>=0?'+':'')+safe(skillSummary.delta)+'pt）'):'記録を取得できないため増減未確認')+'</p><p class="helper">報酬の抽選結果は直下に表示。次も同じ種目・難易度なら「もう一局」で即開始できる。</p><button type="button" class="action-btn primary" data-duel-pve-custom-start="1" '+(busy||pending?'disabled':'')+'>もう一局（選択中の種目・難易度）</button></div>':
+ (match.turn==='finished'?'<div class="duel-pve-after"><h3>対局結果</h3>'+skillUp(match.game,skillSummary)+'<p class="helper">報酬の抽選結果は直下に表示。次も同じ種目・難易度なら「もう一局」で即開始できる。</p><button type="button" class="action-btn primary" data-duel-pve-custom-start="1" '+(busy||pending?'disabled':'')+'>もう一局（選択中の種目・難易度）</button></div>':
  '<div class="action-row"><button type="button" class="action-btn" data-duel-pve-abandon="'+safe(match.id)+'" '+(busy||pending?'disabled':'')+'>このCPU戦を破棄</button></div>')+'</div>':''))+'</div></section>'+
  (historyUi?.open?duelHistoryPanel(historyUi):'')+
  (abandonConfirm?'<section class="panel"><div class="card-body"><p role="alert">この対局を無報酬で破棄しますか？熟練度・ドロップは発生しません。</p><button type="button" class="action-btn" data-duel-pve-abandon="'+safe(abandonConfirm)+'" data-duel-pve-confirm="yes">破棄を確定する</button><button type="button" class="action-btn" data-duel-pve-abandon-cancel="1">やめる</button></div></section>':'')+

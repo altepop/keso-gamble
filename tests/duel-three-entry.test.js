@@ -70,7 +70,7 @@ test('entry never fabricates points or claims available rank when server is unav
 test('server-supplied status and progress are HTML-escaped, with no private opponent identities on home',()=>{
  const html=duelEntryPanel({info:{matches},user:me,live:true,
   progress:{skills:[],today:{finished:'<svg onload=alert(1)>',wins:0}}});
- assert.doesNotMatch(html,/<svg/);
+ assert.doesNotMatch(html,/<svg onload/);
  assert.match(html,/今日 0回完了/);
  assert.doesNotMatch(html,new RegExp(other));
 });
