@@ -1,6 +1,6 @@
 // クラウドファンディング: the open projects, what backing one gives, and the form that starts one. The same rules as
 // /kurafan; the server checks everything again when KP moves.
-import {homeIcon} from './home-icons.js?v=web-434f0fc32c5d5a41';
+import {homeIcon} from './home-icons.js?v=web-43ae09fe8cc3567e';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const DAY=86400000,HOUR=3600000;
@@ -39,13 +39,13 @@ function catalog(data,ui,readonly){
  const picks=PICKS.map(([id,why])=>({item:data.items.find(i=>i.id===id),why})).filter(x=>x.item);
  const tag=(i,body,cls)=>can?`<button type="button" class="${cls}" data-action="fund-want" data-item="${i.id}" aria-label="${esc(i.name)}で支援する">${body}</button>`:`<div class="${cls}">${body}</div>`;
  return `<section class="gifts" aria-labelledby="gifts-title"><h2 id="gifts-title">支援でもらえるお返し</h2><p class="helper">${most?`普通に買うより最大${most}%安い。`:''}${can?'押すと、それで支援できる。':readonly?'本番の口座をつなぐと支援できる。':'募集が出たら、ここから選んで支援できる。'}</p>
-  ${picks.length?`<div class="gift-picks">${picks.map(({item:i,why})=>tag(i,`${homeIcon(ART[i.cat])}<small>${why}</small><strong>${esc(i.name)}</strong>${price(i)}`,`gift-pick gift-${i.cat}`)).join('')}</div>`:''}
-  <div class="gift-cats" role="group" aria-label="お返しの種類">${data.categories.map(c=>`<button type="button" data-action="fund-cat" data-cat="${c.id}" aria-pressed="${c.id===cat.id}">${homeIcon(ART[c.id])}<span>${esc(c.name)}</span></button>`).join('')}</div>
+  ${picks.length?`<h3>おすすめ</h3><div class="gift-picks">${picks.map(({item:i,why})=>tag(i,`${homeIcon(ART[i.cat])}<small>${why}</small><strong>${esc(i.name)}</strong>${price(i)}`,`gift-pick gift-${i.cat}`)).join('')}</div>`:''}
+  <h3>種類から選ぶ</h3><div class="gift-cats" role="group" aria-label="お返しの種類">${data.categories.map(c=>`<button type="button" data-action="fund-cat" data-cat="${c.id}" aria-pressed="${c.id===cat.id}">${homeIcon(ART[c.id])}<span>${esc(c.name)}</span></button>`).join('')}</div>
   <div class="gift-list">${data.items.filter(i=>i.cat===cat.id).map(i=>tag(i,`<span class="gift-name"><strong>${esc(i.name)}</strong><small>${esc(i.detail)}</small></span>${price(i)}`,'gift')).join('')}</div></section>`;
 }
 function projectCard(p,data,ui,{now,readonly,sample}){
  const open=ui.project===p.id;
- return `<article class="fund-card ${p.funded?'funded':''}" data-fund="${esc(p.id)}"><div class="board"><div class="board-top"><b>${esc(p.owner)}の募集${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(p,now)}</span></div><h2>${esc(p.title)}</h2><p class="fund-sum"><strong class="led amber">${fundRate(p)}</strong><span>${kp(p.raised)}<small>目標 ${kp(p.goal)}</small></span></p>${fundBar(p)}<p class="fund-left">${fundLeft(p)}</p><p class="fund-people">${p.supporters.length?`支援した人：${p.supporters.map(esc).join('、')}`:'まだ誰も支援していない。最初の1人になれる。'}</p></div>${
+ return `<article class="fund-card ${p.funded?'funded':''}" data-fund="${esc(p.id)}"><div class="board"><div class="board-top"><b>${esc(p.owner)}の募集${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(p,now)}</span></div><h2>${esc(p.title)}</h2><p class="fund-sum"><strong class="led amber">${fundRate(p)}</strong><span>${p.funded?kp(p.raised):fundLeft(p)}<small>目標 ${kp(p.goal)}</small></span></p>${fundBar(p)}${p.funded?`<p class="fund-left">${fundLeft(p)}</p>`:''}<p class="fund-people">${p.supporters.length?`支援した人：${p.supporters.map(esc).join('、')}`:'まだ誰も支援していない。最初の1人になれる。'}</p></div>${
   p.mine?'<p class="helper">自分の募集は支援できない。達成した後は、Discordの <code>/kurafan list</code> から早めに締め切って受け取れる。</p>'
   :readonly?'<button type="button" class="hero-cta" disabled>本番の口座をつなぐと支援できる</button>'
   :`<button type="button" class="hero-cta" data-action="fund-open" data-project="${esc(p.id)}" aria-expanded="${open}">${open?'閉じる':'支援する'}</button>${open?rewards(p,data,ui):''}`}</article>`;

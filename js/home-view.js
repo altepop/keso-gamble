@@ -1,13 +1,14 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-434f0fc32c5d5a41';
-import {homeIcon} from './home-icons.js?v=web-434f0fc32c5d5a41';
-import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-434f0fc32c5d5a41';
-import {MARKET} from './engine.js?v=web-434f0fc32c5d5a41';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-434f0fc32c5d5a41';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-434f0fc32c5d5a41';
-import {ORDERS} from './progression.js?v=web-434f0fc32c5d5a41';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-434f0fc32c5d5a41';
+import {CASINO_GAMES} from './casino-view.js?v=web-43ae09fe8cc3567e';
+import {homeIcon} from './home-icons.js?v=web-43ae09fe8cc3567e';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-43ae09fe8cc3567e';
+import {MARKET} from './engine.js?v=web-43ae09fe8cc3567e';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-43ae09fe8cc3567e';
+import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-43ae09fe8cc3567e';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-43ae09fe8cc3567e';
+import {ORDERS} from './progression.js?v=web-43ae09fe8cc3567e';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-43ae09fe8cc3567e';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -36,19 +37,21 @@ export function newsOf(now){
  return null;
 }
 /** The board's pages, most urgent first; members swipe through them. A key changes exactly when its page has to be redrawn. */
-export function heroesOf(now,wins,race,{jackpot=0,mover=null,funds=[]}={}){
+export function heroesOf(now,wins,race,{jackpot=0,mover=null,funds=[],sample=false}={}){
  const closeAt=openRaceStart(now)-CLOSE_BEFORE,news=newsOf(now),game=duelPickupGame(now),closing=closeAt-now<=RACE_HERO_MS;
  const big=mixedWins(wins.filter(w=>w.net>=BIG_WIN&&now-w.time<=BIG_WIN_MS),1).sort((a,b)=>(now-b.time<=HOUR)-(now-a.time<=HOUR)||b.net-a.net||b.time-a.time).slice(0,2)
   .map(win=>({kind:'win',key:'win:'+win.id,win}));
  const fresh=big.filter(h=>now-h.win.time<=HOUR),racing={kind:'race',key:'race:'+race.id,card:race,closeAt};
  // A project leads on its first and last day; in between it follows the latest wins.
  const pages=funds.slice(0,3).map(p=>({kind:'fund',key:`fund:${p.id}:${p.raised}:${p.backers}:${fundUntil(p,now)}`,fund:p})),hotFund=pages.filter(h=>now-h.fund.startedAt<24*HOUR||h.fund.endsAt-now<24*HOUR);
+ // The demo's wins are made up: what can really be done comes before them.
+ if(sample)return [closing&&racing,news&&{kind:'news',key:'news:'+news.kind,news},{kind:'duel',key:'duel:'+game,game},!closing&&racing,...pages,...big,mover?.pct>=1&&{kind:'stock',key:'stock',mover}].filter(Boolean);
  return [closing&&racing,...hotFund,...fresh,...pages.filter(h=>!hotFund.includes(h)),news&&{kind:'news',key:'news:'+news.kind,news},...big.filter(h=>!fresh.includes(h)),{kind:'duel',key:'duel:'+game,game},
   !closing&&racing,jackpot>0&&{kind:'jackpot',key:'jackpot',amount:jackpot},mover?.pct>=1&&{kind:'stock',key:'stock',mover}].filter(Boolean);
 }
 /** The page the board opens on, so the large cards below it can show something else. */
 export const leadScreen=(state,now,wins,race,funds=[])=>{const h=heroesOf(now,wins,race,{...heroExtras(state),funds})[0];return {race:'race',news:'shop',fund:'fund',jackpot:'casino',stock:'market',duel:'duels'}[h.kind]??screenOf(h.win.label);};
-export const heroExtras=state=>({jackpot:state.jackpot?.amount??0,mover:topMover(state)});
+export const heroExtras=state=>({jackpot:state.jackpot?.amount??0,mover:topMover(state),sample:!state.serverWallet});
 const HERO_NAMES={race:'次のレース',win:'大当たり',news:'新商品',duel:'今週の決闘',jackpot:'ジャックポット',stock:'値上がり株',fund:'クラウドファンディング'};
 const frame=(kind,body,screen,cta)=>`<div class="board">${body}</div><button type="button" class="hero-cta" data-screen="${screen}">${cta}</button>`;
 function boardView(heroes,sample){
@@ -65,7 +68,7 @@ function heroView(hero,sample){
   return frame('race',`<div class="board-top"><b>次のレース</b></div><h2>${esc(hero.card.name)}</h2>${clock('締切まで',hero.closeAt)}<ol class="hero-horses">${top.map(h=>`<li><i>${h.number}</i><span>${esc(h.name)}</span><b class="led amber">${festival?'秘密':(h.odds/10).toFixed(1)}</b></li>`).join('')}</ol>`,'race','馬券を買いに行く');
  }
  if(hero.kind==='win')return frame('win',`<div class="board-top"><b>大当たり${sample?'<em class="sample">見本</em>':''}</b><span>${esc(hero.win.label)}</span></div>${picture(screenOf(hero.win.label))}<h2>${esc(hero.win.name)}</h2><strong class="hero-amount led amber">+${kp(hero.win.net)}</strong>`,screenOf(hero.win.label),`自分も${esc(hero.win.label)}をやる`);
- if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div>${picture('shop')}<h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):'<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>'}`,'shop','高級品を見る');
+ if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div>${picture('shop')}<h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):''}<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>`,'shop','高級品を見る');
  if(hero.kind==='fund')return frame('fund',`<div class="board-top"><b>クラウドファンディング${sample?'<em class="sample">見本</em>':''}</b><span>${fundUntil(hero.fund,Date.now())}</span></div>${picture('fund')}<h2>${esc(hero.fund.title)}</h2><div class="hero-fund"><p><strong class="hero-amount led amber">${fundRate(hero.fund)}</strong><span>${fundLeft(hero.fund)}</span></p>${fundBar(hero.fund)}</div>`,'fund',hero.fund.mine?'自分の募集を見る':'支援する');
  if(hero.kind==='jackpot')return frame('jackpot',`<div class="board-top"><b>ジャックポット</b><span>スロットで💎3つ</span></div>${picture('casino')}<h2>いま貯まってる額</h2><strong class="hero-amount led amber">${kp(hero.amount)}</strong>`,'casino','カジノで狙う');
  if(hero.kind==='stock')return frame('stock',`<div class="board-top"><b>値上がり株</b><span>前の更新から</span></div>${picture('market')}<h2>${esc(hero.mover.name)}</h2><strong class="hero-amount led up">+${hero.mover.pct.toFixed(1)}%</strong>`,'market','株を見に行く');
@@ -91,7 +94,7 @@ export function todayTask(state){
 }
 /** Biggest riser since the last price update, or null when nothing rose. */
 export function topMover(state){
- return MARKET.map(s=>{const h=state.history?.[s.id]??[],was=h.at(-2);return {name:s.name,pct:was>0?(state.prices[s.id]-was)*100/was:0};}).filter(m=>m.pct>=.05).sort((a,b)=>b.pct-a.pct)[0]??null;
+ return MARKET.filter(s=>!stockTradeRestriction(s.id,'buy',Date.now())).map(s=>{const h=state.history?.[s.id]??[],was=h.at(-2);return {name:s.name,pct:was>0?(state.prices[s.id]-was)*100/was:0};}).filter(m=>m.pct>=.05).sort((a,b)=>b.pct-a.pct)[0]??null;
 }
 const ENTRANCES={casino:'カジノ',race:'競馬',duels:'決闘',market:'株',play:'稼ぐ',directives:'指名',stable:'馬主',shop:'高級品',relics:'遺物',fund:'支援'};
 /** How hot each entrance is right now, with the reason shown on its card. Only what the home already has: no request, no guess. */

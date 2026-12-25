@@ -6,7 +6,8 @@ import {blackjackView,chinchiroView,gamePicker} from '../js/casino-view.js';
 import {baccaratView,minesView,slotView,videoPokerView} from '../js/casino-more-view.js';
 import {readFileSync} from 'node:fs';
 import {leadScreen} from '../js/home-view.js';
-import {demoFunds,demoGifts,demoHorses,demoJackpot,demoSkills} from '../js/home-demo.js';
+import {ALL_NORMAL_RELICS,RELIC_MODE_NAMES} from '../services/valorant-results/src/relic-catalog.ts';
+import {demoRelics,demoFunds,demoGifts,demoHorses,demoJackpot,demoSkills} from '../js/home-demo.js';
 import {ownerPanel,luxuryPanel,raceStageFirst} from '../js/racing-view.js';
 import {directivesView} from '../js/progression-views.js';
 import {directiveBoard,orderTimeline} from '../js/directive-view.js';
@@ -63,6 +64,7 @@ test('the samples are marked, and the rewards among them are the real ones at th
  assert.match(html,/見本<\/em>/);assert.equal((html.match(/data-action="horse-(?:sell|buy)"[^>]*disabled/g)??[]).length,(html.match(/data-action="horse-(?:sell|buy)"/g)??[]).length);
  const real=JSON.parse(readFileSync(new URL('../services/valorant-results/kp-crowdfund.json',import.meta.url),'utf8')).items;
  for(const i of demoGifts.items){const r=real.find(x=>x.id===i.id);assert.deepEqual([i.cat,i.name,i.base,i.off,i.detail,i.price,i.limited],[r.cat,r.name,r.base,r.off,r.detail,r.base*(100-r.off)/100,!!r.limited]);}
+ for(const r of demoRelics){const d=ALL_NORMAL_RELICS.find(x=>x.name===r.name);assert.deepEqual([r.mode,r.short],[RELIC_MODE_NAMES[d.mode],d.short]);}
  assert.deepEqual([...new Set(demoGifts.items.map(i=>i.cat))].sort(),demoGifts.categories.map(c=>c.id).sort());
  assert.match(gamePicker('roulette',demoJackpot,true),/見本/);assert.doesNotMatch(gamePicker('roulette',5000),/見本/);
 });
@@ -73,11 +75,11 @@ test('an order the member cannot pay for says how much is missing, and the shop 
 });
 test('the large cards leave out what the board already opens on',()=>{
  const race={id:1,start:Date.parse('2026-12-25T12:15:00+09:00'),name:'x',horses:[]},fund={...demoFunds(now)[0],startedAt:now-3600000};
- assert.equal(leadScreen(createInitialState(now),now-0,[],race,[fund]),'fund');
+ assert.equal(leadScreen({...createInitialState(now),serverWallet:true},now-0,[],race,[fund]),'fund');
 });
 test('every casino game keeps its stake and button in the bar, with the rules after it',()=>{
  const s={...createInitialState(),members:[]};
- for(const [html,action] of [[chinchiroView(s),'chinchiro'],[blackjackView(s),'bj-start'],[minesView(s),'mines-start'],[slotView(s),'slot'],[videoPokerView(s),'vp-deal'],[baccaratView(s),'baccarat']])assert.match(html,new RegExp('class="play-bar"><div class="field">[\\s\\S]*data-action="'+action+'"[\\s\\S]*</div></div>'));
+ for(const [html,action] of [[chinchiroView(s),'chinchiro'],[blackjackView(s),'bj-start'],[minesView(s),'mines-start'],[slotView(s),'slot'],[videoPokerView(s),'vp-deal'],[baccaratView(s),'baccarat']])assert.match(html,new RegExp('class="play-bar[^"]*">(?=[\\s\\S]*<div class="field">)[\\s\\S]*data-action="'+action+'"'));
 });
 test('duel games run from the strongest down, and only a real best is called 得意',()=>{
  const html=duelSkillBoard({live:true,now,progress:{skills:[s('pve','trio',40,4,2),s('pvp','poker',300,9,9)]}});

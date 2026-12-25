@@ -161,7 +161,7 @@ test('while a reply is pending the player can leave the table and come back, but
  await ui.action('formal-refresh');const move=ui.action('formal-move','0');
  while(!reply)await new Promise(r=>setTimeout(r,0));
  await ui.action('board-close');
- assert.doesNotMatch(ui.display(),/<east-board/);assert.match(ui.display(),/data-action="mahjong-board-open"[^>]*(?<!disabled)>正式卓を再開/);
+ assert.doesNotMatch(ui.display(),/<east-board/);assert.match(ui.display(),/data-action="mahjong-board-open"[^>]*(?<!disabled)>対局を再開/);
  await ui.action('board-open');assert.match(ui.display(),/<east-board/);
  await ui.action('formal-tile','1');await ui.action('formal-move','1');assert.equal(writes,1);
  await reply();await move;assert.doesNotMatch(ui.display(),/data-locked/);

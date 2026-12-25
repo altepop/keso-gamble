@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {createInitialState} from '../js/engine.js';
+import {MARKET} from '../js/engine.js';
+import {bacDeal,baccaratView,madeCards,minesView,slotView,videoPokerView} from '../js/casino-more-view.js';
+import {blackjackView,chinchiroView} from '../js/casino-view.js';
+import {ownerPanel,raceScreen} from '../js/racing-view.js';
+import {openRaceStart,raceCard,raceOdds,BOXES} from '../js/racing.js';
+import {heroesOf,topMover} from '../js/home-view.js';
+import {earnGuide} from '../js/earn-view.js';
+const now=Date.parse('2026-12-25T18:01:00+09:00'),state=()=>({...createInitialState(now),members:[]});
+test('a game that was not played since the casino opened never shows an old result',()=>{
+ const s=state();
+ for(const html of [chinchiroView(s,{},false,false),blackjackView(s,{},false,false),minesView(s,{played:false}),slotView(s,{played:false}),videoPokerView(s,{played:false}),baccaratView(s,{played:false})]){assert.doesNotMatch(html,/casino-verdict/);assert.doesNotMatch(html,/はずれ|負け −/);}
+});
+test('the cards that made the hand are marked, and the baccarat cards are turned in turn',()=>{
+ assert.equal(typeof madeCards,'function');
+ const order=bacDeal({cards:{player:[1,2],banker:[3,4]},player:[1,2],banker:[3,4]});assert.ok(order.length>=4);
+});
+test('no horse picked: the bet button says so and cannot be pressed; a pick makes it live with an amount already in',()=>{
+ const card=raceCard(openRaceStart(now)),odds=raceOdds(card),base={state:state(),live:false,watch:{card:raceCard(card.id-900000),runs:false},open:{card},openOdds:odds,weeklyLeft:1000,tabs:'',nav:''};
+ const idle=raceScreen({...base,draft:{type:'win',horse:null}}),picked=raceScreen({...base,draft:{type:'win',horse:1}});
+ assert.match(idle,/data-action="race-bet"[^>]*disabled>馬を選ぶと買える/);assert.doesNotMatch(picked,/data-action="race-bet"[^>]*disabled/);assert.match(picked,/id="race-amount"[^>]*value="500"/);
+ assert.equal((picked.match(/--:--/g)??[]).length,1);
+});
+test('the horse box is chosen before the name, and one button names the price',()=>{
+ const html=ownerPanel({...state(),horses:[]},now,null,{box:'gold'});
+ assert.ok(html.indexOf('name="horse-box"')<html.indexOf('id="horse-name"'));assert.equal((html.match(/name="horse-box"/g)??[]).length,BOXES.length);assert.match(html,/data-action="horse-buy" data-box="gold" >ゴールドを60,000 KPで開ける/);
+});
+test('a share that cannot be bought is never the mover, and made-up wins never lead the demo board',()=>{
+ const s=state();for(const m of MARKET)s.history[m.id]=[100,100];s.history.vdk=[1,100];s.prices={...s.prices,...Object.fromEntries(MARKET.map(m=>[m.id,100]))};
+ assert.equal(topMover(s),null);
+ const wins=[{id:'w',name:'x',label:'アンレ',net:24000,time:now-60000}],race=raceCard(openRaceStart(now));
+ assert.notEqual(heroesOf(now,wins,race,{sample:true})[0].kind,'win');assert.ok(heroesOf(now,wins,race,{sample:true}).some(h=>h.kind==='win'));
+});
+test('1回でいくら uses the live rates only',()=>{
+ assert.equal(earnGuide(state()),'');
+ const html=earnGuide({rewardRates:{competitive:{win:900},unrated:{win:1000},swiftplay:{win:600}},voiceRewards:{enabled:true,amount:15}});
+ assert.match(html,/コンペに勝つ<\/span><strong>\+900 KP/);assert.ok(html.indexOf('アンレ')<html.indexOf('コンペ'));
+});

@@ -32,7 +32,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   await page.emulateMedia({reducedMotion:'no-preference'});await game('slot');await page.locator('#slot-amount').fill('100');
   const spin=async(draws,skip=false)=>{
    const before=await cash();await rig(draws);
-   await page.evaluate(()=>{window.__slot=[];const t0=performance.now();let seen=-1;window.__slotTimer=setInterval(()=>{const reels=[...document.querySelectorAll('.slot-reel')],n=reels.filter(r=>!r.classList.contains('spinning')).length;if(document.querySelector('.slot-pull')?.textContent.includes('SPIN')&&seen<3)return;if(n!==seen){seen=n;window.__slot.push({n,left:reels.every((r,i)=>r.classList.contains('spinning')===(i>=n)),at:performance.now()-t0,cash:document.querySelector('.badge').textContent,status:document.querySelector('.casino-stage-status')?.textContent??''});}},8);});
+   await page.evaluate(()=>{window.__slot=[];const t0=performance.now();let seen=-1;window.__slotTimer=setInterval(()=>{const reels=[...document.querySelectorAll('.slot-reel')],n=reels.filter(r=>!r.classList.contains('spinning')).length;if(document.querySelector('.slot-pull')?.textContent.includes('回す')&&seen<3)return;if(n!==seen){seen=n;window.__slot.push({n,left:reels.every((r,i)=>r.classList.contains('spinning')===(i>=n)),at:performance.now()-t0,cash:document.querySelector('.badge').textContent,status:document.querySelector('.casino-stage-status')?.textContent??''});}},8);});
    await page.locator('[data-action=slot]').click();
    if(skip)await page.locator('.slot-pull[data-action=casino-skip]').click();
    await page.locator('.casino-verdict,.slot-ceremony').first().waitFor();
@@ -121,6 +121,36 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await cashIs(before);
  await noOverflow('pachinko');
  await game('mahjong');
+ assert.equal(await page.getByRole('button',{name:/練習/}).count(),0,'there is no practice table');
+ assert.match(await page.locator('.asset-list').innerText(),/KP口座につなぐと打てます/);
+ await cashIs(before);await noOverflow('mahjong');
+ await game('roulette');
+ await page.locator('#wheel').waitFor();
+ await cashIs(before);
+
+ // 鬼神卓: a live fixture wallet, with every deal and move answered by the server's own session code.
+ const {createInitialState}=await import('../js/engine.js');
+ const {createEastSession,baselineEastCpu}=await import('../services/valorant-results/src/mahjong-east-session.js');
+ const table=await createEastSession({seed:17,entry:5000,chooseCpu:baselineEastCpu()}),moves=[];
+ const wallet={...createInitialState(),serverWallet:true,cash:24000,selfUserId:'one',members:[{id:'one',name:'本人'}],ledger:[],voiceRewards:{enabled:true,connected:true,amount:15,dailyCap:720,earned:0},quizRates:{DAILY:100,SURVIVAL:100}};
+ const live=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'reduce'});
+ await live.addInitScript(()=>localStorage.setItem('keso-kp-session-v1','mahjong-fixture'));
+ await live.route('https://valorant-results.tealeaforest.workers.dev/api/kp/**',async route=>{
+  const url=new URL(route.request().url()).pathname;let json={};
+  if(url.endsWith('/state'))json=wallet;
+  else if(url.endsWith('/pulse'))json={pulse:'fixed'};
+  else if(url.endsWith('/items'))json={running:[],box:[],tickets:[],relic:[]};
+  else if(url.endsWith('/feed'))json={entries:[]};
+  else if(url.endsWith('/mahjong-east')){
+   if(route.request().method()==='POST'){const op=route.request().postDataJSON();moves.push(op);json={session:{matchId:'fixture',...await table.move(op)}};}
+   else json={canStart:true,session:{matchId:'fixture',...table.snapshot()}};
+  }else if(url.endsWith('/operation'))throw Error('this check must not charge a wallet');
+  await route.fulfill({json});
+ });
+ {
+ const page=await live.newPage();page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(8000);
+ await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').filter({hasText:'24,000'}).click();
+ await page.locator('.nav-btn[data-screen=race]').click();await page.locator('.sub-tab[data-screen=casino]').click();await page.locator('.casino-games [data-casino-game=mahjong]').click();
  // Observe every paint during remounts, including the frame before a delayed stylesheet would arrive.
  await page.evaluate(()=>{
   window.tileFrames={visible:0,oversized:0};
@@ -136,21 +166,20 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   };
   window.watchTiles();
  });
- await page.locator('[data-action=mahjong-start][data-mahjong-choice="5000"]').click();
+ await page.getByRole('button',{name:'鬼神卓を開く'}).click();
  await page.locator("[data-n=win]").click(); await page.locator(".mb-auto.on").waitFor();
  await page.locator("[data-n=win]").click(); await page.locator(".mb-center").click(); await page.locator(".mb-cs .diff").first().waitFor();
  await page.locator('.mahjong-hand').waitFor();
- await page.locator(".mb-hand .pick").first().click(); await page.locator(".mb-hand .selected").click();
+ await page.locator(".mb-hand .pick").first().click();assert.equal(moves.length,0,'the first tap only selects');
+ await page.locator(".mb-hand .selected").click();await until(async()=>moves.length===1,'one discard sent');
  await page.locator('.mahjong-hand').waitFor();
- await cashIs(before);
- await noOverflow('mahjong practice');
+ for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});await page.waitForTimeout(150);assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,'mahjong table at '+width);}
  const frames=await page.evaluate(()=>{cancelAnimationFrame(window.tileWatch);return window.tileFrames;});
  assert.ok(frames.visible>0);assert.equal(frames.oversized,0);
  console.log('Mahjong tile samples',frames);
- await page.locator("[data-cmd=board-close]").click();
- await game('roulette');
- await page.locator('#wheel').waitFor();
- await cashIs(before);
+ await page.locator("[data-cmd=board-close]").click();await page.getByRole('button',{name:'対局を再開'}).waitFor();
+ }
+ await live.close();
 
  assert.deepEqual(errors,[]);
  console.log('More casino passed: mines safe picks, cash-out and a mine, slot 💎💎💎, three-altar temple bonus and GOLDEN WIN, video poker hold and draw, baccarat natural, 320/390/1280 widths.');

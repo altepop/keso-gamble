@@ -59,7 +59,7 @@ let browser;
  await page.waitForFunction(()=>!document.querySelector('[data-action=chinchiro]').disabled);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).chinchiro.length,key),2);
  await page.locator('#chinchiro-amount').fill('20000');await page.locator('[data-action=chinchiro]').click();await page.locator('.toast').filter({hasText:'所持KP'}).waitFor();assert.equal(await page.locator('[data-action=chinchiro]').isDisabled(),false);assert.equal(await page.locator('[data-action=casino-skip]').count(),0);
- await page.locator('[data-casino-game=blackjack]').click();await rig([9,5,6]);await page.locator('[data-action=bj-start]').click();
+ await page.locator('[data-casino-game=blackjack]').click();assert.equal(await page.locator('#bj-amount').inputValue(),'20000','one stake for every game');await page.locator('#bj-amount').fill('500');await rig([9,5,6]);await page.locator('[data-action=bj-start]').click();
  await page.locator('.playing-card.dealt').first().waitFor();assert.equal(await page.locator('[data-action=bj-hit]').isDisabled(),true);
  await page.waitForFunction(()=>document.querySelector('[data-action=bj-hit]')&&!document.querySelector('[data-action=bj-hit]').disabled);
  assert.equal(await page.locator('.bj-seat').last().locator('.playing-card:not(.back)').count(),2);

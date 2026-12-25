@@ -45,10 +45,10 @@ test('slot screen blocks spin while revealing and explains jackpot and feature s
  const done=prize(1300,{kind:'temple',mode:'respin',grid:[2,2,0,0,0,2,2,0,0,0,2,2,0,0,0],steps:[],total:1300});
  const view=slotView({slots:[done]},{reveal:{type:'bonus',done,step:0},jackpot:{amount:30000}});
  assert.match(view,/data-action="slot" disabled/);
- assert.match(view,/COMMUNITY JACKPOT/);
- assert.match(view,/💎💎 ＋ 任意の絵柄/);
+ assert.match(view,/ジャックポット/);
+ assert.match(view,/がどこかに2つで黄金神殿ボーナス/);
  assert.match(view,/GOLDEN WIN/);
- assert.match(view,/新しいコインで残り3回に回復/);
+ assert.match(view,/新しいコインが出るたび残り3回に戻り/);
  assert.match(view,/BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）/);
  const idle=slotView({slots:[]},{});
  assert.match(idle,/data-action="slot"/);
