@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {countdownText,heroesOf,holdHot,hotOf,HOT_HOLD_MS,mixedWins,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
+import {countdownText,heroesOf,holdHot,hotOf,HOT_HOLD_MS,mixedWins,homeBody,lossesOf,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
 import {homeIcon} from '../js/home-icons.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
@@ -91,4 +91,13 @@ test('the large cards keep their places while the member looks',()=>{
  const a=[{screen:'casino'},{screen:'race'},{screen:'duels'}],b=[{screen:'play'},...a],first=holdHot(null,a,0,[]);
  assert.deepEqual(holdHot(first,b,1000,[]),first);assert.equal(holdHot(first,b,1000,[win(1,0)]).screens[0],'play','the first wins to arrive count');
  const held=holdHot(first,b,1000,[win(1,0)]);assert.equal(holdHot(held,a,1000+HOT_HOLD_MS-1,[win(1,0)]),held);assert.equal(holdHot(held,a,1000+HOT_HOLD_MS,[win(1,0)]).screens[0],'casino');
+});
+
+test('the ticker mixes in a few losses; the board and the large cards stay about wins',()=>{
+ const lose=(net,minutes,name='丁')=>({id:'l'+name+minutes,name,label:'アンレ',net,time:far-minutes*60000});
+ assert.deepEqual(lossesOf([{id:'c',name:'乙',label:'スロット',amount:5000,payout:0,time:2},{id:'b',name:'乙',label:'競馬にベット',amount:9000,time:3},{id:'s',name:'乙',label:'スロット',amount:100,payout:0,time:4}],[lose(-2000,0)]).map(w=>w.net),[-2000,-5000],'an open bet is not a loss');
+ const losses=['A','B','C','D','E','F'].map((n,i)=>lose(-1000*(i+1),i,n)),html=tickerView([win(3000,60000)],{losses}).split('aria-hidden')[0];
+ assert.equal((html.match(/class="down">−/g)??[]).length,4);assert.match(html,/<em>\+3,000 KP/);
+ assert.equal((tickerView([],{losses:[lose(-2000,1),lose(-9000,2)]}).split('aria-hidden')[0].match(/−/g)??[]).length,1,'one per member and game');
+ assert.doesNotMatch(homeBody(createInitialState(far),{now:far,losses,race:card}).split('home-hero')[1],/−/);
 });

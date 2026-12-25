@@ -1,26 +1,30 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-67627086fa118f78';
-import {homeIcon} from './home-icons.js?v=web-67627086fa118f78';
-import {MARKET} from './engine.js?v=web-67627086fa118f78';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-67627086fa118f78';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-67627086fa118f78';
-import {ORDERS} from './progression.js?v=web-67627086fa118f78';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-67627086fa118f78';
+import {CASINO_GAMES} from './casino-view.js?v=web-71bd4864692fe830';
+import {homeIcon} from './home-icons.js?v=web-71bd4864692fe830';
+import {MARKET} from './engine.js?v=web-71bd4864692fe830';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-71bd4864692fe830';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-71bd4864692fe830';
+import {ORDERS} from './progression.js?v=web-71bd4864692fe830';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-71bd4864692fe830';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
 /** The race takes the big frame only when betting closes soon; it runs every 15 minutes and would otherwise never leave. */
 export const RACE_HERO_MS=5*60000,BIG_WIN=5000,BIG_WIN_MS=6*HOUR,NEWS_BEFORE=36*HOUR,NEWS_AFTER=48*HOUR;
-/** Wins worth showing, newest first: games from the server's list, casino results from the public feed. Losses are never shown here. */
+/** Wins worth showing, newest first: games from the server's list, casino results from the public feed. */
+const results=entries=>entries.map(e=>({id:e.id,name:e.name,label:e.label,time:e.time,net:e.net??(e.payout!==undefined?e.payout-e.amount:0)}));
 export function winsOf(entries=[],wins=[]){
- const casino=entries.map(e=>({id:e.id,name:e.name,label:e.label,time:e.time,net:e.net??(e.payout!==undefined?e.payout-e.amount:0)}));
- return [...wins,...casino].filter(w=>w.net>0).sort((a,b)=>b.time-a.time);
+ return [...wins,...results(entries)].filter(w=>w.net>0).sort((a,b)=>b.time-a.time);
+}
+/** Losses for the ticker only, never the board: 1,000 KP or more, newest first. */
+export function lossesOf(entries=[],losses=[]){
+ return [...losses,...results(entries)].filter(w=>w.net<=-1000).sort((a,b)=>b.time-a.time);
 }
 /** Newest first, but one member's long run at one game keeps only its two biggest wins, so everyone else stays visible. */
 export function mixedWins(wins,keep=2){
  const kept=new Map();
- for(const w of [...wins].sort((a,b)=>b.net-a.net)){const key=w.name+' '+w.label;if((kept.get(key)??[]).length<keep)kept.set(key,[...(kept.get(key)??[]),w]);}
+ for(const w of [...wins].sort((a,b)=>Math.abs(b.net)-Math.abs(a.net))){const key=w.name+' '+w.label;if((kept.get(key)??[]).length<keep)kept.set(key,[...(kept.get(key)??[]),w]);}
  const ids=new Set([...kept.values()].flat());return wins.filter(w=>ids.has(w));
 }
 /** The shop's next (or just opened) release. */
@@ -62,12 +66,12 @@ function heroView(hero,sample){
  return frame('duel',`<div class="board-top"><b>今週の決闘</b><span>勝てば最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}</span></div>${picture('duels')}<h2>${DUEL_GAME_NAMES[hero.game]}</h2><strong class="hero-amount led amber">ボーナス${DUEL_PICKUP_MULTIPLE}倍</strong>`,'duels','決闘の相手を選ぶ');
 }
 const screenOf=label=>/競馬/.test(label)?'race':/決闘/.test(label)?'duels':/株/.test(label)?'market':/チンチロ|ルーレット|ブラックジャック|マインズ|スロット|ポーカー|バカラ|パチンコ|鬼神卓/.test(label)?'casino':'play';
-const lineOf=w=>`<b>${esc(w.name)}</b>、${esc(w.label)}で<em>+${kp(w.net)}</em>`;
-/** 速報: one large line of wins across the page. The second copy only makes the loop seamless. */
-export function tickerView(wins,{paused=false,sample=false}={}){
- const items=mixedWins(wins).slice(0,12);if(!items.length)return '';
+const lineOf=w=>`<b>${esc(w.name)}</b>、${esc(w.label)}で<em${w.net<0?' class="down"':''}>${w.net<0?'−':'+'}${kp(Math.abs(w.net))}</em>`;
+/** 速報: one large line of wins across the page, with up to four losses among them. The second copy only makes the loop seamless. */
+export function tickerView(wins,{losses=[],paused=false,sample=false}={}){
+ const down=mixedWins(losses,1).slice(0,4),items=[...mixedWins(wins).slice(0,12-down.length),...down].sort((a,b)=>b.time-a.time);if(!items.length)return '';
  const line=items.map(w=>`<span>${lineOf(w)}</span>`).join('');
- return `<div class="home-ticker ${paused?'paused':''}" role="group" aria-label="仲間の勝ち"><strong class="ticker-stamp">速報${sample?'<small>見本</small>':''}</strong><div class="ticker-window led"><div class="ticker-track" data-home-ticker style="--ticker:${items.length*7}s"><div>${line}</div><div aria-hidden="true">${line}</div></div></div><button type="button" data-action="home-ticker" aria-pressed="${paused}" aria-label="${paused?'流れを再開':'流れを止める'}">${paused?'▶︎':'❚❚'}</button></div>`;
+ return `<div class="home-ticker ${paused?'paused':''}" role="group" aria-label="仲間の勝ち負け"><strong class="ticker-stamp">速報${sample?'<small>見本</small>':''}</strong><div class="ticker-window led"><div class="ticker-track" data-home-ticker style="--ticker:${items.length*7}s"><div>${line}</div><div aria-hidden="true">${line}</div></div></div><button type="button" data-action="home-ticker" aria-pressed="${paused}" aria-label="${paused?'流れを再開':'流れを止める'}">${paused?'▶︎':'❚❚'}</button></div>`;
 }
 /** One thing to do today: a directive aimed at the member, else what can still be collected. */
 export function todayTask(state){
@@ -126,8 +130,8 @@ function cards(state,{now,wins,race,hot,sample}){
   return `<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;}).join('');
 }
 /** race: the open race's card (with entries of members' horses when live). */
-export function homeBody(state,{now=Date.now(),wins=[],race=raceCard(openRaceStart(now)),paused=false,sample=false,hot=null}={}){
+export function homeBody(state,{now=Date.now(),wins=[],losses=[],race=raceCard(openRaceStart(now)),paused=false,sample=false,hot=null}={}){
  const heroes=heroesOf(now,wins,race,heroExtras(state)),task=todayTask(state),debt=state.debt?.amount??0;
- return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{paused,sample})}${boardView(heroes,sample)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}${homeIcon(task.screen)}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,{now,wins,race,hot,sample})}</nav>`;
+ return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{losses,paused,sample})}${boardView(heroes,sample)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}${homeIcon(task.screen)}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,{now,wins,race,hot,sample})}</nav>`;
 }
 export const countdownText=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600);return (h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):String(Math.floor(s/60)).padStart(2,'0'))+':'+String(s%60).padStart(2,'0');};
