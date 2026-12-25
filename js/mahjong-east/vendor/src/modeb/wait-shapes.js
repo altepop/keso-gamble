@@ -1,5 +1,5 @@
 // 公開情報だけから待ち形の必要条件を検査する。
-import {kindOf,toCounts,isHonor,isYaochu} from './tiles.js?v=web-1bd29876b9a62595';
+import {kindOf,toCounts,isHonor,isYaochu} from './tiles.js?v=web-8c6eac3f17582b65';
 
 /** 鳴かれた捨て牌を副露と二重に数えない（同じ実物IDは1枚）。 */
 export function visibleCounts(v) {

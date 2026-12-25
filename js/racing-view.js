@@ -1,10 +1,10 @@
-import {stockPrice} from './stock-view.js?v=web-1bd29876b9a62595';
-import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-1bd29876b9a62595';
-import { LUXURY, TITLES } from './luxury.js?v=web-1bd29876b9a62595';
-import { escapeHTML } from './progression-views.js?v=web-1bd29876b9a62595';
+import {stockPrice} from './stock-view.js?v=web-8c6eac3f17582b65';
+import { BET_TYPES, BOXES, CLASSES, COURSE_M, CONDITIONS, DAILY_EXCHANGES, GOINGS, MAX_OWNED, MIN_BET, BET_STEP, MAX_RACE_BET, PRIZES, OWNED_PRIZE_MULTIPLIERS, RETIRE_RACES, RUN_MS, STYLES, WEEKLY_LIMIT, FORM_REFORM_FROM, runningNotes, raceBrief, distanceAt, exchangeRemaining, payoutFor, placeSlots, trifectaOdds, festivalRace, FESTIVAL_PRICE, festivalOdds10, festivalExpanded, festivalRumor } from './racing.js?v=web-8c6eac3f17582b65';
+import { LUXURY, TITLES } from './luxury.js?v=web-8c6eac3f17582b65';
+import { escapeHTML } from './progression-views.js?v=web-8c6eac3f17582b65';
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 const odd=v=>(v/10).toFixed(1)+'倍';
-export const SILKS=[['#f5f5f5','#111'],['#1f1f1f','#fff'],['#e03131','#fff'],['#1c7ed6','#fff'],['#fcc419','#111'],['#2f9e44','#fff'],['#f76707','#fff'],['#f783ac','#111'],['#845ef7','#fff'],['#20c997','#111'],['#6c757d','#fff'],['#ff922b','#111'],['#ae3ec9','#fff'],['#15aabf','#111'],['#d9480f','#fff'],['#e64980','#fff']];
+export const SILKS=[['#f5f5f5','#111'],['#1f1f1f','#fff'],['#e03131','#fff'],['#1864ab','#fff'],['#fcc419','#111'],['#237032','#fff'],['#f76707','#111'],['#f783ac','#111'],['#845ef7','#fff'],['#20c997','#111'],['#6c757d','#fff'],['#ff922b','#111'],['#ae3ec9','#fff'],['#15aabf','#111'],['#d9480f','#fff'],['#e64980','#fff']];
 const clock=time=>new Date(time).toLocaleTimeString('ja-JP',{timeZone:'Asia/Tokyo',hour:'2-digit',minute:'2-digit'});
 const badge=n=>`<span class="race-no" style="background:${SILKS[n-1][0]};color:${SILKS[n-1][1]}">${n}</span>`;
 
@@ -65,21 +65,23 @@ export function ownerPanel(state,now,pendingHorseSale=null){
  const mine=active.length?active.map(h=>`<div class="history-entry"><div><strong>${escapeHTML(h.name)}</strong>${h.nickname?`「${escapeHTML(h.nickname)}」`:''}（${h.gradeLabel} · ${STYLES[h.style].label}）</div><div class="helper">${record(h)} · 引退まであと${h.racesLeft}走</div>${pendingHorseSale===h.id
    ?`<div class="trade-box horse-sale-confirmation" role="group" aria-label="馬の売却確認"><strong>「${escapeHTML(h.name)}」を${kp(h.sellValue)}で売却しますか？</strong><p class="helper">売却すると取り消せません。受け取るKPは確定時の競走成績で計算されます。</p><div class="action-row"><button type="button" class="action-btn" data-action="horse-sell-cancel">キャンセル</button><button type="button" class="action-btn primary" data-action="horse-sell-approve" data-horse="${escapeHTML(h.id)}">売却を確定する（+${kp(h.sellValue)}）</button></div></div>`
    :`<div class="action-row"><button type="button" class="action-btn" data-action="horse-sell" data-horse="${escapeHTML(h.id)}">売る（${kp(h.sellValue)}）</button></div>`}</div>`).join(''):'<p class="helper">まだ馬を持っていません。</p>';
- const boxes=BOXES.map(b=>`<div class="history-entry"><div><strong>${b.label}</strong> ${kp(b.price)}</div><div class="helper">${b.odds.map((p,i)=>p?`${CLASSES[i].grade} ${p}%`:'').filter(Boolean).join(' · ')}</div><div class="action-row"><button class="action-btn primary" data-action="horse-buy" data-box="${b.id}">${b.label}を開ける</button></div></div>`).join('');
+ const boxes=BOXES.map(b=>`<div class="history-entry buy-line"><div><strong>${b.label}</strong> <span class="price">${kp(b.price)}</span></div><div class="helper">${b.odds.map((p,i)=>p?`${CLASSES[i].grade} ${p}%`:'').filter(Boolean).join(' · ')}</div><div class="action-row"><button class="action-btn primary" data-action="horse-buy" data-box="${b.id}" aria-label="${b.label}を開ける">開ける</button></div></div>`).join('');
  const hall=retired.length?`<h3>殿堂</h3>${retired.map(h=>`<div class="history-entry"><div>${h.statue?'🗿 ':''}${escapeHTML(h.name)}${h.nickname?`「${escapeHTML(h.nickname)}」`:''}（${h.gradeLabel}）</div><div class="helper">${record(h)}</div></div>`).join('')}`:'';
- return `<div class="asset-card"><h2 class="panel-title">馬主</h2><p class="helper">通常のボックスは開封まで等級がわかりません。頂上級確定ボックスは頂上級が100%出ます（能力値・脚質・レースの勝敗は保証されません）。馬は自分と同じ等級のレースにランダムに出走し、3着までに入ると賞金が入ります。馬主馬はエリート戦で賞金2倍、頂上決戦で3.5倍（無料の本人名馬は対象外）。20走で必ず元が取れるとは限りません。旧価格で購入した馬の差額は、台帳で重複なく返金します。調子はあなたの直近の遊び（試合・クイズ・通話、どれも同じ）で決まります。${RETIRE_RACES}走で引退して殿堂入り。持てるのは${MAX_OWNED}頭まで（いま${active.length}頭）。</p>${mine}<h3>ボックス</h3><div class="field"><label for="horse-name">馬の名前（1〜12文字。友人の名前は本人の許可を取ってから）</label><input id="horse-name" class="input" maxlength="12" autocomplete="off"></div><p class="helper">馬主ボックスは今日あと${left}回（専用枠・1日${DAILY_EXCHANGES}回、午前0時更新）。</p>${boxes}${hall}</div>`;
+ return `<div class="asset-card"><h2 class="panel-title">馬主</h2><p class="helper">持てるのは${MAX_OWNED}頭まで（いま${active.length}頭）。</p><details class="rules more"><summary>馬主のくわしいルール</summary><p class="helper">通常のボックスは開封まで等級がわかりません。頂上級確定ボックスは頂上級が100%出ます（能力値・脚質・レースの勝敗は保証されません）。馬は自分と同じ等級のレースにランダムに出走し、3着までに入ると賞金が入ります。馬主馬はエリート戦で賞金2倍、頂上決戦で3.5倍（無料の本人名馬は対象外）。20走で必ず元が取れるとは限りません。旧価格で購入した馬の差額は、台帳で重複なく返金します。調子はあなたの直近の遊び（試合・クイズ・通話、どれも同じ）で決まります。${RETIRE_RACES}走で引退して殿堂入り。</p></details>${mine}<h3>ボックス</h3><div class="field"><label for="horse-name">馬の名前（1〜12文字。友人の名前は本人の許可を取ってから）</label><input id="horse-name" class="input" maxlength="12" autocomplete="off"></div><p class="helper">馬主ボックスは今日あと${left}回（専用枠・1日${DAILY_EXCHANGES}回、午前0時更新）。</p>${boxes}${hall}</div>`;
 }
 export function luxuryPanel(state,{readonly=false,confirmation=null}={}){
  const members=(state.members??[]).filter(m=>m.id!==state.selfUserId),horses=(state.horses??[]);
  const field=(id,label,control)=>`<div class="field"><label for="${id}">${label}</label>${control}</div>`;
  const select=(id,options)=>`<select id="${id}" class="select">${options.map(([v,l])=>`<option value="${escapeHTML(v)}">${escapeHTML(l)}</option>`).join('')}</select>`;
- const inputs=[
-  field('lux-target','相手（煽り系・戦犯認定・強制冠レース）',select('lux-target',members.map(m=>[m.id,m.name]))),
-  field('lux-text','レース名（冠レース命名権）','<input id="lux-text" class="input" maxlength="16" autocomplete="off">'),
-  field('lux-title','称号',select('lux-title',TITLES.map(t=>[t,t]))),
-  field('lux-horse','馬（銅像・看板馬）',select('lux-horse',horses.map(h=>[h.id,`${h.name}${h.retired_at?'（引退）':''}`]))),
- ].join('');
- const items=LUXURY.map(i=>{const ticket=state.luxury?.ichigeki?.[i.id],blocked=!readonly&&ticket?.blocked;return `<div class="history-entry"><div><strong>${i.label}</strong> ${kp(stockPrice(i.price,state.stockBenefits))}${state.stockBenefits?.percent?' <small>株主優待</small>':''}</div><div class="helper">${i.detail}${ticket?.held?`<br>いま持っている数：${escapeHTML(ticket.held)}`:''}</div><div class="action-row"><button type="button" class="action-btn" data-action="luxury" data-item="${i.id}" ${readonly?'disabled title="本番KP口座への接続が必要"':blocked?'disabled':''}>${readonly?'本番口座で購入':blocked?escapeHTML(blocked):'買う'}</button></div></div>`;}).join('');
+ const groups=[
+  ['none','すぐ使える品',''],
+  ['title','称号',field('lux-title','付ける称号',select('lux-title',TITLES.map(t=>[t,t])))],
+  ['text','冠レース',field('lux-text','レース名','<input id="lux-text" class="input" maxlength="16" autocomplete="off">')],
+  ['target','相手を選ぶ品',field('lux-target','相手',select('lux-target',members.map(m=>[m.id,m.name])))],
+  ['horse','愛馬の品',field('lux-horse','馬',select('lux-horse',horses.map(h=>[h.id,`${h.name}${h.retired_at?'（引退）':''}`])))],
+ ];
+ const item=i=>{const ticket=state.luxury?.ichigeki?.[i.id],blocked=!readonly&&ticket?.blocked;return `<div class="history-entry buy-line"><div><strong>${i.label}</strong> <span class="price">${kp(stockPrice(i.price,state.stockBenefits))}</span>${state.stockBenefits?.percent?' <small>株主優待</small>':''}</div><div class="helper">${i.detail}${ticket?.held?`<br>いま持っている数：${escapeHTML(ticket.held)}`:''}</div><div class="action-row"><button type="button" class="action-btn" data-action="luxury" data-item="${i.id}" ${readonly?'disabled title="本番KP口座への接続が必要"':blocked?'disabled':''}>${readonly?'本番口座で購入':blocked?escapeHTML(blocked):'買う'}</button></div></div>`;};
+ const kind=i=>i.needs==='retired'?'horse':groups.some(([id])=>id===i.needs)?i.needs:'none';
  const selected=LUXURY.find(i=>i.id===confirmation?.item);
  let detail=null;
  if(selected&&confirmation?.args){
@@ -93,7 +95,8 @@ export function luxuryPanel(state,{readonly=false,confirmation=null}={}){
  ${detail!==null?`<p class="helper">指定内容：${escapeHTML(detail)}</p>`:''}
  <p class="helper">確定すると本番口座からKPが減る。入力内容を変更した場合は、もう一度確認してください。</p>
  <div class="action-row"><button type="button" class="action-btn primary" data-action="luxury-approve">この内容で購入を確定</button><button type="button" class="action-btn" data-action="luxury-cancel">キャンセル</button></div></div>`:'';
- return `<div class="asset-card"><h2 class="panel-title">KPの使い道（超高級品）</h2>${readonly?'<p class="market-disclaimer">商品一覧のプレビューです。本番KP口座に接続すると購入できます。デモKPでは購入できません。</p>':''}<p class="helper">${state.luxury?.title?`あなたの称号:「${escapeHTML(state.luxury.title)}」 · `:''}超高級品は今日あと${exchangeRemaining(state,Date.now(),'luxury')}回（専用枠・1日${DAILY_EXCHANGES}回、午前0時更新）。相手が「控えめ」の煽りレベルなら、相手を巻き込む品は使えません。</p>${inputs}${approval}${items}</div>`;
+ const items=groups.map(([id,label,input])=>{const goods=LUXURY.filter(i=>kind(i)===id);return goods.length?`<h3 class="shop-group">${label}</h3>${input}${goods.map(i=>item(i)+(i.id===selected?.id?approval:'')).join('')}`:'';}).join('');
+ return `<div class="asset-card"><h2 class="panel-title">超高級品</h2>${readonly?'<p class="market-disclaimer">商品一覧のプレビューです。本番KP口座に接続すると購入できます。デモKPでは購入できません。</p>':''}<p class="helper">${state.luxury?.title?`あなたの称号:「${escapeHTML(state.luxury.title)}」 · `:''}超高級品は今日あと${exchangeRemaining(state,Date.now(),'luxury')}回（専用枠・1日${DAILY_EXCHANGES}回、午前0時更新）。相手が「控えめ」の煽りレベルなら、相手を巻き込む品は使えません。</p>${items}</div>`;
 }
 function history(state){
  const bets=(state.raceBets??[]).slice(0,10);
