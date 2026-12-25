@@ -1,5 +1,5 @@
-import {escapeHTML} from './progression-views.js?v=web-a722120e12d8a6ea';
-import {MARKET} from './engine.js?v=web-a722120e12d8a6ea';
+import {escapeHTML} from './progression-views.js?v=web-ebe5783953ff8757';
+import {MARKET} from './engine.js?v=web-ebe5783953ff8757';
 const kp=n=>Number(n).toLocaleString('ja-JP')+' KP';
 export function communityRows(entries){
  return entries.length?entries.map(e=>{

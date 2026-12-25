@@ -17,8 +17,8 @@ test('CPU戦 shows what is left, and tells someone in debt that they can play',(
  assert.equal((duelSportPicker({cpu:none}).match(/2倍/g)??[]).length,1);assert.doesNotMatch(duelSportPicker({practice:true,cpu:none}),/duel-sport-kp/);
 });
 test('the strength menu names what each win adds, and 三目並べ つよい asks for a draw',()=>{
- const html=duelPvePanel({live:true,game:'trio',cpu:{...none,best:{trio:3000}},now});
- assert.match(html,/つよい　引き分けで \+2,000 KP/);assert.match(html,/ふつう　勝つと \+500 KP/);
+ const html=duelPvePanel({live:true,game:'trio',cpu:{...none,best:{trio:1000}},now});
+ assert.match(html,/つよい　引き分けで \+500 KP/);assert.match(html,/ふつう　今日の報酬は受取済み/);
 });
 test('a result names its KP; a loss says nothing was lost; an unread ledger is not shown as zero',()=>{
  const match={turn:'finished',winner:'draw',game:'trio',level:'strong',reward:{amount:5000,sweep:15000,today:{day,best:all,extra:0}}};

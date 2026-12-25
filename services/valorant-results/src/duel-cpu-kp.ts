@@ -2,11 +2,11 @@ import type {KpEnv} from './kp.ts';
 // CPU戦のKP. The numbers live in js/duel-bonus.js, shared with the screen; the payment is a trigger on the verified
 // result receipt, so it commits with the last move or not at all. An abandoned match has no receipt and pays nothing.
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
-import {DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES,DUEL_PICKUP_GAMES} from '../../../js/duel-bonus.js';
+import {DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_GAMES} from '../../../js/duel-bonus.js';
 const DAY='((NEW.occurred_at+32400000)/86400000)',GAMES=Object.keys(DUEL_GAME_NAMES).length;
 const TODAY=`CASE ${DAY}%${DUEL_PICKUP_GAMES.length} ${(DUEL_PICKUP_GAMES as string[]).map((g,i)=>`WHEN ${i} THEN '${g}'`).join(' ')} END`;
-const PRICE=`(SELECT CASE s.difficulty ${Object.entries(DUEL_CPU_KP).map(([level,kp])=>`WHEN '${level}' THEN ${kp}`).join(' ')} ELSE 0 END FROM kp_duel_pve_sessions s WHERE s.id=NEW.match_id AND s.guild=NEW.guild AND s.user=NEW.user)*(CASE WHEN NEW.game=${TODAY} THEN ${DUEL_CPU_TODAY_MULTIPLE} ELSE 1 END)`;
-const MINE=`guild=NEW.guild AND user=NEW.user AND day=${DAY}`,EXTRA_LEFT=`(SELECT SUM(x.extra) FROM kp_duel_pve_days x WHERE x.guild=NEW.guild AND x.user=NEW.user AND x.day=${DAY})<${DUEL_CPU_EXTRA_DAILY}`;
+const PRICE=`(SELECT CASE s.difficulty ${Object.entries(DUEL_CPU_KP).map(([level,kp])=>`WHEN '${level}' THEN ${`CASE WHEN NEW.game='trio' THEN ${DUEL_CPU_TRIO_KP[level]} ELSE ${kp} END`}`).join(' ')} ELSE 0 END FROM kp_duel_pve_sessions s WHERE s.id=NEW.match_id AND s.guild=NEW.guild AND s.user=NEW.user)*(CASE WHEN NEW.game=${TODAY} THEN ${DUEL_CPU_TODAY_MULTIPLE} ELSE 1 END)`;
+const MINE=`guild=NEW.guild AND user=NEW.user AND day=${DAY}`,EXTRA_LEFT=`NEW.game<>'trio' AND (SELECT SUM(x.extra) FROM kp_duel_pve_days x WHERE x.guild=NEW.guild AND x.user=NEW.user AND x.day=${DAY})<${DUEL_CPU_EXTRA_DAILY}`;
 export const DUEL_CPU_KP_DDL=[
  // best: KP already paid for the game's first win that day. extra: later wins paid that day.
  `CREATE TABLE IF NOT EXISTS kp_duel_pve_days(guild TEXT NOT NULL,user TEXT NOT NULL,day INTEGER NOT NULL,game TEXT NOT NULL,best INTEGER NOT NULL DEFAULT 0,extra INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,user,day,game)) WITHOUT ROWID`,

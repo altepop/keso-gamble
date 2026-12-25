@@ -107,3 +107,10 @@ test('only an explicit first-send permission or rate rejection clears pending; a
   await client.state();await assert.rejects(client.operate('stock-shock',{}),/rejected/);assert.equal(client.pending,remains);assert.equal(Boolean(saved.getItem('keso-kp-pending-v1')),remains);
  }
 });
+test('a refusal from something in between is told apart from our own 401 and from no network',async()=>{
+ const saved=storage();saved.setItem('keso-kp-session-v1','session');
+ const ask=answer=>createKpClient({storage:saved,request:async()=>answer()}).pulse().then(()=>null,e=>e);
+ for(const answer of [()=>new Response('denied',{status:401}),()=>Response.json({message:'401: Unauthorized',code:0},{status:401}),()=>new Response('<html>',{status:200})]){const e=await ask(answer);assert.equal(e.relayed,true);assert.match(e.message,/途中で断られました/);}
+ const ours=await ask(()=>Response.json({error:'接続が切れました。'},{status:401}));assert.deepEqual([ours.status,ours.relayed],[401,undefined]);
+ assert.equal((await ask(()=>{throw Error('offline');})).network,true);
+});

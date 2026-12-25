@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-a722120e12d8a6ea';
-import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-a722120e12d8a6ea';
+import {pageBoard} from './page-board.js?v=web-ebe5783953ff8757';
+import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-ebe5783953ff8757';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -43,7 +43,7 @@ export function earnGuide(state){
  const r=state.rewardRates??{},v=state.voiceRewards,quiz=Object.values(state.quizRates??{});
  const rows=[r.unrated&&['アンレに勝つ','1,000〜100,000 KP',1000],r.competitive&&['コンペに勝つ','+'+kp(r.competitive.win),r.competitive.win],r.swiftplay&&['スイフトに勝つ','+'+kp(r.swiftplay.win),r.swiftplay.win],r.teamdeathmatch&&['チーデスに勝つ','+'+kp(r.teamdeathmatch.win),r.teamdeathmatch.win],
   state.unite&&['ユナイトのランクマに勝つ','5,000〜13,000 KP',5000],
-  state.serverWallet&&['CPU戦に勝つ',kp(DUEL_CPU_KP.easy).replace(' KP','')+'〜'+kp(DUEL_CPU_KP.strong*DUEL_CPU_TODAY_MULTIPLE),DUEL_CPU_KP.strong],
+  state.serverWallet&&['CPU戦に勝つ',kp(DUEL_CPU_TRIO_KP.easy).replace(' KP','')+'〜'+kp(DUEL_CPU_KP.strong*DUEL_CPU_TODAY_MULTIPLE),DUEL_CPU_KP.strong],
   quiz.length&&['VCT QUIZを最後まで','最大 +'+kp(Math.max(...quiz)),Math.max(...quiz)],v?.enabled&&['通話に5分いる','+'+kp(v.amount??15),v.amount??15]].filter(Boolean).sort((a,b)=>b[2]-a[2]);
  return rows.length?`<div class="panel earn-guide"><div class="card-body"><h2 class="panel-title">1回でいくら</h2>${rows.map(([what,value])=>`<div class="asset-line"><span>${what}</span><strong>${value}</strong></div>`).join('')}<p class="helper">試合は負けると減る。遺物を装備すると増える。</p></div></div>`:'';
 }

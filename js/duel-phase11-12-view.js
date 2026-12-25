@@ -1,10 +1,10 @@
-import {skillUp} from './duel-skill-view.js?v=web-a722120e12d8a6ea';
-import {duelLegalMoves} from './duel-rules.js?v=web-a722120e12d8a6ea';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-a722120e12d8a6ea';
-import {bluffDie} from './duel-bluff-view.js?v=web-a722120e12d8a6ea';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-a722120e12d8a6ea';
-import {pageBoard} from './page-board.js?v=web-a722120e12d8a6ea';
-import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE} from './duel-bonus.js?v=web-a722120e12d8a6ea';
+import {skillUp} from './duel-skill-view.js?v=web-ebe5783953ff8757';
+import {duelLegalMoves} from './duel-rules.js?v=web-ebe5783953ff8757';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-ebe5783953ff8757';
+import {bluffDie} from './duel-bluff-view.js?v=web-ebe5783953ff8757';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-ebe5783953ff8757';
+import {pageBoard} from './page-board.js?v=web-ebe5783953ff8757';
+import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-ebe5783953ff8757';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP: amounts shown here are paid by the Worker.
  */
@@ -196,7 +196,7 @@ export function duelCpuBoard({status=null,debt=0,now=Date.now()}={}){
  Object.entries(DUEL_CPU_KP).map(([level,amount])=>'<tr><th scope="row">'+DUEL_CPU_LEVELS[level]+'</th><td>+'+kp(amount)+'</td></tr>').join('')+'</tbody></table>'+
  '<ul><li>参加費なし。負けても減らない。</li><li>今日の'+safe(names[today])+'は'+DUEL_CPU_TODAY_MULTIPLE+'倍（つよいで +'+kp(duelCpuKp(today,'strong',now))+'）。種目は毎日変わる。</li>'+
  '<li>先に弱い相手に勝っても損はない。あとで強い相手に勝てば差額が入る。</li><li>同じ種目の2勝目からは +'+kp(DUEL_CPU_EXTRA)+'（1日'+DUEL_CPU_EXTRA_DAILY+'回まで）。</li>'+
- '<li>7種目すべてに勝つと +'+kp(DUEL_CPU_SWEEP)+'。</li><li>三目並べの「つよい」は絶対に負けない相手なので、引き分けで達成。</li><li>途中でやめた対局は報酬なし。遺物の効果は乗らない。</li></ul></div></details>';
+ '<li>7種目すべてに勝つと +'+kp(DUEL_CPU_SWEEP)+'。</li><li>三目並べは短いので別の額（'+Object.entries(DUEL_CPU_TRIO_KP).map(([level,amount])=>DUEL_CPU_LEVELS[level]+' +'+kp(amount)).join('／')+'）。2勝目からの追加もなし。「つよい」は絶対に負けない相手なので、引き分けで達成。</li><li>途中でやめた対局は報酬なし。遺物の効果は乗らない。</li></ul></div></details>';
 }
 /** The result of one match: what it paid, or why it paid nothing. */
 export function duelCpuResult(match,now=Date.now()){
@@ -210,6 +210,8 @@ export function duelCpuResult(match,now=Date.now()){
 export function duelPvePanel({cpu=null,now=Date.now(),live=false,busy=false,preview=null,match=null,error='',message='',sessionInput='',pending=null,open=false,game='othello',level='normal',rewardsOpen=false,rewards=null,rewardsError='',historyUi=null,abandonConfirm='',skillSummary=null,selectedCell=null,pokerPicks=[],animationSlots=[]}={}){
  const active=match&&typeof match.id==='string';
  const expanded=open||active||preview||error||message;
+ // During a match the notice sits right above the board, where the player is looking.
+ const notice=(error?'<p role="alert">'+safe(error)+'</p>':'')+(pending?'<p class="helper">直前の送信結果が未確定です。別の操作をせず、同じ操作IDで確認してください。</p><button type="button" class="action-btn primary" data-duel-pve-retry="1" '+(busy?'disabled':'')+'>前回の操作を確認</button>':'')+(message?'<p role="status">'+safe(message)+'</p>':'');
  return '<section class="duel-pve-stage" id="duel-pve-section" aria-label="CPU攻略の対局画面"><div class="duel-pve-stage-head"><span class="duel-pve-kicker">SERVER CPU · MAIN MODE</span><h3>CPU攻略アリーナ</h3><p>種目と強さを選んで勝つとKPが入る。参加費なし、負けても減らない。</p></div><div class="duel-pve-stage-body">'+
  '<div class="panel"><div class="card-body"><strong>遊び方は2つ</strong><p class="helper"><b>今日のチャレンジ：</b>種目も強さもおまかせ。今日は'+safe(names[duelCpuTodayGame(now)])+'で、報酬が'+DUEL_CPU_TODAY_MULTIPLE+'倍。</p><p class="helper"><b>好きな種目：</b>種目と強さを自分で選ぶ。今日の種目を選べば、こちらでも'+DUEL_CPU_TODAY_MULTIPLE+'倍。</p><p class="helper">同時に進められるのは3局まで。いらない対局は「破棄」で終わらせる（報酬なし）。</p></div></div>'+
  '<button type="button" class="action-btn" data-duel-history-open="1" '+(busy?'disabled':'')+'>7種目の対局履歴・熟練度を見る</button>'+ 
@@ -220,8 +222,8 @@ export function duelPvePanel({cpu=null,now=Date.now(),live=false,busy=false,prev
  '<div class="duel-pve-setup"><p class="helper">選択した種目：'+safe(names[game]??game)+'。上の種目カードから変更できる。</p><label class="duel-pve-legacy-select">種目<select id="duel-pve-game">'+Object.entries(names).map(([key,label])=>'<option value="'+key+'" '+(game===key?'selected':'')+'>'+safe(label)+'</option>').join('')+'</select></label><label>CPU難易度<select id="duel-pve-level">'+Object.entries(DUEL_CPU_LEVELS).map(([key,label])=>'<option value="'+key+'" '+(level===key?'selected':'')+'>'+label+'　'+(duelCpuNext(cpu,game,key,now)?(duelCpuDrawWins(game,key)?'引き分けで':'勝つと')+' +'+kp(duelCpuNext(cpu,game,key,now)):'今日の報酬は受取済み')+'</option>').join('')+'</select></label><button class="action-btn primary" data-duel-pve-custom-start="1" '+(busy||pending?'disabled':'')+'>この種目でCPU戦を始める →</button></div>'+
  (preview?'<p class="helper">本日 '+safe(preview.day)+'：'+safe(names[preview.game]??preview.game)+' ／ '+safe(preview.level)+'</p>':'')+
  '<details class="duel-pve-recovery"><summary>以前の試合をIDで再開</summary><label class="helper">途中のCPU戦を再開（試合ID）<input id="duel-pve-session-input" class="action-input" maxlength="36" placeholder="試合ID" value="'+safe(sessionInput)+'"></label><button class="action-btn" data-duel-pve-resume="1" '+(busy?'disabled':'')+'>再開</button></details>'+
- (error?'<p role="alert">'+safe(error)+'</p>':'')+(pending?'<p class="helper">直前の送信結果が未確定です。別の操作をせず、同じ操作IDで確認してください。</p><button type="button" class="action-btn primary" data-duel-pve-retry="1" '+(busy?'disabled':'')+'>前回の操作を確認</button>':'')+(message?'<p role="status">'+safe(message)+'</p>':'')+
- (active?'<div class="duel-pve-arena" data-duel-pve-state="'+safe(match.turn)+'"><div class="duel-pve-arena-top"><span>LIVE MATCH · '+safe(names[match.game]??match.game)+'</span><span>第'+safe(match.version)+'版</span></div><h3>'+safe(resultName[match.winner]??(match.turn==='human'?'あなたの手番':'CPU処理中'))+'</h3><p class="duel-pve-turn">あなたの手数 '+safe(match.humanMoves)+' · '+(match.turn==='finished'?'対局終了':'サーバー判定で対局中')+'</p>'+duelCpuResult(match,now)+
+ (active?'':notice)+
+ (active?'<div class="duel-pve-arena" data-duel-pve-state="'+safe(match.turn)+'"><div class="duel-pve-arena-top"><span>LIVE MATCH · '+safe(names[match.game]??match.game)+'</span><span>第'+safe(match.version)+'版</span></div><h3>'+safe(resultName[match.winner]??(match.turn==='human'?'あなたの手番':'CPU処理中'))+'</h3><p class="duel-pve-turn">あなたの手数 '+safe(match.humanMoves)+' · '+(match.turn==='finished'?'対局終了':'サーバー判定で対局中')+'</p>'+duelCpuResult(match,now)+notice+
  controls(match,busy,{selectedCell,pokerPicks,animationSlots})+
  (match.turn==='finished'?'<div class="duel-pve-after"><h3>対局結果</h3>'+skillUp(match.game,skillSummary)+'<p class="helper">収集品の抽選結果は下に出る。</p><button type="button" class="action-btn primary" data-duel-pve-custom-start="1" '+(busy||pending?'disabled':'')+'>もう一局（同じ種目・強さ）</button></div>':
  '<div class="action-row"><button type="button" class="action-btn" data-duel-pve-abandon="'+safe(match.id)+'" '+(busy||pending?'disabled':'')+'>このCPU戦を破棄</button></div>')+'</div>':''))+'</div></section>'+
