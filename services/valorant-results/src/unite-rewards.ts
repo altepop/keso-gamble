@@ -4,6 +4,8 @@ import {applyLuck,luckFor,luckLabel} from './luck.ts';
 import type {KpEnv} from './kp.ts';
 import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor,uniteRelicWeek,type RelicCollection} from './relics.ts';
 import {UNITE_REWARD_SCHEMA} from './unite-reward-schema.ts';
+// @ts-expect-error The shared pure table has no TypeScript declarations.
+import {unitePokemon,unitePokemonBonus} from '../../../js/unite-bonus.js';
 /** Only public, individually verified rank-match stats grant a performance bonus. */
 export interface UnitePerformance {
  pokemon?:string;rockBuild?:boolean;ko:number;ast:number;int?:number;ours:number;theirs:number;dmg?:string;heal:string;tkn:string;surrendered:boolean;
@@ -24,6 +26,7 @@ function performanceBonus(win:boolean,p:UnitePerformance|null|undefined){
  const disrupt=Number.isSafeInteger(p.int)&&p.int!>=0?p.int!:0;
  const high=actions>=25||p.ast>=16||heal>=100_000||taken>=120_000;
  const active=high||actions>=18||p.ast>=11||heal>=60_000||taken>=85_000;
+ const own=p.pokemon?unitePokemonBonus(p.pokemon,{ko:p.ko,ast:p.ast,int:disrupt,dmg:dealt,tkn:taken,heal}) as {title:string;level:'win'|'mark'|'great';kp:number}:null;
  const crustle=p.pokemon==='Crustle';
  const stoneAssist=crustle&&p.ast>=4&&(taken>=50_000||disrupt>=1||dealt>=40_000);
  const zoneElite=crustle&&p.ast>=7&&(taken>=80_000||(disrupt>=2&&dealt>=40_000)||dealt>=65_000);
@@ -42,13 +45,16 @@ function performanceBonus(win:boolean,p:UnitePerformance|null|undefined){
    :contribution===300?'大活躍':'チーム貢献';
   const parts=[...contribution?[name]:[],...margin?['大差勝利']:[]];
   const bonus=(contribution+margin)*UNITE_WIN_MULTIPLIER;
-  return {bonus,note:parts.length?`（${parts.join('・')} +${bonus} KP）`:''};
+  const who=own&&(unitePokemon(p.pokemon)?.name??p.pokemon!.replace(/&#?\w+;|[^\w .:'-]/g,'').slice(0,24));
+  const ownNote=own?`（${who}「${own.title}」${{win:'',mark:' 達成',great:' 大成功'}[own.level]} +${own.kp.toLocaleString('ja-JP')} KP）`:'';
+  return {bonus:bonus+(own?.kp??0),note:(parts.length?`（${parts.join('・')} +${bonus} KP）`:'')+ownNote};
  }
  // Losses can only be eased; a defeat can never pay positive KP.
  const close=!p.surrendered&&p.theirs>=p.ours&&p.theirs-p.ours<=80;
  const rockContribution=crustle&&(stoneAssist||zoneElite||wallAndRocks||fullLock);
- const bonus=(active||rockContribution?100:0)+(fullLock?100:0)+(close?100:0);
- const parts=[...rockContribution?['🪨 岩壁で奮闘']:active?['奮闘']:[],...close?['接戦']:[]];
+ const ownMark=own&&own.level!=='win';
+ const bonus=(active||rockContribution?100:0)+(fullLock?100:0)+(close?100:0)+(ownMark?100:0);
+ const parts=[...rockContribution?['🪨 岩壁で奮闘']:active?['奮闘']:[],...close?['接戦']:[],...ownMark?[`「${own.title}」達成`]:[]];
  return {bonus,note:bonus?`（${parts.join('・')}）`:''};
 }
 export function uniteQuote(win:boolean,wins:number,losses:number,seed:string,reset=false,performance?:UnitePerformance){

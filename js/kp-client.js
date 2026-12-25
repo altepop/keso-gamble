@@ -166,6 +166,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   async confirmSteam(){if(!steamLink)throw Error('Steam接続をやり直してください。');const result=await api('steam/confirm',{state:steamLink.state});clearSteamLink();return result;},
   async disconnectSteam(){const result=await api('steam/disconnect',{});clearSteamLink();return result;},
   steamGame:(app,active)=>api('steam/game',{app,active}),
+  uniteLink:trainer=>api('unite',{trainer}),
   hoyoStatus:()=>api('hoyo/status'),
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),

@@ -88,6 +88,7 @@ import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
 import {duelCpuDay} from './duel-cpu-kp.ts';
+import {linkOwnUnite,uniteStatus} from './unite.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
 import { claimFund, fundBoard, fundPage, pledgeFund, shortId, startFund } from './crowdfund.ts';
@@ -137,6 +138,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  // Avoid rescanning 288 voice history rows on each Activity refresh.
  const voiceState=await voiceStatus(env,user);
  state.voiceRewards={...voiceState,...voicePolicy,earned:Math.max(0,Math.min(voicePolicy.slots,voiceState.paidSlots??0))*voicePolicy.amount};
+ state.unite=await uniteStatus(env,mapping.guildId,user);
  state.duelCpu=await duelCpuDay(env,mapping.guildId,user);
  state.quizRates=quizKpRates;state.quizDay=new Date().toISOString().slice(0,10);state.quizLimits=quizKpLimits;state.quizCounts=Object.fromEntries(Object.keys(quizKpRates).map(mode=>[mode,quiz.filter(e=>e.day===state.quizDay&&e.mode===mode).length]));state.quizCompleted=Object.keys(quizKpLimits).filter(mode=>state.quizCounts[mode]>=quizKpLimits[mode]!);
  state.claims=rewards.map(e=>({id:e.id,activity:e.mode,reference:e.match,reward:e.amount,status:'approved',time:e.at})).concat(quiz.map(e=>({id:e.id,activity:'quiz.'+e.mode,reference:e.game,reward:e.amount,status:'approved',time:e.completed_at}))).concat(voice.map(e=>({id:e.id,activity:'voice',reference:'通話 '+e.slot+'回目',reward:e.amount,status:'approved',time:e.at}))).sort((a:{time:number},b:{time:number})=>b.time-a.time).slice(0,100);
@@ -700,6 +702,10 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
     return response({unchanged:true,revision});
    const known=await names();
    return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),funds:await fundBoard(env,mapping.guildId,known,owner.user).catch(()=>[]),revision});
+  }
+  if(request.method==='POST'&&path==='/api/kp/unite'){
+   const text=await request.text();if(text.length>200)return response({error:'入力が長すぎます。'},400);
+   return response({unite:await linkOwnUnite(env,mapping.guildId,owner.user,JSON.parse(text)?.trainer)});
   }
   if(request.method==='GET'&&path==='/api/kp/funds')return response(await fundPage(env,mapping.guildId,await names(),owner.user));
   if(request.method==='POST'&&path==='/api/kp/funds'){
