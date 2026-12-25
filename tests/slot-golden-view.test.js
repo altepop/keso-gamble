@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {slotCeremony,slotView} from '../js/casino-more-view.js';
+import {slotCeremony,slotView,slotLastGap,SLOT_STOP_GAP} from '../js/casino-more-view.js';
 
 const prize=(payout,bonus=null)=>({game:'slot',bet:100,payout,net:payout-100,reels:['diamond','diamond','cherry'],jackpot:0,...(bonus?{bonus}:{}),time:1});
 
@@ -52,4 +52,25 @@ test('slot screen blocks spin while revealing and explains jackpot and feature s
  assert.match(view,/BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）/);
  const idle=slotView({slots:[]},{});
  assert.match(idle,/data-action="slot"/);
+});
+
+test('the reels stop one by one and only the visible pair decides the longer wait',()=>{
+ const stage=(reels,stopped)=>slotView({slots:[]},{busy:true,stage:{reels,stopped}});
+ const reels=['seven','seven','lemon'],spinning=html=>(html.match(/class="slot-reel spinning/g)||[]).length;
+ assert.deepEqual([0,1,2,3].map(n=>spinning(stage(reels,n))),[3,2,1,0]);
+ for(const third of ['seven','lemon','diamond'])assert.equal(slotLastGap(['seven','seven',third]),slotLastGap(reels),'the wait never hints at the third reel');
+ assert.ok(slotLastGap(reels)>SLOT_STOP_GAP);
+ assert.equal(slotLastGap(['seven','lemon','seven']),SLOT_STOP_GAP);
+ assert.equal(stage(reels,2),stage(['seven','seven','seven'],2),'the page itself does not hold the third symbol before it stops');
+});
+test('the pair message promises only what is already certain',()=>{
+ const say=id=>slotView({slots:[]},{busy:true,stage:{reels:[id,id,'bell'],stopped:2}}).match(/casino-stage-status" role="status">([^<]*)/)[1];
+ assert.match(say('seven'),/リーチ！ あと1つで100倍/);assert.doesNotMatch(say('seven'),/確定/);
+ assert.match(say('diamond'),/黄金神殿ボーナス確定/);assert.match(say('cherry'),/1\.5倍確定/);
+ assert.doesNotMatch(slotView({slots:[]},{busy:true,stage:{reels:['seven','lemon','seven'],stopped:2}}),/リーチ/);
+});
+test('the quick stop button appears only once the settled result is being shown',()=>{
+ assert.match(slotView({slots:[]},{busy:true}),/data-action="slot" disabled/);
+ assert.match(slotView({slots:[]},{busy:true,stage:{reels:['bell','star','seven'],stopped:1}}),/data-action="casino-skip" >すぐ止める/);
+ assert.match(slotView({slots:[]},{}),/data-action="slot" >/);
 });

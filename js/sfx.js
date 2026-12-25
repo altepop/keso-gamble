@@ -8,7 +8,7 @@
  * (see scripts/audio/README.md), fetched only after 効果音 is turned on; until they arrive, or if they cannot load,
  * the synthesized versions below play instead.
  */
-import {relicSoundVolume} from './relics-audio.js?v=web-8c6eac3f17582b65';
+import {relicSoundVolume} from './relics-audio.js?v=web-e1a42fb1523cfbf7';
 
 const KEY='keso.sfx.v1';
 // Content-hashed names, so a changed sound never comes from a stale cache.
@@ -168,6 +168,8 @@ export const SFX_SOUNDS=Object.freeze({
  gem:(c,t)=>{[88,95,100,107].forEach((n,i)=>osc(c,note(n),t+i*.05,.3,{amp:.1}));},
  boom:(c,t)=>{hiss(c,t,.9,{amp:.5,type:'lowpass',freq:1800,to:80,q:.6});osc(c,120,t,.7,{amp:.4,to:30});osc(c,note(52),t+.25,.5,{type:'sawtooth',amp:.06,filter:900,to:note(40)});},
  win:(c,t)=>{[72,76,79,84,88].forEach((n,i)=>lead(c,n,t+i*.07,.2,.1));for(let i=0;i<6;i++)coin(c,t+.3+i*.06,.09,1+Math.random()*.2);},
+ // One reel locking in: a low clunk that climbs reel by reel, with a bell when it matches the reel before it.
+ reelLand:(c,t,{index=0,match=false}={})=>{osc(c,150,t,.12,{amp:.3,to:60});hiss(c,t,.05,{amp:.16,freq:2600});osc(c,note(60+index*4),t,.09,{type:'square',amp:.1,filter:3000});if(match)[84,91].forEach((n,i)=>lead(c,n,t+.04+i*.06,.25,.08));},
  coins:(c,t,{duration=2}={})=>{for(let x=0;x<duration;x+=.045+Math.random()*.04)coin(c,t+x,.07+Math.random()*.05,.9+Math.random()*.35);},
  rise:(c,t,{duration=1.2}={})=>{osc(c,note(60),t,duration,{type:'sawtooth',amp:.08,attack:.2,to:note(96),filter:5000});hiss(c,t,duration,{amp:.08,freq:800,to:7000,q:.6});},
  fanfare:(c,t,{level=1}={})=>{

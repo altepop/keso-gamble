@@ -1,12 +1,12 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-8c6eac3f17582b65';
-import {homeIcon} from './home-icons.js?v=web-8c6eac3f17582b65';
-import {MARKET} from './engine.js?v=web-8c6eac3f17582b65';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-8c6eac3f17582b65';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-8c6eac3f17582b65';
-import {ORDERS} from './progression.js?v=web-8c6eac3f17582b65';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-8c6eac3f17582b65';
+import {CASINO_GAMES} from './casino-view.js?v=web-e1a42fb1523cfbf7';
+import {homeIcon} from './home-icons.js?v=web-e1a42fb1523cfbf7';
+import {MARKET} from './engine.js?v=web-e1a42fb1523cfbf7';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-e1a42fb1523cfbf7';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-e1a42fb1523cfbf7';
+import {ORDERS} from './progression.js?v=web-e1a42fb1523cfbf7';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-e1a42fb1523cfbf7';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
