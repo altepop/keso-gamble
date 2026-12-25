@@ -1,7 +1,7 @@
-import {homeIcon} from './home-icons.js?v=web-434f0fc32c5d5a41';
-import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-434f0fc32c5d5a41';
-import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-434f0fc32c5d5a41';
-import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-434f0fc32c5d5a41';
+import {homeIcon} from './home-icons.js?v=web-f752f613cf676d55';
+import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-f752f613cf676d55';
+import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-f752f613cf676d55';
+import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-f752f613cf676d55';
 // Screens for マインズ・スロット・ビデオポーカー・バカラ. They only show what the wallet already holds; every draw and
 // payout is decided by casino-more.js (the server's for live wallets).
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
