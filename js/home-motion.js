@@ -1,5 +1,5 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText,flashView} from './home-view.js?v=web-8e7af63ebd92b0bf';
+import {countdownText} from './home-view.js?v=web-1d4074f4e00b9abd';
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */
 export function paintHome(root,now=Date.now()){
@@ -20,12 +20,6 @@ export function paintHome(root,now=Date.now()){
 export function alignTicker(root,at=Date.now()){
  const track=root.querySelector('[data-home-ticker]');if(!track)return;
  const span=parseFloat(track.style.getPropertyValue('--ticker'))*1000;track.style.animationDelay=-(at%span)+'ms';
-}
-/** 速報 across the middle of the screen, once. It never takes a tap and leaves by itself. */
-export function flashWin(win,sample){
- document.querySelector('.home-flash')?.remove();
- const el=document.createElement('div');el.className='home-flash';el.setAttribute('role','status');el.innerHTML=flashView(win,sample);
- document.body.append(el);setTimeout(()=>el.remove(),calm()?4000:7000);
 }
 let shown=null,owner=null,frame=0;
 /** Counts the balance pill from the last amount seen to the new one: gold up, red down. */

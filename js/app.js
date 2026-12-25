@@ -1,48 +1,48 @@
-import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-8e7af63ebd92b0bf';
-import {trioPlayTurn} from './duel-trio.js?v=web-8e7af63ebd92b0bf';
-import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-8e7af63ebd92b0bf';
-import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-8e7af63ebd92b0bf';
-import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-8e7af63ebd92b0bf';
-import {steamConnectionMessage} from './steam-view.js?v=web-8e7af63ebd92b0bf';
-import {relicsPanel} from './relics-view.js?v=web-8e7af63ebd92b0bf';
-import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-8e7af63ebd92b0bf';
-import {relicDefaultView} from './relics-v4.js?v=web-8e7af63ebd92b0bf';
-import {privateCasinoPanel} from './private-casino-view.js?v=web-8e7af63ebd92b0bf';
-import {communityPanel,communityRows} from './community-feed.js?v=web-8e7af63ebd92b0bf';
-import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-8e7af63ebd92b0bf';
-import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-8e7af63ebd92b0bf';
-import {wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-8e7af63ebd92b0bf';
-import {makeEscalationWheel} from './escalation-roulette.js?v=web-8e7af63ebd92b0bf';
-import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-8e7af63ebd92b0bf';
-import { createKpClient } from './kp-client.js?v=web-8e7af63ebd92b0bf';
-import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-8e7af63ebd92b0bf';
-import { fmt, fmt0 } from './format.js?v=web-8e7af63ebd92b0bf';
-import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-8e7af63ebd92b0bf';
-import { titleView, homeView, playView, directivesView, escapeHTML } from './progression-views.js?v=web-8e7af63ebd92b0bf';
-import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-8e7af63ebd92b0bf';
-import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-8e7af63ebd92b0bf';
-import { KEY, LEGACY_KEY } from './storage.js?v=web-8e7af63ebd92b0bf';
-import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-8e7af63ebd92b0bf';
-import { LUXURY } from './luxury.js?v=web-8e7af63ebd92b0bf';
-import { raceScreen, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-8e7af63ebd92b0bf';
-import { createStore } from './store.js?v=web-8e7af63ebd92b0bf';
-import { healthPanel } from './health-view.js?v=web-8e7af63ebd92b0bf';
-import {flashOf,heroOf,winsOf} from './home-view.js?v=web-8e7af63ebd92b0bf';
-import {alignTicker,countBalance,flashWin,paintHome} from './home-motion.js?v=web-8e7af63ebd92b0bf';
-import {demoWins} from './home-demo.js?v=web-8e7af63ebd92b0bf';
-import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-8e7af63ebd92b0bf';
-import { trendPanel } from './trend-view.js?v=web-8e7af63ebd92b0bf';
-import {duelScreen} from './duel-view.js?v=web-8e7af63ebd92b0bf';
-import {createMahjongPanel} from './mahjong-east-panel.js?v=web-8e7af63ebd92b0bf';
-import {createPachinkoPanel} from './pachinko-panel.js?v=web-8e7af63ebd92b0bf';
-import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-8e7af63ebd92b0bf';
-import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-8e7af63ebd92b0bf';
-import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-8e7af63ebd92b0bf';
-import { showBigWin } from './bigwin.js?v=web-8e7af63ebd92b0bf';
-import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-8e7af63ebd92b0bf';
-import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-8e7af63ebd92b0bf';
-import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat, VP_NAMES } from './casino-more.js?v=web-8e7af63ebd92b0bf';
-import { minesView, slotView, videoPokerView, baccaratView } from './casino-more-view.js?v=web-8e7af63ebd92b0bf';
+import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-1d4074f4e00b9abd';
+import {trioPlayTurn} from './duel-trio.js?v=web-1d4074f4e00b9abd';
+import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-1d4074f4e00b9abd';
+import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-1d4074f4e00b9abd';
+import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-1d4074f4e00b9abd';
+import {steamConnectionMessage} from './steam-view.js?v=web-1d4074f4e00b9abd';
+import {relicsPanel} from './relics-view.js?v=web-1d4074f4e00b9abd';
+import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-1d4074f4e00b9abd';
+import {relicDefaultView} from './relics-v4.js?v=web-1d4074f4e00b9abd';
+import {privateCasinoPanel} from './private-casino-view.js?v=web-1d4074f4e00b9abd';
+import {communityPanel,communityRows} from './community-feed.js?v=web-1d4074f4e00b9abd';
+import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-1d4074f4e00b9abd';
+import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-1d4074f4e00b9abd';
+import {wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-1d4074f4e00b9abd';
+import {makeEscalationWheel} from './escalation-roulette.js?v=web-1d4074f4e00b9abd';
+import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-1d4074f4e00b9abd';
+import { createKpClient } from './kp-client.js?v=web-1d4074f4e00b9abd';
+import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-1d4074f4e00b9abd';
+import { fmt, fmt0 } from './format.js?v=web-1d4074f4e00b9abd';
+import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-1d4074f4e00b9abd';
+import { titleView, homeView, playView, directivesView, escapeHTML } from './progression-views.js?v=web-1d4074f4e00b9abd';
+import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-1d4074f4e00b9abd';
+import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-1d4074f4e00b9abd';
+import { KEY, LEGACY_KEY } from './storage.js?v=web-1d4074f4e00b9abd';
+import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-1d4074f4e00b9abd';
+import { LUXURY } from './luxury.js?v=web-1d4074f4e00b9abd';
+import { raceScreen, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-1d4074f4e00b9abd';
+import { createStore } from './store.js?v=web-1d4074f4e00b9abd';
+import { healthPanel } from './health-view.js?v=web-1d4074f4e00b9abd';
+import {heroOf,winsOf} from './home-view.js?v=web-1d4074f4e00b9abd';
+import {alignTicker,countBalance,paintHome} from './home-motion.js?v=web-1d4074f4e00b9abd';
+import {demoWins} from './home-demo.js?v=web-1d4074f4e00b9abd';
+import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-1d4074f4e00b9abd';
+import { trendPanel } from './trend-view.js?v=web-1d4074f4e00b9abd';
+import {duelScreen} from './duel-view.js?v=web-1d4074f4e00b9abd';
+import {createMahjongPanel} from './mahjong-east-panel.js?v=web-1d4074f4e00b9abd';
+import {createPachinkoPanel} from './pachinko-panel.js?v=web-1d4074f4e00b9abd';
+import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-1d4074f4e00b9abd';
+import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-1d4074f4e00b9abd';
+import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-1d4074f4e00b9abd';
+import { showBigWin } from './bigwin.js?v=web-1d4074f4e00b9abd';
+import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-1d4074f4e00b9abd';
+import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-1d4074f4e00b9abd';
+import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat, VP_NAMES } from './casino-more.js?v=web-1d4074f4e00b9abd';
+import { minesView, slotView, videoPokerView, baccaratView } from './casino-more-view.js?v=web-1d4074f4e00b9abd';
 const $=(s,el=document)=>el.querySelector(s);
 const wallet=createKpClient();
 const embedded=isDiscordActivity();
@@ -538,7 +538,6 @@ function screenAssets(){
 }
 
 // ホーム. The wins come with the feed the home already reads; the demo has its own sample file.
-const flashedWins=new Set();
 let communityWins=[],homeTickerPaused=0,homeHeroKey='';
 const demoFeed=demoWins(Date.now());
 function homeData(now=Date.now()){
@@ -548,10 +547,7 @@ function homeData(now=Date.now()){
 }
 setInterval(()=>{
   if(screen!=='home'||document.hidden||detail)return;
-  const before=homeHeroKey,{now,wins}=homeData();
-  // One big win at a time; older ones waiting behind it are not replayed later.
-  const flash=homeTickerPaused?null:flashOf(wins,flashedWins,now);
-  if(flash){for(const w of wins)flashedWins.add(w.id);flashWin(flash,!live);}
+  const before=homeHeroKey;homeData();
   if(before!==homeHeroKey)render();else paintHome(app);
 },1000);
 function bottomNav(){
@@ -610,7 +606,6 @@ lastSynced:duelLastGoodFetch,pendingRetry:!!duelPendingAction,historyHasMore:due
   const oldGomoku=app.querySelector('[data-duel-board-scroll]');
   const oldBoardScroll=oldGomoku?{id:oldGomoku.dataset.duelBoardScroll,left:oldGomoku.scrollLeft,top:oldGomoku.scrollTop}:null;
   app.innerHTML=markup;renderedMarkup=markup;
-  if(screen!=='home')document.querySelector('.home-flash')?.remove();
   if(previousView&&previousView!==screen)app.querySelector('.screen')?.classList.add('entering');
   if(screen==='home'){alignTicker(app,homeTickerPaused||Date.now());paintHome(app);}
   countBalance(app,live?state.selfUserId:'demo');

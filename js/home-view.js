@@ -1,10 +1,10 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {MARKET} from './engine.js?v=web-8e7af63ebd92b0bf';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceNumber,raceOdds} from './racing.js?v=web-8e7af63ebd92b0bf';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-8e7af63ebd92b0bf';
-import {ORDERS} from './progression.js?v=web-8e7af63ebd92b0bf';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-8e7af63ebd92b0bf';
+import {MARKET} from './engine.js?v=web-1d4074f4e00b9abd';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceNumber,raceOdds} from './racing.js?v=web-1d4074f4e00b9abd';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-1d4074f4e00b9abd';
+import {ORDERS} from './progression.js?v=web-1d4074f4e00b9abd';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-1d4074f4e00b9abd';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -53,9 +53,6 @@ export function tickerView(wins,{paused=false,sample=false}={}){
  const line=items.map(w=>`<span>${lineOf(w)}</span>`).join('');
  return `<div class="home-ticker ${paused?'paused':''}" role="group" aria-label="仲間の勝ち"><strong class="ticker-stamp">速報${sample?'<small>見本</small>':''}</strong><div class="ticker-window led"><div class="ticker-track" data-home-ticker style="--ticker:${items.length*7}s"><div>${line}</div><div aria-hidden="true">${line}</div></div></div><button type="button" data-action="home-ticker" aria-pressed="${paused}" aria-label="${paused?'流れを再開':'流れを止める'}">${paused?'▶':'❚❚'}</button></div>`;
 }
-/** The newest big win of the last hour that has not crossed the screen yet. */
-export function flashOf(wins,seen,now){return wins.find(w=>w.net>=BIG_WIN&&now-w.time<=HOUR&&!seen.has(w.id))??null;}
-export const flashView=(win,sample=false)=>`<strong>速報${sample?'<small>見本</small>':''}</strong><div class="led"><p>${lineOf(win)}</p></div>`;
 /** One thing to do today: a directive aimed at the member, else what can still be collected. */
 export function todayTask(state){
  const mine=(state.directives??[]).find(d=>d.status==='active'&&d.target===state.selfUserId);

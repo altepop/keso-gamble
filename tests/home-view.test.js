@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf,flashOf,flashView} from '../js/home-view.js';
+import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
 import {openRaceStart,raceCard} from '../js/racing.js';
@@ -43,12 +43,4 @@ test('countdowns and the rising stock',()=>{
  const s=createInitialState(1),id=MARKET[1].id;s.history[id]=[100,100];s.prices[id]=110;
  for(const m of MARKET)if(m.id!==id){s.history[m.id]=[100,90];s.prices[m.id]=90;}
  assert.deepEqual(topMover(s),{name:MARKET[1].name,pct:10});s.prices[id]=100;assert.equal(topMover(s),null);
-});
-
-test('速報 crosses the screen once per big win of the last hour, never for small, old or seen ones',()=>{
- const now=1_800_000_000_000,win=(id,net,ago)=>({id,name:'<b>',label:'アンレ',net,time:now-ago});
- const big=win('a',9000,1000);
- assert.equal(flashOf([win('s',4999,0),win('o',9000,3_600_001),big],new Set(),now),big);
- assert.equal(flashOf([big],new Set(['a']),now),null);
- assert.match(flashView(big,true),/見本/);assert.doesNotMatch(flashView(big),/見本|<b><b>/);
 });
