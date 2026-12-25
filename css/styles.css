@@ -1648,3 +1648,16 @@ a.action-btn{display:grid;place-items:center;text-align:center;text-decoration:n
 .fund-page{padding-inline:0}.screen[data-view="fund"] .title{word-break:keep-all;line-height:1.15}
 @media(max-width:480px){.screen[data-view="fund"] .toprow .title{flex:0 1 auto;font-size:16px;font-weight:700;white-space:normal;max-width:8em}}
 @media(max-width:385px){.sub-tabs{gap:6px}.sub-tab{padding-inline:9px;font-size:14px}}
+.gifts{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:14px}.gifts h2{margin:0;font-size:22px;font-weight:900}.gifts>.helper{padding:0;margin:-6px 0 0}
+.gifts button{font:inherit;color:inherit;text-align:left;cursor:pointer}
+.gift-picks{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border:6px solid #31466b;background:#31466b}
+.gift-pick{position:relative;display:grid;align-content:start;gap:4px;min-height:176px;padding:12px;border:0;color:#fff;background:var(--ink,#26337a)}
+.gift-pick .line-icon{width:64px;height:64px;margin-bottom:4px}.gift-pick small{font-size:12px;line-height:1.4}.gift-pick strong{font-size:16px;font-weight:900;line-height:1.35;text-wrap:balance;word-break:auto-phrase}.gift-pick .gift-price{margin-top:auto;padding-top:6px}
+.gift-set{--ink:#26337a}.gift-ichigeki{--ink:#7a1f24}.gift-horse{--ink:#5a3310}.gift-goods{--ink:#0c5a5e}
+.gift-price{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;font-variant-numeric:tabular-nums}.gift-price b{font-size:18px;font-weight:900;white-space:nowrap}.gift-price em{font-style:normal;font-size:12px;font-weight:900;padding:2px 6px;background:#ffd400;color:#04070c;white-space:nowrap}.gift-price s{font-size:12px;opacity:.75;white-space:nowrap}
+.gift-cats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.gift-cats button{display:flex;align-items:center;gap:8px;min-height:48px;padding:6px 8px;border:1px solid #31466b;background:#04070c;color:#d5deee;font-size:13px;font-weight:700;line-height:1.25}.gift-cats .line-icon{width:26px;height:26px;flex:none}.gift-cats span{word-break:auto-phrase;text-wrap:balance}.gift-cats button[aria-pressed=true]{border-color:#ffd400;background:#17305c;color:#fff}
+.gift-list{border-top:1px solid #1d2a42}.gift{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:start;width:100%;padding:12px 2px;border:0;border-bottom:1px solid #1d2a42;background:none;color:#fff}.gift-name{display:grid;gap:3px}.gift-name strong{font-size:15px;line-height:1.4}.gift-name small{color:#a9bbdc;font-size:12px;line-height:1.6}.gift .gift-price{flex-direction:column;align-items:flex-end}
+@media(min-width:700px){.gift-picks{grid-template-columns:repeat(4,minmax(0,1fr))}.gift-cats{grid-template-columns:repeat(5,minmax(0,1fr))}}
+.gift-pick>*{min-width:0;max-width:100%}.gift-pick strong,.gift-cats span{min-width:0;overflow-wrap:anywhere}.fund-sum :is(strong,span){white-space:nowrap}
+@media(max-width:480px){.gift-cats button{flex-direction:column;justify-content:center;gap:4px;padding:8px 2px;text-align:center;font-size:12px}}
+@media(max-width:350px){.gift-pick{padding:10px}.gift-pick strong{font-size:15px}.gift-price b{font-size:16px}.fund-sum strong{font-size:42px}.gift-cats button{font-size:11px}}

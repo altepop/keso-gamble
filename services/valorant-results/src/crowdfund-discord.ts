@@ -20,8 +20,8 @@ const menu=(id:string,placeholder:string,options:Array<{label:string;value:strin
 const ITEMS_BUTTON={type:2,style:2,label:'持ち物へ',emoji:{name:'🎒'},custom_id:'it:open'};
 const when=(t:number)=>`<t:${Math.floor(t/1000)}:f>（<t:${Math.floor(t/1000)}:R>）`;
 export function fundProgress(p:Project){
- const percent=Math.min(100,Math.floor(p.raised*100/p.goal)),filled=Math.floor(percent/10),left=p.goal-p.raised;
- const next=p.status==='funded'?'🎉 **目標達成！** 締切まで、まだ支援できるで':`🔥 あと **${kp(left)}** で達成！`;
+ const percent=Math.floor(p.raised*100/p.goal),filled=Math.min(10,Math.floor(percent/10)),left=p.goal-p.raised;
+ const next=p.status==='funded'?'🎉 **目標達成！** 締切まで、まだ支援できるで（超えた分も、ぜんぶ募集した人に届く）':`🔥 あと **${kp(left)}** で達成！`;
  return `${'🟩'.repeat(filled)}${'⬜'.repeat(10-filled)} ${percent}%\n**${kp(p.raised)}** / ${kp(p.goal)}　支援者${p.backers}人\n${next}`;
 }
 /** 「普段 60,000 → 36,000 KP（40%OFF）」 */

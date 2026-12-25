@@ -1,6 +1,6 @@
 // 対象はリーチ者1人の潜在ロン。頭ハネ/支払額/他家の和了は別の評価。
-import{ronRiskFeatures}from'./ron-risk-features.js?v=web-b00d1974ac9abe19';
-import{RON_MODEL}from'./ron-risk-model.js?v=web-b00d1974ac9abe19';
+import{ronRiskFeatures}from'./ron-risk-features.js?v=web-50aeced0d7905e4e';
+import{RON_MODEL}from'./ron-risk-model.js?v=web-50aeced0d7905e4e';
 export function ronProbability(v,k,s,visible){
  if(s===v.seat||!v.riichi[s])return null;
  const {knownSafe,values}=ronRiskFeatures(v,k,s,visible);
