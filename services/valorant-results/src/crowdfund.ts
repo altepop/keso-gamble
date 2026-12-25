@@ -223,7 +223,7 @@ export async function runFunds(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},guild
    const users=(await env.DB.prepare('SELECT user FROM kp_fund_pledges WHERE project=? GROUP BY user ORDER BY SUM(share) DESC,user LIMIT 15').bind(p.id).all<{user:string}>()).results;
    await enqueue(env,`fund-goal:${p.id}`,['@everyone',`🎉 **クラウドファンディング達成！『${p.title}』**`,`<@${p.owner}> の募集が、目標 **${kp(p.goal)}** に届いた！`,`🤝 支援者：${users.map(u=>`<@${u.user}>`).join(' ')}${p.backers>users.length?` ほか${p.backers-users.length}人`:''}`,`支援者には称号「${p.title}の支援者」とリターンが届いたで。👉 \`/kurafan box\` で受け取ってな`,...(stage===2?['-# 締切まで、まだ支援できるで']:[])].join('\n'),now+1);
   }
-  if(stage===3)await enqueue(env,`fund-end:${p.id}`,p.status==='done'?`🏁 **クラウドファンディング終了『${p.title}』**\n支援者${p.backers}人のおかげで、<@${p.owner}> に **${kp(p.raised)}** が届いたで！`:`📪 **クラウドファンディング終了『${p.title}』**\n${p.raised>=p.goal?`支援者があと${FUND_BACKERS-p.backers}人足りず、`:`目標まであと${kp(p.goal-p.raised)}届かず、`}今回は不成立や。${p.backers?'支援されたKPは全額返したで。':''}`,now+2);
+  if(stage===3)await enqueue(env,`fund-end:${p.id}`,p.status==='done'?`🏁 **クラウドファンディング終了『${p.title}』**\n支援者${p.backers}人のおかげで、<@${p.owner}> に **${kp(p.raised)}** が届いたで！`:`📪 **クラウドファンディング終了『${p.title}』**\n目標まであと${kp(p.goal-p.raised)}届かず、今回は不成立や。${p.backers?'支援されたKPは全額返したで。':''}`,now+2);
   await env.DB.prepare('UPDATE kp_fund_projects SET posted=? WHERE id=? AND posted<?').bind(stage,p.id,stage).run();
  }
 }

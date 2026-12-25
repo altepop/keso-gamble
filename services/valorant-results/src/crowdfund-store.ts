@@ -2,12 +2,17 @@ import type {KpEnv} from './kp.ts';
 // クラウドファンディング (/kurafan): tables and triggers. A pledge and a claim are ordinary wallet operations, so the KP, the
 // pledge, reaching the goal and the rewards of every backer change in one insert. Closing a project is one UPDATE whose
 // trigger either pays the owner or refunds everyone. Nothing is ever paid twice: ledger ids are fixed per project and member.
-export const FUND_BACKERS=3;
+/** One backer is enough. It was three; the trigger in the database carries the number, so an older one is replaced once. */
+export const FUND_BACKERS=1;
 const J=(path:string)=>`json_extract(NEW.response,'$.result.${path}')`;
+const grantClaims=(at:string,which:string)=>`INSERT OR IGNORE INTO kp_fund_claims(id,project,guild,user,key,paid,share,at,expires_at) SELECT q.id||'-'||g.key,q.project,q.guild,q.user,json_extract(g.value,'$.k'),json_extract(g.value,'$.p'),json_extract(g.value,'$.s'),${at},${at}+json_extract(g.value,'$.d')*86400000 FROM kp_fund_projects p JOIN kp_fund_pledges q ON q.project=p.id JOIN json_each(q.grants) g WHERE ${which} AND p.status='funded'`;
 const ready=new WeakSet<object>();
 export async function ensureFund(env:KpEnv){
  if(ready.has(env.DB))return;
+ const old=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='kp_fund_pledge_apply'").first<{sql:string}>(),replace=!!old&&!old.sql.includes(`backers>=${FUND_BACKERS};`);
+ const NOW=Date.now();
  await env.DB.batch([
+  ...(replace?['DROP TRIGGER IF EXISTS kp_fund_pledge_apply']:[]),
   // posted: how far the 稼ぎch posts have come (1 opened, 2 funded, 3 closed).
   `CREATE TABLE IF NOT EXISTS kp_fund_projects(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,title TEXT NOT NULL,goal INTEGER NOT NULL CHECK(goal>0),raised INTEGER NOT NULL DEFAULT 0,backers INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','funded','done','failed')),month TEXT NOT NULL,created_at INTEGER NOT NULL,ends_at INTEGER NOT NULL,funded_at INTEGER,closed_at INTEGER,posted INTEGER NOT NULL DEFAULT 0,UNIQUE(guild,owner,month))`,
   `CREATE INDEX IF NOT EXISTS kp_fund_active ON kp_fund_projects(guild,ends_at) WHERE status IN('open','funded')`,
@@ -35,7 +40,7 @@ export async function ensureFund(env:KpEnv){
    SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'fund_closed') END;
    UPDATE kp_fund_projects SET raised=raised+${J('fundPledge.share')},backers=(SELECT COUNT(DISTINCT user) FROM kp_fund_pledges WHERE project=${J('fundPledge.project')}) WHERE id=${J('fundPledge.project')};
    UPDATE kp_fund_projects SET status='funded',funded_at=NEW.at WHERE id=${J('fundPledge.project')} AND status='open' AND raised>=goal AND backers>=${FUND_BACKERS};
-   INSERT OR IGNORE INTO kp_fund_claims(id,project,guild,user,key,paid,share,at,expires_at) SELECT q.id||'-'||g.key,q.project,q.guild,q.user,json_extract(g.value,'$.k'),json_extract(g.value,'$.p'),json_extract(g.value,'$.s'),NEW.at,NEW.at+json_extract(g.value,'$.d')*86400000 FROM kp_fund_projects p JOIN kp_fund_pledges q ON q.project=p.id JOIN json_each(q.grants) g WHERE p.id=${J('fundPledge.project')} AND p.status='funded';
+   ${grantClaims('NEW.at',`p.id=${J('fundPledge.project')}`)};
   END`,
   `CREATE TRIGGER IF NOT EXISTS kp_fund_claim_apply AFTER INSERT ON kp_operations WHEN ${J('fundClaim.id')} IS NOT NULL BEGIN
    UPDATE kp_fund_claims SET used_at=NEW.at WHERE id=${J('fundClaim.id')} AND guild=NEW.guild AND user=NEW.user AND used_at IS NULL AND (expires_at IS NULL OR expires_at>NEW.at);
@@ -51,6 +56,11 @@ export async function ensureFund(env:KpEnv){
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-payout:'||NEW.id,NEW.guild,NEW.owner,NEW.raised,'crowdfund',NEW.closed_at WHERE NEW.status='done' AND NEW.raised>0;
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-refund:'||NEW.id||':'||user,NEW.guild,user,SUM(paid),'crowdfund-refund',NEW.closed_at FROM kp_fund_pledges WHERE project=NEW.id AND NEW.status='failed' GROUP BY user;
   END`,
+  // A project that already had the KP but was waiting for more people reaches its goal now, with its rewards.
+  ...(replace?[
+   `UPDATE kp_fund_projects SET status='funded',funded_at=${NOW} WHERE status='open' AND raised>=goal AND backers>=${FUND_BACKERS} AND ends_at>${NOW}`,
+   grantClaims('p.funded_at','1=1'),
+  ]:[]),
  ].map(sql=>env.DB.prepare(sql)));
  ready.add(env.DB);
 }

@@ -1,8 +1,8 @@
 // モードB：仮の簡易AI（B3の本格AIまでのつなぎ・進行の検証用）。
 // 見えている情報（view）だけで判断する：和了れるなら和了る、テンパイならリーチ、
 // 受け入れ最大の牌を切る、役牌だけポン、リーチ者がいて手が遠ければ現物を切る。
-import { kindOf, toCounts, isHonor, isRed } from './tiles.js?v=web-65aae2d709f4fa29';
-import { shanten, ukeire } from './shanten.js?v=web-65aae2d709f4fa29';
+import { kindOf, toCounts, isHonor, isRed } from './tiles.js?v=web-b00d1974ac9abe19';
+import { shanten, ukeire } from './shanten.js?v=web-b00d1974ac9abe19';
 
 function visibleCounts(view) {
   const c = toCounts(view.hand.map(kindOf));

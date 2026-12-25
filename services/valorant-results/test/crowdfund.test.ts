@@ -73,21 +73,21 @@ test('starting: 10,000 to 1,000,000 KP, up to 7 days, once a month, and a repeat
  assert.equal((await startFund(f.env,guild,owner,id,{title:'椅子',goal:1_000_000,days:7})).id,first.id);
  await assert.rejects(f.start(),/月1回/);f.at(Date.parse('2027-01-01T00:00:00+09:00'));assert.ok(await f.start());
 });
-test('half of a reward and all of a donation reach the goal; the third backer completes it and everyone gets their rewards at once',async t=>{
+test('half of a reward and all of a donation reach the goal; reaching it completes it and everyone gets their rewards at once',async t=>{
  const f=await fixture(t),p=await f.start(100_000),before=f.balance(a);
  await f.pledge(a,p.id,'horse-gold',2);
  let now=(await readFund(f.env,guild,p.id))!;assert.equal(before-f.balance(a),72_000);assert.equal(now.raised,36_000);
- await f.cheer(b,p.id,64_000);now=(await readFund(f.env,guild,p.id))!;
- assert.equal(now.raised,100_000);assert.equal(now.status,'open','two backers are not enough');assert.equal((await f.box(a)).length,0);
- assert.match((await f.ui(c,'kf:open:'+p.id)).content,/あと1人で達成！/);
+ await f.cheer(b,p.id,63_000);now=(await readFund(f.env,guild,p.id))!;
+ assert.equal(now.raised,99_000);assert.equal(now.status,'open');assert.equal((await f.box(a)).length,0);
+ assert.match((await f.ui(c,'kf:open:'+p.id)).content,/あと \*\*1,000 KP\*\* で達成！/);
  await f.cheer(c,p.id,1_000);assert.equal((await readFund(f.env,guild,p.id))!.status,'funded');
  assert.deepEqual((await f.box(a)).map(x=>x.key),['horse-gold','horse-gold']);
  await f.pledge(rich,p.id,'relic-100');assert.equal((await f.box(rich)).length,1,'a later pledge is delivered at once');assert.equal((await f.box(a)).length,2);
  assert.match((await titlesOf(f.env,guild)).get(b)!,/ゲーミングチェアの支援者/);assert.equal((await titlesOf(f.env,guild)).has(owner),false);
  const had=f.balance(owner);await runFunds(f.env,guild);assert.equal(f.balance(owner),had,'paid only at the end');
  f.at(T0+7*DAY);await assert.rejects(f.cheer(a,p.id,1_000),/終わって/);
- await runFunds(f.env,guild);await runFunds(f.env,guild);assert.equal(f.balance(owner)-had,107_000,'36,000 + 64,000 + 1,000 + 6,000, once');
- assert.deepEqual(f.posts().map(x=>x.id),['fund-open','fund-goal','fund-end']);assert.match(f.posts()[2].text,/107,000 KP/);assert.deepEqual(f.posts().map(x=>x.text.startsWith('@everyone\n')),[true,true,false]);
+ await runFunds(f.env,guild);await runFunds(f.env,guild);assert.equal(f.balance(owner)-had,106_000,'36,000 + 63,000 + 1,000 + 6,000, once: also what came after the goal');
+ assert.deepEqual(f.posts().map(x=>x.id),['fund-open','fund-goal','fund-end']);assert.match(f.posts()[2].text,/106,000 KP/);assert.deepEqual(f.posts().map(x=>x.text.startsWith('@everyone\n')),[true,true,false]);
  assert.deepEqual(f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'fund-%' ORDER BY at,id").all().map(r=>JSON.parse(String(r.body)).allowed_mentions.parse),[['everyone'],['everyone'],[]]);
 });
 test('a project that ends short refunds every KP and gives nothing',async t=>{
@@ -98,9 +98,19 @@ test('a project that ends short refunds every KP and gives nothing',async t=>{
  assert.match(f.posts().at(-1)!.text,/不成立/);assert.equal((await titlesOf(f.env,guild)).size,0);
  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM kp_ledger WHERE kind='crowdfund-refund'").get()!.n,2);
 });
-test('enough KP but too few people still fails, and the post says which',async t=>{
- const f=await fixture(t),p=await f.start(10_000,1);await f.cheer(a,p.id,20_000);f.at(T0+DAY);await runFunds(f.env,guild);
- assert.equal(f.balance(a),5_000_000);assert.match(f.posts().at(-1)!.text,/あと2人足りず/);
+test('one backer is enough, and the owner gets all of it even far over the goal',async t=>{
+ const f=await fixture(t),p=await f.start(10_000,1);await f.cheer(a,p.id,1_000_000);assert.equal((await readFund(f.env,guild,p.id))!.status,'funded');
+ f.at(T0+DAY);await runFunds(f.env,guild);assert.equal(f.balance(a),4_000_000);assert.equal(f.balance(owner),6_000_000);
+});
+test('a database that still asks for three backers is changed once, and a waiting project reaches its goal with its rewards',async t=>{
+ const f=await fixture(t),p=await f.start(10_000),short=await startFund(f.env,guild,b,flake(),{title:'机',goal:50_000,days:7});
+ const read=()=>String(f.sql.prepare("SELECT sql FROM sqlite_master WHERE name='kp_fund_pledge_apply'").get()!.sql);
+ const three=read().replace('backers>=1;','backers>=3;');assert.notEqual(three,read());f.sql.exec('DROP TRIGGER kp_fund_pledge_apply');f.sql.exec(three);
+ await f.pledge(a,p.id,'horse-gold');await f.cheer(a,short.id,5_000);assert.equal((await readFund(f.env,guild,p.id))!.status,'open');assert.equal((await f.box(a)).length,0);
+ const next={...f.env,DB:new Proxy(f.env.DB,{get:(d,k)=>{const v=(d as any)[k];return typeof v==='function'?v.bind(d):v;}})} as typeof f.env;
+ await ensureFund(next);assert.match(read(),/backers>=1;/);
+ assert.equal((await readFund(f.env,guild,p.id))!.status,'funded');assert.deepEqual((await f.box(a)).map(x=>x.key),['horse-gold']);assert.equal((await readFund(f.env,guild,short.id))!.status,'open');
+ const before=f.balance(a);await f.pledge(a,p.id,'relic-50');assert.equal(before-f.balance(a),6_000);assert.equal((await f.box(a)).length,2,'one trigger, not two');
 });
 test('only the owner closes early, only after the goal; the payout happens once',async t=>{
  const f=await fixture(t),p=await f.start(10_000);
