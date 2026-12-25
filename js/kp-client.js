@@ -23,8 +23,11 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
  if(!token){token=read(temporary,tokenKey);if(token){try{saveToken(token);}catch{}}}
  try{pending=JSON.parse(read(pendingStorage,pendingKey)||'null');}catch{pending=null;}
  async function api(path,body,session=token){
-  let response;try{response=await request(root+'/api/kp/'+path,{method:body?'POST':'GET',headers:{...(session?{Authorization:'Bearer '+session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw Error('通信を確認できません。送信済みの操作は「通信結果を確認」で確認できます。');}
-  let data;try{data=await response.json();}catch{throw Object.assign(Error(response.status===401?'接続が切れました。同じDiscordアカウントで再接続してください。':'応答を確認できません。「通信結果を確認」を押してください。'),{status:response.status});}
+  let response;try{response=await request(root+'/api/kp/'+path,{method:body?'POST':'GET',headers:{...(session?{Authorization:'Bearer '+session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw Object.assign(Error('通信を確認できません。送信済みの操作は「通信結果を確認」で確認できます。'),{network:true});}
+  let data=null;try{data=await response.json();}catch{}
+  // Our server answers every request with JSON, and every refusal with `error`. Anything else came from something
+  // in between (Discord's proxy, Cloudflare): it says nothing about this session or whether the operation arrived.
+  if(!data||typeof data!=='object'||(!response.ok&&typeof data.error!=='string'))throw Object.assign(Error('通信が途中で断られました。少し待ってください。送信済みの操作は「通信結果を確認」で確認できます。'),{status:response.status,relayed:true});
   if(!response.ok){const error=Error(data.error||'処理に失敗しました。');error.status=response.status;error.definitive=data.retryable===false;throw error;}
   return data;
  }

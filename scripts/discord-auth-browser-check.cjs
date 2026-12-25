@@ -4,8 +4,8 @@ let browser;
 (async()=>{
  const{createInitialState}=await import('../js/engine.js');
  browser=await engine.launch(engineName==='chromium'?{executablePath:process.env.CHROMIUM_PATH||(existsSync('/usr/bin/chromium')?'/usr/bin/chromium':undefined),args:['--no-sandbox']}:{});
- for(const scenario of (process.argv[2]?[process.argv[2]]:['success','dm-touch','dm-refresh-touch','guild-touch','guild-refresh-touch','cancel','cancel-saved','unconfigured','different-user','sdk-ready-failure'])){
-  const errors=[],ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:engineName==='webkit'||scenario.includes('touch'),hasTouch:engineName==='webkit'||scenario.includes('touch')});let exchanges=0,challenge,operations=0,stateReads=0,failedModule=scenario==='module-failure',failedBootstrap=scenario==='bootstrap-failure';const bareModules=[];let releaseApp;const appGate=scenario==='stalled-module'?new Promise(resolve=>{releaseApp=resolve;}):null;let releaseConfig;const configGate=new Promise(resolve=>{releaseConfig=resolve;});
+ for(const scenario of (process.argv[2]?[process.argv[2]]:['success','dm-touch','dm-refresh-touch','guild-touch','guild-refresh-touch','cancel','cancel-saved','unconfigured','different-user','sdk-ready-failure','session-lost','relay-refusal','relay-at-login'])){
+  const errors=[],ctx=await browser.newContext({viewport:{width:390,height:844},isMobile:engineName==='webkit'||scenario.includes('touch'),hasTouch:engineName==='webkit'||scenario.includes('touch')});let refuse=false,refused=0,exchanges=0,challenge,operations=0,stateReads=0,failedModule=scenario==='module-failure',failedBootstrap=scenario==='bootstrap-failure';const bareModules=[];let releaseApp;const appGate=scenario==='stalled-module'?new Promise(resolve=>{releaseApp=resolve;}):null;let releaseConfig;const configGate=new Promise(resolve=>{releaseConfig=resolve;});
   await ctx.addInitScript(({scenario})=>{
    if(scenario==='stalled-module')window.kesoBootWatchdogMs=1500;
    for(const name of ['Audio','AudioContext','webkitAudioContext','RTCPeerConnection'])Object.defineProperty(window,name,{value:function(){throw Error('Unexpected media activation '+name);}});
@@ -46,6 +46,9 @@ let browser;
   await ctx.route('https://100000000000000000.discordsays.com/**',async route=>{
    const path=new URL(route.request().url()).pathname;
    if(path.startsWith('/.proxy/kp-api/api/kp/')){
+    // Discord's own proxy refuses in its own words; only our server's `error` means that the session is gone.
+    if(scenario==='relay-refusal'&&refuse&&++refused||scenario==='relay-at-login'&&path.endsWith('/activity/challenge')&&!refused++){await route.fulfill({status:401,json:{message:'401: Unauthorized',code:0}});return;}
+    if(scenario==='session-lost'&&refuse&&exchanges===1&&/\/(state|pulse)$/.test(path)){await route.fulfill({status:401,json:{error:'接続が切れました。'}});return;}
     if(path.endsWith('/feed')){await route.fulfill({json:{entries:[]}});return;}
     let result;
     if(path.endsWith('/activity/config')){
@@ -80,6 +83,7 @@ let browser;
    const body=legacy?readFileSync(resolve(__dirname,'../tests/fixtures/legacy-casino.js')):revision?require('node:child_process').execFileSync('git',['show',revision+':'+require('node:path').relative(resolve(__dirname,'..'),file)],{cwd:resolve(__dirname,'..')}):readFileSync(file);
    await route.fulfill({status:200,contentType:path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html',body});
   });
+  if(['session-lost','relay-refusal'].includes(scenario))await page.clock.install(); // before the app starts its polls
   await page.goto('https://100000000000000000.discordsays.com/?frame_id=frame&instance_id=instance&platform='+(engineName==='webkit'||scenario.includes('touch')?'mobile&mobile_app_version=300.0':'desktop')+(scenario.startsWith('guild-')?'&guild_id=100000000000000100&channel_id=100000000000000101':''),scenario==='stalled-module'?{waitUntil:'commit'}:undefined);
   if(process.env.KESO_EXPECT_LEGACY_FAILURE){
    await legacyFailure;
@@ -116,6 +120,19 @@ let browser;
    await page.getByText('Discordで本人確認しています…').waitFor();assert.equal(exchanges,0);releaseConfig();
   }
   if(process.env.KESO_MIXED_CASINO)assert.deepEqual(bareModules,[],'all transitive browser modules carry the release version');
+  if(['session-lost','relay-refusal'].includes(scenario)){
+   await page.locator('.title-start').filter({hasText:'900'}).click();await page.locator('.nav-btn[data-screen=play]').click();
+   refuse=true;
+   for(let i=0;i<4;i++){await page.clock.fastForward(5000);await page.waitForTimeout(150);}
+   if(scenario==='session-lost'){for(let i=0;i<8&&exchanges<2;i++){await page.clock.fastForward(1500);await page.waitForTimeout(150);}assert.equal(exchanges,2,'one new sign-in');await page.getByText('つなぎ直しました').waitFor();}
+   else {assert.ok(refused>0,'the refresh was refused');assert.equal(exchanges,1,'a refusal on the way never ends the session');}
+   await page.locator('[data-view=play]').waitFor();assert.equal(await page.locator('#kp-connect-code').count(),0);assert.equal(operations,0);
+   assert.deepEqual(errors,[]);console.log('Passed Activity scenario: '+engineName+' '+scenario);await ctx.close();continue;
+  }
+  if(scenario==='relay-at-login'){
+   await page.locator('.title-start').filter({hasText:'900'}).waitFor({timeout:10000});assert.equal(exchanges,1);assert.equal(refused,2);
+   assert.deepEqual(errors,[]);console.log('Passed Activity scenario: '+engineName+' '+scenario);await ctx.close();continue;
+  }
   if(scenario==='success'||scenario==='slow-config'||scenario.includes('touch')){
    await page.locator('.title-start').filter({hasText:'900'}).waitFor();assert.equal(await page.locator('#kp-connect-code').count(),0);assert.equal(exchanges,1);
    assert.deepEqual((await page.evaluate(()=>window.__sdkCommands)).filter(cmd=>cmd!=='SET_CONFIG'),['READY','AUTHORIZE','AUTHENTICATE']);assert.deepEqual(await page.evaluate(()=>window.__authorizeArgs.scope),['identify']);

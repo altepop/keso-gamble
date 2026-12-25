@@ -1,5 +1,5 @@
 // モードB：シャンテン数・待ち・受け入れ・和了形の分解。手牌は34要素の枚数表。
-import { KIND_COUNT, YAOCHU } from './tiles.js?v=web-c340854ceadc0c0e';
+import { KIND_COUNT, YAOCHU } from './tiles.js?v=web-8fdc6b9d28ad8901';
 
 // 色ごと（萬子・筒子・索子・字牌）に、取れる「面子・塔子・雀頭」の組み合わせを求めて使い回す
 const partCache = new Map();

@@ -2,7 +2,7 @@ export const isDiscordActivity=(host=globalThis.location?.hostname??'')=>host.en
 const sdkInstances=new Map();
 async function officialSdk(applicationId){
  if(!sdkInstances.has(applicationId)){
-  const {DiscordSDK}=await import('./vendor/discord-sdk.js?v=web-c340854ceadc0c0e');
+  const {DiscordSDK}=await import('./vendor/discord-sdk.js?v=web-8fdc6b9d28ad8901');
   sdkInstances.set(applicationId,new DiscordSDK(applicationId,{disableConsoleLogOverride:true}));
  }
  return sdkInstances.get(applicationId);
@@ -17,19 +17,31 @@ export async function prepareDiscordActivity({host=globalThis.location?.hostname
  await deadline(sdk.ready(),15000);
 }
 const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/g,'');
-export async function connectDiscordActivity(wallet,{host=globalThis.location?.hostname??'',sdkFactory=officialSdk}={}){
+/** Which part of the sign-in failed, so that a report from a member says where to look. */
+const STEPS=['設定の取得','Discordの起動','受付番号の取得','Discordの許可','本人確認','Discordへの登録','口座の読み込み'];
+export async function connectDiscordActivity(wallet,options={}){
+ const at={step:0};
+ try{return await connectActivity(wallet,options,at);}
+ catch(error){throw Object.assign(error instanceof Error?error:Error(String(error)),{step:at.step+1,stepName:STEPS[at.step]});}
+}
+async function connectActivity(wallet,{host=globalThis.location?.hostname??'',sdkFactory=officialSdk},at){
  if(!isDiscordActivity(host))return {kind:'outside'};
  const config=await wallet.activityConfig();
  if(!config.available)return {kind:'manual'};
+ at.step=1;
  const sdk=await sdkFactory(config.applicationId);
  await deadline(sdk.ready(),15000);
  const codeVerifier=base64url(crypto.getRandomValues(new Uint8Array(32)));
  const codeChallenge=base64url(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(codeVerifier))));
+ at.step=2;
  const {nonce}=await wallet.activityChallenge(codeChallenge);
+ at.step=3;
  let code;
  try{({code}=await deadline(sdk.commands.authorize({client_id:config.applicationId,response_type:'code',scope:['identify'],state:nonce,prompt:'none',code_challenge:codeChallenge,code_challenge_method:'S256'}),120000));}
  catch{throw Error('Discordの接続を完了できませんでした。許可画面を確認して、もう一度接続してください。');}
+ at.step=4;
  const result=await wallet.exchangeActivity({nonce,code,codeVerifier});
+ at.step=5;
  let auth;
  try{auth=await deadline(sdk.commands.authenticate({access_token:result.accessToken}),15000);}
  catch{throw Error('Discordの接続を確認できませんでした。もう一度お試しください。');}
@@ -39,6 +51,7 @@ export async function connectDiscordActivity(wallet,{host=globalThis.location?.h
  if(typeof sdk.commands.setConfig==='function'){
   try{await deadline(sdk.commands.setConfig({use_interactive_pip:true}),3000);}catch{ /* Optional on older Discord clients. */ }
  }
+ at.step=6;
  const state=await wallet.acceptActivitySession(result.token,result.userId);
  return {kind:'connected',state};
 }
