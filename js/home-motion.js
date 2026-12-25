@@ -1,5 +1,5 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText} from './home-view.js?v=web-f752f613cf676d55';
+import {countdownText} from './home-view.js?v=web-6c74319167296876';
 let player=null,played=false;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */
@@ -68,23 +68,24 @@ export function setTicker(root,paused){
 }
 let shown=null,owner=null,frame=0;
 /** The change itself, lifting off the balance. It lives outside the page, so a redraw does not cut it short. */
+export const clearFloat=()=>document.querySelector('.kp-float')?.remove();
 function floatChange(change){
- document.querySelector('.kp-float')?.remove();
+ clearFloat();const from=document.querySelector('.screen')?.dataset.view;
  // The header's buttons settle a moment after a redraw; measure the balance where it ends up.
  setTimeout(()=>{
-  const place=document.querySelector('[data-kp-balance]');if(!place||document.hidden)return;
+  const place=document.querySelector('[data-kp-balance]');if(!place||document.hidden||document.querySelector('.screen')?.dataset.view!==from)return;
   const box=place.getBoundingClientRect(),tip=document.createElement('div');
   tip.className='kp-float '+(change>0?'up':'down');tip.setAttribute('aria-hidden','true');tip.textContent=(change>0?'+':'−')+Math.abs(change).toLocaleString('ja-JP');
   tip.style.left=box.left+box.width/2+'px';tip.style.top=box.bottom+'px';tip.addEventListener('animationend',()=>tip.remove());document.body.append(tip);
  },180);
 }
-/** Counts the balance pill from the last amount seen to the new one: gold up, red down. */
-export function countBalance(root,who){
+/** Counts the balance pill from the last amount seen to the new one: gold up, red down. quiet: a page was just opened, so nothing moves. */
+export function countBalance(root,who,quiet=false){
  const el=root.querySelector('[data-kp-balance]');
  cancelAnimationFrame(frame);
  if(!el){if(owner!==who){shown=null;owner=who;}return;}
  const target=Number(el.dataset.kpBalance),write=n=>{el.textContent=Math.round(n).toLocaleString('ja-JP')+' KP';};
- if(owner!==who||shown===null||calm()||shown===target){owner=who;shown=target;return;}
+ if(owner!==who||shown===null||calm()||shown===target||quiet){owner=who;shown=target;return;}
  const from=shown,started=performance.now();floatChange(target-from);el.classList.add(target>from?'kp-up':'kp-down');
  const step=now=>{
   const x=Math.min(1,Math.max(0,(now-started)/700));shown=x<1?Math.round(from+(target-from)*(1-(1-x)**3)):target;

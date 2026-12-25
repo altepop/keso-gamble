@@ -1,5 +1,5 @@
-import {pageBoard} from './page-board.js?v=web-f752f613cf676d55';
-import {escapeHTML} from './progression-views.js?v=web-f752f613cf676d55';
+import {pageBoard} from './page-board.js?v=web-6c74319167296876';
+import {escapeHTML} from './progression-views.js?v=web-6c74319167296876';
 
 const kp = value => Number(value).toLocaleString('ja-JP') + ' KP';
 const signed = value => (value > 0 ? '+' : '') + kp(value);
@@ -25,12 +25,12 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
     const canShoot = session?.status === 'open' && spec?.canStart && Date.now() < session.expiresAt && session.balls > 0;
     const button = (action, label, off = false) =>
       '<button type="button" class="action-btn" data-action="pachinko-' + action + '"' + disabled(busy || off) + '>' + label + '</button>';
-    const controls = !ui.owner ? '<p class="helper">KPの利用状況を確認するには口座を接続してください。</p>' :
-      '<div class="action-row">' + button('refresh', '利用状況を確認', Boolean(pending)) + '</div>';
+    const controls = !ui.owner ? '<p class="helper">試し打ちはこのまま遊べる。KPを使う台は、本番の口座だけ。</p>' :
+      '<div class="action-row">' + button('refresh', 'KPを使う台が開いているか見る', Boolean(pending)) + '</div>';
     const terms = spec && limits ? `<p>暫定スペック ／ 通常 ${odds(spec.lottery.normal)} ／ ST ${odds(spec.lottery.high)}</p>
       <p class="helper">支出上限 ${kp(limits.maxSpendKp)} ／ 時間上限 ${Math.ceil(limits.sessionTimeMs / 1000)}秒。追加貸出はありません。</p>` : '';
     const result = session?.lastResult ? (session.lastResult.outcome === 'jackpot' ? '大当たり' : 'はずれ') : '';
-    const view = session?.status === 'open' ? `<p>持ち玉 ${escape(session.balls)}玉 ／ 到達待ち ${escape(session.inFlight)}玉 ／ 保留 ${escape(session.holds.left)}・${escape(session.holds.right)}</p>
+    const view = session?.status === 'open' ? `<p>持ち玉 ${escape(session.balls)}玉 ／ 盤の上 ${escape(session.inFlight)}玉 ／ 抽選待ち（保留） ${escape(session.holds.left)}・${escape(session.holds.right)}</p>
       <p class="helper">${escape(result)}</p>
       <div class="field"><label for="pachinko-route">発射側</label><select id="pachinko-route"><option value="left">左打ち</option><option value="right"${ui.route === 'right' ? ' selected' : ''}>右打ち</option></select></div>
       <div class="field"><label for="pachinko-power">強さ</label><input id="pachinko-power" class="input" type="number" min="0" max="${escape(spec.board.powerSteps - 1)}" value="${escape(ui.power)}"></div>
@@ -40,11 +40,9 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
     const retry = pending ? `<div class="action-row">${button('retry','同じ操作の結果を確認')}</div>` : '';
     const history = items.length ? '<h3 class="panel-title">最近の精算</h3><ul>' +
       items.map(item => '<li>確定収支 ' + signed(item.netKp) + ' ／ 発射 ' + escape(item.fired) + '玉</li>').join('') + '</ul>' : '';
-    return `${session?.status==='open'?'':pageBoard({icon:'pachinko',label:'初号機',title:'まずは試し打ち',note:'KPは減らない。演出も全部見られる。'})}<section class="asset-card" aria-label="パチンコ">
-      <h2 class="panel-title">パチンコ</h2>
-      <div class="action-row"><a class="action-btn primary" href="./tools/pachinko-demo/" target="_blank" rel="noopener">試し打ちする</a>
-      <a class="action-btn" href="./tools/pachinko-records/" target="_blank" rel="noopener">暫定条件と精算例</a></div>
+    return `${session?.status==='open'?'':pageBoard({icon:'pachinko',label:'パチンコ初号機',title:'練習用の玉12個で試し打ち',note:'始動口に玉が入ると抽選、7が3つで大当たり。KPは減らない。',extra:'<a class="hero-cta" data-tool="試し打ち" href="./tools/pachinko-demo/" target="_blank" rel="noopener">試し打ちする</a>'})}<section class="asset-card pachinko-info" aria-label="パチンコ">
       ${controls}${terms}${view}${start}${retry}${history}
+      <p><a class="quiet-btn" data-tool="暫定条件と精算例" href="./tools/pachinko-records/" target="_blank" rel="noopener">暫定条件と精算例</a></p>
       <p class="helper" role="status">${busy ? '確認中です。' : escape(ui.error)}</p>
     </section>`;
   }

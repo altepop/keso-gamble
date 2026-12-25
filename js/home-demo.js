@@ -27,3 +27,5 @@ export const demoGifts={categories:[{id:'horse',name:'馬'},{id:'relic',name:'�
  {id:'set-start',cat:'set',name:'馬主デビューセット',base:28000,off:45,detail:'馬ノーマル＋シルバー＋遺物召喚50回',price:15400,limited:false,counts:[1]},
  {id:'set-fame',cat:'set',name:'目立ちたがりセット',base:80000,off:55,detail:'称号＋冠レース命名権＋特製煽り投稿',price:36000,limited:false,counts:[1]}
 ]};
+// Real relics with their real effects (tests compare them with the server's catalog).
+export const demoRelics=[{name:'野良の羅針盤',rarity:'一般',mode:'アンレ',short:'偶数KPの報酬：KP報酬＋1%'},{name:'負け知らずの札',rarity:'希少',mode:'カジノ',short:'各桁合計が7の倍数：KP報酬＋16%'},{name:'夜会の拳銃',rarity:'伝説',mode:'アンレ',short:'数字が2つ連続：KP報酬＋19%'},{name:'平方根の旅靴',rarity:'伝説',mode:'全ゲーム共通',short:'検証済み報酬の平方根（切り捨て）×3KP'}];

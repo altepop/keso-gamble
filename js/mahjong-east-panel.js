@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-f752f613cf676d55';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-f752f613cf676d55';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-f752f613cf676d55';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-f752f613cf676d55';
+import {pageBoard} from './page-board.js?v=web-6c74319167296876';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-6c74319167296876';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-6c74319167296876';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-6c74319167296876';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -25,7 +25,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-f752f613cf676d55');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-6c74319167296876');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  function formalDisplay(){
@@ -47,7 +47,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   if(s?.lastRound&&ui.board.seen!==s.lastRound.number&&!ui.pending&&!ui.busy)return resultBoard(s.lastRound,names,s.status==='finished',escape,ui.board);
   if(s?.status==='playing'&&tileLabel){
    if(ui.busy||(!ui.pending&&!ui.message.includes('再試行'))){
-    h+=ui.board.closed?btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,'参加費 '+format(s.entry)+' KP',true,ui.busy);
+    h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,'参加費 '+format(s.entry)+' KP',true,ui.busy);
    }
   }else if(s?.status==='finished'){
    h+='<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('');

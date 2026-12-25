@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-f752f613cf676d55';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-f752f613cf676d55';
+import {pageBoard} from './page-board.js?v=web-6c74319167296876';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-6c74319167296876';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -37,6 +37,13 @@ export function earnStatsPanel(state){
  return `${best?pageBoard({icon:/決闘/.test(best.label)?'duels':/鬼神卓|麻雀|雀魂/.test(best.label)?'mahjong':'play',label:'いちばん稼げてるモード',aside:'1戦の平均',title:esc(best.label.replace(/^VALORANT /,'')),value:signedKp(best.average),note:`${best.games}戦・最高 ${signedKp(best.best)}`}):''}<div class="panel earn-stats"><div class="card-body"><h2 class="panel-title">📊 あなたは何で稼げてる？</h2>${rows.length?`${rows.map((m,i)=>`<div class="asset-line"><span>${i===0&&m.average>0?'👑 ':''}<b>${esc(m.label.replace(/^VALORANT /,''))}</b><br><small>${m.games}戦・最高 ${signedKp(m.best)}</small></span><strong class="${m.average>0?'earn-up':m.average<0?'earn-down':''}">${signedKp(m.average)}<br><small>1戦の平均</small></strong></div>`).join('')}<p class="helper">直近${state.ledger.length}件の入出金から計算。遺物の増減も含む。</p>`:'<p class="helper">試合の記録が入ると、モードごとの平均が出ます。</p>'}</div></div>`;
 }
 const go=(screen,label)=>`<button type="button" class="action-btn" data-screen="${screen}">${label}</button>`;
+/** 1回でいくら: the plain amounts, largest first, so the page answers "what do I do for how much" at the top. */
+export function earnGuide(state){
+ const r=state.rewardRates??{},v=state.voiceRewards,quiz=Object.values(state.quizRates??{});
+ const rows=[r.unrated&&['アンレに勝つ','1,000〜100,000 KP',1000],r.competitive&&['コンペに勝つ','+'+kp(r.competitive.win),r.competitive.win],r.swiftplay&&['スイフトに勝つ','+'+kp(r.swiftplay.win),r.swiftplay.win],r.teamdeathmatch&&['チーデスに勝つ','+'+kp(r.teamdeathmatch.win),r.teamdeathmatch.win],
+  quiz.length&&['VCT QUIZを最後まで','最大 +'+kp(Math.max(...quiz)),Math.max(...quiz)],v?.enabled&&['通話に5分いる','+'+kp(v.amount??15),v.amount??15]].filter(Boolean).sort((a,b)=>b[2]-a[2]);
+ return rows.length?`<div class="panel earn-guide"><div class="card-body"><h2 class="panel-title">1回でいくら</h2>${rows.map(([what,value])=>`<div class="asset-line"><span>${what}</span><strong>${value}</strong></div>`).join('')}<p class="helper">試合は負けると減る。遺物を装備すると増える。</p></div></div>`:'';
+}
 /** What can still be collected today, and this week's reasons to play something else. */
 export function earnTodayPanel(state,now=Date.now()){
  const v=state.voiceRewards,voiceLeft=v?.enabled?Math.max(0,(v.dailyCap??720)-(v.earned??0)):0;

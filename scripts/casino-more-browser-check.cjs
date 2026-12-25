@@ -32,7 +32,7 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
   await page.emulateMedia({reducedMotion:'no-preference'});await game('slot');await page.locator('#slot-amount').fill('100');
   const spin=async(draws,skip=false)=>{
    const before=await cash();await rig(draws);
-   await page.evaluate(()=>{window.__slot=[];const t0=performance.now();let seen=-1;window.__slotTimer=setInterval(()=>{const reels=[...document.querySelectorAll('.slot-reel')],n=reels.filter(r=>!r.classList.contains('spinning')).length;if(document.querySelector('.slot-pull')?.textContent.includes('SPIN')&&seen<3)return;if(n!==seen){seen=n;window.__slot.push({n,left:reels.every((r,i)=>r.classList.contains('spinning')===(i>=n)),at:performance.now()-t0,cash:document.querySelector('.badge').textContent,status:document.querySelector('.casino-stage-status')?.textContent??''});}},8);});
+   await page.evaluate(()=>{window.__slot=[];const t0=performance.now();let seen=-1;window.__slotTimer=setInterval(()=>{const reels=[...document.querySelectorAll('.slot-reel')],n=reels.filter(r=>!r.classList.contains('spinning')).length;if(document.querySelector('.slot-pull')?.textContent.includes('回す')&&seen<3)return;if(n!==seen){seen=n;window.__slot.push({n,left:reels.every((r,i)=>r.classList.contains('spinning')===(i>=n)),at:performance.now()-t0,cash:document.querySelector('.badge').textContent,status:document.querySelector('.casino-stage-status')?.textContent??''});}},8);});
    await page.locator('[data-action=slot]').click();
    if(skip)await page.locator('.slot-pull[data-action=casino-skip]').click();
    await page.locator('.casino-verdict,.slot-ceremony').first().waitFor();

@@ -129,6 +129,10 @@ export const boardStyle = String.raw`
 .mb-portrait .mb-stage .mb-center .mb-cs b { font-size: 30px; }
 .mb-portrait .mb-river { left: 306px; top: calc(var(--mb-center-top) + 294px); width: 288px; transform-origin: 144px -150px; }
 .mb-portrait .mb-river .tile { width: 48px; height: 64px; }.mb-portrait .mb-river .tile.sideways { width: 64px; height: 48px; margin: 8px 0; }.mb-portrait .mb-river .tile.sideways > img { width: 45px; height: 60px; }
+/* A phone held upright has room to spare: larger discards, larger names. */
+.mb-tall .mb-stage .mb-center { left: 288px; width: 324px; height: 324px; }
+.mb-tall .mb-river { left: 288px; top: calc(var(--mb-center-top) + 330px); width: 324px; transform-origin: 162px -168px; }
+.mb-tall .mb-river .tile { width: 54px; height: 72px; }.mb-tall .mb-river .tile.sideways { width: 72px; height: 54px; margin: 9px 0; }.mb-tall .mb-river .tile.sideways > img { width: 51px; height: 68px; }
 .mb-portrait .mb-stage .mb-opp.pos-left { left: 14px; top: calc(var(--mb-center-top) + 312px); }
 .mb-portrait .mb-stage .mb-opp.pos-right { left: 676px; top: calc(var(--mb-center-top) - 128px); }
 .mb-portrait .mb-stage .mb-opp.pos-top { left: 330px; top: calc(var(--mb-center-top) - 400px); }
@@ -136,6 +140,10 @@ export const boardStyle = String.raw`
 .mb-portrait .mb-stage.mb-replay .mb-opp.pos-top { left: 14px; top: 104px; }
 .mb-portrait .mb-stage.mb-replay .mb-opp.pos-right { top: calc(var(--mb-center-top) - 166px); }
 .mb-portrait .mb-plate { min-width: 210px; max-width: 210px; }.mb-portrait .mb-plate b { font-size: 26px; }.mb-portrait .mb-plate small { font-size: 17px; }
+.mb-tall .mb-stage .mb-opp.pos-left { top: calc(var(--mb-center-top) + 372px); }.mb-tall .mb-stage .mb-opp.pos-right { left: 640px; top: calc(var(--mb-center-top) - 150px); }.mb-tall .mb-stage .mb-opp.pos-top { left: 325px; top: calc(var(--mb-center-top) - 432px); }
+.mb-tall .mb-plate { min-width: 250px; max-width: 250px; }.mb-tall .mb-plate b { font-size: 31px; }.mb-tall .mb-plate small { font-size: 22px; }.mb-tall .mb-stage .mb-opp .mb-mini-backs { max-width: 250px; }.mb-tall .mb-mini-backs .tile.back { width: 17px; height: 25px; }
+/* 白: an empty face reads as a missing tile. */
+.tile[data-k="31"] > img { border: 2px solid #3d6fb0; border-radius: 4px; width: 78%; height: 84%; }
 .mb-portrait .mb-replay .mb-open-hand { max-width: 190px; }.mb-portrait .mb-autos { top: 140px; grid-template-columns: 1fr 1fr; }.mb-portrait .mb-auto { width: 190px; font-size: 24px; white-space: nowrap; }
 .mb-portrait .mb-result { width: calc(100% - 28px); max-height: 95%; }.mb-portrait .mb-btn { min-height: 90px; font-size: 30px; }.mb-portrait .mb-hint { font-size: 25px; }
 :host{position:fixed!important;inset:0!important;display:block!important;width:100%!important;height:100%!important;max-width:none!important;max-height:none!important;margin:0!important;background:#0b1622!important;border:0!important;padding:0!important;z-index:2147483640;overflow:hidden;touch-action:none;color:white;font:16px/1.3 system-ui,sans-serif;user-select:none;-webkit-user-select:none}

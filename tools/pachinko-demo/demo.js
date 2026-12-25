@@ -1,7 +1,7 @@
 import demoData from './demo-data.js';
 import {readLcdReceipt} from '../../pachinko/lcd-timeline.js';
 import {FILM_DURATION_MS, filmFrame, paintFilm} from '../../pachinko/art/short-film.js';
-import {boardMesh, movingMesh, drawCanvas} from '../pachinko-preview/renderer.js';
+import {ballPath, drawBoard, pointOn} from './board-view.js';
 import {createPachinkoDemo} from './model.js';
 import {makeDemoStates} from './states.js';
 
@@ -13,23 +13,47 @@ const route = byId('route');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 let scenarios;
 const modes = {normal: '通常', st: 'RUSH／ST', 'time-short': '時短', residual: '残保留'};
-const pocketNames = {starter: '始動口', general: '一般入賞口', attacker: 'アタッカー', drain: '排出口'};
-const mesh = boardMesh(board, 8);
-const background = document.createElement('canvas');
+const pocketNames = {starter: '始動口に入った。抽選が1回たまる', general: '入賞口に入った。玉が3個増える', attacker: 'アタッカーに入った。玉が5個増える', drain: '排出口へ落ちた'};
+let flying = [], flight = 0;
 const film = byId('film');
 let demo;
 let animation = 0;
 
 function showBoard() {
   const canvas = byId('board');
-  const size = Math.min(720, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)));
-  if (size < 1) return;
-  if (canvas.width !== size) canvas.width = canvas.height = size;
-  drawCanvas(canvas, mesh, movingMesh([], board, 8, power.valueAsNumber), background);
+  const width = Math.min(900, Math.round(canvas.clientWidth * Math.min(devicePixelRatio, 2)));
+  if (width < 1) return;
+  if (canvas.width !== width) { canvas.width = width; canvas.height = Math.round(width * board.heightUm / board.widthUm); }
+  const now = performance.now();
+  flying = flying.filter(ball => ball.stay || now < ball.until + 500);
+  drawBoard(canvas, board, flying.map(ball => pointOn(ball.path, ball.from + (ball.to - ball.from) * Math.min(1, 1 - (ball.until - now) / ball.ms))));
+}
+
+// A ball climbs the rail when shot and waits at the top; the next step drops it where the engine says it went.
+function animate() {
+  cancelAnimationFrame(flight);
+  const frame = () => {
+    showBoard();
+    flight = flying.some(ball => performance.now() < ball.until + (ball.stay ? 0 : 500)) ? requestAnimationFrame(frame) : 0;
+  };
+  frame();
+}
+function launch(seq, side) {
+  const ms = reduced.matches ? 1 : 550;
+  flying.push({seq, side, path: ballPath(board, null, side, seq), from: 0, to: 0.36, ms, until: performance.now() + ms, stay: true});
+  animate();
+}
+function land(pocketId) {
+  const ball = flying.find(item => item.stay);
+  if (!ball) return;
+  const ms = reduced.matches ? 1 : 900;
+  Object.assign(ball, {path: ballPath(board, pocketId, ball.side, ball.seq), from: 0.36, to: 1, ms, until: performance.now() + ms, stay: false});
+  animate();
 }
 
 function render(session = demo.snapshot()) {
   const {game, lifecycle} = session;
+  const held = game.holds.left.length + game.holds.right.length;
   const shown = readLcdReceipt(game);
   const drawn = game.phase === 'drawn';
   byId('mode').textContent = modes[game.mode] + (game.remaining ? ' ／ 残り ' + game.remaining + '回' : '');
@@ -47,8 +71,9 @@ function render(session = demo.snapshot()) {
   if (!rightOpen && route.value === 'right') route.value = 'left';
   byId('shoot').disabled = !session.canShoot;
   byId('step').disabled = (!active && !settling) || !session.canAdvance;
+  byId('step').textContent = drawn ? '結果を見る' : held && game.phase === 'idle' ? '抽選する' : session.pending ? '玉の行き先を見る' : game.round ? 'ラウンドを進める' : '次へ';
   byId('pause').disabled = settling || ended;
-  byId('pause').textContent = active ? '中断' : '再開';
+  byId('pause').textContent = active ? '中断' : '続きから打つ';
   byId('end').disabled = settling || ended;
   byId('confirm').hidden = !settling;
   byId('summary').hidden = !ended;
@@ -56,9 +81,10 @@ function render(session = demo.snapshot()) {
     const delta = (session.difference > 0 ? '+' : '') + session.difference;
     byId('summary').textContent = 'デモ終了 ／ 発射 ' + session.fired + '玉 ／ デモ玉の差 ' + delta + '玉';
   }
-  byId('notice').textContent = ended ? '終了' : settling ? '精算待ち（デモ玉）' : !active ? '中断中' :
-    session.balls === 0 ? '玉切れ' : session.lastArrival ?
-      '直近の到達 ' + (pocketNames[session.lastArrival.pocketId] || '盤外・寿命終了') : '';
+  byId('notice').textContent = ended ? '終了' : settling ? '精算待ち。残りの玉の行き先を決めて終わる' : !active ? '中断中。続きから打てる' :
+    session.pending ? '玉が盤の上にある。「' + byId('step').textContent + '」で進む' :
+      session.balls === 0 ? '玉を使い切った' : session.lastArrival ?
+        (pocketNames[session.lastArrival.pocketId] || 'どこにも入らず外へ出た') : '「1玉打つ」で始まる';
 }
 
 byId('start').addEventListener('click', () => {
@@ -69,8 +95,16 @@ byId('start').addEventListener('click', () => {
   render();
   showBoard();
 });
-byId('shoot').addEventListener('click', () => render(demo.shoot(route.value, power.valueAsNumber)));
-byId('step').addEventListener('click', () => render(demo.step()));
+byId('shoot').addEventListener('click', () => {
+  const side = route.value, session = demo.shoot(side, power.valueAsNumber);
+  launch(session.fired, side);
+  render(session);
+});
+byId('step').addEventListener('click', () => {
+  const before = demo.snapshot().pending, session = demo.step();
+  if (session.pending < before) land(session.lastArrival?.pocketId);
+  render(session);
+});
 byId('pause').addEventListener('click', () => render(demo.setPaused(demo.snapshot().lifecycle === 'playing')));
 byId('end').addEventListener('click', () => render(demo.requestEnd()));
 byId('confirm').addEventListener('click', () => render(demo.finish()));
@@ -157,4 +191,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) stopFilm();
 });
 window.addEventListener('pagehide', stopFilm);
+// Inside KESO PLAY the page has its own way back.
+byId('back').hidden = window.top !== window;
+byId('mode').textContent = '始動口に入ると抽選';
 byId('start').disabled = false;

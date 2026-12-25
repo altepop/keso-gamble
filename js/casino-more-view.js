@@ -1,19 +1,23 @@
-import {homeIcon} from './home-icons.js?v=web-f752f613cf676d55';
-import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-f752f613cf676d55';
-import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-f752f613cf676d55';
-import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-f752f613cf676d55';
+import {homeIcon} from './home-icons.js?v=web-6c74319167296876';
+import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-6c74319167296876';
+import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-6c74319167296876';
+import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-6c74319167296876';
 // Screens for マインズ・スロット・ビデオポーカー・バカラ. They only show what the wallet already holds; every draw and
 // payout is decided by casino-more.js (the server's for live wallets).
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
 const signed=n=>(n>0?'+':n<0?'−':'±')+kp(n);
-const stakeField=(id,value=500)=>`<div class="field"><label for="${id}">賭け金（${CASINO_MIN}〜${CASINO_MAX.toLocaleString('ja-JP')} KP）</label><input id="${id}" class="input" type="number" min="${CASINO_MIN}" max="${CASINO_MAX}" step="100" value="${value}" inputmode="numeric"></div>`;
+const stakeField=(id,value=500)=>`<div class="field"><label for="${id}">賭け金</label><input id="${id}" class="input" type="number" min="${CASINO_MIN}" max="${CASINO_MAX}" step="100" value="${value}" inputmode="numeric"></div>`;
+const STAKE_RANGE=`賭け金は${CASINO_MIN}〜${CASINO_MAX.toLocaleString('ja-JP')} KP。`;
+const status=text=>text?`<div class="casino-stage-status" role="status">${text}</div>`:'';
+const hidden='<span class="playing-card back" aria-label="まだ配られていないカード"><span>K</span></span>';
 const verdict=(label,net)=>`<div role="status" class="casino-verdict ${net>0?'won':net<0?'lost':'draw'}"><span class="verdict-label">${label}</span><strong class="casino-net">${signed(net)}</strong></div>`;
-const card=c=>`<span class="playing-card ${c.s===1||c.s===2?'red':''}" aria-label="${SUITS[c.s]} ${RANKS[c.r-1]}"><span class="card-corner">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span><b class="card-suit">${SUITS[c.s]}</b><span class="card-corner bottom" aria-hidden="true">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span></span>`;
+const card=(c,made=false)=>`<span class="playing-card ${c.s===1||c.s===2?'red':''} ${made?'made':''}" aria-label="${SUITS[c.s]} ${RANKS[c.r-1]}"><span class="card-corner">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span><b class="card-suit">${SUITS[c.s]}</b><span class="card-corner bottom" aria-hidden="true">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span></span>`;
 const recentList=(rows,line)=>rows.length?`<div class="asset-card"><h2 class="panel-title">最近の勝負</h2>${rows.map(r=>`<div class="history-entry"><div>${line(r)}</div><div class="helper">${signed(r.net)}</div></div>`).join('')}</div>`:'';
 const draft=(drafts,id,value)=>drafts?.[id]??value;
 
-export function minesView(state,{busy=false,count=3,drafts={}}={}){
- const g=state.mines,last=!g?state.minesHistory?.[0]:null;
+/** played: this game was played since the casino was opened. Before that the board starts clean and old results stay in the list. */
+export function minesView(state,{busy=false,count=3,drafts={},played=true}={}){
+ const g=state.mines,last=!g&&played?state.minesHistory?.[0]:null;
  const opened=new Set(g?.opened??last?.opened??[]),bombs=new Set(last?.bombs??[]);
  const cells=Array.from({length:MINES_CELLS},(_,i)=>{
   const isOpen=opened.has(i),isBomb=bombs.has(i);
@@ -22,11 +26,11 @@ export function minesView(state,{busy=false,count=3,drafts={}}={}){
    :`<span class="mines-cell ${isOpen?'safe':''} ${isBomb?'bomb':''}" role="img" aria-label="${isOpen?'安全':isBomb?'地雷':'未開封'}">${face}</span>`;
  }).join('');
  const now=g?minesMultiplier(g.mines,g.opened.length):0,next=g?minesMultiplier(g.mines,g.opened.length+1):0;
- const info=g?`<div class="mines-info"><span>地雷 ${g.mines}個 · ${g.opened.length}マス</span><strong>${g.opened.length?`${now}倍 = ${kp(Math.floor(g.bet*now))}`:`次は ${next}倍`}</strong></div>`:'';
- const arena=`<section class="casino-arena mines-arena ${last?(last.net>0?'win':'lose'):''}" aria-label="マインズ"><div class="casino-masthead"><span>KESO MINES</span>${g?`<span>BET ${kp(g.bet)}</span>`:''}</div>${info}<div class="mines-grid">${cells}</div>${last?verdict(last.net>0?`${last.multiplier}倍で降りた`:'地雷を踏んだ',last.net):''}</section>`;
+ const info=g?`<div class="mines-info"><span>賭け金 ${kp(g.bet)}・地雷 ${g.mines}個・${g.opened.length}マス開けた</span><strong>${g.opened.length?`${now}倍 = ${kp(Math.floor(g.bet*now))}`:`次は ${next}倍`}</strong></div>`:'';
+ const arena=`<section class="casino-arena mines-arena ${last?(last.net>0?'win':'lose'):''}" aria-label="マインズ">${info}${status(g?'マスをタップして開ける':last?'':'地雷の数を選んで「はじめる」。25マスのどこかに地雷が隠れる')}<div class="mines-grid ${g?'':'closed'}">${cells}</div>${last?verdict(last.net>0?`${last.multiplier}倍で降りた`:'地雷を踏んだ',last.net):''}</section>`;
  if(g)return `${arena}<div class="trade-box casino-controls"><p class="helper">開けるほど倍率が上がる。地雷を踏むと賭け金を失う。最大${MINES_CAP}倍で自動的に降ります。</p><div class="play-bar"><div class="action-row"><button class="action-btn primary" data-action="mines-cashout" ${busy||!g.opened.length?'disabled':''}>${g.opened.length?`${kp(Math.floor(g.bet*now))} で降りる`:'まず1マス開ける'}</button></div></div></div>`;
- const choice=`<div class="segment mines-count" role="radiogroup" aria-label="地雷の数">${MINES_CHOICES.map(n=>`<button role="radio" data-mines-count="${n}" class="${n===count?'active':''}" aria-checked="${n===count}">${n}個</button>`).join('')}</div>`;
- return `${arena}<div class="trade-box casino-controls"><h3>地雷の数</h3>${choice}<div class="play-bar">${stakeField('mines-amount',draft(drafts,'mines-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="mines-start" ${busy?'disabled':''}>はじめる <span>↗</span></button></div></div><p class="helper">5×5のマスに地雷。安全なマスを開けるほど倍率が上がり、いつでも降りられる。地雷が多いほど一気に増える。</p></div>${recentList((state.minesHistory??[]).slice(last?1:0,6),r=>`地雷${r.mines}個 · ${r.net>0?`${r.multiplier}倍で降りた`:`${r.opened.length}マス目で爆発`}`)}`;
+ const choice=`<div class="segment mines-count" role="radiogroup" aria-label="地雷の数"><span aria-hidden="true">地雷</span>${MINES_CHOICES.map(n=>`<button role="radio" data-mines-count="${n}" class="${n===count?'active':''}" aria-checked="${n===count}">${n}個</button>`).join('')}</div>`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${choice}${stakeField('mines-amount',draft(drafts,'mines-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="mines-start" ${busy?'disabled':''}>${last?'もう一度はじめる':'はじめる'}</button></div></div><p class="helper">${STAKE_RANGE}5×5のマスに地雷。安全なマスを開けるほど倍率が上がり、いつでも降りられる。地雷が多いほど一気に増える。</p></div>${recentList((state.minesHistory??[]).slice(last?1:0,6),r=>`地雷${r.mines}個 · ${r.net>0?`${r.multiplier}倍で降りた`:`${r.opened.length}マス目で爆発`}`)}`;
 }
 
 const SYMBOL=Object.fromEntries(SLOT_SYMBOLS.map(([id,face])=>[id,face]));
@@ -85,31 +89,44 @@ function slotReels(last,busy,stage){
  }).join('');
 }
 /** `stage` = {reels,stopped} while a settled spin is being shown; without it the reels all spin (busy) or rest on the last result. */
-export function slotView(state,{busy=false,jackpot=null,drafts={},reveal=null,stage=null}={}){
- const last=state.slots?.[0],tier=!busy?slotWinTier(last):null;
+export function slotView(state,{busy=false,jackpot=null,drafts={},reveal=null,stage=null,played=true}={}){
+ const last=played?state.slots?.[0]:null,tier=!busy?slotWinTier(last):null;
  const reels=slotReels(last,busy,stage);
- const pool=jackpot?`<div class="slot-jackpot"><span>◆ COMMUNITY JACKPOT ◆</span><strong>${kp(jackpot.amount)}</strong><small>賭け金の${JACKPOT_PERCENT}%を積立 · 💎💎💎 で獲得（${JACKPOT_FULL_BET.toLocaleString('ja-JP')} KP以上の賭けで全額）</small></div>`:'<div class="slot-jackpot demo"><span>◆ JACKPOT は本番口座限定 ◆</span></div>';
+ const pool=jackpot?`<div class="slot-jackpot"><span>みんなで貯めたジャックポット</span><strong>${kp(jackpot.amount)}</strong><small>賭け金の${JACKPOT_PERCENT}%を積立 · 💎💎💎 で獲得（${JACKPOT_FULL_BET.toLocaleString('ja-JP')} KP以上の賭けで全額）</small></div>`:'';
  const label=last&&!busy?(last.bonus?`黄金神殿の祝福 +${kp(last.bonus.total)}`:last.jackpot?`ジャックポット ${kp(last.jackpot)}！`:last.payout?'当たり':'はずれ'):'';
- const arena=`<section class="casino-arena slot-arena slot-premium ${last&&!busy?(last.net>0?'win':'lose'):''}" aria-label="KESO黄金スロット"><div class="casino-masthead"><span>KESO GOLDEN VAULT</span><span class="slot-mast-light">✦ ✦ ✦</span></div>
+ const arena=`<section class="casino-arena slot-arena slot-premium ${last&&!busy?(last.net>0?'win':'lose'):''}" aria-label="KESO黄金スロット">
  ${pool}<div class="slot-machine"><div class="slot-window">${reels}</div><div class="slot-machine-bottom"><span>✦</span><span>✦</span><span>✦</span><span>✦</span><span>✦</span></div></div>
  ${tier&&last&&!busy?`<div class="slot-tier-flag flag-${tier}">${tier.toUpperCase()} WIN <span>· ${slotMultiplier(last)}×</span></div>`:''}
- ${label?verdict(label,last.net):`<div class="casino-stage-status" role="status">${busy?(stage?.stopped===2&&slotPair(stage.reels)?slotPairText(stage.reels[0]):stage?.stopped===3?'':'リール回転中…'):'賭け金を入れて黄金を狙え！'}</div>`}
+ ${label?verdict(label,last.net):`<div class="casino-stage-status" role="status">${busy?(stage?.stopped===2&&slotPair(stage.reels)?slotPairText(stage.reels[0]):stage?.stopped===3?'':'リール回転中…'):'同じ絵が3つそろえば当たり。「回す」で始まる'}</div>`}
  ${slotCeremony(reveal)}</section>`;
- const table=`<div class="asset-card slot-paytable"><h2 class="panel-title">配当・神殿フィーチャー</h2><div class="slot-feature-card"><strong>💎💎 ＋ 任意の絵柄 → 黄金神殿ボーナス</strong><span>5列×3段の黄金コインを固定して空きマスだけを再抽選。新しいコインで残り3回に回復、0回で精算。15マス全部埋まると特等賞200倍！（その回の払戻総額）</span></div>${SLOT_SYMBOLS.slice().reverse().map(([id,,,pay])=>`<div class="asset-line"><span class="pay-art" role="img" aria-label="${SYMBOL[id]}3つ">${reelArt(id).repeat(3)}</span><strong>${pay}倍${id==='diamond'?'＋ジャックポット':''}</strong></div>`).join('')}<div class="asset-line"><span class="pay-art">${reelArt('cherry').repeat(2)}<small>2つ</small></span><strong>1.5倍</strong></div><p class="helper">BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）。倍率は掛け金に対する払戻総額で判定。黄金神殿の結果もサーバー側の元のスピンで確定し、再抽選演出で追加決済は発生しない。</p></div>`;
- return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('slot-amount',draft(drafts,'slot-amount',500))}<div class="action-row"><button class="action-btn primary casino-play slot-pull" data-action="${busy&&stage?'casino-skip':'slot'}" ${(busy&&!(stage?.stopped<3))||!!reveal?'disabled':''}>${busy?(stage?.stopped<3?'すぐ止める':stage?'結果を確認中…':'リール回転中…'):reveal?'演出を確認中…':'⚡ SPIN'} <span>↗</span></button></div></div></div>${table}`;
+ const table=`<div class="asset-card slot-paytable"><h2 class="panel-title">配当（賭け金込み）</h2>${SLOT_SYMBOLS.slice().reverse().map(([id,,,pay])=>`<div class="asset-line"><span class="pay-art" role="img" aria-label="${SYMBOL[id]}3つ">${reelArt(id).repeat(3)}</span><strong>${pay}倍${id==='diamond'?'＋ジャックポット':''}</strong></div>`).join('')}<div class="asset-line"><span class="pay-art">${reelArt('cherry').repeat(2)}<small>2つ</small></span><strong>1.5倍</strong></div><div class="slot-feature-card"><strong>${reelArt('diamond').repeat(2)}がどこかに2つで黄金神殿ボーナス</strong><span>5列×3段のマスにコインをためる。新しいコインが出るたび残り3回に戻り、0回で終わり。15マス全部埋まると、その回の払い戻しは200倍。</span></div><p class="helper">大当たりの呼び名：BIG WIN（5倍〜）／MEGA WIN（10倍〜）／GOLDEN WIN（40倍〜）</p>${jackpot?'':'<p class="slot-jackpot demo">ジャックポットは本番口座限定</p>'}<details class="rules"><summary>演出と抽選のしくみ</summary><p class="helper">払い戻しが賭け金の5倍からBIG WIN、10倍からMEGA WIN、40倍からGOLDEN WIN。黄金神殿の結果は最初に回した時に決まっていて、演出で増減はしない。</p></details></div>`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('slot-amount',draft(drafts,'slot-amount',500))}<div class="action-row"><button class="action-btn primary casino-play slot-pull" data-action="${busy&&stage?'casino-skip':'slot'}" ${(busy&&!(stage?.stopped<3))||!!reveal?'disabled':''}>${busy?(stage?.stopped<3?'すぐ止める':stage?'結果を確認中…':'リール回転中…'):reveal?'演出を確認中…':last?'もう一度回す':'回す'}</button></div></div><p class="helper">${STAKE_RANGE}</p></div>${table}`;
 }
-export function videoPokerView(state,{busy=false,hold=[],drafts={}}={}){
- const h=state.vp,last=!h?state.vpHistory?.[0]:null,shown=h?.cards??last?.cards??[];
- const cards=shown.map((c,i)=>h?`<button class="vp-card ${hold[i]?'held':''}" data-vp-hold="${i}" aria-pressed="${!!hold[i]}" ${busy?'disabled':''}>${card(c)}<span>${hold[i]?'HOLD':'交換'}</span></button>`:`<span class="vp-card">${card(c)}</span>`).join('');
- const arena=`<section class="casino-arena vp-arena ${last?(last.net>0?'win':last.net<0?'lose':''):''}" aria-label="ビデオポーカー"><div class="casino-masthead"><span>KESO POKER</span>${h?`<span>BET ${kp(h.bet)}</span>`:''}</div><div class="vp-hand">${cards||'<p class="helper">カードを配ると5枚並びます</p>'}</div>${last?verdict(VP_NAMES[last.hand],last.net):h?'<div class="casino-stage-status" role="status">残すカードをタップして「交換する」</div>':''}</section>`;
- const table=`<div class="asset-card"><h2 class="panel-title">配当（賭け金込み）</h2>${Object.entries(VP_PAYS).filter(([,p])=>p).map(([k,p])=>`<div class="asset-line"><span>${VP_NAMES[k]}</span><strong>${p}倍</strong></div>`).join('')}</div>`;
- if(h)return `${arena}<div class="trade-box casino-controls"><div class="play-bar"><div class="action-row"><button class="action-btn primary" data-action="vp-draw" ${busy?'disabled':''}>交換する <span>↗</span></button></div></div></div>${table}`;
- return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('vp-amount',draft(drafts,'vp-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="vp-deal" ${busy?'disabled':''}>配る <span>↗</span></button></div></div><p class="helper">5枚から残すカードを選んで1回だけ交換。ジャック以上のワンペアから払い戻し。</p></div>${table}`;
+/** The cards that make the hand: the matching ranks, or all five for straights and flushes. */
+export function madeCards(cards,hand){
+ if(!hand||!VP_PAYS[hand])return cards.map(()=>false);
+ const same=cards.map(c=>cards.filter(d=>d.r===c.r).length>1);
+ return same.some(Boolean)?same:cards.map(()=>true);
+}
+export function videoPokerView(state,{busy=false,hold=[],drafts={},played=true}={}){
+ const h=state.vp,last=!h&&played?state.vpHistory?.[0]:null,made=madeCards(last?.cards??[],last?.hand),shown=h?.cards??last?.cards??[];
+ const cards=shown.map((c,i)=>h?`<button class="vp-card ${hold[i]?'held':''}" data-vp-hold="${i}" aria-pressed="${!!hold[i]}" ${busy?'disabled':''}>${card(c)}<span>${hold[i]?'残す':'替える'}</span></button>`:`<span class="vp-card">${card(c,made[i])}</span>`).join(''),change=5-hold.filter(Boolean).length;
+ const arena=`<section class="casino-arena vp-arena ${last?(last.net>0?'win':last.net<0?'lose':''):''}" aria-label="ビデオポーカー">${status(h?'残したいカードをタップ。残りは1回だけ引き直す':last?'':'「配る」で5枚。残すカードを選んで、1回だけ引き直す')}<div class="vp-hand">${cards||`<span class="vp-card">${hidden}</span>`.repeat(5)}</div>${last?verdict(VP_NAMES[last.hand],last.net):''}</section>`;
+ const table=`<div class="asset-card"><h2 class="panel-title">配当（賭け金込み）</h2>${Object.entries(VP_PAYS).filter(([,p])=>p).map(([k,p])=>`<div class="asset-line ${last?.hand===k?'hit':''}"><span>${VP_NAMES[k]}</span><strong>${p===1?'1倍（賭け金が戻る）':p+'倍'}</strong></div>`).join('')}</div>`;
+ if(h)return `${arena}<div class="trade-box casino-controls"><div class="play-bar"><div class="action-row"><button class="action-btn primary" data-action="vp-draw" ${busy?'disabled':''}>${change?`${change}枚を引き直す`:'このまま勝負'}</button></div></div></div>${table}`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('vp-amount',draft(drafts,'vp-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="vp-deal" ${busy?'disabled':''}>${last?'もう一度配る':'配る'}</button></div></div><p class="helper">${STAKE_RANGE}ジャック以上のワンペアから払い戻し。</p></div>${table}`;
 }
 
-export function baccaratView(state,{busy=false,drafts={}}={}){
- const last=state.baccarat?.[0];
- const side=(who,cards,points,win)=>`<div class="bac-side ${win?'won':''}"><div class="bj-seat-label"><strong>${BACCARAT_SIDES[who]}</strong><span class="bj-total">${points??'—'}</span></div><div class="cards">${(cards??[]).map(card).join('')}</div></div>`;
- const arena=`<section class="casino-arena baccarat-arena ${last&&!busy?(last.net>0?'win':last.net<0?'lose':''):''}" aria-label="バカラ"><div class="casino-masthead"><span>KESO BACCARAT</span>${last&&!busy?`<span>${BACCARAT_SIDES[last.side]}に ${kp(last.bet)}</span>`:''}</div>${busy?'<div class="casino-stage-status" role="status">配っています…</div>':''}<div class="bac-table">${side('player',busy?[]:last?.player,busy?null:last?.points.player,!busy&&last?.winner==='player')}${side('banker',busy?[]:last?.banker,busy?null:last?.points.banker,!busy&&last?.winner==='banker')}</div>${last&&!busy?verdict(`${BACCARAT_SIDES[last.winner]}${last.winner==='tie'?'':'の勝ち'}`,last.net):''}</section>`;
- return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('baccarat-amount',draft(drafts,'baccarat-amount',500))}<div class="bj-actions">${Object.entries(BACCARAT_SIDES).map(([id,label])=>`<button class="action-btn ${id==='tie'?'':'primary'}" data-action="baccarat" data-side="${id}" ${busy?'disabled':''}>${label}</button>`).join('')}</div></div><p class="helper">9に近い方が勝ち。プレイヤー2倍・バンカー1.95倍・引き分け9倍（引き分けのときプレイヤー・バンカーへの賭けは返金）。</p></div>${recentList((state.baccarat??[]).slice(1,6),r=>`${BACCARAT_SIDES[r.side]}に賭け · ${r.points.player}対${r.points.banker}`)}`;
+const bacPoint=cards=>cards.reduce((n,c)=>n+(c.r>=10?0:c.r),0)%10;
+const BACCARAT_PAY={player:'2倍',banker:'1.95倍',tie:'9倍'};
+/** The order cards land: player, banker, player, banker, then the third cards. Playback of a settled round. */
+export const bacDeal=done=>['player','banker','player','banker',...(done.player.length>2?['player']:[]),...(done.banker.length>2?['banker']:[])];
+/** deal = {done,shown}: how many cards of a settled round are on the table so far. */
+export function baccaratView(state,{busy=false,drafts={},played=true,deal=null}={}){
+ const last=played?state.baccarat?.[0]:null,seen=deal?bacDeal(deal.done).slice(0,deal.shown):[];
+ const onTable=who=>deal?deal.done[who].slice(0,seen.filter(s=>s===who).length):busy?[]:last?.[who]??[];
+ const side=(who,cards,points,win)=>`<div class="bac-side ${win?'won':''}"><div class="bj-seat-label"><strong>${BACCARAT_SIDES[who]}</strong><span class="bj-total">${points??'—'}</span></div><div class="cards">${cards.length?cards.map(c=>card(c)).join(''):hidden+hidden}</div></div>`;
+ const seat=who=>{const cards=onTable(who);return side(who,cards,cards.length?bacPoint(cards):null,!busy&&last?.winner===who);};
+ const arena=`<section class="casino-arena baccarat-arena ${last&&!busy?(last.net>0?'win':last.net<0?'lose':''):''}" aria-label="バカラ">${status(busy?`${deal?BACCARAT_SIDES[deal.done.side]+'に賭けて勝負中…':'配っています…'}<button class="casino-skip" data-action="casino-skip">すぐ見る</button>`:last?`${BACCARAT_SIDES[last.side]}に ${kp(last.bet)} 賭けた`:'どちらの合計が9に近いかを当てる')}<div class="bac-table">${seat('player')}${seat('banker')}</div>${last&&!busy?verdict(`${last.points.player}対${last.points.banker}で${BACCARAT_SIDES[last.winner]}${last.winner==='tie'?'':'の勝ち'}`,last.net):''}</section>`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('baccarat-amount',draft(drafts,'baccarat-amount',500))}<div class="bj-actions">${Object.entries(BACCARAT_SIDES).map(([id,label])=>`<button class="action-btn bac-${id}" data-action="baccarat" data-side="${id}" aria-label="${label}に賭けて勝負" ${busy?'disabled':''}>${label}<small>${BACCARAT_PAY[id]}</small></button>`).join('')}</div><p class="bar-note">賭け先を押すと、すぐ勝負が始まる</p></div><p class="helper">${STAKE_RANGE}倍率は賭け金込み（引き分けのときプレイヤー・バンカーへの賭けは返金）。</p></div>${recentList((state.baccarat??[]).slice(last?1:0,6),r=>`${BACCARAT_SIDES[r.side]}に賭け · ${r.points.player}対${r.points.banker}`)}`;
 }

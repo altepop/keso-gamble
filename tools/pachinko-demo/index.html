@@ -4,62 +4,67 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-  <title>パチンコ初号機 デモ</title>
+  <title>パチンコ 試し打ち｜KESO PLAY</title>
   <link rel="stylesheet" href="./demo.css">
   <script type="module" src="./demo.js"></script>
 </head>
 <body>
   <main>
     <header>
-      <h1>パチンコ初号機 デモ</h1>
-      <p>固定の試験シナリオをデモ玉で遊べます。KPの増減はありません。</p>
+      <a id="back" class="back" href="../../">‹ KESO PLAYに戻る</a>
+      <h1>パチンコ 試し打ち</h1>
+      <p>練習用の玉12個で遊べる。KPは減らないし、増えもしない。</p>
     </header>
-    <nav class="controls" aria-label="デモのモード">
-      <button type="button" data-view="play" aria-pressed="true">試射</button>
-      <button type="button" data-view="states" aria-pressed="false">状態の見本</button>
-      <button type="button" data-view="gallery" aria-pressed="false">鑑賞</button>
+    <nav class="tabs" aria-label="見るもの">
+      <button type="button" data-view="play" aria-pressed="true">打つ</button>
+      <button type="button" data-view="states" aria-pressed="false">演出の見本</button>
+      <button type="button" data-view="gallery" aria-pressed="false">短編アニメ</button>
     </nav>
 
-    <section id="play-view" aria-labelledby="play-title">
-      <h2 id="play-title">試射</h2>
-      <button id="start" type="button" disabled>デモを開始</button>
-      <div id="session" hidden>
-        <div class="cabinet">
-          <div class="screen">
-            <p id="mode" class="status"></p>
-            <p id="symbols" class="symbols" aria-hidden="true">― ― ―</p>
-            <p id="result" role="status"></p>
-          </div>
-          <canvas id="board" role="img" aria-label="初号機の暫定盤面"></canvas>
+    <section id="play-view" aria-label="打つ">
+      <div class="cabinet">
+        <canvas id="board" role="img" aria-label="初号機の盤面。始動口に玉が入ると抽選になる"></canvas>
+        <div class="screen">
+          <p id="mode" class="status"></p>
+          <p id="symbols" class="symbols" aria-hidden="true">― ― ―</p>
+          <p id="result" role="status"></p>
         </div>
-        <dl class="counters">
-          <div><dt>デモ玉</dt><dd id="balls">12</dd></div>
-          <div><dt>発射済み</dt><dd id="fired">0</dd></div>
-          <div><dt>到達待ち</dt><dd id="pending">0</dd></div>
-          <div><dt>左・右の保留</dt><dd id="holds">0・0</dd></div>
-        </dl>
-        <p id="notice" role="status"></p>
-        <div class="controls" id="shoot-controls">
-          <label for="route">発射側</label>
-          <select id="route"><option value="left">左打ち</option><option value="right">右打ち</option></select>
+      </div>
+      <button id="start" class="go" type="button" disabled>打ち始める</button>
+      <div id="session" hidden>
+        <div class="deck" id="shoot-controls">
+          <button id="shoot" class="go" type="button">1玉打つ</button>
+          <button id="step" class="next" type="button">次へ</button>
           <label for="power">強さ <output id="power-value" for="power">25</output></label>
           <input id="power" type="range" min="0" max="100" value="25">
-          <button id="shoot" type="button">1玉発射</button>
-          <button id="step" type="button">次の状態へ</button>
+          <label for="route">打つ側</label>
+          <select id="route"><option value="left">左</option><option value="right">右（当たりの後だけ）</option></select>
         </div>
+        <p id="notice" role="status"></p>
+        <dl class="counters">
+          <div><dt>残りの玉</dt><dd id="balls">12</dd></div>
+          <div><dt>打った玉</dt><dd id="fired">0</dd></div>
+          <div><dt>盤の上の玉</dt><dd id="pending">0</dd></div>
+          <div><dt>抽選待ち 左・右</dt><dd id="holds">0・0</dd></div>
+        </dl>
+        <ol class="flow">
+          <li><b>打つ</b>玉が始動口に入ると、抽選が1回分たまる（最大4回）。</li>
+          <li><b>抽選</b>たまった分から順に図柄が回る。7が3つで大当たり。</li>
+          <li><b>大当たり</b>アタッカーが開く。右に打って玉を増やす。</li>
+        </ol>
         <div class="controls">
           <button id="pause" type="button">中断</button>
-          <button id="end" type="button">終了手続き</button>
-          <button id="confirm" type="button" hidden>終了を確定</button>
+          <button id="end" type="button">やめて玉を数える</button>
+          <button id="confirm" type="button" hidden>終わりにする</button>
         </div>
         <p id="summary" role="status" hidden></p>
       </div>
     </section>
 
     <section id="states-view" aria-labelledby="states-title" hidden>
-      <h2 id="states-title">状態の見本</h2>
-      <p>切断やメンテナンスも含め、試験用の状態を表示します。</p>
-      <label for="scenario">状態</label>
+      <h2 id="states-title">演出の見本</h2>
+      <p>大当たりやRUSHなど、画面の見本を選んで見られる。</p>
+      <label for="scenario">見る場面</label>
       <select id="scenario"></select>
       <div class="screen">
         <p id="state-symbols" class="symbols" aria-hidden="true"></p>
@@ -69,8 +74,8 @@
     </section>
 
     <section id="gallery-view" aria-labelledby="gallery-title" hidden>
-      <h2 id="gallery-title">鑑賞</h2>
-      <p>短編「街に灯が戻る」を無音で再生します。</p>
+      <h2 id="gallery-title">短編アニメ</h2>
+      <p>「街に灯が戻る」。音は出ない。</p>
       <div class="screen">
         <canvas id="film" role="img" aria-label="工房と街の短編"></canvas>
         <p id="film-scene" role="status"></p>

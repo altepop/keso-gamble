@@ -1,9 +1,11 @@
 // 指名: the order that matters now, who and what to choose, and how far each order has come. Times and refunds are the
 // server's rules (kp-directive-lifecycle.ts): 6 hours early bonus for the target, half back at 24 hours, all at 48.
-import {pageBoard} from './page-board.js?v=web-f752f613cf676d55';
+import {pageBoard} from './page-board.js?v=web-6c74319167296876';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const HOUR=3600000,kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const ORDER_SHORT={competitive:'コンペ1試合',unrated:'アンレ1試合',solo_competitive:'ソロコンペ',solo_death_unrated:'ソロデスアンレ',steam:'Steam実績'};
+/** What the member who is chosen has to do, for those who do not play VALORANT every day. */
+export const ORDER_NOTE={unrated:'ランクに関係しない普通の試合',competitive:'ランクが上下する本気の試合',solo_competitive:'仲間と組まず、1人でコンペ',solo_death_unrated:'/death start を使い、1人でアンレ'};
 const orderName=id=>ORDER_SHORT[id]??String(id);
 const left=ms=>ms>=HOUR?`あと${Math.floor(ms/HOUR)}時間`:`あと${Math.max(1,Math.ceil(ms/60000))}分`;
 /** What the next deadline of a running order is. null once everything has been given back. */

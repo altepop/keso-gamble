@@ -30,5 +30,5 @@ test('馬主の購入画面で確定排出と非保証部分を明示する',()=
  assert.match(html,/頂上級 100%/);
  assert.match(html,/1,500,000/);
  assert.match(html,/能力値・脚質・レースの勝敗は保証されません/);
- assert.match(html,/data-box="apex"/);
+ assert.match(html,/value="apex"/);
 });
