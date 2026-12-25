@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-ebe5783953ff8757';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-ebe5783953ff8757';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-ebe5783953ff8757';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-ebe5783953ff8757';
+import {pageBoard} from './page-board.js?v=web-1600190c311f42a8';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-1600190c311f42a8';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-1600190c311f42a8';
+import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-1600190c311f42a8';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -25,7 +25,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-ebe5783953ff8757');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-1600190c311f42a8');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  function formalDisplay(){
@@ -54,7 +54,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   }else if(s?.status==='rejected')h+='<p>開始できませんでした。参加費の確保条件を確認してください。</p>';
   else if(s?.status==='refunded')h+='<p>返金済み：'+format(s.payout)+' KP</p>';
   if(ui.pending)h+=btn('formal-retry','同じ操作の結果を再確認');
-  return h+'<p class="helper">相手はAIのMiaiが3人。応答が遅いときは、その手番だけ内蔵CPUが代わりに打ちます。</p><p class="helper" role="status">'+escape(ui.busy?'確認中です。':ui.message)+'</p></section>';
+  return h+'<p class="helper" role="status">'+escape(ui.busy?'確認中です。':ui.message)+'</p></section>';
  }
  // A slow or briefly failing AI must not end the hand on screen. The server recognizes the same operationId,
  // so sending the identical move again returns its stored result or continues it, never a second move.

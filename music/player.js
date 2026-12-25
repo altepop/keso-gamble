@@ -22,7 +22,8 @@
     {id:"meshiuma",title:"メシウマ",src:"music/assets/meshiuma.mp3",icon:"🍚"},
     {id:"motodaiya",title:"元ダイヤ",src:"music/assets/motodaiya.mp3",icon:"💠"},
     {id:"tokinoirodori",title:"季乃彩",src:"music/assets/tokinoirodori.mp3",icon:"♨️"},
-    {id:"ichigeki",title:"一撃丁半",src:"music/assets/ichigeki-chohan.mp3",icon:"🎲"}
+    {id:"ichigeki",title:"一撃丁半",src:"music/assets/ichigeki-chohan.mp3",icon:"🎲"},
+    {id:"gobyo",title:"5秒の鬼神",src:"music/assets/gobyo-no-kishin.mp3",icon:"👹"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};
