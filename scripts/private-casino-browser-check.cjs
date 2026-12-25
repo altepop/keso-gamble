@@ -57,7 +57,9 @@ const server=spawn('python3',['-m','http.server','8794','--bind','127.0.0.1'],{c
  assert.equal(await page.locator('.maya-cell').count(),15);
  assert.deepEqual(bodies.at(-1),{game:'slot',amount:100,hand:'temple'});
  assert.equal(state.cash,152200,'feature settled once on the server');
- await page.locator('[data-action=slot-feature-skip]').click();
+ // The scene redraws every second and ends by itself. A slow browser can run out of scene while click() waits for a
+ // still button, so press it at once; casino-more-browser-check presses the same button with a real click.
+ await page.locator('[data-action=slot-feature-skip]').dispatchEvent('click');
  await page.locator('.slot-win-scene').waitFor();
  assert.match(await page.locator('.slot-win-scene').innerText(),/FEATURE WIN/);
  await page.locator('[data-action=slot-close-reveal]').first().click();
@@ -71,7 +73,7 @@ const server=spawn('python3',['-m','http.server','8794','--bind','127.0.0.1'],{c
  assert.equal(await page.locator('.maya-cell').count(),15);
  assert.equal(state.cash,172100,'200x grand settled once');
  assert.deepEqual(bodies.at(-1),{game:'slot',amount:100,hand:'temple-grand'});
- await page.locator('[data-action=slot-feature-skip]').click();
+ await page.locator('[data-action=slot-feature-skip]').dispatchEvent('click');
  await page.locator('.slot-win-scene').waitFor();
  assert.match(await page.locator('.slot-win-scene').innerText(),/GOLDEN WIN/);
  assert.equal(state.cash,172100,'replaying cannot award twice');
