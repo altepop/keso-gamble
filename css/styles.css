@@ -1536,7 +1536,7 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 @media(min-width:1024px){
  .screen[data-view="home"]>:is(.home-hero,.home-ticker,.home-music,.home-summary){margin:0;width:auto}.screen[data-view="home"]{grid-auto-flow:dense}
  .home-ticker{min-height:104px}.ticker-track span{font-size:46px}.ticker-window.led{-webkit-mask-size:4px 4px;mask-size:4px 4px}.ticker-stamp{font-size:28px;padding:0 20px}
- .screen[data-view="home"]>.home-hero{grid-column:span 7;display:flex;flex-direction:column}.home-hero .board{flex:1}.screen[data-view="home"]>.home-summary{grid-column:span 7;padding:0;align-self:start}
+ .screen[data-view="home"]>.home-hero{grid-column:span 7;align-self:stretch;display:flex;flex-direction:column}.home-hero .board{flex:1}.screen[data-view="home"]>.home-summary{grid-column:span 7;padding:0;align-self:start}
  .screen[data-view="home"]>.shortcut-grid{grid-column:span 5;grid-row:span 2;margin:0;padding:0;align-self:start}
  .board{padding:20px 24px}.home-hero h2{font-size:30px}.board-clock strong{font-size:110px}.hero-amount{font-size:80px}
  .home-flash{height:190px}.home-flash p{font-size:92px}.home-flash strong{font-size:44px;padding:0 26px}
