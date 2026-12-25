@@ -1483,7 +1483,7 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .screen[data-view="home"] .title{font-size:20px;font-weight:900;overflow:visible;flex:none}
 /* Letters made of round lamps. */
 .led{-webkit-mask:radial-gradient(circle,#000 62%,rgba(0,0,0,.18) 72%) 0 0/3px 3px;mask:radial-gradient(circle,#000 62%,rgba(0,0,0,.18) 72%) 0 0/3px 3px}
-.led.amber{color:#ffae1a}.led.green{color:#4df08a}
+.led.amber{color:#ffae1a}.led.up{color:#ff6257}
 .badge[data-kp-balance]{font-variant-numeric:tabular-nums}
 .badge.kp-up{animation:kp-up .9s}.badge.kp-down{animation:kp-down .9s}
 @keyframes kp-up{30%{background:#ffd23e;color:#1b1511}}@keyframes kp-down{30%{background:#b92d1f;color:#fff}}
@@ -1509,7 +1509,7 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .board{padding:12px 14px 14px}.board-top{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;color:#a9bbdc}.board-top b{color:#fff;font-size:14px;font-weight:700}
 .home-hero h2,.home-task strong{text-wrap:balance;word-break:auto-phrase;font-feature-settings:"palt"}
 .home-hero h2{margin:6px 0 8px;font-size:23px;font-weight:900;line-height:1.3;overflow-wrap:anywhere}
-.board-clock{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:14px;color:#a9bbdc}.board-clock strong{font:900 68px/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.board-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;margin:0;font-size:14px;color:#a9bbdc}.board-clock span{white-space:nowrap}.board-clock strong{margin-left:auto;font:900 68px/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
 .last-minute{animation:hero-hurry 1s steps(2) infinite}@keyframes hero-hurry{50%{opacity:.4}}
 .hero-horses{list-style:none;margin:6px 0 0;padding:0}.hero-horses li{display:grid;grid-template-columns:22px 1fr auto;align-items:center;gap:8px;min-height:38px;border-top:1px solid #1d2a42;font-size:16px;font-weight:700}
 .hero-horses i{font-style:normal;color:#a9bbdc;font-weight:900}.hero-horses span{min-width:0;overflow-wrap:anywhere}.hero-horses b{font:900 25px/1 Arial,sans-serif;font-variant-numeric:tabular-nums}
@@ -1526,8 +1526,8 @@ body:has(.screen[data-view="relics"]){--body-bg:#07020f}body:has(.screen[data-vi
 .screen[data-view="home"] .casino-sign{position:relative;display:grid;align-content:center;gap:6px;min-height:124px;padding:18px 20px;background:#0c5b3f;color:#fff;border:7px dotted #ffd400!important}
 .casino-sign strong{font-size:36px;font-weight:900;line-height:1}.screen[data-view="home"] .casino-sign small{max-width:calc(100% - 130px);color:#d5f5e5;font-size:13px;font-weight:700;line-height:1.4;overflow-wrap:anywhere}.lamp-dice{position:absolute;right:14px;top:50%;width:118px;transform:translateY(-50%)}
 .screen[data-view="home"] .shortcut:is(.board-line,[data-coach-entry]){display:grid;grid-template-columns:36px 3.3em minmax(0,1fr) auto;align-items:center;gap:10px;min-height:60px;padding:8px 12px;background:none;color:#fff;border-top:1px solid #1d2a42!important;text-align:left}
-.shortcut:is(.board-line,[data-coach-entry]) strong{order:0;font-size:17px;font-weight:900;white-space:nowrap}.screen[data-view="home"] .shortcut:is(.board-line,[data-coach-entry]) small{color:#a9bbdc;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
-.board-line b{font:900 27px/1.1 Arial,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.board-line small{text-wrap:balance;word-break:auto-phrase}.line-icon{width:36px;height:36px;display:block}.screen[data-view="home"] [data-coach-entry] .ico{order:0;width:36px;height:36px;margin:0;font-size:0;border-radius:50%;background:radial-gradient(circle,#ff5a4a 0 18%,#e8f0ff 19% 34%,#ff5a4a 35% 52%,#e8f0ff 53% 60%,#ff5a4a 61% 70%)}
+.shortcut:is(.board-line,[data-coach-entry]) strong{order:0;font-size:17px;font-weight:900;white-space:nowrap}.screen[data-view="home"] .shortcut:is(.board-line,[data-coach-entry]) small{color:#a9bbdc;font-size:12px;line-height:1.35;overflow-wrap:anywhere}
+.board-line b{font:900 24px/1.1 Arial,"Hiragino Sans","Noto Sans JP",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}.screen[data-view="home"] .board-line small{text-wrap:balance;word-break:auto-phrase;line-break:strict}.line-icon{width:36px;height:36px;display:block}.screen[data-view="home"] [data-coach-entry] .ico{order:0;width:36px;height:36px;margin:0;font-size:0;border-radius:50%;background:radial-gradient(circle,#ff5a4a 0 18%,#e8f0ff 19% 34%,#ff5a4a 35% 52%,#e8f0ff 53% 60%,#ff5a4a 61% 70%)}
 .shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn{transition:transform .09s ease-out,filter .09s}
 :is(.shortcut,.action-btn,.hero-cta,.home-task,.home-music,.nav-btn):not(:disabled):active{transform:scale(.97);filter:brightness(1.18)}
 .screen.entering>:where(:not(.bottom-nav):not(.topbar)){animation:screen-in .12s ease-out}@keyframes screen-in{from{opacity:0}}

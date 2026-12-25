@@ -1,5 +1,5 @@
 // Small dot pictures for the entrances: what the page is, at a glance, in the same lamps as the board.
-const INK={b:'#c98a4b',d:'#7a4a22',k:'#04070c',w:'#e8f0ff',y:'#ffc93c',g:'#4df08a',s:'#ffd0a1',c:'#4f8dff',m:'#c3cede',t:'#5fe0ff',l:'#d8fbff',p:'#b07cff'};
+const INK={b:'#c98a4b',d:'#7a4a22',k:'#04070c',w:'#e8f0ff',y:'#ffc93c',g:'#ff6257',s:'#ffd0a1',c:'#4f8dff',m:'#c3cede',t:'#5fe0ff',l:'#d8fbff',p:'#b07cff'};
 const ART={
  race:['.......bb.....','......bbbd....','.....bbbbbd...','....bbbbbbbd..','...bbkbbbbbdd.','..bbbbbbbbbbd.','.bbbbbbbbbbbdd','bbbbbbbbbbbbbd','bkbbbb.bbbbbbd','bbbb..bbbbbbbd','.bb..bbbbbbbbd','....bbbbbbbbbd','...bbbbbbbbbbb','...bbbbbbbbbbb'],
  duels:['w............w','ww..........ww','www........www','.www......www.','..www....www..','...www..www...','....wwwwww....','.....wwww.....','....wwwwww....','.y.www..www.y.','.yyww....wwyy.','..yy......yy..','.yyyy....yyyy.','yy..y....y..yy'],
