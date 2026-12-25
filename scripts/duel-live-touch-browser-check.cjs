@@ -93,7 +93,7 @@ let browser;
  assert.equal(await page.locator('.duel-create-collapse').evaluate(el=>el.open),false);
  // Real Discord Activity navigation regression: PvE and rewards must stay in
  // this same document, preserving the authenticated wallet and Play categories.
- assert.equal(await page.locator('.sub-tabs .sub-tab').count(),5,'all five Play categories stay visible on duel');
+ assert.deepEqual(await page.locator('.sub-tabs .sub-tab').evaluateAll(els=>els.map(el=>el.dataset.screen)),['race','casino','duels','market'],'all four Play categories stay visible on duel');
  assert.equal(await page.locator('.sub-tab[data-screen=duels]').getAttribute('class').then(x=>x.includes('active')),true);
  const urlBefore=page.url();
   await page.locator('[data-duel-entry-back]').click();
