@@ -49,3 +49,18 @@ test('#1108 second look: letters and coats do not depend on masks or filters', a
   assert.equal(new Set(coats).size, 6);
   assert.equal(coats[0], homeIcon('race'));
 });
+
+test('#1108 the demo lists its own KP moves, and they add up to the balance', async () => {
+  const {demoMoves} = await import('../js/demo-ledger.js');
+  const {createInitialState, spin, trade} = await import('../js/engine.js');
+  const {playChinchiro} = await import('../js/casino.js');
+  const state = createInitialState(0), start = state.cash;
+  assert.deepEqual(demoMoves(state), []);
+  spin(state, 'red', 100, 0, 10, 1000);
+  playChinchiro(state, 200, (() => {const dice = [2, 2, 4, 1, 1, 6]; let i = 0; return () => dice[i++ % 6];})(), 2000);
+  trade(state, 'keso', 'buy', 1, 3000);
+  trade(state, 'keso', 'sell', 1, 4000);
+  const rows = demoMoves(state, id => id);
+  assert.deepEqual(rows.map(r => r.label), ['株', '株', 'チンチロ', 'ルーレット']);
+  assert.equal(rows.reduce((sum, r) => sum + r.delta, 0), state.cash - start);
+});

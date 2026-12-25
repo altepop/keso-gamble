@@ -25,7 +25,7 @@ function showBoard() {
   if (width < 1) return;
   if (canvas.width !== width) { canvas.width = width; canvas.height = Math.round(width * board.heightUm / board.widthUm); }
   const now = performance.now();
-  flying = flying.filter(ball => ball.stay || now < ball.until + 250);
+  flying = flying.filter(ball => ball.stay || now < ball.until + (reduced.matches ? 0 : 250));
   drawBoard(canvas, board, flying.map(ball => pointOn(ball.path, ball.from + (ball.to - ball.from) * Math.min(1, 1 - (ball.until - now) / ball.ms))));
 }
 
@@ -34,6 +34,7 @@ function animate() {
   cancelAnimationFrame(flight);
   const frame = () => {
     showBoard();
+    showPending();
     // Keep painting until every ball that went somewhere has been taken off the board.
     flight = flying.some(ball => !ball.stay || performance.now() < ball.until) ? requestAnimationFrame(frame) : 0;
   };
@@ -52,6 +53,12 @@ function land(pocketId) {
   animate();
 }
 
+// The number follows the picture: a ball still falling to its pocket counts until it is gone.
+function showPending(session = demo.snapshot()) {
+  const text = String(session.pending + flying.filter(ball => !ball.stay).length);
+  if (byId('pending').textContent !== text) byId('pending').textContent = text;
+}
+
 function render(session = demo.snapshot()) {
   const {game, lifecycle} = session;
   const held = game.holds.left.length + game.holds.right.length;
@@ -62,7 +69,7 @@ function render(session = demo.snapshot()) {
   byId('result').textContent = drawn ? '図柄変動中' : [shown.label, shown.detail].filter(Boolean).join(' ／ ');
   byId('balls').textContent = session.balls;
   byId('fired').textContent = session.fired;
-  byId('pending').textContent = session.pending;
+  showPending(session);
   byId('holds').textContent = game.holds.left.length + '・' + game.holds.right.length;
   const active = lifecycle === 'playing';
   const settling = lifecycle === 'settling';
