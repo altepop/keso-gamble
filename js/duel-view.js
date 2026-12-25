@@ -1,8 +1,8 @@
-import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-30a5c3fdd56e07e8';
-import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-30a5c3fdd56e07e8';
-import {miniBoardView} from './duel-mini-view.js?v=web-30a5c3fdd56e07e8';
-import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-30a5c3fdd56e07e8';
-import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-30a5c3fdd56e07e8';
+import {duelPvePanel,duelOperationsPanel,duelTrioPanel,duelWeeklyEventPanel} from './duel-phase11-12-view.js?v=web-8c6eac3f17582b65';
+import {duelBonusFor,duelBonusText,duelPickupGame,DUEL_BONUS_MAX,DUEL_GAME_NAMES} from './duel-bonus.js?v=web-8c6eac3f17582b65';
+import {miniBoardView} from './duel-mini-view.js?v=web-8c6eac3f17582b65';
+import {EXTRA_DUEL_GAMES} from './duel-mini-games.js?v=web-8c6eac3f17582b65';
+import {DUEL_GAMES,duelLegalMoves,duelScore,playDuelMove} from './duel-rules.js?v=web-8c6eac3f17582b65';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Number(n||0).toLocaleString('ja-JP')+' KP';
 const title=(r)=>r.game==='trio'?'三目並べ':DUEL_GAMES[r.game]?.name||EXTRA_DUEL_GAMES[r.game]?.name||r.game;
@@ -217,7 +217,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
   const vsMatches=target?completed.filter(r=>r.user_a===target||r.user_b===target):[];
   const vs=vsMatches.reduce((a,r)=>(a[r.winner===user?'win':r.winner==='draw'?'draw':'lose']++,a),{win:0,draw:0,lose:0});
  info={...info,members:[...(info?.members??[]),...members.filter(m=>!(info?.members??[]).some(x=>x.id===m.id))]};
- const header='<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">⚔️ 決闘</h1><div class="small-actions"><span class="badge">'+kp(cash)+'</span></div></div></header>'+tabs;
+ const header='<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">決闘</h1><div class="small-actions"><span class="badge">'+kp(cash)+'</span></div></div></header>'+tabs;
  const back='<button type="button" class="action-btn duel-entry-back" data-duel-entry-back="1">‹ 3つのモードに戻る</button>';
  if(mode==='home')return header+duelEntryPanel({info,user,live,progress:entryProgress,busy:entryProgressBusy,error:entryProgressError,delta:entryProgressDelta})+nav+'</div>';
  if(mode==='pve')return header+back+
@@ -284,7 +284,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  const syncNotice=live?'<div class="duel-sync" role="status" aria-live="polite">対戦情報：'+(lastSynced?'最終更新 '+new Date(lastSynced).toLocaleTimeString('ja-JP'):'確認中')+(loading?'・更新中':'')+'。<button type="button" class="action-btn" data-duel-refresh="1" '+(busy?'disabled':'')+'>更新</button></div>':'';
  const retryNotice=pendingRetry?'<div class="storage-warning duel-error" role="alert"><strong>前回の対戦操作が未確認です。</strong><p>別の操作は送らず、同じ操作IDを使って結果を確認してください。</p><button type="button" class="action-btn primary" data-duel-retry="1" '+(busy?'disabled':'')+'>前回の操作を確認</button></div>':'';
  const moreNotice=historyHasMore?'<div class="duel-history-more"><button type="button" class="action-btn" data-duel-history-more="1" '+(busy?'disabled':'')+'>過去の対戦を20件ずつ読み込む</button><p class="helper">このボタンを押した場合だけ過去の対戦を取得する。</p></div>':'';
- return `<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">⚔️ 決闘</h1><div class="small-actions"><span class="badge">${kp(cash)}</span></div></div></header>
+ return `<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">決闘</h1><div class="small-actions"><span class="badge">${kp(cash)}</span></div></div></header>
  ${tabs}
  <button type="button" class="action-btn duel-entry-back" data-duel-entry-back="1">‹ 3つのモードに戻る</button><section class="duel-mode-header"><h2>⚔️ PvP・対人戦</h2><p>招待を承諾するか、相手を選んで申し込む。</p></section>
 

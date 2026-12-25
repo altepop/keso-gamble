@@ -28,15 +28,15 @@ const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1'],{s
   await route.fulfill({status:200,contentType:'application/json',body:JSON.stringify(result)});
  });
  await page.goto('http://127.0.0.1:8766');await page.locator('#kp-connect-code').fill('c'.repeat(48));await page.locator('[data-action=connect-kp]').click();await page.locator('.home-summary').waitFor();
- assert.match(await page.locator('.badge').first().innerText(),/20,200/);
+ await page.locator('.badge').filter({hasText:/^\s*[\d,]*20,200(?!\d)/}).first().waitFor();
  await page.close();page=await ctx.newPage();page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:8766');await page.locator('.title-start').filter({hasText:'20,200'}).waitFor();assert.equal(await page.locator('#kp-connect-code').count(),0);assert.equal(authCalls,1);await page.locator('.title-start').click();
  await page.locator('summary',{hasText:'エージェント熟練度'}).click(); // folded on the home screen
  assert.match(await page.locator('#app').innerText(),/エージェント熟練度[\s\S]*30試合・9勝[\s\S]*「ジェットしか友達がいない」\s*「ジェットの面汚し」/);assert.equal(await page.locator('.asset-card b').count(),0);
  await page.locator('.nav-btn[data-screen=play]').click();assert.equal(await page.locator('[data-approve]').count(),0);assert.match(await page.locator('#app').innerText(),/VCT QUIZで稼ぐ/);assert.match(await page.locator('#app').innerText(),/朝9時/);assert.match(await page.locator('#app').innerText(),/受取済み/);assert.match(await page.locator('#app').innerText(),/2\/10回/);assert.match(await page.locator('#app').innerText(),/通話で稼ぐ/);assert.match(await page.locator('#app').innerText(),/5 \/ 240 KP/);assert.equal(await page.locator('#claim-reference').count(),0);assert.match(await page.locator('#app').innerText(),/コンペ\s*勝ち \+900 KP\s*負け −200 KP／最下位 −400 KP/);assert.match(await page.locator('#app').innerText(),/細かいルール（デスマ・エスカ・ラッキー）/);
  await page.locator('.nav-btn[data-screen=assets]').click();assert.equal(await page.locator('[data-action=salary]').count(),0);assert.equal(await page.locator('[data-action=reset]').count(),0);
  await page.locator('.nav-btn[data-screen=race]').click();await page.locator('.sub-tab[data-screen=casino]').click();await page.locator('#bet-amount').fill('100');await page.locator('[data-action=spin]').click();await page.locator('.kp-connection').filter({hasText:'通信結果'}).waitFor();assert.equal(debitCount,1);
- await page.reload();await page.locator('[data-action=refresh-kp]').click();await page.waitForFunction(()=>!sessionStorage.getItem('keso-kp-pending-v1'));assert.equal(debitCount,1);await page.locator('.title-start').click();assert.match(await page.locator('.badge').first().innerText(),/20,100/);
- await page.locator('.nav-btn[data-screen=directives]').click();await page.locator('#directive-target').selectOption('two');await page.locator('#directive-task').selectOption('unrated');assert.equal(await page.locator('#directive-target b').count(),0);await page.locator('[data-action=issue-directive]').click();await page.locator('.history-entry').waitFor();assert.match(await page.locator('.badge').first().innerText(),/100/);assert.equal(debitCount,2);assert.equal(await page.locator('[data-complete]').count(),0);
+ await page.reload();await page.locator('[data-action=refresh-kp]').click();await page.waitForFunction(()=>!sessionStorage.getItem('keso-kp-pending-v1'));assert.equal(debitCount,1);await page.locator('.title-start').click();await page.locator('.badge').filter({hasText:/^\s*[\d,]*20,100(?!\d)/}).first().waitFor();
+ await page.locator('.nav-btn[data-screen=directives]').click();await page.locator('#directive-target').selectOption('two');await page.locator('#directive-task').selectOption('unrated');assert.equal(await page.locator('#directive-target b').count(),0);await page.locator('[data-action=issue-directive]').click();await page.locator('.history-entry').waitFor();await page.locator('.badge').filter({hasText:/^\s*[\d,]*100(?!\d)/}).first().waitFor();assert.equal(debitCount,2);assert.equal(await page.locator('[data-complete]').count(),0);
  // A native confirm is blocked by some Discord/iOS embeds. The shop must not need it.
  state.cash=30000;
  await page.locator('.nav-btn[data-screen=assets]').click();await page.locator('[data-action=refresh-kp]').click();
@@ -46,6 +46,7 @@ const server=spawn('python3',['-m','http.server','8766','--bind','127.0.0.1'],{s
  await page.evaluate(()=>{window.confirm=()=>{throw Error('native confirm must not be used for luxury');};});
  await page.locator('#lux-title').selectOption('KP長者');
  await page.locator('[data-action=luxury][data-item=title]').click();
+ assert.equal(await page.locator('.buy-line:has([data-action=luxury][data-item=title]) + .luxury-confirmation').count(),1,'the confirmation opens right under the pressed item');
  const confirmationText=await page.locator('.luxury-confirmation').innerText();
  assert.match(confirmationText,/20,000 KP/);
  assert.match(confirmationText,/指定内容：KP長者/);

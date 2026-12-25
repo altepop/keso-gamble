@@ -1,12 +1,12 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-30a5c3fdd56e07e8';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-8c6eac3f17582b65';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
 const DAY=86400000,JST=32400000;
 const dayStart=now=>Math.floor((now+JST)/DAY)*DAY-JST;
 /** One game is several ledger rows (stake, payout, bonus, relics). Returns the game a row belongs to, or null. */
-function gameOf(row,known){
+export function gameOf(row,known){
  const id=String(row.id);
  if(row.kind==='relic'){
   const receipt=id.replace(/^relic:/,'');

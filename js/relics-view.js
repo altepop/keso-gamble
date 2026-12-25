@@ -1,8 +1,8 @@
-import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-30a5c3fdd56e07e8';
-import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-30a5c3fdd56e07e8';
-import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-30a5c3fdd56e07e8';
-import {relicExchangeSection} from './relic-exchange-view.js?v=web-30a5c3fdd56e07e8';
-import {relicMarketSection} from './relic-market-view.js?v=web-30a5c3fdd56e07e8';
+import {relicSoundEnabled,relicSoundVolume,RELIC_SOUND_DESIGNS} from './relics-audio.js?v=web-8c6eac3f17582b65';
+import {relicBuildSection,relicPresetsSection,relicSummonHistorySection,relicSpecialSection,relicEffectLogSection,relicEconomySection} from './relics-v7.js?v=web-8c6eac3f17582b65';
+import {relicInventory,relicFilterControls,relicItemCard,relicInventoryPages,relicRevealPanel,relicBonusDashboard} from './relics-v4.js?v=web-8c6eac3f17582b65';
+import {relicExchangeSection} from './relic-exchange-view.js?v=web-8c6eac3f17582b65';
+import {relicMarketSection} from './relic-market-view.js?v=web-8c6eac3f17582b65';
 // Three independent origins: common summons, Steam achievements, and Unite results.
 // Never recommend cross-game combinations or require another game's relic for an upgrade.
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
@@ -90,7 +90,7 @@ export function relicsPanel(state,{proofs=null,notice='',loading=false,view={},r
  const buildTools=relicPresetsSection(collection,proofs)+relicBuildSection(proofs);
  const advanced=relicSummonHistorySection(collection)+relicSpecialSection(collection)+relicEffectLogSection(collection,proofs)+relicEconomySection(collection,proofs);
  const section=['collection','gear','summon','consumables','records','exchange','market'].includes(view.section)?view.section:'collection';
- const tabs=[['collection','🎒 図鑑・装備'],['gear','📊 ビルド・試算'],['summon','🔮 召喚'],['consumables','🧪 消耗品'],['exchange','🧩 欠片・交換所'],['market','🌑 闇市'],['records','📊 記録・限定']];
+ const tabs=[['collection','🎒 図鑑・装備'],['gear','📊 ビルド・試算'],['summon','🔮 召喚'],['consumables','🧪 消耗品'],['exchange','🧩 欠片・交換所'],['market','🌙 闇市'],['records','📊 記録・限定']];
  const nav='<nav class="relic-v8-nav" aria-label="遺物画面の切替">'+tabs.map(([id,label])=>
   '<button type="button" class="relic-v8-tab'+(section===id?' active':'')+'" data-action="relic-tab" data-tab="'+id+'" aria-current="'+(section===id?'page':'false')+'">'+label+'</button>').join('')+'</nav>';
  const pane=(id)=>'<div class="relic-v8-pane'+(section===id?' active':'')+'" data-pane="'+id+'">';

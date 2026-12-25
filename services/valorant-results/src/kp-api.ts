@@ -91,6 +91,7 @@ import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINU
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
 import { claimFund, pledgeFund } from './crowdfund.ts';
 import { itemsOf } from './items.ts';
+import { recentWins } from './recent-wins.ts';
 import { mayorPost, newsPost } from './crowdfund-goods.ts';
 import { lockedShares } from './crowdfund-store.ts';
 import { applyGift, ensureGift, giftPost } from './kp-gift.ts';
@@ -695,7 +696,8 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    const since=new URL(request.url).searchParams.get('revision');
    if(since!==null&&/^\d{1,16}$/.test(since)&&Number(since)===revision)
     return response({unchanged:true,revision});
-   return response({...await communityFeed(env,mapping.guildId,await names()),revision});
+   const known=await names();
+   return response({...await communityFeed(env,mapping.guildId,known),wins:await recentWins(env,mapping.guildId,known).catch(()=>[]),revision});
   }
   if(request.method==='GET'&&path==='/api/kp/trend'){
    if(await d1OptionalMode(env))return Response.json({error:'D1節約モード中です。資産推移は次のリセット後に確認できます。'},{status:429,headers:{...headers,'Retry-After':'120'}});
