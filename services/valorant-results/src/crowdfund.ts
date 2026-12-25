@@ -48,6 +48,32 @@ export async function startFund(env:KpEnv,guild:string,owner:string,id:string,ar
  if(!project)throw Error('募集は1人月1回までです。来月になったらまた始められます。');
  return project;
 }
+/** Ids travel in Discord button ids, which leave 30 characters: a UUID from the Activity is cut to 96 bits. */
+export const shortId=(id:string)=>/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)?id.replace(/-/g,'').slice(0,24):id;
+/** How many of one reward can be bought at a time. */
+export function fundCounts(item:FundItem){
+ const single=item.gives.some(k=>/^(stock|dodge)-|^ichigeki-(goka|license)$/.test(k)),horses=item.gives.filter(k=>k.startsWith('horse-')).length;
+ return [1,2,3,5].filter(n=>n===1||(!single&&n*horses<=3&&(item.id!=='ichigeki-book'||n<=2)&&n*item.gives.length<=15));
+}
+const boards=new WeakMap<object,Map<string,{at:number;rows:Project[]}>>();
+/** Projects for the home's board: the same short list for everyone, read at most twice a minute per isolate. */
+export async function fundBoard(env:KpEnv,guild:string,names:Map<string,string>,user:string,now=Date.now()){
+ const cache=boards.get(env.DB)??new Map<string,{at:number;rows:Project[]}>();boards.set(env.DB,cache);
+ let hit=cache.get(guild);
+ if(!hit||now-hit.at>=30_000||now<hit.at){hit={at:now,rows:await activeFunds(env,guild,now)};cache.set(guild,hit);}
+ return hit.rows.filter(p=>p.ends_at>now).map(p=>publicFund(p,names,user));
+}
+const nameOf=(names:Map<string,string>,user:string)=>names.get(user)??'メンバー '+user.slice(-4);
+const publicFund=(p:Project,names:Map<string,string>,user:string)=>({id:p.id,title:p.title,owner:nameOf(names,p.owner),mine:p.owner===user,goal:p.goal,raised:p.raised,backers:p.backers,need:FUND_BACKERS,funded:p.status==='funded',startedAt:p.created_at,endsAt:p.ends_at});
+/** The Activity's page: every open project with its backers, and the rewards on sale. */
+export async function fundPage(env:KpEnv,guild:string,names:Map<string,string>,user:string,now=Date.now()){
+ const projects=await activeFunds(env,guild,now),ids=projects.map(p=>p.id);
+ const backers=ids.length?(await env.DB.prepare(`SELECT project,user FROM kp_fund_pledges WHERE project IN(${ids.map(()=>'?').join(',')}) GROUP BY project,user ORDER BY SUM(share) DESC,user`).bind(...ids).all<{project:string;user:string}>()).results:[];
+ const month=await env.DB.prepare('SELECT 1 FROM kp_fund_projects WHERE guild=? AND owner=? AND month=?').bind(guild,user,new Date(now+JST).toISOString().slice(0,7)).first();
+ return {projects:projects.map(p=>({...publicFund(p,names,user),supporters:backers.filter(b=>b.project===p.id).map(b=>nameOf(names,b.user))})),canStart:!month,
+  categories:FUND_CATEGORIES.filter(c=>FUND_ITEMS.some(i=>i.cat===c.id&&itemOnSale(i,now))),
+  items:FUND_ITEMS.filter(i=>itemOnSale(i,now)).map(i=>({id:i.id,cat:i.cat,emoji:i.emoji,name:i.name,detail:i.detail,base:i.base,off:i.off,price:fundPrice(i),limited:!!i.limited,counts:fundCounts(i)}))};
+}
 export async function readFund(env:KpEnv,guild:string,id:string){
  await ensureFund(env);
  return env.DB.prepare('SELECT id,owner,title,goal,raised,backers,status,created_at,ends_at,closed_at,posted FROM kp_fund_projects WHERE guild=? AND id=?').bind(guild,id).first<Project>();
@@ -106,7 +132,7 @@ export async function pledgeFund(env:KpEnv,mapping:KpMapping,user:string,state:{
  }
  if(state.cash<paid)throw Error('KPが足りません。');
  state.cash-=paid;
- return {fundPledge:{id:id.replace(/^fund-pledge-/,''),project:project.id,item,qty,share,grants:JSON.stringify(grants)}};
+ return {fundPledge:{id:shortId(id.replace(/^fund-pledge-/,'')),project:project.id,item,qty,share,grants:JSON.stringify(grants)}};
 }
 /** What a reward still needs from the member before it can be handed over. */
 export type ClaimNeed='none'|'text'|'user'|'select'|'news';
@@ -192,12 +218,12 @@ export async function runFunds(env:KpEnv&{KP_EARNINGS_WEBHOOK_URL?:string},guild
  if(rows.length)await ensurePosts(env);
  for(const p of rows){
   const stage={open:1,funded:2,done:3,failed:3}[p.status];
-  if(p.posted<1)await enqueue(env,`fund-open:${p.id}`,[`🚀 **クラファン開始！『${p.title}』**`,`<@${p.owner}> が **${kp(p.goal)}** を募集中や！　締切 <t:${Math.floor(p.ends_at/1000)}:f>`,'','支援のお返しは、馬・遺物・指名券・一撃札・株など。**普通に買うより安いで！**','👉 `/kurafan list` で支援できるで'].join('\n'),now);
+  if(p.posted<1)await enqueue(env,`fund-open:${p.id}`,['@everyone',`🚀 **クラウドファンディング開始！『${p.title}』**`,`<@${p.owner}> が **${kp(p.goal)}** を募集中や！　締切 <t:${Math.floor(p.ends_at/1000)}:f>`,'','支援のお返しは、馬・遺物・指名券・一撃札・株など。**普通に買うより安いで！**','👉 KESO PLAYのホームか `/kurafan list` で支援できるで'].join('\n'),now);
   if(p.posted<2&&stage>=2&&p.status!=='failed'){
    const users=(await env.DB.prepare('SELECT user FROM kp_fund_pledges WHERE project=? GROUP BY user ORDER BY SUM(share) DESC,user LIMIT 15').bind(p.id).all<{user:string}>()).results;
-   await enqueue(env,`fund-goal:${p.id}`,[`🎉 **クラファン達成！『${p.title}』**`,`<@${p.owner}> の募集が、目標 **${kp(p.goal)}** に届いた！`,`🤝 支援者：${users.map(u=>`<@${u.user}>`).join(' ')}${p.backers>users.length?` ほか${p.backers-users.length}人`:''}`,`支援者には称号「${p.title}の支援者」とリターンが届いたで。👉 \`/kurafan box\` で受け取ってな`,...(stage===2?['-# 締切まで、まだ支援できるで']:[])].join('\n'),now+1);
+   await enqueue(env,`fund-goal:${p.id}`,['@everyone',`🎉 **クラウドファンディング達成！『${p.title}』**`,`<@${p.owner}> の募集が、目標 **${kp(p.goal)}** に届いた！`,`🤝 支援者：${users.map(u=>`<@${u.user}>`).join(' ')}${p.backers>users.length?` ほか${p.backers-users.length}人`:''}`,`支援者には称号「${p.title}の支援者」とリターンが届いたで。👉 \`/kurafan box\` で受け取ってな`,...(stage===2?['-# 締切まで、まだ支援できるで']:[])].join('\n'),now+1);
   }
-  if(stage===3)await enqueue(env,`fund-end:${p.id}`,p.status==='done'?`🏁 **クラファン終了『${p.title}』**\n支援者${p.backers}人のおかげで、<@${p.owner}> に **${kp(p.raised)}** が届いたで！`:`📪 **クラファン終了『${p.title}』**\n${p.raised>=p.goal?`支援者があと${FUND_BACKERS-p.backers}人足りず、`:`目標まであと${kp(p.goal-p.raised)}届かず、`}今回は不成立や。${p.backers?'支援されたKPは全額返したで。':''}`,now+2);
+  if(stage===3)await enqueue(env,`fund-end:${p.id}`,p.status==='done'?`🏁 **クラウドファンディング終了『${p.title}』**\n支援者${p.backers}人のおかげで、<@${p.owner}> に **${kp(p.raised)}** が届いたで！`:`📪 **クラウドファンディング終了『${p.title}』**\n${p.raised>=p.goal?`支援者があと${FUND_BACKERS-p.backers}人足りず、`:`目標まであと${kp(p.goal-p.raised)}届かず、`}今回は不成立や。${p.backers?'支援されたKPは全額返したで。':''}`,now+2);
   await env.DB.prepare('UPDATE kp_fund_projects SET posted=? WHERE id=? AND posted<?').bind(stage,p.id,stage).run();
  }
 }

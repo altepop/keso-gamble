@@ -1,5 +1,5 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-71bd4864692fe830';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-65aae2d709f4fa29';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -93,6 +93,6 @@ export function itemsCard(items,{loading=false,error=''}={}){
   list('⏳ 使用中',items.running.map(i=>line(i,i.until?until(i.until)+'まで':'継続中'))),
   list('📦 受け取る・使う',items.box.map(i=>line(i,'×'+i.count+(i.expires?`<br><small>${until(i.expires)}まで</small>`:'')))),
   list('🎴 一撃札',items.tickets.map(i=>line({...i,detail:'試合で稼いだ後15分以内に /ichigeki'},esc(i.detail)))),
-  list('🔮 遺物の道具',items.relic.map(i=>line(i,'×'+Number(i.count).toLocaleString('ja-JP'))))].join('')||'<p class="helper">いまは空っぽです。クラファンのリターンや高級品がここに並びます。</p>';
+  list('🔮 遺物の道具',items.relic.map(i=>line(i,'×'+Number(i.count).toLocaleString('ja-JP'))))].join('')||'<p class="helper">いまは空っぽです。クラウドファンディングのリターンや高級品がここに並びます。</p>';
  return `<div class="asset-card items-card">${head}${body}<p class="helper">使う時は、Discordで <b>/item</b> と打ってください。</p><div class="action-row"><button type="button" class="action-btn" data-action="load-items" ${loading?'disabled':''}>更新</button>${go('shop','高級品を見る')}</div></div>`;
 }

@@ -45,7 +45,7 @@ export async function itemCard(env:KpEnv,guild:string,user:string,now=Date.now()
   ...section('🔮 遺物の道具（KESO PLAYの「遺物」で使う）',x.relic.map(i=>`${i.emoji} ${i.name} ×${n(i.count)}`))].join('\n').slice(0,1900);
  const menu=x.box.length?[{type:1,components:[{type:3,custom_id:'kf:claim',placeholder:'👇 使うものを選ぶ（次の画面で確認）',options:x.box.slice(0,25).map(i=>({label:`${i.name} ×${i.count}`.slice(0,100),value:i.id,emoji:{name:i.emoji},description:i.detail.slice(0,100)}))}]}]:[];
  const button=(label:string,id:string,emoji:string,style=2)=>({type:2,style,label,emoji:{name:emoji},custom_id:id});
- return {content,components:[...menu,{type:1,components:[...(x.tickets.length?[button('一撃札で勝負','it:ichigeki','🎴',1)]:[]),button('クラファンを見る','kf:list','🚀'),button('更新','it:open','🔄')]}]};
+ return {content,components:[...menu,{type:1,components:[...(x.tickets.length?[button('一撃札で勝負','it:ichigeki','🎴',1)]:[]),button('クラウドファンディングを見る','kf:list','🚀'),button('更新','it:open','🔄')]}]};
 }
 /** The command and its two buttons. */
 export async function runItem(env:KpEnv,guild:string,user:string,custom?:string){

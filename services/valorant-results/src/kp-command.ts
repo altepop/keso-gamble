@@ -64,10 +64,10 @@ export const kpCommands=[
   MUSIC_COMMAND,
  {type:1,name:'ichigeki',description:'KESO PLAY｜一撃札：直前に稼いだKP（借KPがあれば返済額）を丁半で勝負（勝てば2倍・負ければ没収）'},
  {type:1,name:'item',description:'KESO PLAY｜持ち物：受取箱・使用中の効果・一撃札・遺物の道具をまとめて見る・使う'},
- {type:1,name:'kurafan',description:'KESO PLAY｜クラファン：KPを集める・支援して安くリターンをもらう',options:[
-  {type:1,name:'list',description:'募集中のクラファンを見る・支援する'},
+ {type:1,name:'kurafan',description:'KESO PLAY｜クラウドファンディング：KPを集める・支援して安くリターンをもらう',options:[
+  {type:1,name:'list',description:'募集中のクラウドファンディングを見る・支援する'},
   {type:1,name:'box',description:'届いたリターンを受け取る・使う'},
-  {type:1,name:'start',description:'自分のクラファンを始める（1人月1回・始めたら変更できません）',options:[
+  {type:1,name:'start',description:'自分のクラウドファンディングを始める（1人月1回・始めたら変更できません）',options:[
    {type:3,name:'title',description:'タイトル（20文字まで）',required:true,max_length:20},
    {type:4,name:'goal',description:'目標額＝自分が受け取るKP（1万〜100万）',required:true,min_value:10000,max_value:1000000},
    {type:4,name:'days',description:'募集期間（1〜7日。選ばなければ7日）',required:false,min_value:1,max_value:7},
