@@ -41,7 +41,10 @@ const ART={
  shop:['..............','..tttttttttt..','.ttlttttttltt.','ttlttlttlttltt','llllllllllllll','.tttlttttlttt.','..ttlttttltt..','..tttlttlttt..','...ttlttltt...','....ttlltt....','....ttlltt....','.....tttt.....','......tt......','..............'],
  relics:['...pppppppp...','....pppppp....','.....pppp.....','.pp.pppppp.pp.','p..pppppppp..p','p.pppppppppp.p','.pyyyyyyyyyyp.','..ypyypyypyy..','..yyyyyyyyyy..','..pppppppppp..','...pppppppp...','....pppppp....','.....pppp.....','...pppppppp...'],
 };
-export function homeIcon(name){
- const dots=ART[name].flatMap((row,y)=>[...row].map((c,x)=>INK[c]?`<rect x="${x+.06}" y="${y+.06}" width=".88" height=".88" rx=".28" fill="${INK[c]}"/>`:'')).join('');
+// Coat and shade of the horse on each box; real colours, so every browser shows them.
+const COATS={silver:['#d5dce8','#7f8ca6'],gold:['#ffc93c','#b9790f'],platinum:['#8fe9ff','#3a8fc0'],legend:['#c78bff','#6f3fc4'],apex:['#ff5a4d','#a31f1a']};
+export function homeIcon(name,coat){
+ const ink=COATS[coat]?{...INK,b:COATS[coat][0],d:COATS[coat][1]}:INK;
+ const dots=ART[name].flatMap((row,y)=>[...row].map((c,x)=>ink[c]?`<rect x="${x+.06}" y="${y+.06}" width=".88" height=".88" rx=".28" fill="${ink[c]}"/>`:'')).join('');
  return `<svg class="line-icon" viewBox="0 0 14 14" aria-hidden="true">${dots}</svg>`;
 }

@@ -1,7 +1,7 @@
-import {homeIcon} from './home-icons.js?v=web-43ae09fe8cc3567e';
-import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-43ae09fe8cc3567e';
-import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-43ae09fe8cc3567e';
-import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-43ae09fe8cc3567e';
+import {homeIcon} from './home-icons.js?v=web-39de1c0865c11a02';
+import { CASINO_MIN, CASINO_MAX, RANKS, SUITS } from './casino.js?v=web-39de1c0865c11a02';
+import {templeRespinScene,templeWinBackdrop} from './slot-temple-view.js?v=web-39de1c0865c11a02';
+import { MINES_CELLS, MINES_CHOICES, MINES_CAP, minesMultiplier, SLOT_SYMBOLS, slotWinTier, JACKPOT_PERCENT, JACKPOT_FULL_BET, VP_PAYS, VP_NAMES, BACCARAT_SIDES } from './casino-more.js?v=web-39de1c0865c11a02';
 // Screens for マインズ・スロット・ビデオポーカー・バカラ. They only show what the wallet already holds; every draw and
 // payout is decided by casino-more.js (the server's for live wallets).
 const kp=n=>Math.abs(n).toLocaleString('ja-JP')+' KP';
@@ -12,7 +12,7 @@ const status=text=>text?`<div class="casino-stage-status" role="status">${text}<
 const hidden='<span class="playing-card back" aria-label="まだ配られていないカード"><span>K</span></span>';
 const verdict=(label,net)=>`<div role="status" class="casino-verdict ${net>0?'won':net<0?'lost':'draw'}"><span class="verdict-label">${label}</span><strong class="casino-net">${signed(net)}</strong></div>`;
 const card=(c,made=false)=>`<span class="playing-card ${c.s===1||c.s===2?'red':''} ${made?'made':''}" aria-label="${SUITS[c.s]} ${RANKS[c.r-1]}"><span class="card-corner">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span><b class="card-suit">${SUITS[c.s]}</b><span class="card-corner bottom" aria-hidden="true">${RANKS[c.r-1]}<small>${SUITS[c.s]}</small></span></span>`;
-const recentList=(rows,line)=>rows.length?`<div class="asset-card"><h2 class="panel-title">最近の勝負</h2>${rows.map(r=>`<div class="history-entry"><div>${line(r)}</div><div class="helper">${signed(r.net)}</div></div>`).join('')}</div>`:'';
+const recentList=(rows,line,after=false)=>rows.length?`<div class="asset-card"><h2 class="panel-title">${after?'ひとつ前までの勝負':'最近の勝負'}</h2>${rows.map(r=>`<div class="history-entry"><div>${line(r)}</div><div class="helper">${signed(r.net)}</div></div>`).join('')}</div>`:'';
 const draft=(drafts,id,value)=>drafts?.[id]??value;
 
 /** played: this game was played since the casino was opened. Before that the board starts clean and old results stay in the list. */
@@ -30,7 +30,7 @@ export function minesView(state,{busy=false,count=3,drafts={},played=true}={}){
  const arena=`<section class="casino-arena mines-arena ${last?(last.net>0?'win':'lose'):''}" aria-label="マインズ">${info}${status(g?'マスをタップして開ける':last?'':'地雷の数を選んで「はじめる」。25マスのどこかに地雷が隠れる')}<div class="mines-grid ${g?'':'closed'}">${cells}</div>${last?verdict(last.net>0?`${last.multiplier}倍で降りた`:'地雷を踏んだ',last.net):''}</section>`;
  if(g)return `${arena}<div class="trade-box casino-controls"><p class="helper">開けるほど倍率が上がる。地雷を踏むと賭け金を失う。最大${MINES_CAP}倍で自動的に降ります。</p><div class="play-bar"><div class="action-row"><button class="action-btn primary" data-action="mines-cashout" ${busy||!g.opened.length?'disabled':''}>${g.opened.length?`${kp(Math.floor(g.bet*now))} で降りる`:'まず1マス開ける'}</button></div></div></div>`;
  const choice=`<div class="segment mines-count" role="radiogroup" aria-label="地雷の数"><span aria-hidden="true">地雷</span>${MINES_CHOICES.map(n=>`<button role="radio" data-mines-count="${n}" class="${n===count?'active':''}" aria-checked="${n===count}">${n}個</button>`).join('')}</div>`;
- return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${choice}${stakeField('mines-amount',draft(drafts,'mines-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="mines-start" ${busy?'disabled':''}>${last?'もう一度はじめる':'はじめる'}</button></div></div><p class="helper">${STAKE_RANGE}5×5のマスに地雷。安全なマスを開けるほど倍率が上がり、いつでも降りられる。地雷が多いほど一気に増える。</p></div>${recentList((state.minesHistory??[]).slice(last?1:0,6),r=>`地雷${r.mines}個 · ${r.net>0?`${r.multiplier}倍で降りた`:`${r.opened.length}マス目で爆発`}`)}`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${choice}${stakeField('mines-amount',draft(drafts,'mines-amount',500))}<div class="action-row"><button class="action-btn primary casino-play" data-action="mines-start" ${busy?'disabled':''}>${last?'もう一度はじめる':'はじめる'}</button></div></div><p class="helper">${STAKE_RANGE}5×5のマスに地雷。安全なマスを開けるほど倍率が上がり、いつでも降りられる。地雷が多いほど一気に増える。</p></div>${recentList((state.minesHistory??[]).slice(last?1:0,6),r=>`地雷${r.mines}個 · ${r.net>0?`${r.multiplier}倍で降りた`:`${r.opened.length}マス目で爆発`}`,!!last)}`;
 }
 
 const SYMBOL=Object.fromEntries(SLOT_SYMBOLS.map(([id,face])=>[id,face]));
@@ -128,5 +128,5 @@ export function baccaratView(state,{busy=false,drafts={},played=true,deal=null}=
  const side=(who,cards,points,win)=>`<div class="bac-side ${win?'won':''}"><div class="bj-seat-label"><strong>${BACCARAT_SIDES[who]}</strong><span class="bj-total">${points??'—'}</span></div><div class="cards">${cards.length?cards.map(c=>card(c)).join(''):hidden+hidden}</div></div>`;
  const seat=who=>{const cards=onTable(who);return side(who,cards,cards.length?bacPoint(cards):null,!busy&&last?.winner===who);};
  const arena=`<section class="casino-arena baccarat-arena ${last&&!busy?(last.net>0?'win':last.net<0?'lose':''):''}" aria-label="バカラ">${status(busy?`${deal?BACCARAT_SIDES[deal.done.side]+'に賭けて勝負中…':'配っています…'}<button class="casino-skip" data-action="casino-skip">すぐ見る</button>`:last?`${BACCARAT_SIDES[last.side]}に ${kp(last.bet)} 賭けた`:'どちらの合計が9に近いかを当てる')}<div class="bac-table">${seat('player')}${seat('banker')}</div>${last&&!busy?verdict(`${last.points.player}対${last.points.banker}で${BACCARAT_SIDES[last.winner]}${last.winner==='tie'?'':'の勝ち'}`,last.net):''}</section>`;
- return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('baccarat-amount',draft(drafts,'baccarat-amount',500))}<div class="bj-actions">${Object.entries(BACCARAT_SIDES).map(([id,label])=>`<button class="action-btn bac-${id}" data-action="baccarat" data-side="${id}" aria-label="${label}に賭けて勝負" ${busy?'disabled':''}>${label}<small>${BACCARAT_PAY[id]}</small></button>`).join('')}</div><p class="bar-note">賭け先を押すと、すぐ勝負が始まる</p></div><p class="helper">${STAKE_RANGE}倍率は賭け金込み（引き分けのときプレイヤー・バンカーへの賭けは返金）。</p></div>${recentList((state.baccarat??[]).slice(last?1:0,6),r=>`${BACCARAT_SIDES[r.side]}に賭け · ${r.points.player}対${r.points.banker}`)}`;
+ return `${arena}<div class="trade-box casino-controls"><div class="play-bar">${stakeField('baccarat-amount',draft(drafts,'baccarat-amount',500))}<div class="bj-actions">${Object.entries(BACCARAT_SIDES).map(([id,label])=>`<button class="action-btn bac-${id}" data-action="baccarat" data-side="${id}" aria-label="${label}に賭けて勝負" ${busy?'disabled':''}>${label}<small>${BACCARAT_PAY[id]}</small></button>`).join('')}</div><p class="bar-note">賭け先を押すと、すぐ勝負が始まる</p></div><p class="helper">${STAKE_RANGE}倍率は賭け金込み（引き分けのときプレイヤー・バンカーへの賭けは返金）。</p></div>${recentList((state.baccarat??[]).slice(last?1:0,6),r=>`${BACCARAT_SIDES[r.side]}に賭け · ${r.points.player}対${r.points.banker}`,!!last)}`;
 }

@@ -25,7 +25,7 @@ function showBoard() {
   if (width < 1) return;
   if (canvas.width !== width) { canvas.width = width; canvas.height = Math.round(width * board.heightUm / board.widthUm); }
   const now = performance.now();
-  flying = flying.filter(ball => ball.stay || now < ball.until + 500);
+  flying = flying.filter(ball => ball.stay || now < ball.until + 250);
   drawBoard(canvas, board, flying.map(ball => pointOn(ball.path, ball.from + (ball.to - ball.from) * Math.min(1, 1 - (ball.until - now) / ball.ms))));
 }
 
@@ -34,7 +34,8 @@ function animate() {
   cancelAnimationFrame(flight);
   const frame = () => {
     showBoard();
-    flight = flying.some(ball => performance.now() < ball.until + (ball.stay ? 0 : 500)) ? requestAnimationFrame(frame) : 0;
+    // Keep painting until every ball that went somewhere has been taken off the board.
+    flight = flying.some(ball => !ball.stay || performance.now() < ball.until) ? requestAnimationFrame(frame) : 0;
   };
   frame();
 }

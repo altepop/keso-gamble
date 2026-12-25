@@ -38,3 +38,14 @@ test('1回でいくら uses the live rates only',()=>{
  const html=earnGuide({rewardRates:{competitive:{win:900},unrated:{win:1000},swiftplay:{win:600}},voiceRewards:{enabled:true,amount:15}});
  assert.match(html,/コンペに勝つ<\/span><strong>\+900 KP/);assert.ok(html.indexOf('アンレ')<html.indexOf('コンペ'));
 });
+
+test('#1108 second look: letters and coats do not depend on masks or filters', async () => {
+  const {readFile} = await import('node:fs/promises');
+  const css = await readFile(new URL('../css/styles.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(css, /\.led\{[^}]*mask/);
+  assert.doesNotMatch(css, /\.box-(silver|gold|platinum|legend|apex)\{/);
+  const {homeIcon} = await import('../js/home-icons.js');
+  const coats = ['normal', 'silver', 'gold', 'platinum', 'legend', 'apex'].map(id => homeIcon('race', id));
+  assert.equal(new Set(coats).size, 6);
+  assert.equal(coats[0], homeIcon('race'));
+});
