@@ -7,6 +7,7 @@ import {joinVoiceChannel,createAudioPlayer,createAudioResource,AudioPlayerStatus
 import ffmpegStatic from 'ffmpeg-static';
 import {ChannelType} from 'discord.js';
 import catalog from './catalog.json' with {type:'json'};
+import hiddenCatalog from './hidden.json' with {type:'json'};
 import {MusicQueue} from './queue.mjs';
 import {duelCuePcm,validDuelCue} from './duel-cue.mjs';
 
@@ -23,6 +24,12 @@ const tracks=new Map(catalog.map(t=>{
   const path=fileURLToPath(new URL('../../music/assets/'+encodeURIComponent(t.file),import.meta.url));
   return [t.id,{...t,path,durationSec:durationSec(path)}];
 }));
+// Songs with their own command only: never in /music, radio, all, or the Activity player.
+const hidden=new Map(hiddenCatalog.map(t=>{
+  const path=fileURLToPath(new URL('./'+t.file,import.meta.url));
+  return [t.id,{...t,path,hidden:true,durationSec:durationSec(path)}];
+}));
+const loudness=queue=>queue.volume/100*(queue.current?.track.gain??1);
 const pretty=s=>String(s??'').slice(0,150);
 const VOICE_READY_MS=20_000;
 const IDLE_DISCONNECT_MS=120_000;
@@ -139,6 +146,16 @@ export class MusicController {
    return '🎵 '+pretty(found.title)+(startsNow?' を再生する。':' をキューに追加した。')
     +'\n'+this.description(active);
   }
+  if(hidden.has(action)){
+   const found=hidden.get(action);
+   if(!existsSync(found.path))throw Error('音源ファイルが配置されていない。');
+   const active=room??await this.connect(guild,channel);
+   active.queue.cutIn(found,userId);
+   this.cancelIdle(active);
+   if(active.player.state.status!==AudioPlayerStatus.Idle){active.forceSkip=true;active.player.stop(true);}
+   else this.advance(active,{skip:true});
+   return '🐟 '+pretty(found.title);
+  }
   if(!room)throw Error('このVCで音楽は再生されていない。');
   if(action==='pause'){
    if(!room.player.pause(true))throw Error('再生中の曲がない。');
@@ -162,7 +179,7 @@ export class MusicController {
   }
   if(action==='volume'){
    room.queue.setVolume(Number(volume));
-   room.player.state.resource?.volume?.setVolume(room.queue.volume/100);
+   room.player.state.resource?.volume?.setVolume(loudness(room.queue));
    return '🔊 音量を'+room.queue.volume+'%に変更した。';
   }
   if(action==='loop'){
@@ -216,7 +233,7 @@ export class MusicController {
   this.cancelIdle(room);
   try{
    const resource=createAudioResource(item.track.path,{inlineVolume:true});
-   resource.volume?.setVolume(room.queue.volume/100);
+   resource.volume?.setVolume(loudness(room.queue));
    room.player.play(resource);
    void this.save(room.guildId);
   }catch{
@@ -251,7 +268,7 @@ export class MusicController {
   if(!item)return this.advance(room);
   try{
    const resource=createAudioResource(item.track.path,{inlineVolume:true});
-   resource.volume?.setVolume(room.queue.volume/100);
+   resource.volume?.setVolume(loudness(room.queue));
    room.player.play(resource);
    if(room.queue.paused)room.player.pause(true);
   }catch{console.warn('music_restore_resource_failed');this.advance(room,{skip:true});}

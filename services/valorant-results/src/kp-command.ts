@@ -3,7 +3,7 @@ import {predictionCommand} from './discord-command.ts';
 import {GAME_CENTER_COMMANDS} from './game-center.ts';
 import {MUSIC_COMMAND} from './music-command.ts';
 // Register these guild commands individually; never replace /death, /valo or the Activity entry point.
-export const KP_COMMAND_VERSION='kp-slash-v36-item';
+export const KP_COMMAND_VERSION='kp-slash-v37-uo';
 export const kpCommands=[
  {type:1,name:'kp',description:'KESO PLAY｜KP残高・ランキング',options:[
   {type:1,name:'balance',description:'自分の残高と最近の入出金（本人だけに表示）'},
@@ -63,6 +63,7 @@ export const kpCommands=[
   ...GAME_CENTER_COMMANDS,
   MUSIC_COMMAND,
  {type:1,name:'ichigeki',description:'KESO PLAY｜一撃札：直前に稼いだKP（借KPがあれば返済額）を丁半で勝負（勝てば2倍・負ければ没収）'},
+ {type:1,name:'uo',description:'KESO PLAY｜うお'},
  {type:1,name:'item',description:'KESO PLAY｜持ち物：受取箱・使用中の効果・一撃札・遺物の道具をまとめて見る・使う'},
  {type:1,name:'kurafan',description:'KESO PLAY｜クラウドファンディング：KPを集める・支援して安くリターンをもらう',options:[
   {type:1,name:'list',description:'募集中のクラウドファンディングを見る・支援する'},

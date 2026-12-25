@@ -132,6 +132,7 @@ test('Discord: only the ticket owner can press, and a press answers with a new p
   const later=await press(one,{custom_id:'igno:'+one});assert.equal(later.type,7);assert.equal(later.jobs,0);assert.equal((await press(two,{custom_id:'igno:'+one})).type,4);
   const other=await press(two,custom);assert.equal(other.jobs,0);assert.equal(other.type,4);assert.equal(other.data.flags,64);
   assert.deepEqual(await press(one,{type:1,name:'ichigeki'},2),{jobs:1,type:5,data:{flags:64}},'the card is private');
+  assert.deepEqual(await press(one,{type:1,name:'uo'},2),{jobs:1,type:5,data:{flags:64}},'/uo is accepted');
   await new Promise(done=>setTimeout(done,20));
  }finally{globalThis.fetch=real;}
 });
