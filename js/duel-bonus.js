@@ -18,12 +18,13 @@ export function duelBonusText(match,user){
 }
 // CPU戦のKP: the first win of the day in each game, more for a stronger CPU, with no entry fee and nothing for a loss.
 // A later win over a stronger CPU pays the difference, so starting on the easy one costs nothing.
-export const DUEL_CPU_KP={easy:1000,normal:3000,strong:5000},DUEL_CPU_TODAY_MULTIPLE=2,DUEL_CPU_SWEEP=15000,DUEL_CPU_EXTRA=500,DUEL_CPU_EXTRA_DAILY=10;
+export const DUEL_CPU_KP={easy:1000,normal:3000,strong:5000},DUEL_CPU_TRIO_KP={easy:300,normal:1000,strong:1500},DUEL_CPU_TODAY_MULTIPLE=2,DUEL_CPU_SWEEP=15000,DUEL_CPU_EXTRA=500,DUEL_CPU_EXTRA_DAILY=10;
 export const DUEL_CPU_LEVELS={easy:'かんたん',normal:'ふつう',strong:'つよい'};
 const cpuDay=now=>Math.floor((now+32400000)/86400000),cpuGames=Object.keys(DUEL_GAME_NAMES);
 /** Today's double game: the same one as the server's daily challenge (changes at 0:00 JST; 三目並べ is never picked). */
 export const duelCpuTodayGame=(now=Date.now())=>DUEL_PICKUP_GAMES[cpuDay(now)%DUEL_PICKUP_GAMES.length];
-export const duelCpuKp=(game,level,now=Date.now())=>DUEL_CPU_KP[level]*(game===duelCpuTodayGame(now)?DUEL_CPU_TODAY_MULTIPLE:1);
+/** 三目並べ is over in five moves and a draw is always there for the taking: smaller prizes, and no KP for later wins. */
+export const duelCpuKp=(game,level,now=Date.now())=>(game==='trio'?DUEL_CPU_TRIO_KP:DUEL_CPU_KP)[level]*(game===duelCpuTodayGame(now)?DUEL_CPU_TODAY_MULTIPLE:1);
 /** The strong 三目並べ CPU never loses, so a draw with it counts as a win. */
 export const duelCpuDrawWins=(game,level)=>game==='trio'&&level==='strong';
 /** What is left today. status: {day,best:{game:KP},extra} from the server; an older day counts as nothing taken yet. */
@@ -36,5 +37,5 @@ export function duelCpuLeft(status,now=Date.now()){
 /** KP a win in this game at this level would add now. */
 export function duelCpuNext(status,game,level,now=Date.now()){
  const left=duelCpuLeft(status,now),gain=duelCpuKp(game,level,now)-left.best[game];
- return gain>0?gain:left.extra?DUEL_CPU_EXTRA:0;
+ return gain>0?gain:left.extra&&game!=='trio'?DUEL_CPU_EXTRA:0;
 }

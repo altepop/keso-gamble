@@ -1,10 +1,10 @@
-import {skillUp} from './duel-skill-view.js?v=web-a722120e12d8a6ea';
-import {duelLegalMoves} from './duel-rules.js?v=web-a722120e12d8a6ea';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-a722120e12d8a6ea';
-import {bluffDie} from './duel-bluff-view.js?v=web-a722120e12d8a6ea';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-a722120e12d8a6ea';
-import {pageBoard} from './page-board.js?v=web-a722120e12d8a6ea';
-import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE} from './duel-bonus.js?v=web-a722120e12d8a6ea';
+import {skillUp} from './duel-skill-view.js?v=web-c340854ceadc0c0e';
+import {duelLegalMoves} from './duel-rules.js?v=web-c340854ceadc0c0e';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-c340854ceadc0c0e';
+import {bluffDie} from './duel-bluff-view.js?v=web-c340854ceadc0c0e';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-c340854ceadc0c0e';
+import {pageBoard} from './page-board.js?v=web-c340854ceadc0c0e';
+import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-c340854ceadc0c0e';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP: amounts shown here are paid by the Worker.
  */
@@ -196,7 +196,7 @@ export function duelCpuBoard({status=null,debt=0,now=Date.now()}={}){
  Object.entries(DUEL_CPU_KP).map(([level,amount])=>'<tr><th scope="row">'+DUEL_CPU_LEVELS[level]+'</th><td>+'+kp(amount)+'</td></tr>').join('')+'</tbody></table>'+
  '<ul><li>参加費なし。負けても減らない。</li><li>今日の'+safe(names[today])+'は'+DUEL_CPU_TODAY_MULTIPLE+'倍（つよいで +'+kp(duelCpuKp(today,'strong',now))+'）。種目は毎日変わる。</li>'+
  '<li>先に弱い相手に勝っても損はない。あとで強い相手に勝てば差額が入る。</li><li>同じ種目の2勝目からは +'+kp(DUEL_CPU_EXTRA)+'（1日'+DUEL_CPU_EXTRA_DAILY+'回まで）。</li>'+
- '<li>7種目すべてに勝つと +'+kp(DUEL_CPU_SWEEP)+'。</li><li>三目並べの「つよい」は絶対に負けない相手なので、引き分けで達成。</li><li>途中でやめた対局は報酬なし。遺物の効果は乗らない。</li></ul></div></details>';
+ '<li>7種目すべてに勝つと +'+kp(DUEL_CPU_SWEEP)+'。</li><li>三目並べは短いので別の額（'+Object.entries(DUEL_CPU_TRIO_KP).map(([level,amount])=>DUEL_CPU_LEVELS[level]+' +'+kp(amount)).join('／')+'）。2勝目からの追加もなし。「つよい」は絶対に負けない相手なので、引き分けで達成。</li><li>途中でやめた対局は報酬なし。遺物の効果は乗らない。</li></ul></div></details>';
 }
 /** The result of one match: what it paid, or why it paid nothing. */
 export function duelCpuResult(match,now=Date.now()){

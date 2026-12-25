@@ -1,7 +1,7 @@
-import { createProgress, hydrateProgress } from './progression.js?v=web-a722120e12d8a6ea';
-import { createRacing, hydrateRacing } from './racing.js?v=web-a722120e12d8a6ea';
-import { createCasino, hydrateCasino } from './casino.js?v=web-a722120e12d8a6ea';
-import { createMoreCasino, hydrateMoreCasino } from './casino-more.js?v=web-a722120e12d8a6ea';
+import { createProgress, hydrateProgress } from './progression.js?v=web-c340854ceadc0c0e';
+import { createRacing, hydrateRacing } from './racing.js?v=web-c340854ceadc0c0e';
+import { createCasino, hydrateCasino } from './casino.js?v=web-c340854ceadc0c0e';
+import { createMoreCasino, hydrateMoreCasino } from './casino-more.js?v=web-c340854ceadc0c0e';
 /** KESO EXCHANGE - local prototype engine (NOT authoritative for real multiplayer). */
 const SCHEMA_VERSION = 1;
 const MARKET = [

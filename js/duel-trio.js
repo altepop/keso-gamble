@@ -41,6 +41,7 @@ function score(board,turn,depth){
  }
  return best;
 }
+export const TRIO_NORMAL_MISS=.35;
 export function trioCpuChoice(board,level='strong',random=Math.random){
  validate(board);
  if(!['easy','normal','strong'].includes(level)||typeof random!=='function')
@@ -56,8 +57,15 @@ export function trioCpuChoice(board,level='strong',random=Math.random){
  }
  const immediate=(turn)=>moves.find(i=>trioWinner(board.slice(0,i)+turn+board.slice(i+1))===turn);
  const win=immediate('O');if(win!==undefined)return win;
+ if(level==='normal'){
+  // It overlooks things about one turn in three. Always blocking made it a draw every time against anyone careful.
+  const n=random();
+  if(!Number.isFinite(n)||n<0||n>=1)throw Error('乱数が不正です。');
+  if(n<TRIO_NORMAL_MISS)return moves[Math.floor(n/TRIO_NORMAL_MISS*moves.length)];
+  return immediate('X')??(moves.includes(4)?4:moves[0]);
+ }
  const block=immediate('X');if(block!==undefined)return block;
- if(level==='normal')return moves.includes(4)?4:moves[0];
+
  // Deterministic full-depth minimax; <=9! leaves, zero private information.
  let best=-Infinity,choice=moves[0];
  for(const cell of moves){
