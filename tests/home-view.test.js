@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {countdownText,heroesOf,mixedWins,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
+import {countdownText,heroesOf,holdHot,hotOf,HOT_HOLD_MS,mixedWins,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
 import {homeIcon} from '../js/home-icons.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
@@ -48,10 +48,11 @@ test('countdowns and the rising stock',()=>{
 });
 
 test('every entrance line has its own picture, drawn on a full 14x14 grid',()=>{
- const names=['race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
+ const names=['casino','race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
  assert.equal(new Set(art).size,names.length);
  for(const svg of art)assert.ok((svg.match(/<rect/g)??[]).length>50);
- assert.equal((homeBody(createInitialState(),{now:far,race:card}).match(/class="line-icon"/g)??[]).length,names.length);
+ const page=homeBody(createInitialState(),{now:far,race:card}),menu=page.slice(page.indexOf('shortcut-grid'));
+ assert.equal((menu.match(/class="line-icon"/g)??[]).length,names.length);
 });
 
 test('the board keeps several pages after the shop news is over, most urgent first',()=>{
@@ -70,4 +71,24 @@ test('one member at the slot machine does not push the others off the news line'
  assert.deepEqual(mixedWins([...slots,match]).map(w=>w.id),['s28','s29','m']);
  assert.match(tickerView([...slots,match]),/丙/);
  assert.deepEqual(heroesOf(far,slots.map(s=>({...s,net:9000+s.net})),card).filter(h=>h.kind==='win').length,1);
+});
+
+test('the large entrances are what is hot now, each with its reason',()=>{
+ const top=(wins=[],now=far,state=createInitialState(far),race=card)=>hotOf(state,{now,wins,race}).map(h=>h.screen);
+ const people=['甲','乙','丙'].map((name,i)=>({...win(3000,60000*(i+1),name),name}));
+ assert.deepEqual(top().slice(0,3),['casino','duels','race'],'a quiet hour');
+ assert.equal(top(people)[0],'play');assert.equal(hotOf(createInitialState(far),{now:far,wins:people,race:card})[0].why,'1時間で3人が勝ち、最高');
+ assert.equal(top([],near)[0],'race');
+ assert.equal(top([],far,{...createInitialState(far),selfUserId:'me',directives:[{status:'active',target:'me',task:'unrated'}]})[0],'directives');
+ const one=Array.from({length:30},(_,i)=>({id:'s'+i,name:'乙',label:'スロット',net:900,time:far-i}));
+ assert.equal(top([...people,...one])[0],'play','one person playing a lot is not more people');
+ assert.doesNotMatch(homeBody(createInitialState(far),{now:near,wins:[{...win(9000,0),label:'競馬の的中'}],race:card,sample:true}),/見本・まもなく締切/);
+ const html=homeBody(createInitialState(far),{now:far,wins:people,race:card});
+ assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,6);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今いちばん熱い/);
+ assert.doesNotMatch(homeBody(createInitialState(far),{now:far,race:card}),/今いちばん熱い/,'nothing is called hot without a reason');
+});
+test('the large cards keep their places while the member looks',()=>{
+ const a=[{screen:'casino'},{screen:'race'},{screen:'duels'}],b=[{screen:'play'},...a],first=holdHot(null,a,0,[]);
+ assert.deepEqual(holdHot(first,b,1000,[]),first);assert.equal(holdHot(first,b,1000,[win(1,0)]).screens[0],'play','the first wins to arrive count');
+ const held=holdHot(first,b,1000,[win(1,0)]);assert.equal(holdHot(held,a,1000+HOT_HOLD_MS-1,[win(1,0)]),held);assert.equal(holdHot(held,a,1000+HOT_HOLD_MS,[win(1,0)]).screens[0],'casino');
 });

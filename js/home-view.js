@@ -1,12 +1,12 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-85afccee0e4fa254';
-import {homeIcon} from './home-icons.js?v=web-85afccee0e4fa254';
-import {MARKET} from './engine.js?v=web-85afccee0e4fa254';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-85afccee0e4fa254';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-85afccee0e4fa254';
-import {ORDERS} from './progression.js?v=web-85afccee0e4fa254';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-85afccee0e4fa254';
+import {CASINO_GAMES} from './casino-view.js?v=web-67627086fa118f78';
+import {homeIcon} from './home-icons.js?v=web-67627086fa118f78';
+import {MARKET} from './engine.js?v=web-67627086fa118f78';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-67627086fa118f78';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-67627086fa118f78';
+import {ORDERS} from './progression.js?v=web-67627086fa118f78';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-67627086fa118f78';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -42,23 +42,24 @@ export function heroesOf(now,wins,race,{jackpot=0,mover=null}={}){
 export const heroExtras=state=>({jackpot:state.jackpot?.amount??0,mover:topMover(state)});
 const HERO_NAMES={race:'次のレース',win:'大当たり',news:'新商品',duel:'今週の決闘',jackpot:'ジャックポット',stock:'値上がり株'};
 const frame=(kind,body,screen,cta)=>`<div class="board">${body}</div><button type="button" class="hero-cta" data-screen="${screen}">${cta}</button>`;
-function boardView(heroes){
+function boardView(heroes,sample){
  const many=heroes.length>1;
- return `<section class="home-hero" aria-label="今起きていること" aria-roledescription="横に送れる掲示板"><div class="hero-track" data-home-hero>${heroes.map((h,i)=>`<div class="hero-slide hero-${h.kind}" role="group" aria-label="${i+1}/${heroes.length} ${HERO_NAMES[h.kind]}" data-hero-key="${esc(h.key)}">${heroView(h)}</div>`).join('')}</div>${many?`<div class="hero-dots">${heroes.map((h,i)=>`<button type="button" data-action="home-hero" data-hero="${i}" aria-label="${HERO_NAMES[h.kind]}を見る" ${i?'':'aria-current="true"'}><i></i></button>`).join('')}</div>`:''}</section>`;
+ return `<section class="home-hero" aria-label="今起きていること" aria-roledescription="横に送れる掲示板"><div class="hero-track" data-home-hero>${heroes.map((h,i)=>`<div class="hero-slide hero-${h.kind}" role="group" aria-label="${i+1}/${heroes.length} ${HERO_NAMES[h.kind]}" data-hero-key="${esc(h.key)}">${heroView(h,sample)}</div>`).join('')}</div>${many?`<div class="hero-dots">${heroes.map((h,i)=>`<button type="button" data-action="home-hero" data-hero="${i}" aria-label="${HERO_NAMES[h.kind]}を見る" ${i?'':'aria-current="true"'}><i></i></button>`).join('')}</div>`:''}</section>`;
 }
 const clock=(label,at)=>`<p class="board-clock"><span>${label}</span><strong class="led amber" data-home-countdown="${at}">--:--</strong></p>`;
-function heroView(hero){
+const picture=screen=>`<div class="hero-art" aria-hidden="true">${homeIcon(screen)}</div>`;
+function heroView(hero,sample){
  if(hero.kind==='race'){
   // The tote board: the shortest odds first.
   const start=hero.card.start,festival=!!festivalRace(start),odds=raceOdds(hero.card).win;
   const top=hero.card.horses.map(h=>({...h,odds:odds[h.number]})).sort((a,b)=>a.odds-b.odds).slice(0,3);
   return frame('race',`<div class="board-top"><b>次のレース</b></div><h2>${esc(hero.card.name)}</h2>${clock('締切まで',hero.closeAt)}<ol class="hero-horses">${top.map(h=>`<li><i>${h.number}</i><span>${esc(h.name)}</span><b class="led amber">${festival?'秘密':(h.odds/10).toFixed(1)}</b></li>`).join('')}</ol>`,'race','馬券を買いに行く');
  }
- if(hero.kind==='win')return frame('win',`<div class="board-top"><b>大当たり</b><span>${esc(hero.win.label)}</span></div><h2>${esc(hero.win.name)}</h2><strong class="hero-amount led amber">+${kp(hero.win.net)}</strong>`,screenOf(hero.win.label),`自分も${esc(hero.win.label)}をやる`);
- if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div><h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):'<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>'}`,'shop','高級品を見る');
- if(hero.kind==='jackpot')return frame('jackpot',`<div class="board-top"><b>ジャックポット</b><span>スロットで💎3つ</span></div><h2>いま貯まってる額</h2><strong class="hero-amount led amber">${kp(hero.amount)}</strong>`,'casino','カジノで狙う');
- if(hero.kind==='stock')return frame('stock',`<div class="board-top"><b>値上がり株</b><span>前の更新から</span></div><h2>${esc(hero.mover.name)}</h2><strong class="hero-amount led up">+${hero.mover.pct.toFixed(1)}%</strong>`,'market','株を見に行く');
- return frame('duel',`<div class="board-top"><b>今週の決闘</b><span>勝てば最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}</span></div><h2>${DUEL_GAME_NAMES[hero.game]}</h2><strong class="hero-amount led amber">ボーナス${DUEL_PICKUP_MULTIPLE}倍</strong>`,'duels','決闘の相手を選ぶ');
+ if(hero.kind==='win')return frame('win',`<div class="board-top"><b>大当たり${sample?'<em class="sample">見本</em>':''}</b><span>${esc(hero.win.label)}</span></div>${picture(screenOf(hero.win.label))}<h2>${esc(hero.win.name)}</h2><strong class="hero-amount led amber">+${kp(hero.win.net)}</strong>`,screenOf(hero.win.label),`自分も${esc(hero.win.label)}をやる`);
+ if(hero.kind==='news')return frame('news',`<div class="board-top"><b>新商品</b><span>高級品</span></div>${picture('shop')}<h2>${esc(hero.news.title)}</h2>${hero.news.kind==='soon'?clock('発売まで',hero.news.at):'<p class="hero-text">試合で稼いだKPを丁半で倍にする札や。負けたら没収やで。</p>'}`,'shop','高級品を見る');
+ if(hero.kind==='jackpot')return frame('jackpot',`<div class="board-top"><b>ジャックポット</b><span>スロットで💎3つ</span></div>${picture('casino')}<h2>いま貯まってる額</h2><strong class="hero-amount led amber">${kp(hero.amount)}</strong>`,'casino','カジノで狙う');
+ if(hero.kind==='stock')return frame('stock',`<div class="board-top"><b>値上がり株</b><span>前の更新から</span></div>${picture('market')}<h2>${esc(hero.mover.name)}</h2><strong class="hero-amount led up">+${hero.mover.pct.toFixed(1)}%</strong>`,'market','株を見に行く');
+ return frame('duel',`<div class="board-top"><b>今週の決闘</b><span>勝てば最大 +${kp(DUEL_BONUS_MAX*DUEL_PICKUP_MULTIPLE)}</span></div>${picture('duels')}<h2>${DUEL_GAME_NAMES[hero.game]}</h2><strong class="hero-amount led amber">ボーナス${DUEL_PICKUP_MULTIPLE}倍</strong>`,'duels','決闘の相手を選ぶ');
 }
 const screenOf=label=>/競馬/.test(label)?'race':/決闘/.test(label)?'duels':/株/.test(label)?'market':/チンチロ|ルーレット|ブラックジャック|マインズ|スロット|ポーカー|バカラ|パチンコ|鬼神卓/.test(label)?'casino':'play';
 const lineOf=w=>`<b>${esc(w.name)}</b>、${esc(w.label)}で<em>+${kp(w.net)}</em>`;
@@ -82,28 +83,51 @@ export function todayTask(state){
 export function topMover(state){
  return MARKET.map(s=>{const h=state.history?.[s.id]??[],was=h.at(-2);return {name:s.name,pct:was>0?(state.prices[s.id]-was)*100/was:0};}).filter(m=>m.pct>=.05).sort((a,b)=>b.pct-a.pct)[0]??null;
 }
-// Two dice in lamps, the same dots as the board's letters.
-const LAMPS=['.11111.','1000001','1000001','1001001','1000001','1000001','.11111.'],LAMPS2=['.11111.','1010101','1000001','1010101','1000001','1010101','.11111.'];
-const lamps=(rows,left)=>rows.flatMap((row,y)=>[...row].map((c,x)=>c==='1'?`<circle cx="${left+x*8}" cy="${y*8+5}" r="3.1"/>`:'')).join('');
-const DICE=`<svg class="lamp-dice" viewBox="0 0 122 58" aria-hidden="true"><g fill="#fff">${lamps(LAMPS,5)}</g><g fill="#ffd23e">${lamps(LAMPS2,69)}</g></svg>`;
-/** The entrances: the casino sign, then one line each on the board (KESO COACH adds its own line). */
-function cards(state,now){
+const ENTRANCES={casino:'カジノ',race:'競馬',duels:'決闘',market:'株',play:'稼ぐ',directives:'指名',stable:'馬主',shop:'高級品',relics:'遺物'};
+/** How hot each entrance is right now, with the reason shown on its card. Only what the home already has: no request, no guess. */
+export function hotOf(state,{now,wins=[],race}){
+ const closing=openRaceStart(now)-CLOSE_BEFORE-now<=RACE_HERO_MS,news=newsOf(now),mover=topMover(state),jackpot=state.jackpot?.amount??0;
+ const mine=(state.directives??[]).filter(d=>d.status==='active'&&d.target===state.selfUserId).length,own=race?.horses?.some(h=>h.owner&&h.owner===state.selfUserId);
+ const heat={casino:{score:3},duels:{score:2},race:{score:1}};
+ const add=(screen,score,why)=>{const h=heat[screen]??={score:0};h.score+=score;if(why&&!(h.best>=score))Object.assign(h,{won:false,clock:0,value:'',lit:'amber'},why,{best:score});};
+ for(const screen of Object.keys(ENTRANCES)){
+  const won=wins.filter(w=>w.time<=now&&now-w.time<=BIG_WIN_MS&&screenOf(w.label)===screen);if(!won.length)continue;
+  const hour=won.filter(w=>now-w.time<=HOUR),shown=hour.length?hour:won,people=new Set(shown.map(w=>w.name)).size,best=shown.reduce((a,b)=>b.net>a.net?b:a);
+  add(screen,Math.min(75,people*(hour.length?25:8))+Math.min(20,best.net/2000),{won:true,why:people>1?`${hour.length?'1':'6'}時間で${people}人が勝ち、最高`:`${best.name}が勝ち`,value:`+${Math.round(best.net).toLocaleString('ja-JP')}`,lit:'amber'});
+ }
+ if(closing)add('race',55,{why:'まもなく締切',clock:openRaceStart(now)-CLOSE_BEFORE});
+ if(own)add('race',30,{why:'自分の馬が出る',clock:openRaceStart(now)-CLOSE_BEFORE});
+ if(mover?.pct>=1)add('market',Math.min(60,mover.pct*6),{why:mover.name,value:`+${mover.pct.toFixed(1)}%`,lit:'up'});
+ if(news)add('shop',45,{why:news.title,...(news.kind==='soon'?{clock:news.at}:{})});
+ if(mine)add('directives',80,{why:'あなた宛て',value:`${mine}件`,lit:'amber'});
+ if(jackpot>0)add('casino',Math.min(40,jackpot/10000),{why:'ジャックポット',value:Math.round(jackpot).toLocaleString('ja-JP'),lit:'amber'});
+ return Object.entries(heat).map(([screen,h])=>({screen,...h})).sort((a,b)=>b.score-a.score);
+}
+/** The three large entrances. They hold their places while the member looks, so a card never moves under a finger. */
+export const HOT_HOLD_MS=5*60000;
+export function holdHot(held,ranked,now,wins){
+ if(held&&now-held.at<HOT_HOLD_MS&&(held.wins||!wins.length))return held;
+ return {screens:ranked.slice(0,3).map(h=>h.screen),at:now,wins:wins.length>0};
+}
+/** The entrances: what is hot in large, then one line each on the board (KESO COACH adds its own line). */
+function cards(state,{now,wins,race,hot,sample}){
  const active=(state.directives??[]).filter(d=>d.status==='active'),mine=active.filter(d=>d.target===state.selfUserId).length;
  const mover=topMover(state),news=newsOf(now),horses=(state.horses??[]).filter(h=>!h.retired_at).length;
- const line=(screen,label,sub,value='',lit='')=>`<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${label}</strong><small>${sub}</small>${value?`<b class="led ${lit}">${value}</b>`:''}</button>`;
- return `<button type="button" class="shortcut casino-sign" data-screen="casino"><strong>カジノ</strong><small>チンチロなど${CASINO_GAMES.length}種類</small>${DICE}</button>`
-  +line('race','競馬','締切まで',`<span data-home-countdown="${openRaceStart(now)-CLOSE_BEFORE}">--:--</span>`,'amber')
-  +line('duels','決闘',`今週は${DUEL_GAME_NAMES[duelPickupGame(now)]}`,`${DUEL_PICKUP_MULTIPLE}倍`,'amber')
-  +line('market','株',mover?esc(mover.name):'売買',mover?`+${mover.pct.toFixed(1)}%`:'','up')
-  +line('play','稼ぐ','試合・通話・QUIZ')
-  +line('directives','指名',mine?'あなた宛て':active.length?'発令中':'仲間に試合をさせる',mine||active.length?`${mine||active.length}件`:'','amber')
-  +line('stable','馬主',horses?`愛馬 ${horses}頭`:'自分の馬を持つ')
-  +line('shop','高級品',news?esc(news.title):'称号・冠レース・一撃札')
-  +line('relics','遺物','200 KPで1回召喚');
+ const until=at=>`<span data-home-countdown="${at}">--:--</span>`,clock=until(openRaceStart(now)-CLOSE_BEFORE),ranked=hotOf(state,{now,wins,race}),big=hot??ranked.slice(0,3).map(h=>h.screen);
+ const LINES={casino:[`チンチロなど${CASINO_GAMES.length}種類`],race:['締切まで',clock,'amber'],duels:[`今週は${DUEL_GAME_NAMES[duelPickupGame(now)]}`,`${DUEL_PICKUP_MULTIPLE}倍`,'amber'],
+  market:[mover?mover.name:'売買',mover?`+${mover.pct.toFixed(1)}%`:'','up'],play:['試合・通話・QUIZ'],directives:[mine?'あなた宛て':active.length?'発令中':'仲間に試合をさせる',mine||active.length?`${mine||active.length}件`:'','amber'],
+  stable:[horses?`愛馬 ${horses}頭`:'自分の馬を持つ'],shop:[news?news.title:'称号・冠レース・一撃札'],relics:['200 KPで1回召喚']};
+ const value=(text,lit='')=>text?`<b class="led ${lit}">${text}</b>`:'';
+ const large=big.map((screen,i)=>{
+  const h=ranked.find(x=>x.screen===screen),[sub,number,lit]=h?.why?[(sample&&h.won?'見本・':'')+h.why,h.clock?until(h.clock):h.value,h.lit??'amber']:LINES[screen];
+  return `<button type="button" class="shortcut hot-card hot-${screen}" data-screen="${screen}">${i===0&&h?.why?'<i class="hot-tag">今いちばん熱い</i>':''}${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;
+ }).join('');
+ return `<div class="hot-cards" role="group" aria-label="今熱いもの">${large}</div>`+Object.keys(ENTRANCES).filter(s=>!big.includes(s)).map(screen=>{const [sub,number,lit]=LINES[screen];
+  return `<button type="button" class="shortcut board-line" data-screen="${screen}">${homeIcon(screen)}<strong>${ENTRANCES[screen]}</strong><small>${esc(sub)}</small>${value(number,lit)}</button>`;}).join('');
 }
 /** race: the open race's card (with entries of members' horses when live). */
-export function homeBody(state,{now=Date.now(),wins=[],race=raceCard(openRaceStart(now)),paused=false,sample=false}={}){
+export function homeBody(state,{now=Date.now(),wins=[],race=raceCard(openRaceStart(now)),paused=false,sample=false,hot=null}={}){
  const heroes=heroesOf(now,wins,race,heroExtras(state)),task=todayTask(state),debt=state.debt?.amount??0;
- return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{paused,sample})}${boardView(heroes)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,now)}</nav>`;
+ return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{paused,sample})}${boardView(heroes,sample)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}${homeIcon(task.screen)}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,{now,wins,race,hot,sample})}</nav>`;
 }
 export const countdownText=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600);return (h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):String(Math.floor(s/60)).padStart(2,'0'))+':'+String(s%60).padStart(2,'0');};

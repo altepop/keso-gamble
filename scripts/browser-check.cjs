@@ -81,9 +81,11 @@ async function auditMedia(context){
  await g.locator('.sub-tab[data-screen=directives]').click();
  assert.equal(await g.locator('.screen').getAttribute('data-view'),'directives');
  await g.locator('.nav-btn[data-screen=home]').click();
- await g.locator('[data-home-countdown]').first().filter({hasText:/^\d+:\d\d/}).waitFor();assert.match(await g.locator('.home-ticker').innerText(),/見本/);await g.evaluate(()=>{const bar=document.querySelector('.home-music');const was=bar.hidden;window.__bar=bar;window.__barHidden=0;new MutationObserver(()=>{if(bar.hidden!==was||!bar.isConnected)window.__barHidden++;}).observe(document.body,{subtree:true,childList:true,attributes:true});});
+ await g.locator('[data-home-countdown]').first().filter({hasText:/^\d+:\d\d/}).waitFor();assert.match(await g.locator('.home-ticker').innerText(),/見本/);await g.locator('.home-music').waitFor(); // it first appears once the player has loaded
+ await g.evaluate(()=>{const bar=document.querySelector('.home-music');const was=bar.hidden;window.__bar=bar;window.__barHidden=0;new MutationObserver(()=>{if(bar.hidden!==was||!bar.isConnected)window.__barHidden++;}).observe(document.body,{subtree:true,childList:true,attributes:true});});
  await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),1);
  assert.deepEqual(await g.evaluate(()=>[document.querySelector('.home-music')===window.__bar,window.__barHidden]),[true,0],'stopping the news leaves the music bar alone');
+ assert.equal(await g.locator('.hot-cards .hot-card').count(),3);assert.equal(await g.locator('.shortcut.board-line').count(),6);
  // The board: a dot turns it, a copy closes the loop, and a redraw keeps the page.
  const page=()=>g.evaluate(()=>{const t=document.querySelector('[data-home-hero]');return Math.round(t.scrollLeft/t.clientWidth);}),pages=await g.locator('.hero-dots button').count();
  assert.ok(pages>=2);assert.equal(await g.locator('.hero-slide').count(),pages+1);

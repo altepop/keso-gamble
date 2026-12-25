@@ -1,6 +1,6 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText} from './home-view.js?v=web-85afccee0e4fa254';
-let player=null;
+import {countdownText} from './home-view.js?v=web-67627086fa118f78';
+let player=null,played=false;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */
 export function paintHome(root,now=Date.now()){
@@ -16,7 +16,8 @@ export function paintHome(root,now=Date.now()){
   strip.classList.toggle('playing',playing);
   const set=(selector,text)=>{const el=strip.querySelector(selector);if(el.textContent!==text)el.textContent=text;};
   set('[data-home-music]',player?.dataset.title||'KESO MUSIC');
-  set('[data-home-music-state]',playing?'再生中':`音楽${player?.dataset.count?` 全${player.dataset.count}曲`:''}`);
+  if(playing)played=true;
+  set('[data-home-music-state]',playing?'再生中':played?'停止中':`音楽${player?.dataset.count?` 全${player.dataset.count}曲`:''}`);
   set('[data-music=play]',playing?'❚❚':'▶︎');strip.querySelector('[data-music=play]').setAttribute('aria-label',playing?'一時停止':'再生');
  }
 }
@@ -66,6 +67,17 @@ export function setTicker(root,paused){
  bar.classList.toggle('paused',paused);button.setAttribute('aria-pressed',String(paused));button.setAttribute('aria-label',paused?'流れを再開':'流れを止める');button.textContent=paused?'▶︎':'❚❚';
 }
 let shown=null,owner=null,frame=0;
+/** The change itself, lifting off the balance. It lives outside the page, so a redraw does not cut it short. */
+function floatChange(change){
+ document.querySelector('.kp-float')?.remove();
+ // The header's buttons settle a moment after a redraw; measure the balance where it ends up.
+ setTimeout(()=>{
+  const place=document.querySelector('[data-kp-balance]');if(!place||document.hidden)return;
+  const box=place.getBoundingClientRect(),tip=document.createElement('div');
+  tip.className='kp-float '+(change>0?'up':'down');tip.setAttribute('aria-hidden','true');tip.textContent=(change>0?'+':'−')+Math.abs(change).toLocaleString('ja-JP');
+  tip.style.left=box.left+box.width/2+'px';tip.style.top=box.bottom+'px';tip.addEventListener('animationend',()=>tip.remove());document.body.append(tip);
+ },180);
+}
 /** Counts the balance pill from the last amount seen to the new one: gold up, red down. */
 export function countBalance(root,who){
  const el=root.querySelector('[data-kp-balance]');
@@ -73,7 +85,7 @@ export function countBalance(root,who){
  if(!el){if(owner!==who){shown=null;owner=who;}return;}
  const target=Number(el.dataset.kpBalance),write=n=>{el.textContent=Math.round(n).toLocaleString('ja-JP')+' KP';};
  if(owner!==who||shown===null||calm()||shown===target){owner=who;shown=target;return;}
- const from=shown,started=performance.now();el.classList.add(target>from?'kp-up':'kp-down');
+ const from=shown,started=performance.now();floatChange(target-from);el.classList.add(target>from?'kp-up':'kp-down');
  const step=now=>{
   const x=Math.min(1,Math.max(0,(now-started)/700));shown=x<1?Math.round(from+(target-from)*(1-(1-x)**3)):target;
   if(!el.isConnected)return;
