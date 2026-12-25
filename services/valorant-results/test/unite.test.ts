@@ -5,7 +5,10 @@ import {URL as NodeURL} from 'node:url';
 import {readFileSync,readdirSync} from 'node:fs';
 import {initializeKp,syncKpAccounts} from '../src/kp.ts';
 import type {KpMapping} from '../src/kp.ts';
-import {parseUnite,uniteUid,monitorUnite,uniteJa,unitePost,UNITE_WIN,UNITE_LOSS} from '../src/unite.ts';
+import {parseUnite,uniteUid,monitorUnite,uniteJa,unitePost,linkOwnUnite,longestAgo,uniteStatus,UNITE_WIN,UNITE_LOSS} from '../src/unite.ts';
+import {generateKeyPairSync,randomBytes,createCipheriv,publicEncrypt,constants} from 'node:crypto';
+// @ts-expect-error The shared pure table has no TypeScript declarations.
+import {UNITE_POKEMON,UNITE_POKEMON_KP,UNITE_ROLES,unitePokemon,unitePokemonBonus} from '../../../js/unite-bonus.js';
 import type {UniteEnv,UniteMatch} from '../src/unite.ts';
 import {runKpCommand} from '../src/kp-slash.ts';
 const guild='100000000000000100',one='100000000000000101',two='100000000000000102',cat='100000000000000104';
@@ -61,10 +64,10 @@ test('linking records what is already there; later games are posted once and set
  f.set(page([card({win:false,surrendered:true,ko:0,ours:150,theirs:380}),card({pokemon:'Absol',ko:12}),card()]));
  await monitorUnite(f.env,T0+3*60_000,f.request,mapping);
  assert.equal(f.sent.length,2);
- assert.match(f.sent[0],/テスト選手｜ポケモンユナイト ランクマ 勝利/);assert.match(f.sent[0],/🗯️ KO 12。/);assert.match(f.sent[0],/\+5,600 KP/);assert.match(f.sent[0],/チーム貢献 \+1600 KP/);
+ assert.match(f.sent[0],/テスト選手｜ポケモンユナイト ランクマ 勝利/);assert.match(f.sent[0],/🗯️ KO 12。/);assert.match(f.sent[0],/\+8,600 KP/);assert.match(f.sent[0],/チーム貢献 \+1600 KP/);
  assert.match(f.sent[1],/敗北\*\*（降参）/);assert.equal(f.sent[1].split('\n').filter(l=>l.startsWith('🗯️')).length,3);
  assert.match(f.sent[1],new RegExp(`−${UNITE_LOSS} KP`));
- assert.equal(f.balance(cat),UNITE_WIN+1600-UNITE_LOSS,'the performance-boosted win is credited before the later loss');
+ assert.equal(f.balance(cat),UNITE_WIN+1600+UNITE_POKEMON_KP.mark-UNITE_LOSS,'the performance-boosted win is credited before the later loss');
  await monitorUnite(f.env,T0+6*60_000,f.request,mapping);assert.equal(f.sent.length,2,'the same games are not posted again');
  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM kp_ledger WHERE kind='unite'").get()!.n,2);
 });
@@ -215,17 +218,17 @@ test('Crustle rock-wall and stealth-zone support earn KP even when KOs are few',
  const seed=Array.from({length:300},(_,i)=>'rockbuild-'+i).find(x=>!luckFor('unite:'+x))!;
  const support={pokemon:'Crustle',rockBuild:true,ko:1,ast:5,int:1,ours:350,theirs:250,dmg:'36k',tkn:'45k',heal:'4k',surrendered:false};
  const wall=uniteQuote(true,0,0,seed,false,support);
- assert.equal(wall.net,7000,'4000 base + 3000 for team control; low KO is fine');
+ assert.equal(wall.net,8000,'4000 base + 3000 for team control + 1000 for a Crustle win; low KO is fine');
  assert.match(wall.note,/岩壁＆ステロ支援/);
  const elite=uniteQuote(true,0,0,seed,false,{...support,ko:2,ast:9,int:2,dmg:'55k',tkn:'62k',ours:520,theirs:250});
- assert.equal(elite.net,9800,'4000 base + 4600 zone control + 1200 victory margin');
+ assert.equal(elite.net,12800,'4000 base + 4600 zone control + 1200 victory margin + 3000 for the Crustle mark (8 assists)');
  assert.match(elite.note,/がんせき封鎖・ステロ制圧/);
  const ordinaryCrustle=uniteQuote(true,0,0,seed,false,{...support,rockBuild:false});
- assert.equal(ordinaryCrustle.net,6400,'when moves are unknown, verified defensive stats still earn +2400');
+ assert.equal(ordinaryCrustle.net,7400,'when moves are unknown, verified defensive stats still earn +2400');
  const other=uniteQuote(true,0,0,seed,false,{...support,pokemon:'Pikachu'});
- assert.equal(other.net,4000,'specialist bonuses do not leak to other Pokemon');
+ assert.equal(other.net,5000,'the rock bonuses do not leak: another Pokemon gets only its own');
  const lost=uniteQuote(false,0,4,seed,false,{...support,ast:9,int:2,dmg:'55k',tkn:'62k',ours:220,theirs:280});
- assert.equal(lost.net,-200,'loss -500 reduced by 100 contribution, 100 rock skill, 100 close match');
+ assert.equal(lost.net,-100,'loss -500 reduced by 100 contribution, 100 rock skill, 100 close match, 100 own mark');
  assert.ok(lost.net<0,'loss never pays out');
 });
 test('verified Crustle move build goes through monitoring and remains exactly-once',async()=>{
@@ -278,7 +281,7 @@ test('Unite 10x wins preserve luck, scale all win bonuses, and leave loss unchan
   for(let n=0;n<5;n++){
    const q=uniteQuote(true,n,0,seed,false,stats);
    assert.equal(q.base,(400+n*100)*10);
-   assert.equal(q.net,(applyLuck(400+n*100,luckFor('unite:'+seed))+580)*10);
+   assert.equal(q.net,(applyLuck(400+n*100,luckFor('unite:'+seed))+580)*10+UNITE_POKEMON_KP.mark);
    assert.match(q.note,/\+5800 KP/);
    const loss=uniteQuote(false,0,n,seed);
    assert.equal(loss.net,applyLuck(-100*(n+1),luckFor('unite:'+seed)));
@@ -369,4 +372,83 @@ test('Unite inbox replays committed receipt after post-queue failure without pay
  await monitorUnite(f.env,T0+6*60000,f.request,mapping);
  assert.equal(f.balance(cat),paid);assert.equal(f.sent.length,1);
  assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_pending_receipts').get()!.n,0);
+});
+
+test('every Pokemon has its own bonus, whatever spelling UniteAPI uses, and one the list does not know still has one',()=>{
+ const names=JSON.parse(readFileSync(new NodeURL('../unite-names.json',import.meta.url),'utf8')).pokemon as Record<string,string>;
+ for(const [id,ja] of Object.entries(names))assert.equal(unitePokemon(id)?.name,ja,id);
+ assert.equal(UNITE_POKEMON.length,Object.keys(names).length);
+ for(const key of ['id','name','title'])assert.equal(new Set(UNITE_POKEMON.map((p:Record<string,string>)=>p[key])).size,UNITE_POKEMON.length,key);
+ for(const p of UNITE_POKEMON){assert.ok(p.mark>0&&p.great>p.mark&&'kasidth'.includes(p.stat)&&Object.hasOwn(UNITE_ROLES,p.role),p.id);}
+ for(const [spelling,id] of [['Sirfetch&#x27;d',"Sirfetch'd"],['CharizardX','Mega Charizard X'],['MEGALucario','Mega Lucario'],['Mr. Mime','Mr. Mime'],['MewtwoY','Mega Mewtwo Y']])assert.equal(unitePokemon(spelling)?.id,id);
+ assert.equal(unitePokemon('Mew').id,'Mew');assert.equal(unitePokemon('Charizard').id,'Charizard');
+ const none={ko:0,ast:0,int:0,dmg:0,tkn:0,heal:0};
+ assert.equal(unitePokemonBonus('Brand New Mon',none).title,'新入りの挑戦');
+ assert.equal(unitePokemonBonus('Blissey',{...none,heal:89_999}).kp,UNITE_POKEMON_KP.win);
+ assert.equal(unitePokemonBonus('Blissey',{...none,heal:90_000}).kp,UNITE_POKEMON_KP.mark);
+ assert.equal(unitePokemonBonus('Blissey',{...none,heal:135_000}).kp,UNITE_POKEMON_KP.great);
+ assert.equal(unitePokemonBonus('Blissey',{...none,heal:NaN}).kp,UNITE_POKEMON_KP.win,'an unreadable number reaches nothing');
+});
+test('the Pokemon bonus is added to a win and can never make a loss positive',async()=>{
+ const {uniteQuote}=await import('../src/unite-rewards.ts');const {luckFor}=await import('../src/luck.ts');
+ const seed=Array.from({length:100},(_,i)=>'own-'+i).find(s=>!luckFor('unite:'+s))!;
+ const p=(over={})=>({pokemon:'Pikachu',ko:2,ast:2,int:0,ours:300,theirs:250,dmg:'10k',tkn:'10k',heal:'1k',surrendered:false,...over});
+ assert.equal(uniteQuote(true,0,0,seed,false,p()).net,5000);
+ const hit=uniteQuote(true,0,0,seed,false,p({dmg:'85k'}));assert.equal(hit.net,7000);assert.match(hit.note,/ピカチュウ「10まんボルト炸裂」 達成 \+3,000 KP/);
+ assert.equal(uniteQuote(true,0,0,seed,false,p({dmg:'127.5k'})).net,9000);
+ for(let losses=0;losses<6;losses++)for(const mon of UNITE_POKEMON){const q=uniteQuote(false,0,losses,seed,false,p({pokemon:mon.id,ko:40,ast:40,int:9,dmg:'300k',tkn:'300k',heal:'300k',ours:300,theirs:310}));assert.ok(q.net<=-50,mon.id);}
+ const odd=uniteQuote(true,0,0,seed,false,p({pokemon:'<@123> &#x27;New'}));assert.doesNotMatch(odd.note,/[<>@&]/);
+});
+const PROFILE_ID='AB12CD3';
+const site=(profile:string,ids=[UID])=>(async(input:RequestInfo|URL)=>{const url=String(input);return new Response(url.includes('/search?')?ids.map(id=>`<a href="/en/p/${id}">x</a>`).join('').repeat(2):profile);}) as typeof fetch;
+const profilePage=(cards:string[]=[],id=PROFILE_ID)=>page(cards,'ねこ').replace('<div>Battles</div>',`<span>ID: #</span><span>${id}</span><div>Battles</div>`);
+test('a member links their own profile by trainer ID; the page must show that ID and nobody else may hold it',async()=>{
+ const f=await fixture();
+ assert.deepEqual(await uniteStatus(f.env,guild,two),{linked:false,name:null,error:null,waiting:false,wins:0,losses:0});
+ let at=T0;const go=(user:string,id:unknown,request:typeof fetch)=>linkOwnUnite(f.env,guild,user,id,at+=11_000,request);
+ for(const bad of ['','../x','テスト',null,'A'.repeat(20)])await assert.rejects(go(two,bad,site(profilePage())),/トレーナーIDを入力/);
+ await assert.rejects(go(two,PROFILE_ID,site(profilePage([],'ZZ99ZZ9'))),/見つかりません/,'a search hit on a name is not enough');
+ await assert.rejects(go(two,PROFILE_ID,site(profilePage(),[])),/見つかりません/);
+ await assert.rejects(go(two,PROFILE_ID,site(profilePage(),[UID,'123456789'])),/見つかりません/);
+ await assert.rejects(go(two,PROFILE_ID,site('<title>Private Profile</title>')),/非公開/);
+ await assert.rejects(go(two,PROFILE_ID,(async()=>{throw Error('down');}) as typeof fetch),/つながりません/);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_links').get()!.n,0,'a refusal stores nothing');
+ const linked=await go(two,' #ab12cd3 ',site(profilePage([card()])));
+ assert.deepEqual([linked.linked,linked.name,linked.waiting],[true,'ねこ',true]);
+ await assert.rejects(linkOwnUnite(f.env,guild,two,PROFILE_ID,at+1000,site(profilePage())),/少し待って/);
+ await assert.rejects(go(cat,PROFILE_ID,site(profilePage())),/ほかの人が登録/);
+ f.set(profilePage([card()]));await monitorUnite(f.env,at+=GAP2,f.request,mapping);
+ assert.equal(f.balance(two),0,'games from before the link pay nothing');
+ f.set(profilePage([card({ko:1,ast:1}),card()]));await monitorUnite(f.env,at+=GAP2,f.request,mapping);
+ assert.equal(f.balance(two),UNITE_WIN+UNITE_POKEMON_KP.win);
+ await assert.rejects(go(two,'ZZ99ZZ9',site(profilePage([],'ZZ99ZZ9'),['123456789'])),/もう登録済み/);
+});
+const GAP2=3*60_000;
+test('a profile with no games yet pays its first games, but not older ones the site adds later',async()=>{
+ assert.deepEqual(['just now','3 minutes ago','an hour ago','2 hours ago'].map(longestAgo),[60_000,240_000,7_200_000,10_800_000]);
+ for(const s of ['yesterday','2 days ago','a week ago',''])assert.equal(longestAgo(s),Infinity);
+ const f=await fixture();await link(f,cat,UID);f.set(page([]));
+ await monitorUnite(f.env,T0,f.request,mapping);await monitorUnite(f.env,T0+GAP2,f.request,mapping);
+ assert.equal((await uniteStatus(f.env,guild,cat)).waiting,true);assert.equal(f.sent.length,0);
+ f.set(page([card({ko:1,ast:1,ago:'5 minutes ago'}),card({ago:'2 hours ago'}),card({ko:9,ago:'3 days ago'})]));
+ await monitorUnite(f.env,T0+3_600_000,f.request,mapping);
+ assert.equal(f.sent.length,1);assert.equal(f.balance(cat),UNITE_WIN+UNITE_POKEMON_KP.win);
+ assert.equal((await uniteStatus(f.env,guild,cat)).waiting,false);
+ await monitorUnite(f.env,T0+3_600_000+GAP2,f.request,mapping);assert.equal(f.sent.length,1);
+ const g=await fixture();await link(g,cat,UID);g.set(page([]));await monitorUnite(g.env,T0,g.request,mapping);
+ g.set(page([card({ago:'2 days ago'})]));await monitorUnite(g.env,T0+GAP2,g.request,mapping);
+ assert.equal(g.sent.length,0);g.set(page([card({ko:1,ast:1}),card({ago:'2 days ago'})]));await monitorUnite(g.env,T0+2*GAP2,g.request,mapping);assert.equal(g.sent.length,1);
+});
+test('the sealed owner profile is linked once and never replaces an existing link',async()=>{
+ const pair=generateKeyPairSync('rsa',{modulusLength:2048,publicKeyEncoding:{type:'spki',format:'pem'},privateKeyEncoding:{type:'pkcs8',format:'pem'}});
+ const seal=(value:unknown)=>{const key=randomBytes(32),iv=randomBytes(12),c=createCipheriv('aes-256-gcm',key,iv);const data=Buffer.concat([c.update(JSON.stringify(value)),c.final(),c.getAuthTag()]);
+  return JSON.stringify({version:1,keyFingerprint:'fixture',iv:iv.toString('base64'),wrappedKey:publicEncrypt({key:pair.publicKey,oaepHash:'sha256',padding:constants.RSA_PKCS1_OAEP_PADDING},key).toString('base64'),ciphertext:data.toString('base64')});};
+ const sealed=async()=>{const f=await fixture();f.env.KP_BOOTSTRAP_PRIVATE_KEY=pair.privateKey;f.env.KP_PRIVATE_CASINO_CONFIG=seal({enabled:true,guildId:guild,ownerId:one});f.env.KP_UNITE_OWNER_CONFIG=seal({uid:UID});return f;};
+ const f=await sealed();f.set(page([]));
+ await monitorUnite(f.env,T0,f.request,mapping);
+ assert.deepEqual({...f.sql.prepare('SELECT user,uid FROM unite_links').get()},{user:one,uid:UID});assert.equal(f.balance(one),0);
+ f.sql.prepare('DELETE FROM unite_links').run();await monitorUnite(f.env,T0+GAP2,f.request,mapping);
+ assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM unite_links').get()!.n,0,'removing it by hand is respected');
+ const g=await sealed();await link(g,one,'123456789');await monitorUnite(g.env,T0,g.request,mapping);
+ assert.equal(g.sql.prepare('SELECT uid FROM unite_links').get()!.uid,'123456789');
 });

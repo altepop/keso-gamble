@@ -7,18 +7,25 @@ import {ensureUniteRewards,settleUnite} from './unite-rewards.ts';
 // Wins grow from +4000 to +8000, losses from -100 to -500; verified contribution/close games add a bounded bonus, and gaps reset the streak.
 import voice from '../unite-voice.json' with {type:'json'};
 import names from '../unite-names.json' with {type:'json'};
-import {initializeKp,newKpState,kpHash} from './kp.ts';
+import sealedOwner from '../unite-owner.encrypted.json' with {type:'json'};
+import {decryptKpMapping,initializeKp,newKpState,kpHash} from './kp.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 import {flushMahjongPosts} from './mahjong.ts';
 import type {MahjongEnv} from './mahjong.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 import {borrowedBy,debtNote} from './kp-debt.ts';
 import type {RelicCollection} from './relics.ts';
+import {privateCasinoOwner} from './private-casino.ts';
+// @ts-expect-error The shared pure table has no TypeScript declarations.
+import {unitePokemon} from '../../../js/unite-bonus.js';
 
-export interface UniteEnv extends KpEnv {DISCORD_WEBHOOK_URL?:string;KP_EARNINGS_WEBHOOK_URL?:string}
+export interface UniteEnv extends KpEnv {KP_UNITE_OWNER_CONFIG?:string;DISCORD_WEBHOOK_URL?:string;KP_EARNINGS_WEBHOOK_URL?:string}
 export interface UniteMatch {win:boolean;surrendered:boolean;map:string;party:string;pokemon:string;level:number;ours:number;theirs:number;ko:number;ast:number;int:number;dmg:string;tkn:string;heal:string;rockBuild?:boolean}
 export const UNITE_WIN=rules.unite.win[0],UNITE_LOSS=-rules.unite.loss[0];
-const GAP=2*60_000,PROFILE='https://uniteapi.dev/p/';
+const GAP=2*60_000,PROFILE='https://uniteapi.dev/p/',SEARCH='https://uniteapi.dev/en/search?q=';
+const HEADERS={'User-Agent':'KESO-PLAY-bot (Discord friends group; one profile every few minutes)'};
+// The only entry of `seen` while UniteAPI has no games for a profile yet: games played after this time are new.
+const SINCE='since:';
 const initialized=new WeakSet<object>();
 export async function ensureUnite(env:KpEnv){
  if(initialized.has(env.DB))return;
@@ -36,12 +43,18 @@ export function uniteUid(value:unknown){
 const text=(html:string)=>html.replace(/<[^>]+>/g,'|').replace(/&amp;/g,'&').replace(/&#x27;/g,"'").replace(/&quot;/g,'"').split('|').map(s=>s.trim()).filter(Boolean);
 const int=(s:string|undefined)=>Number(String(s??'').replace(/,/g,''));
 /** Reads the profile page: the player's name and recent matches (newest first). Null when unreadable. */
-export function parseUnite(html:string):{name:string;private:boolean;matches:UniteMatch[]}|null{
+/** The longest ago a relative time can mean: "2 hours ago" is under three hours. Unknown wording is never recent. */
+export function longestAgo(s:string){
+ if(/^just now$/i.test(s))return 60_000;
+ const m=s.match(/^(?:about |over |almost )?(an?|\d+) (second|minute|hour)s? ago$/i);
+ return m?((/^\d/.test(m[1])?Number(m[1]):1)+1)*({second:1000,minute:60_000,hour:3_600_000} as Record<string,number>)[m[2].toLowerCase()]!:Infinity;
+}
+export function parseUnite(html:string):{name:string;private:boolean;matches:UniteMatch[];ages?:number[]}|null{
  const title=html.match(/<title>([^<]*)<\/title>/)?.[1]??'';
  if(/^Private Profile/.test(title))return {name:'',private:true,matches:[]};
  const name=title.replace(/ - UniteAPI$/,'');
  if(!name||name===title||/Not Found/.test(title))return null;
- const matches:UniteMatch[]=[];
+ const matches:UniteMatch[]=[],ages:number[]=[];
  for(const card of html.split('<div class="group relative w-full min-h-[95px]').slice(1)){
   const result=card.match(/border-l-\[3px\] border-l-(emerald|red)-500/)?.[1];
   const t=text(card),vs=t.indexOf('vs'),slash=t.indexOf('/'),when=t.findIndex(s=>/\bago$|^just now$/i.test(s));
@@ -59,9 +72,9 @@ export function parseUnite(html:string):{name:string;private:boolean;matches:Uni
   const winner=scores.findIndex(x=>x[1]!=='text-muted-foreground'),mine=m.win?winner:1-winner;
   m.ours=int(scores[mine][2]);m.theirs=int(scores[1-mine][2]);
   if(!pokemon||![m.level,m.ours,m.theirs,m.ko,m.ast,m.int].every(Number.isSafeInteger))return null;
-  matches.push(m);
+  matches.push(m);ages.push(longestAgo(t[when]!));
  }
- return {name,private:false,matches};
+ return {name,private:false,matches,ages};
 }
 /** Identifies a match without its relative time, which changes between reads. */
 export const matchKey=(m:UniteMatch)=>[m.win?'W':'L',m.map,m.pokemon,m.level,m.ours,m.theirs,m.ko,m.ast,m.int,m.dmg,m.tkn,m.heal].join('|');
@@ -69,7 +82,7 @@ function hash(s:string){let h=2166136261;for(const c of s)h=Math.imul(h^c.charCo
 const clean=(s:string)=>s.replace(/[@`*_~<>|#\\\[\]()\r\n]/g,'').slice(0,32);
 /** UniteAPI's English names in Japanese; unknown ones stay as they are. */
 export function uniteJa(m:Pick<UniteMatch,'pokemon'|'map'|'party'>):{pokemon:string;map:string;party:string;boss:string}{
- const pokemon=(names.pokemon as Record<string,string>)[m.pokemon]??m.pokemon;
+ const pokemon=(names.pokemon as Record<string,string>)[m.pokemon]??unitePokemon(m.pokemon)?.name??m.pokemon;
  const map=Object.entries(names.map as Record<string,string>).reduce((s,[en,ja])=>s.replaceAll(en,ja),m.map).replace(/\s*\(([^)]*)\)/,'（$1）');
  // The legendary of the final stretch, from the stage name, e.g. テイア蒼空遺跡（グラードン）.
  const boss=map.match(/（([^）]+)）/)?.[1]??'終盤のボス';
@@ -121,6 +134,7 @@ async function drainUnitePending(env:UniteEnv,guild:string,user:string,now:numbe
 export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fetch=fetch,override?:KpMapping){
  if(!await initializeKp(env,override))return;
  await ensureUnite(env);
+ await linkOwner(env,now);
  const link=await env.DB.prepare('SELECT guild,user,uid,seen FROM unite_links WHERE checked_at<=? ORDER BY checked_at,uid LIMIT 1').bind(now-GAP).first<{guild:string;user:string;uid:string;seen:string|null}>();
  if(!link)return;
  // Claim the slot first so overlapping runs do not read the same profile twice.
@@ -131,7 +145,7 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  if(recovered===100)return; // Bounded drain; next poll handles the remainder before reading fresh history.
  let page:ReturnType<typeof parseUnite>=null;
  try{
-  const response=await request(PROFILE+link.uid,{headers:{'User-Agent':'KESO-PLAY-bot (Discord friends group; one profile every few minutes)'},signal:AbortSignal.timeout(15_000)});
+  const response=await request(PROFILE+link.uid,{headers:HEADERS,signal:AbortSignal.timeout(15_000)});
   page=response.ok?parseUnite(await response.text()):null;
   if(!response.ok)throw Error('uniteapi_http_'+response.status);
  }catch(error){
@@ -141,20 +155,27 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  const keys=page.matches.map(matchKey),seen:string[]|null=link.seen?JSON.parse(link.seen):null;
  const owner=await env.DB.prepare('SELECT user FROM unite_streaks WHERE guild=? AND uid=?').bind(link.guild,link.uid).first<{user:string}>();
  if(owner&&owner.user!==link.user){await env.DB.prepare('UPDATE unite_links SET error=? WHERE guild=? AND user=?').bind('owner_mismatch',link.guild,link.user).run();return;}
+ const baseline=(list:string[])=>JSON.stringify(list.length?[...new Set(list)].slice(0,100):[SINCE+now]);
  // First observation of this policy establishes a baseline, never a retrospective streak.
  if(!owner||!seen){
   await env.DB.batch([
    env.DB.prepare('INSERT INTO unite_streaks(guild,uid,user) VALUES(?,?,?) ON CONFLICT(guild,uid) DO UPDATE SET wins=0,losses=0,version=version+1').bind(link.guild,link.uid,link.user),
-   env.DB.prepare('UPDATE unite_links SET name=?,seen=?,error=NULL WHERE guild=? AND user=?').bind(page.name,JSON.stringify(keys.slice(0,100)),link.guild,link.user),
+   env.DB.prepare('UPDATE unite_links SET name=?,seen=?,error=NULL WHERE guild=? AND user=?').bind(page.name,baseline(keys),link.guild,link.user),
   ]);return;
  }
- const known=keys.findIndex(k=>seen.includes(k));
+ let known=keys.findIndex(k=>seen.includes(k));
+ // UniteAPI had nothing when this profile was linked. Its first games count from then; older ones it adds later do not.
+ const since=seen.length===1&&seen[0]!.startsWith(SINCE)?Number(seen[0]!.slice(SINCE.length)):null;
+ if(since!==null){
+  if(!keys.length){await env.DB.prepare('UPDATE unite_links SET name=?,error=NULL WHERE guild=? AND user=?').bind(page.name,link.guild,link.user).run();return;}
+  known=page.ages!.findIndex(age=>now-age<since);if(known===-1)known=keys.length;
+ }
  // Nothing on the page matches what was read before: the page format changed or the history was replaced. Paying
  // the whole page would credit old games again (at streak rates), so start a new baseline and show the gap instead.
  if(known===-1){
   await env.DB.batch([
    env.DB.prepare('UPDATE unite_streaks SET wins=0,losses=0,version=version+1 WHERE guild=? AND uid=? AND user=?').bind(link.guild,link.uid,link.user),
-   env.DB.prepare('UPDATE unite_links SET name=?,seen=?,error=? WHERE guild=? AND user=?').bind(page.name,JSON.stringify([...new Set(keys)].slice(0,100)),'history_gap',link.guild,link.user),
+   env.DB.prepare('UPDATE unite_links SET name=?,seen=?,error=? WHERE guild=? AND user=?').bind(page.name,baseline(keys),'history_gap',link.guild,link.user),
   ]);return;
  }
  // Two games with identical stats share a fingerprint and are settled once; they never stop the profile.
@@ -179,6 +200,56 @@ export async function monitorUnite(env:UniteEnv,now=Date.now(),request:typeof fe
  }
  // Advance only after all new records have been settled and queued. Failures keep the old cursor for a safe retry.
  // A history gap stays visible on システムの状態 until the next game is settled.
- await env.DB.prepare("UPDATE unite_links SET name=?,seen=?,error=CASE WHEN ?=0 AND error='history_gap' THEN error ELSE NULL END WHERE guild=? AND user=?").bind(page.name,JSON.stringify([...new Set([...keys,...seen])].slice(0,100)),fresh.length,link.guild,link.user).run();
+ await env.DB.prepare("UPDATE unite_links SET name=?,seen=?,error=CASE WHEN ?=0 AND error='history_gap' THEN error ELSE NULL END WHERE guild=? AND user=?").bind(page.name,JSON.stringify([...new Set([...keys,...seen.filter(k=>!k.startsWith(SINCE))])].slice(0,100)),fresh.length,link.guild,link.user).run();
  if(fresh.length)await flushMahjongPosts(env as unknown as MahjongEnv,now,request);
+}
+
+/** The operator's own profile, sealed like the private menu's settings. Added once; a later change by command stays. */
+async function linkOwner(env:UniteEnv,now:number){
+ const done=await env.DB.prepare("SELECT value FROM kp_settings WHERE key='unite_owner_link'").first<{value:string}>();
+ if(done||!env.KP_BOOTSTRAP_PRIVATE_KEY)return;
+ try{
+  const owner=await privateCasinoOwner(env),sealed=env.KP_UNITE_OWNER_CONFIG?JSON.parse(env.KP_UNITE_OWNER_CONFIG):sealedOwner;
+  const uid=uniteUid((await decryptKpMapping(env.KP_BOOTSTRAP_PRIVATE_KEY,sealed) as unknown as {uid?:string}).uid);
+  if(!owner||!uid)return;
+  await env.DB.batch([
+   env.DB.prepare('INSERT OR IGNORE INTO unite_links(guild,user,uid) SELECT ?,?,? WHERE NOT EXISTS(SELECT 1 FROM unite_streaks WHERE guild=? AND uid=? AND user!=?)').bind(owner.guildId,owner.ownerId,uid,owner.guildId,uid,owner.ownerId),
+   env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('unite_owner_link',?)").bind(String(now)),
+  ]);
+ }catch{console.warn('unite_owner_link_unavailable');}
+}
+export interface UniteStatus {linked:boolean;name:string|null;error:string|null;waiting:boolean;wins:number;losses:number}
+/** For the member's own page. No table yet means nobody is linked. */
+export async function uniteStatus(env:KpEnv,guild:string,user:string):Promise<UniteStatus>{
+ let row:{name:string|null;error:string|null;seen:string|null;wins:number|null;losses:number|null}|null=null;
+ try{row=await env.DB.prepare('SELECT l.name,l.error,l.seen,s.wins,s.losses FROM unite_links l LEFT JOIN unite_streaks s ON s.guild=l.guild AND s.uid=l.uid WHERE l.guild=? AND l.user=?').bind(guild,user).first();}
+ catch(error){if(!String(error).includes('no such table'))throw error;}
+ return {linked:Boolean(row),name:row?.name??null,error:row?.error??null,waiting:Boolean(row)&&(!row!.seen||row!.seen.includes(SINCE)),wins:row?.wins??0,losses:row?.losses??0};
+}
+const asked=new Map<string,number>();
+/** A member links their own profile with the trainer ID on their card. Taken profiles and paid links are not replaced. */
+export async function linkOwnUnite(env:UniteEnv,guild:string,user:string,input:unknown,now=Date.now(),request:typeof fetch=fetch){
+ const trainer=String(input??'').trim().replace(/^#/,'').toUpperCase();
+ if(!/^[A-Z0-9]{5,10}$/.test(trainer))throw Error('トレーナーIDを入力してください（プロフィールカードの名前の上にある英数字）。');
+ if(now-(asked.get(user)??0)<10_000)throw Error('少し待ってから、もう一度押してください。');
+ if(asked.size>500)asked.clear();asked.set(user,now);
+ await ensureUnite(env);
+ if(await env.DB.prepare('SELECT 1 AS n FROM unite_links l JOIN unite_streaks s ON s.guild=l.guild AND s.uid=l.uid WHERE l.guild=? AND l.user=? AND s.version>0').bind(guild,user).first())throw Error('もう登録済みです。変更は管理者に頼んでください。');
+ const read=async(url:string)=>{
+  try{const r=await request(url,{headers:HEADERS,signal:AbortSignal.timeout(12_000)});if(!r.ok)throw Error('http');return await r.text();}
+  catch{throw Error('ユナイトの成績サイトにつながりません。時間をおいて、もう一度押してください。');}
+ };
+ const found=[...new Set([...(await read(SEARCH+trainer)).matchAll(/href="(?:\/[a-z]{2})?\/p\/(\d{5,25})"/g)].map(m=>m[1]!))];
+ if(found.length!==1)throw Error('このトレーナーIDは見つかりません。英数字を確かめてください（名前ではなくID）。');
+ const uid=found[0]!,html=await read(PROFILE+uid),page=parseUnite(html);
+ if(page?.private)throw Error('プロフィールが非公開です。ゲーム内の設定で戦績を公開してから、もう一度押してください。');
+ // A search can also match a name: the page itself must show this ID.
+ if(!page||!text(html).includes(trainer))throw Error('このトレーナーIDは見つかりません。英数字を確かめてください（名前ではなくID）。');
+ if(await env.DB.prepare('SELECT 1 AS n FROM unite_links WHERE guild=? AND uid=? AND user!=? UNION ALL SELECT 1 FROM unite_streaks WHERE guild=? AND uid=? AND user!=? LIMIT 1').bind(guild,uid,user,guild,uid,user).first())throw Error('このプロフィールは、ほかの人が登録しています。');
+ await env.DB.batch([
+  env.DB.prepare('DELETE FROM unite_links WHERE guild=? AND user=?').bind(guild,user),
+  env.DB.prepare('INSERT INTO unite_links(guild,user,uid,name) VALUES(?,?,?,?)').bind(guild,user,uid,page.name),
+ ]);
+ if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'unite-link:'+guild+':'+user+':'+uid,`🎮 <@${user}> がポケモンユナイトを登録したで（${clean(page.name)}）。ランクマに勝つたびにKPが入る！`,now);}
+ return uniteStatus(env,guild,user);
 }

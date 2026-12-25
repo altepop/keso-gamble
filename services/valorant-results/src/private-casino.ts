@@ -11,17 +11,22 @@ import {playSlot,vpDeal,vpDraw,playBaccarat,minesStart,minesPick,minesCashout} f
 import {privateHand,chinchiroDice,privateSlotRng,pokerDraws,baccaratCards,minesPlan} from '../../../js/private-casino-rules.js';
 interface Policy {enabled:boolean;guildId:string;ownerId:string}
 const configs=new Map<string,Promise<Policy>>();
-export async function privateCasinoAllowed(env:KpEnv,guild:string,user:string){
- const key=env.KP_BOOTSTRAP_PRIVATE_KEY;if(!key)return false;
+async function policyOf(env:KpEnv):Promise<Policy|null>{
+ const key=env.KP_BOOTSTRAP_PRIVATE_KEY;if(!key)return null;
  const envelope=env.KP_PRIVATE_CASINO_CONFIG??JSON.stringify(sealed),cache=key+'\0'+envelope;
  try{
   if(!configs.has(cache))configs.set(cache,decryptKpMapping(key,JSON.parse(envelope)).then(value=>{
    const p=value as unknown as Policy;
    if(!p||typeof p.enabled!=='boolean'||!/^\d{15,22}$/.test(p.guildId)||!/^\d{15,22}$/.test(p.ownerId))throw Error('Invalid private casino configuration');return p;
   }));
-  const p=await configs.get(cache)!;return p.enabled&&p.guildId===guild&&p.ownerId===user;
- }catch{return false;}
+  return await configs.get(cache)!;
+ }catch{return null;}
 }
+export async function privateCasinoAllowed(env:KpEnv,guild:string,user:string){
+ const p=await policyOf(env);return Boolean(p&&p.enabled&&p.guildId===guild&&p.ownerId===user);
+}
+/** Whose menu it is, for settings that belong to the same person. */
+export const privateCasinoOwner=policyOf;
 /** Uses the ordinary stake limits, wallet rules and game records. No client-supplied payout or cash; the hand is only
  * chosen from the fixed table in js/private-casino-rules.js. */
 export function privateCasinoRound(state:any,args:Record<string,unknown>){
