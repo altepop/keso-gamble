@@ -31,7 +31,7 @@ let browser;
   HTMLMediaElement.prototype.play=function(){window.__mediaAudit('play');throw Error('Unexpected media use');};
  });
  const page=await context.newPage();page.on('pageerror',e=>errors.push(e.message));
- await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').click();await page.locator('[data-screen=casino]').click();await page.locator('[data-casino-game=chinchiro]').click();
+ await page.goto(`http://127.0.0.1:${port}`);await page.locator('.title-start').click();await page.locator('.shortcut[data-screen=casino],.sub-tab[data-screen=casino]').click();await page.locator('[data-casino-game=chinchiro]').click();
  const diceSequence=[1,1,3,0,0,0];
  async function rig(numbers){await page.evaluate(numbers=>{const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=array=>{if(numbers.length&&array.length===1){array[0]=numbers.shift();return array;}return original(array);};},numbers);}
  await rig(diceSequence);await page.locator('[data-action=chinchiro]').click();
@@ -77,7 +77,7 @@ let browser;
  await page.waitForFunction(()=>document.querySelector('[data-action=bj-hit]')&&!document.querySelector('[data-action=bj-hit]').disabled);
  assert.equal(await page.locator('.playing-card.dealt').count(),0);assert.equal(await page.locator('[data-action=casino-skip]').count(),0);
  await rig([8,9]);await page.locator('[data-action=bj-stand]').click();await page.waitForFunction(()=>document.querySelector('[data-action=bj-start]')&&!document.querySelector('[data-action=bj-start]').disabled);
- await page.reload();await page.locator('.title-start').click();await page.locator('[data-screen=casino]').click();await page.locator('[data-casino-game=blackjack]').click();assert.equal(await page.locator('.casino-verdict.fresh').count(),0,'reload does not replay a settled round');
+ await page.reload();await page.locator('.title-start').click();await page.locator('.shortcut[data-screen=casino],.sub-tab[data-screen=casino]').click();await page.locator('[data-casino-game=blackjack]').click();assert.equal(await page.locator('.casino-verdict.fresh').count(),0,'reload does not replay a settled round');
  assert.deepEqual(media,[]);assert.deepEqual(errors,[]);
  console.log('Casino browser checks passed: 3D dice, individual stops, last-die suspense, cards, exactly one demo round, skip, reduced motion, persisted reload, 320/390/1280 widths, no unexpected audio activation outside the theme player.');
 })().catch(e=>{console.error(e);process.exitCode=1;}).finally(async()=>{await browser?.close();server.kill();});

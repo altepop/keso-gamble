@@ -1,10 +1,11 @@
-import {earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-30a5c3fdd56e07e8';
-import {escalationRankPanel} from './escalation-rank-view.js?v=web-30a5c3fdd56e07e8';
-import {hoyoPanel} from './hoyo-view.js?v=web-30a5c3fdd56e07e8';
-import {steamPanel} from './steam-view.js?v=web-30a5c3fdd56e07e8';
-import {stockPrice} from './stock-view.js?v=web-30a5c3fdd56e07e8';
-import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-30a5c3fdd56e07e8';
-import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-30a5c3fdd56e07e8';
+import {homeBody} from './home-view.js?v=web-9f06b063dbd32831';
+import {earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-9f06b063dbd32831';
+import {escalationRankPanel} from './escalation-rank-view.js?v=web-9f06b063dbd32831';
+import {hoyoPanel} from './hoyo-view.js?v=web-9f06b063dbd32831';
+import {steamPanel} from './steam-view.js?v=web-9f06b063dbd32831';
+import {stockPrice} from './stock-view.js?v=web-9f06b063dbd32831';
+import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-9f06b063dbd32831';
+import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-9f06b063dbd32831';
 export const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 // A history amount with its own sign: +900 KP / −200 KP / ±0 KP.
@@ -17,7 +18,7 @@ const directiveLine=(win=COMPETITIVE_WIN)=>`コンペ1勝 ${kp(win)}。仲間を
 const ledgerRows=rows=>rows.length?rows.map(r=>`<article class="history-entry"><span class="badge">${historyBadge(r.delta)}</span><h3>${escapeHTML(r.label)}</h3><p class="helper">${new Date(r.time).toLocaleString('ja-JP')}${r.detail?'<br>'+escapeHTML(r.detail):''}</p><strong>${signedKp(r.delta)}</strong></article>`).join(''):'<p class="helper">まだ入出金はありません。次の試合から貯めていこう。</p>';
 const historyBadge=n=>n>0?'入金':n<0?'減額':'±0';
 const field=(id,label,max,placeholder='')=>`<div class="field"><label for="${id}">${label}</label><input class="input" id="${id}" maxlength="${max}" placeholder="${placeholder}"></div>`;
-const header=(title,cash)=>`<header class="topbar"><div class="toprow"><h1 class="title">${title}</h1><span class="badge">${kp(cash)}</span></div></header>`;
+const header=(title,cash)=>`<header class="topbar"><div class="toprow"><h1 class="title">${title}</h1><span class="badge" data-kp-balance="${cash}">${kp(cash)}</span></div></header>`;
 export function titleView(state={},remembered=true,autoState='idle',autoMessage='',hasSavedSession=false){return `<main class="title-screen"><span class="title-emblem" aria-hidden="true">K</span><p class="title-kicker">KESO TOWN</p><h1>KESO PLAY</h1><p class="title-copy">次は誰をコンペに送る？</p>${state.luxury?.billboard?`<p class="title-note">🏆 今週の看板馬 ${escapeHTML(state.luxury.billboard.horseName)}（馬主 ${escapeHTML(state.luxury.billboard.ownerName)}）</p>`:''}${autoState==='loading'?'<p class="title-note" role="status">Discordで本人確認しています…</p>':state.serverWallet?`<button class="title-start" data-screen="home">つづける · ${kp(state.cash)}</button>`:`${['error','paused'].includes(autoState)?`<button class="action-btn primary" data-action="auto-connect-kp">Discordで接続</button><p class="title-note">${escapeHTML(autoMessage)}</p>${hasSavedSession&&autoState==='error'?`<button class="action-btn primary" data-action="restore-kp">保存済みのKP口座で続ける</button><p class="title-note">Discordの本人確認なしで以前の口座を開きます。共有端末や別のDiscordアカウントでは使わないでください。</p>`:''}`:''}<div class="wallet-connect"><label for="kp-connect-code">Discordで /valo status → 接続コードをコピー</label><input class="input" id="kp-connect-code" autocomplete="off" spellcheck="false" maxlength="48" placeholder="初回だけ接続コードを貼り付け"><button class="action-btn primary" data-action="connect-kp">口座を接続</button></div><button class="title-start" data-screen="home">デモで試す</button>`}<p class="title-note">${autoState==='loading'?'開いた人のKP口座に自動で接続します。':state.serverWallet?(remembered?'接続は期限なし。「接続を解除」するまで、次回も自動でつながります。端末の保存データを消した場合は再接続してください。':'この環境では一時接続です。画面を閉じると、もう一度コードが必要になる場合があります。'):directiveLine()+'デモのお金は本番口座と別です。'}</p></main>`;}
 // Live wallets show only what needs attention (借KP); the demo says it is a demo.
 const note=state=>state.serverWallet?`${state.debt?.amount>0?`<div class="market-disclaimer">💸 借KP ${kp(state.debt.amount)}（${state.debt.interestText??`${state.debt.intervalMinutes}分ごとに利子${state.debt.interestPercent}%`}${state.debt.max?`、上限${kp(state.debt.max)}`:''}）。入ったKPから自動で返済され、返し終わるまで株・馬・馬券・カジノ・高級品・指名は使えません。</div>`:''}`:'<div class="market-disclaimer">デモ：実際のプレイ・実績の確認と、相手への指令送信は未対応です。指名相手はデモメンバーです。</div>';
@@ -56,11 +57,9 @@ function masteryView(state){
  const rows=state.mastery.map(m=>`<div class="history-entry"><div><strong>${escapeHTML(m.agent)}</strong> ${m.games}試合・${m.wins}勝</div>${m.titles.length?`<div class="helper">${m.titles.map(t=>`「${escapeHTML(t)}」`).join(' ')}</div>`:''}</div>`).join('');
  return `<details class="asset-card rules"><summary class="panel-title">エージェント熟練度</summary><p class="helper">記録した試合のエージェントを数え、5・15・30・60・100試合で称号が付きます。勝率の称号は10試合から（煽りレベル「全開」のみ）。</p>${rows||'<p class="helper">まだ記録した試合がありません。</p>'}</details>`;
 }
-const SHORTCUTS=[['play','▶','稼ぐ','試合・通話・QUIZ'],['race','🏇','競馬','15分ごとに発走'],['casino','🎰','カジノ','ルーレット・チンチロ・BJ'],['duels','⚔️','決闘','6種類の対戦ゲーム'],['market','📈','株','KESO銘柄の売買'],['directives','⚑','指名','仲間をコンペへ'],['stable','🐴','馬主','ボックス・愛馬'],['shop','💎','高級品','称号・冠レース'],['relics','🔮','遺物','200KP召喚・コレクション']];
-export function homeView(state,nav){
- const active=state.directives.filter(d=>d.status==='active'),mine=active.filter(d=>d.target===state.selfUserId).length;
- const owed=state.debt?.amount>0;
- return `<div class="screen">${header('KESO PLAY',state.cash)}${note(state)}${luxuryBanner(state)}<div class="home-summary"><div><small>保有KP</small><strong>${kp(state.cash)}</strong></div>${owed?`<div class="owed"><small>借KP</small><strong>${kp(state.debt.amount)}</strong></div>`:''}<div><small>発令中の指令</small><strong>${active.length}<small> 件${mine?`（あなた宛て ${mine}）`:''}</small></strong></div></div><nav class="shortcut-grid" aria-label="メニュー">${SHORTCUTS.map(([id,ico,label,sub])=>`<button class="shortcut" data-screen="${id}"><span class="ico" aria-hidden="true">${ico}</span><strong>${label}</strong><small>${sub}</small></button>`).join('')}</nav>${masteryView(state)}${nav}</div>`;
+/** view: {now,wins,race,paused,sample} from the app. The feed panel stays at the bottom, open, exactly as before. */
+export function homeView(state,nav,view={}){
+ return `<div class="screen">${header('KESO PLAY',state.cash)}${homeBody(state,view)}${note(state)}${luxuryBanner(state)}<div data-home-feed></div>${masteryView(state)}${nav}</div>`;
 }
 export function playView(state,drafts,nav,steam,hoyo){
  if(state.serverWallet)return livePlayView(state,nav,steam,hoyo,drafts);

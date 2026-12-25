@@ -126,6 +126,8 @@
     var playing=!!audio&&!audio.paused;
     playBtn.textContent=playing?"⏸ 一時停止":"▶ 再生";
     openBtn.classList.toggle("playing",playing);
+    // Read by the home strip (js/home-motion.js).
+    if(root.dataset){root.dataset.playing=playing?"1":"";root.dataset.title=active().title;root.dataset.count=String(playable.length);}
     $("#music-now-title").textContent=active().title;
     $("#music-repeat").textContent=repeat==="one"?"↻₁":repeat==="all"?"↻":"↻̸";
     $("#music-repeat").setAttribute("aria-label",repeat==="one"?"1曲リピート":repeat==="all"?"全曲リピート":"リピートしない");

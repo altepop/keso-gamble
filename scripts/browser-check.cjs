@@ -81,7 +81,8 @@ async function auditMedia(context){
  await g.locator('.sub-tab[data-screen=directives]').click();
  assert.equal(await g.locator('.screen').getAttribute('data-view'),'directives');
  await g.locator('.nav-btn[data-screen=home]').click();
- assert.match(await g.locator('#app').innerText(),/保有KP[\s\S]*発令中の指令/);assert.doesNotMatch(await g.locator('#app').innerText(),/日経|TOPIX/);
+ await g.locator('[data-home-countdown]').first().filter({hasText:/^\d+:\d\d/}).waitFor();assert.match(await g.locator('.home-ticker').innerText(),/見本/);await g.locator('[data-action=home-ticker]').click();assert.equal(await g.locator('.home-ticker.paused').count(),1);
+ assert.match(await g.locator('#app').innerText(),/今日やること[\s\S]*カジノ[\s\S]*競馬[\s\S]*遺物/);assert.doesNotMatch(await g.locator('#app').innerText(),/日経|TOPIX/);
  await g.locator('.nav-btn[data-screen=play]').click();await g.locator('#claim-reference').fill('match-001');await g.locator('[data-action=submit-claim]').click();await g.locator('[data-approve]').waitFor();
  let gameState=await g.evaluate(k=>JSON.parse(localStorage.getItem(k)),key);assert.equal(gameState.cash,10000);await g.locator('[data-approve]').click();await g.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cash===10500,key);
  await g.locator('#claim-activity').selectOption('steam');await g.locator('#claim-game').fill('Portal 2');await g.locator('#claim-achievement').fill('<img src=x onerror=alert(1)>');await g.locator('#claim-reference').fill('proof-001');await g.locator('[data-action=submit-claim]').click();await g.locator('[data-approve]').click();await g.waitForFunction(k=>JSON.parse(localStorage.getItem(k)).cash===11300,key);assert.equal(await g.locator('.history-entry img').count(),0);

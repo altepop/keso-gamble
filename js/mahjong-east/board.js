@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-30a5c3fdd56e07e8';
-import {boardStyle} from './board-style.js?v=web-30a5c3fdd56e07e8';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-9f06b063dbd32831';
+import {boardStyle} from './board-style.js?v=web-9f06b063dbd32831';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-30a5c3fdd56e07e8';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-30a5c3fdd56e07e8';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-30a5c3fdd56e07e8';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-9f06b063dbd32831';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-9f06b063dbd32831';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-9f06b063dbd32831';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
