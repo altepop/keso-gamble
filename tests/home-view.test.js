@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf} from '../js/home-view.js';
+import {countdownText,heroOf,homeBody,newsOf,tickerView,todayTask,topMover,winsOf,flashOf,flashView} from '../js/home-view.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
 import {openRaceStart,raceCard} from '../js/racing.js';
@@ -26,7 +26,7 @@ test('today: a directive for me first, then what is left; nothing promises KP th
  assert.equal(todayTask({...base,directives:[{status:'active',target:'me',issuer:'x',task:'unrated'}]}).title,'アンレを1試合プレイする');
  assert.equal(todayTask({...base,directives:[{status:'active',target:'other',issuer:'x',task:'unrated'}]}).value,'最大 +200 KP');
  assert.equal(todayTask({voiceRewards:{enabled:true,dailyCap:720,earned:700}}).value,'+20 KP');
- assert.equal(todayTask({serverWallet:true}).icon,'✅');
+ assert.equal(todayTask({serverWallet:true}).screen,'play');
 });
 test('the page escapes names, keeps every entrance, and leaves ticking numbers out of the markup',()=>{
  const state=createInitialState(far),wins=[{...win(50000,0),name:'<img src=x>'}];
@@ -35,7 +35,7 @@ test('the page escapes names, keeps every entrance, and leaves ticking numbers o
  for(const s of ['casino','race','duels','market','play','directives','stable','shop','relics'])assert.match(html,new RegExp(`class="shortcut[^"]*" data-screen="${s}"`));
  assert.match(html,/<nav class="shortcut-grid"/,'KESO COACH adds itself here');
  assert.equal(homeBody(state,{now:far,wins,race:card}),homeBody(state,{now:far+1000,wins,race:card}));
- assert.match(homeBody(state,{now:near,race:card}),/LIVE[\s\S]*馬券を買う/);
+ assert.match(homeBody(state,{now:near,race:card}),/次のレース[\s\S]*馬券を買いに行く/);
  assert.match(tickerView(wins,{sample:true}),/見本/);assert.equal(tickerView([]),'');
 });
 test('countdowns and the rising stock',()=>{
@@ -43,4 +43,12 @@ test('countdowns and the rising stock',()=>{
  const s=createInitialState(1),id=MARKET[1].id;s.history[id]=[100,100];s.prices[id]=110;
  for(const m of MARKET)if(m.id!==id){s.history[m.id]=[100,90];s.prices[m.id]=90;}
  assert.deepEqual(topMover(s),{name:MARKET[1].name,pct:10});s.prices[id]=100;assert.equal(topMover(s),null);
+});
+
+test('速報 crosses the screen once per big win of the last hour, never for small, old or seen ones',()=>{
+ const now=1_800_000_000_000,win=(id,net,ago)=>({id,name:'<b>',label:'アンレ',net,time:now-ago});
+ const big=win('a',9000,1000);
+ assert.equal(flashOf([win('s',4999,0),win('o',9000,3_600_001),big],new Set(),now),big);
+ assert.equal(flashOf([big],new Set(['a']),now),null);
+ assert.match(flashView(big,true),/見本/);assert.doesNotMatch(flashView(big),/見本|<b><b>/);
 });

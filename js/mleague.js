@@ -1,7 +1,7 @@
 // M.LEAGUE predictions ended on 2026-12-25: nothing can be bought any more. What was bought before still settles here.
 // Pure logic with no DOM or clock reads, shared by the browser and the Worker. Results come only from
 // the official site (services/valorant-results/src/mleague.ts); nothing here guesses a result.
-import {MIN_BET,payoutFor} from './racing.js?v=web-9f06b063dbd32831';
+import {MIN_BET,payoutFor} from './racing.js?v=web-6fece9b3f4652586';
 
 export const ML_TYPES={top:{label:'トップ'},last:{label:'ラス'}};
 /** Every table starts at 19:00 JST. */
