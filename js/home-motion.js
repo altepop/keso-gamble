@@ -1,5 +1,5 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText} from './home-view.js?v=web-1d4074f4e00b9abd';
+import {countdownText} from './home-view.js?v=web-1c5ec8c0559c1c1e';
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */
 export function paintHome(root,now=Date.now()){
@@ -12,9 +12,16 @@ export function paintHome(root,now=Date.now()){
  if(strip){
   strip.hidden=!player;const playing=player?.dataset.playing==='1';
   strip.classList.toggle('playing',playing);
-  const text=playing?'再生中：'+player.dataset.title:'♫ 音楽を流す'+(player?.dataset.count?`（全${player.dataset.count}曲）`:''),label=strip.querySelector('[data-home-music]');
-  if(label.textContent!==text)label.textContent=text;
+  const set=(selector,text)=>{const el=strip.querySelector(selector);if(el.textContent!==text)el.textContent=text;};
+  set('[data-home-music]',player?.dataset.title||'KESO MUSIC');
+  set('[data-home-music-state]',playing?'再生中':`音楽${player?.dataset.count?` 全${player.dataset.count}曲`:''}`);
+  set('[data-music=play]',playing?'❚❚':'▶︎');strip.querySelector('[data-music=play]').setAttribute('aria-label',playing?'一時停止':'再生');
  }
+}
+/** The strip's keys press the player's own buttons, so there is one place that plays music. */
+export function pressMusic(root,key){
+ document.querySelector({play:'#music-play',next:'#music-next'}[key]??'#keso-music .music-open')?.click();
+ setTimeout(()=>paintHome(root),200);
 }
 /** A redraw replaces the ticker element; starting it at the clock's phase keeps the line where it was. */
 export function alignTicker(root,at=Date.now()){

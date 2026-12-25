@@ -1,10 +1,10 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {MARKET} from './engine.js?v=web-1d4074f4e00b9abd';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceNumber,raceOdds} from './racing.js?v=web-1d4074f4e00b9abd';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-1d4074f4e00b9abd';
-import {ORDERS} from './progression.js?v=web-1d4074f4e00b9abd';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-1d4074f4e00b9abd';
+import {MARKET} from './engine.js?v=web-1c5ec8c0559c1c1e';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceNumber,raceOdds} from './racing.js?v=web-1c5ec8c0559c1c1e';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-1c5ec8c0559c1c1e';
+import {ORDERS} from './progression.js?v=web-1c5ec8c0559c1c1e';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-1c5ec8c0559c1c1e';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
@@ -51,7 +51,7 @@ const lineOf=w=>`<b>${esc(w.name)}</b>、${esc(w.label)}で<em>+${kp(w.net)}</em
 export function tickerView(wins,{paused=false,sample=false}={}){
  const items=wins.slice(0,10);if(!items.length)return '';
  const line=items.map(w=>`<span>${lineOf(w)}</span>`).join('');
- return `<div class="home-ticker ${paused?'paused':''}" role="group" aria-label="仲間の勝ち"><strong class="ticker-stamp">速報${sample?'<small>見本</small>':''}</strong><div class="ticker-window led"><div class="ticker-track" data-home-ticker style="--ticker:${items.length*7}s"><div>${line}</div><div aria-hidden="true">${line}</div></div></div><button type="button" data-action="home-ticker" aria-pressed="${paused}" aria-label="${paused?'流れを再開':'流れを止める'}">${paused?'▶':'❚❚'}</button></div>`;
+ return `<div class="home-ticker ${paused?'paused':''}" role="group" aria-label="仲間の勝ち"><strong class="ticker-stamp">速報${sample?'<small>見本</small>':''}</strong><div class="ticker-window led"><div class="ticker-track" data-home-ticker style="--ticker:${items.length*7}s"><div>${line}</div><div aria-hidden="true">${line}</div></div></div><button type="button" data-action="home-ticker" aria-pressed="${paused}" aria-label="${paused?'流れを再開':'流れを止める'}">${paused?'▶︎':'❚❚'}</button></div>`;
 }
 /** One thing to do today: a directive aimed at the member, else what can still be collected. */
 export function todayTask(state){
@@ -89,6 +89,6 @@ function cards(state,now,wins){
 /** race: the open race's card (with entries of members' horses when live). */
 export function homeBody(state,{now=Date.now(),wins=[],race=raceCard(openRaceStart(now)),paused=false,sample=false}={}){
  const hero=heroOf(now,wins,race),task=todayTask(state),debt=state.debt?.amount??0;
- return `<button type="button" class="home-music" data-action="home-music"><span class="music-bars" aria-hidden="true"><i></i><i></i><i></i></span><span data-home-music>♫ 音楽を流す</span></button>${tickerView(wins,{paused,sample})}${heroView(hero)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,now,wins)}</nav>`;
+ return `<div class="home-music" role="group" aria-label="音楽"><button type="button" class="music-now" data-action="home-music" data-music="open" aria-label="音楽プレイヤーを開く"><i class="music-disc" aria-hidden="true"></i><span><small data-home-music-state>音楽</small><strong data-home-music>KESO MUSIC</strong></span></button><button type="button" class="music-key" data-action="home-music" data-music="play" aria-label="再生">▶︎</button><button type="button" class="music-key" data-action="home-music" data-music="next" aria-label="次の曲">▶︎▶︎</button></div>${tickerView(wins,{paused,sample})}${heroView(hero)}<div class="home-summary"><button type="button" class="home-task" data-screen="${task.screen}"><span><small>今日やること</small><strong>${esc(task.title)}</strong><small>${esc(task.sub)}</small></span>${task.value?`<b>${task.value}</b>`:''}</button>${debt>0?`<div class="owed"><small>借KP</small><strong>${kp(debt)}</strong></div>`:''}</div><nav class="shortcut-grid" aria-label="メニュー">${cards(state,now,wins)}</nav>`;
 }
 export const countdownText=ms=>{const s=Math.max(0,Math.ceil(ms/1000)),h=Math.floor(s/3600);return (h?h+':'+String(Math.floor(s/60)%60).padStart(2,'0'):String(Math.floor(s/60)).padStart(2,'0'))+':'+String(s%60).padStart(2,'0');};
