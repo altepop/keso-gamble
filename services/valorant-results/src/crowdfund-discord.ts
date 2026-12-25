@@ -3,7 +3,6 @@ import {operateKp} from './kp-api.ts';
 import {prepareStocks} from './stock-market.ts';
 import {debtOf,DEBT_BLOCKED} from './kp-debt.ts';
 import {changeCry,mayorWord,standingGoods} from './crowdfund-goods.ts';
-import {FUND_BACKERS} from './crowdfund-store.ts';
 import {CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundCounts,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
 import type {Claim,FundItem,Project} from './crowdfund.ts';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
@@ -21,8 +20,8 @@ const menu=(id:string,placeholder:string,options:Array<{label:string;value:strin
 const ITEMS_BUTTON={type:2,style:2,label:'持ち物へ',emoji:{name:'🎒'},custom_id:'it:open'};
 const when=(t:number)=>`<t:${Math.floor(t/1000)}:f>（<t:${Math.floor(t/1000)}:R>）`;
 export function fundProgress(p:Project){
- const percent=Math.min(100,Math.floor(p.raised*100/p.goal)),filled=Math.floor(percent/10),left=p.goal-p.raised,people=FUND_BACKERS-p.backers;
- const next=p.status==='funded'?'🎉 **目標達成！** 締切まで、まだ支援できるで':left>0?`🔥 あと **${kp(left)}**${people>0?`・あと${people}人`:''}で達成！`:`🔥 **あと${people}人で達成！**`;
+ const percent=Math.min(100,Math.floor(p.raised*100/p.goal)),filled=Math.floor(percent/10),left=p.goal-p.raised;
+ const next=p.status==='funded'?'🎉 **目標達成！** 締切まで、まだ支援できるで':`🔥 あと **${kp(left)}** で達成！`;
  return `${'🟩'.repeat(filled)}${'⬜'.repeat(10-filled)} ${percent}%\n**${kp(p.raised)}** / ${kp(p.goal)}　支援者${p.backers}人\n${next}`;
 }
 /** 「普段 60,000 → 36,000 KP（40%OFF）」 */

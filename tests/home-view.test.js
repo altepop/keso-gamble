@@ -103,10 +103,10 @@ test('the ticker mixes in a few losses; the board and the large cards stay about
 });
 
 test('an open crowdfunding project is on the board, the entrances and the large cards',()=>{
- const p={id:'p1',title:'馬<b>',owner:'甲',mine:false,goal:50000,raised:36000,backers:2,need:3,funded:false,startedAt:far-3*86400000,endsAt:far+3*86400000};
+ const p={id:'p1',title:'馬<b>',owner:'甲',mine:false,goal:50000,raised:36000,backers:2,need:1,funded:false,startedAt:far-3*86400000,endsAt:far+3*86400000};
  const kinds=(extra,wins=[])=>heroesOf(far,wins,card,{funds:[{...p,...extra}]}).map(h=>h.kind);
  assert.equal(kinds({},[win(9000,60000)]).indexOf('fund'),1,'after the latest big win');assert.equal(kinds({startedAt:far-1000},[win(9000,60000)])[0],'fund','first on its first day');assert.equal(kinds({endsAt:far+1000},[win(9000,60000)])[0],'fund','and on its last');
  const html=homeBody(createInitialState(far),{now:far,race:card,funds:[p]});
- assert.match(html,/72%/);assert.match(html,/あと14,000 KP・あと1人で達成/);assert.doesNotMatch(html,/馬<b>/);assert.match(html,/hot-fund" data-screen="fund"/);
+ assert.match(html,/72%/);assert.match(html,/あと14,000 KPで達成/);assert.doesNotMatch(html,/馬<b>/);assert.match(html,/hot-fund" data-screen="fund"/);
  assert.match(homeBody(createInitialState(far),{now:far,race:card}),/data-screen="fund">.*クラウドファンディング/);
 });

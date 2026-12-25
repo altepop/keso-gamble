@@ -1,14 +1,14 @@
 // クラウドファンディング: the open projects, what backing one gives, and the form that starts one. The same rules as
 // /kurafan; the server checks everything again when KP moves.
-import {homeIcon} from './home-icons.js?v=web-65aae2d709f4fa29';
+import {homeIcon} from './home-icons.js?v=web-b00d1974ac9abe19';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const DAY=86400000,HOUR=3600000;
 export const CHEER_MIN=1000,CHEER_MAX=1000000,GOAL_MIN=10000,GOAL_MAX=1000000;
 export const fundPercent=p=>Math.min(100,Math.floor(p.raised*100/p.goal));
-/** 「あと30,000 KP・あと1人」: both the KP and the three backers are needed. */
+/** 「あと30,000 KP・あと1人」: the number of people only shows when more than one is needed. */
 export function fundLeft(p){
- const people=p.need-p.backers;
+ const people=p.need>1?p.need-p.backers:0;
  return p.funded?'目標達成！ 締切まで支援できる':[p.raised<p.goal?'あと'+kp(p.goal-p.raised):'',people>0?'あと'+people+'人':''].filter(Boolean).join('・')+'で達成';
 }
 export const fundUntil=(p,now)=>{const ms=Math.max(0,p.endsAt-now);return ms>=DAY?`あと${Math.floor(ms/DAY)}日`:ms>=HOUR?`あと${Math.floor(ms/HOUR)}時間`:'まもなく締切';};
@@ -33,7 +33,7 @@ function projectCard(p,data,ui,{now,readonly,sample}){
   :readonly?'<button type="button" class="hero-cta" disabled>本番の口座をつなぐと支援できる</button>'
   :`<button type="button" class="hero-cta" data-action="fund-open" data-project="${esc(p.id)}" aria-expanded="${open}">${open?'閉じる':'支援する'}</button>${open?rewards(p,data,ui):''}`}</article>`;
 }
-const RULES=[['1','支援する','お返しは馬・遺物・指名券など。普通に買うより安い'],['2','目標に届く','支援者が3人以上で達成。お返しは持ち物に届く'],['3','届かなければ','払ったKPは全額戻る']];
+const RULES=[['1','支援する','お返しは馬・遺物・指名券など。普通に買うより安い'],['2','目標に届く','1人だけの支援でも達成。お返しは持ち物に届く'],['3','届かなければ','払ったKPは全額戻る']];
 /** The page under the tabs. data: null until loaded. */
 export function fundPanel(data,{ui={},loading=false,error='',readonly=false,sample=false,now=Date.now()}={}){
  if(!data)return `<div class="fund-empty">${homeIcon('fund')}<p>${error?esc(error):'募集を読み込み中…'}</p>${error?'<button type="button" class="action-btn" data-action="fund-reload">もう一度読み込む</button>':''}</div>`;

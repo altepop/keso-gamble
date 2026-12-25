@@ -6,7 +6,7 @@ const server=spawn('python3',['-m','http.server','8799','--bind','127.0.0.1'],{c
  const {createInitialState}=await import('../js/engine.js');
  for(let n=0;n<50;n++){try{if((await fetch('http://127.0.0.1:8799')).ok)break;}catch{}await new Promise(r=>setTimeout(r,100));}
  const state={...createInitialState(),cash:20000,serverWallet:true,selfUserId:'one',members:[{id:'one',name:'本人'}],claims:[],directives:[],ledger:[]};
- const project={id:'p1',title:'黄金の馬がほしい',owner:'甲',mine:false,goal:50000,raised:36000,backers:2,need:3,funded:false,startedAt:Date.now()-1000,endsAt:Date.now()+3*86400000};
+ const project={id:'p1',title:'黄金の馬がほしい',owner:'甲',mine:false,goal:50000,raised:36000,backers:2,need:1,funded:false,startedAt:Date.now()-1000,endsAt:Date.now()+3*86400000};
  const page={projects:[{...project,supporters:['乙','丙']}],canStart:true,categories:[{id:'horse',emoji:'🐎',name:'馬'},{id:'order',emoji:'⚑',name:'指名・回避'}],
   items:[{id:'horse-normal',cat:'horse',emoji:'🐎',name:'馬ボックス ノーマル',detail:'My馬を1頭。名前は受け取る時に付ける',base:3000,off:40,price:1800,limited:false,counts:[1,2,3]},{id:'horse-gold',cat:'horse',emoji:'🐎',name:'馬ボックス ゴールド',detail:'My馬を1頭',base:60000,off:40,price:36000,limited:false,counts:[1]}]};
  const ops=[],starts=[],errors=[];
@@ -25,7 +25,7 @@ const server=spawn('python3',['-m','http.server','8799','--bind','127.0.0.1'],{c
  });
  const g=await ctx.newPage();g.on('pageerror',e=>errors.push(e.message));
  await g.goto('http://127.0.0.1:8799');await g.locator('.title-start').click();
- const slide=g.locator('.hero-fund').first();await slide.waitFor();assert.match(await g.locator('.home-hero').innerText(),/黄金の馬がほしい[\s\S]*72%[\s\S]*あと14,000 KP・あと1人で達成/);
+ const slide=g.locator('.hero-fund').first();await slide.waitFor();assert.match(await g.locator('.home-hero').innerText(),/黄金の馬がほしい[\s\S]*72%[\s\S]*あと14,000 KPで達成/);
  await g.locator('.hero-slide.hero-fund .hero-cta').first().click();
  await g.locator('.fund-card').waitFor();assert.equal(await g.locator('.sub-tab.active').innerText(),'支援');assert.match(await g.locator('.fund-card').innerText(),/乙、丙/);
  const fits=async()=>{for(const width of [320,390,1280]){await g.setViewportSize({width,height:844});/* the header and the tabs settle a moment after a resize */await g.waitForFunction(()=>document.documentElement.scrollWidth<=innerWidth&&document.querySelector('.sub-tab.active').getBoundingClientRect().right<=innerWidth,undefined,{timeout:4000}).catch(()=>assert.fail('the page or its open tab is too wide at '+width));}await g.setViewportSize({width:390,height:844});};
