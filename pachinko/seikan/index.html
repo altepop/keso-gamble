@@ -8429,6 +8429,37 @@ function physSynth(name){
 /* 実録サンプルの同時再生にも上限を設け、再生中のクローンを全て控える。
    同じ音の同時クローンは3つまでに絞り、異なる物理音が無制限に重なって
    音圧だけが跳ねる状態も防ぐ。ミュート時は stopAllSfx で確実に止める */
+/* 9.62: 短い音は波形を一度だけ読み込み、使い捨ての軽い音源で鳴らす。以前は玉が釘に
+   当たるたびに <audio> を複製してミキサーへつなぎ、外さないまま増え続けていた（iPhoneで数分後に2〜4fps） */
+const sound962 = (()=>{
+  const bufs = new Map(), live = new Set(), queue = []; let busy = 0;
+  const pump = ()=>{
+    while(busy<3 && queue.length){
+      const url = queue.shift(); busy++;
+      fetch(url).then(r=>r.ok ? r.arrayBuffer() : Promise.reject(new Error("status "+r.status)))
+        .then(b=>new Promise((ok,ng)=>{ const p = AC.decodeAudioData(b,ok,ng); if(p && p.catch) p.catch(ng); }))
+        .then(b=>bufs.set(url,b), ()=>bufs.set(url,false)).then(()=>{ busy--; pump(); });
+    }
+  };
+  const load = url=>{ if(AC && url && !bufs.has(url)){ bufs.set(url,null); queue.push(url); pump(); } };
+  const drop = v=>{ live.delete(v); try{ v.src.disconnect(); v.gain.disconnect(); }catch(e){} };
+  const stop = (key, fade)=>{ live.forEach(v=>{ if(key && v.key!==key) return;
+    try{ if(fade){ const t=AC.currentTime; v.gain.gain.setValueAtTime(v.gain.gain.value,t); v.gain.gain.linearRampToValueAtTime(0,t+fade/1000); v.src.stop(t+fade/1000); } else v.src.stop(); }catch(e){} }); };
+  /* 戻り値: "played"／"loading"（まだ波形が無い）／"no"（使えない） */
+  const play = (key, url, bus, vol, rate, cap)=>{
+    if(!AC || !url || AC.state!=="running" || !bus) return "no";
+    const b = bufs.get(url);
+    if(!b){ if(b===false) return "no"; load(url); return "loading"; }
+    const same = [...live].filter(v=>v.key===key);
+    if(same.length>=cap){ try{ same[0].src.stop(); }catch(e){} drop(same[0]); }
+    const v = {key, src:AC.createBufferSource(), gain:AC.createGain()};
+    v.src.buffer = b; v.src.playbackRate.value = rate||1; v.gain.gain.value = vol;
+    v.src.connect(v.gain); v.gain.connect(bus); v.src.onended = ()=>drop(v);
+    live.add(v); v.src.start(); return "played";
+  };
+  return {load, play, stop, count:k=>k ? [...live].filter(v=>v.key.startsWith(k)).length : live.size, size:()=>bufs.size};
+})();
+window.__sound962 = sound962;
 const activeSfx=new Set();
 const SFX_CAP=10;
 function playSfx(name, vol, rate, fallback){
@@ -8449,6 +8480,11 @@ function playSfx(name, vol, rate, fallback){
      error）は resolveAudioByFile が physState から返すものをそのまま使う */
   const pres = resolveAudioByFile(PHYS_FILE_OF[name]);
   if(!base || !pres || pres.state==="error" || pres.state==="missing"){ fireFb(!pres || pres.state==="missing" ? "専用ファイル未配置のため" : "専用ファイルの読込失敗（error）のため"); return false; }
+  { const n962 = sound962.count("phys:");
+    if(n962>=SFX_CAP || sound962.count("phys:"+name)>=3) return true;
+    const r962 = sound962.play("phys:"+name, pres.url, physBus, Math.min(1,vol||0.3), rate, 3);
+    if(r962==="played"){ srcPlay("phys:"+name, true); return true; }
+    if(r962==="loading") return true; }
   if(base.readyState<2){ fireFb("専用ファイルのデコード未完了（readyState<2）のため"); return false; }
   if(activeSfx.size>=SFX_CAP) return true;   /* 上限時は静かに捨てる（代替音の連鎖も起こさない） */
   let same=0; activeSfx.forEach(x=>{ if(x._nm===name) same++; });
@@ -8480,7 +8516,7 @@ function playSfx(name, vol, rate, fallback){
 }
 function stopAllSfx(){
   Array.from(activeSfx).forEach(a=>{ try{ a.pause(); a.currentTime=0; }catch(e){} });
-  activeSfx.clear();
+  activeSfx.clear(); sound962.stop();
 }
 let launchCount = 0, payCount = 0;
 /* 【14章：効果音の役割分離】用途が重ならないよう、特別な音は場面を限定する：
@@ -8824,6 +8860,10 @@ function playSeFileRaw(key, vol, rate, onFail){
        鳴っている要素を頭出しで切断しない。空き要素があればそれを使い、
        無ければ上限まで要素を増やし、上限到達時のみ最古の要素を再利用する */
     const poolN = SE_OVERLAP[key] || 3;
+    if(sound962.play("se:"+key, url, seMaster, Math.min(1, vol==null ? 0.9 : vol), rate, poolN)==="played"){
+      sePlayToken[key] = (sePlayToken[key]||0) + 1; if(seFileState[key]!=="ready"){ seFileState[key]="ready"; seFileOk[key]=url; }
+      seLogPlayed(key); srcPlay("se:"+key, true); return true;
+    }
     const arr = Array.isArray(seFilePool[key]) ? seFilePool[key] : (seFilePool[key] = (seFilePool[key] ? [seFilePool[key]] : []));
     let a = arr.find(function(x){ return x.paused || x.ended; }) || null;
     let reusePlaying = false;
@@ -8866,7 +8906,9 @@ const seForceSynth = {};   /* key → 再生失敗時に合成音へ戻すため
 const SE_PRELOAD_KEYS = ["pocket","tick","stop","pay","fanfare","upgrade","cutin","draw","machineStart","titleLogo","heartbeat","thud","result","premium","orchHit","riser","revival","symbolStop","restart","staffCharge","staffDischarge","staffImpact","symbolAction","symbolCrisis","orbitFailure","crystalFailure","voyageFailure","crystalBreak","awaken1","awaken2","awaken3","chargeTap","button","mechanismDeploy","reachTitle","zenkai","stageTransition","challengeStart","challengeEnd","echoStart","storyCard","fullscreenTransition","spaceCollapse","orbitGravity","crystalForm","voyageWarp","chainFanfare","stEntry"]; /* 9.32 settle是正: 確定窓で初回play()の読込/デコード初期化を払わないようリーチ/決着系SEも入場時に先読み（音・タイミング不変） */
 let sePreloaded = false;
 function preloadCriticalSe(){
-  if(sePreloaded) return; sePreloaded = true;
+  if(sePreloaded || !AC) return; sePreloaded = true;
+  { Object.values(PHYS_FILE_OF).forEach(n=>sound962.load("assets/audio/"+n));
+    ["launch","tick","pocketAck","symbolStop","computation","miss"].concat(SE_PRELOAD_KEYS).forEach(k=>{ if(SE_FILES[k]) sound962.load(SE_FILE_DIR+SE_FILES[k]); }); return; }
   SE_PRELOAD_KEYS.forEach(function(key){
     try{
       const url = (typeof resolveSeFileUrl === "function" ? resolveSeFileUrl(key) : null) || (SE_FILES[key] ? SE_FILE_DIR + SE_FILES[key] : null);
@@ -8912,6 +8954,7 @@ function seFileTake(key, vol, rate, dedupMs, retry){
 }
 const SE_OVERLAP = { fanfare:3, chainFanfare:3, premium:3, orchHit:4, bell:10, tick:6, payoutTick:6, launch:4, pocketAck:8, symbolStop:6, pad:5, step:5, computation:4, holdUp:3 };   /* 【第9次§28】重ね再生を許す音と上限（頻出音は再利用による切断を避けるため多め）。2026-12-07実測：bellは上限2だと連打時に再生中要素を再利用して鐘の余韻を切断していた（10連打で8回切断）ため、ファイル尺÷最短間隔を上回る上限にした。キー名はseFileTakeのキーと一致させる（旧stop/pocket/upgradeはキー不一致で効いていなかった） */
 function seFileStopAll(){
+  sound962.stop();
   Object.keys(seFilePool).forEach(k=>{ const v = seFilePool[k]; try{ if(Array.isArray(v)) v.forEach(function(a){ try{ a.pause(); }catch(e){} }); else v.pause(); }catch(e){} });
 }
 /* 予約済み音響処理の登録簿：少し遅れて鳴らす音（ファンファーレへの実録の
@@ -8934,6 +8977,7 @@ function riserArm(durMs){
 function riserHalt(){
   if(riserStopTimer){ clearTimeout(riserStopTimer); riserStopTimer = 0; }
   if(riserFadeIv){ clearInterval(riserFadeIv); riserFadeIv = 0; }
+  sound962.stop("se:riser",60);
   try{
     const a = Array.isArray(seFilePool["riser"]) ? seFilePool["riser"][0] : seFilePool["riser"];
     if(a && !a.paused){
@@ -10779,7 +10823,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.61",
+    batch: "9.62",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -13093,8 +13137,13 @@ function cuePages935(text, max){
   }
   return pack(out);
 }
+/* 9.62: 1つの文は読み終わるまで消さず、後から来た軽い文は出さない */
+function readMs962(t){ return Math.min(3600, Math.max(1500, 700 + String(t||"").replace(/\s/g,"").length*150)); }
+let lineUntil962 = 0, aoriUntil962 = 0;
+function lineBusy962(){ return performance.now() < lineUntil962; }
+function lineRest962(max){ return new Promise(r=>setTimeout(r, Math.max(0, Math.min(max, lineUntil962-performance.now())))); }
 function cueLineHide935(){
-  const el=$("cueLine935"); if(el) el.classList.remove("show");
+  const el=$("cueLine935"); if(el && el.classList.contains("show")){ el.classList.remove("show"); lineUntil962 = 0; }
   clearTimeout(cueLineHide935._t); clearTimeout(cueLineHide935._p);
 }
 function cueLineShow935(face, text, ms, stage){
@@ -13105,7 +13154,8 @@ function cueLineShow935(face, text, ms, stage){
   const withFace = !!((stage==="final" || stage==="settle") && face && CHAR_FACE[face]);
   if(withFace && img && !img.src.endsWith(CHAR_FACE[face])) img.src = CHAR_FACE[face];
   el.classList.toggle("face", withFace);
-  const pages=cuePages935(text, withFace ? 17 : 19), step=ms/pages.length; let i=0;
+  const pages=cuePages935(text, withFace ? 17 : 19); ms=Math.max(ms, pages.reduce((n,p)=>n+readMs962(p),0)); const step=ms/pages.length; let i=0;
+  lineUntil962 = performance.now()+ms;
   const next=()=>{ t.textContent=pages[i++]; if(i<pages.length) cueLineHide935._p=setTimeout(next, step); };
   next(); el.classList.add("show");
   cueLineHide935._t=setTimeout(cueLineHide935, ms);
@@ -13128,6 +13178,7 @@ function guideSay(face, text, ms, opts933){
   /* 【第9次§64】カットイン表示中は吹き出しを出さない（同じ台詞の二重表示防止。
      カットイン側が台詞を持つ場面では、吹き出しは次の場面まで待つ） */
   const cc=$("charCut"); if(cc && cc.classList.contains("show")) return false;
+  if(__pri933>=2 && lineBusy962()){ if(opts933) opts933._gateLogged933=true; return false; }
   if(S.fever) return false;   /* FEVERの大文字・数字と重なるため台詞は出さない */
   if(face && window.__achFace) window.__achFace(face);   /* 図鑑：セイラ画廊の収集 */
   const __stage935 = $("machine").getAttribute("data-stage");
@@ -13190,7 +13241,8 @@ function guideSay(face, text, ms, opts933){
   }
   t.innerHTML=seiraLineHTML(_pages[0]);
   window.__guidePages927={pages:_pages.length,per:_per,cpl:_cpl};
-  let _pi=0; const _total=ms||3600; const _step=Math.max(1500,Math.floor(_total/Math.max(1,_pages.length)));
+  const _need=_pages.map(readMs962); ms=Math.max(ms||3600, _need.reduce((a,b)=>a+b,0)); lineUntil962=performance.now()+_need.reduce((a,b)=>a+b,0);
+  let _pi=0; const _total=ms; const _step=Math.max(1500,Math.floor(_total/Math.max(1,_pages.length)));
   clearTimeout(guideSay._pt);
   const _next=()=>{ _pi++; if(_pi<_pages.length){ t.innerHTML=seiraLineHTML(_pages[_pi]); guideSay._pt=setTimeout(_next,_step); } };
   if(_pages.length>1) guideSay._pt=setTimeout(_next,_step);
@@ -13250,7 +13302,7 @@ function seiraMiniShow(face, key, force, meta933){
   el.className="seiramini show"+(face==="serious"?" awaken":"");
   restartAnim929(el);
   clearTimeout(seiraMiniShow._t);
-  seiraMiniShow._t=setTimeout(()=>{ el.classList.remove("show"); }, 2100);
+  seiraMiniShow._t=setTimeout(()=>{ el.classList.remove("show"); }, Math.max(2100, readMs962(miniLine)));
   if(typeof __dlgPush933==="function")
     __dlgPush933({lineId:(meta933&&meta933.lineId)||("mini:"+key), gen:window.__reachGen, pri:1,
       presented:true, reason:null, shownAt:Math.round(performance.now()),
@@ -13358,6 +13410,7 @@ function charCutShow(kind, line, sub, ms, meta933){
         shownAt:null, hiddenAt:null});
     return false;
   }
+  ms = Math.max(ms||2400, readMs962(line));
   const _cutinEntry = { kind:kind, startAt:Math.round(performance.now()), endAt:null, shownMs:null };
   window.__cutinLog.push(_cutinEntry); if(window.__cutinLog.length>40) window.__cutinLog.shift();
   /* カットイン側にも台詞は1つだけ：左下の吹き出しと同時に文を出さない。
@@ -13386,6 +13439,7 @@ function charCutShow(kind, line, sub, ms, meta933){
     SE.shimmer(1);
     burstConfetti(46, ["#ffd76e","#fff6d8","#7fd4ff","#ffffff"]);
   }
+  lineUntil962 = performance.now()+ms;
   clearTimeout(charCutTimer);
   charCutTimer=setTimeout(()=>{ el.classList.remove("show"); _cutinEntry.endAt=Math.round(performance.now()); _cutinEntry.shownMs=_cutinEntry.endAt-_cutinEntry.startAt; }, ms||2400);
   if(typeof __dlgMark933==="function")
@@ -13398,7 +13452,7 @@ function charCutShow(kind, line, sub, ms, meta933){
       hiddenAt:Math.round(performance.now()+(ms||2400)), text:line});
   return true;
 }
-function charCutHide(){ const el=$("charCut"); if(el) el.classList.remove("show"); clearTimeout(charCutTimer);
+function charCutHide(){ const el=$("charCut"); if(el && el.classList.contains("show")){ el.classList.remove("show"); lineUntil962 = 0; } clearTimeout(charCutTimer);
   /* 【9.26 P0-02】charcut 終了後はマスクを動画実顔へ戻す */
   requestAnimationFrame(()=>{ if(typeof updateFaceMask926==="function") updateFaceMask926(true); }); }
 function gimmickSet(mode){ if(window.__gimmickSet) window.__gimmickSet(mode); }
@@ -14801,7 +14855,7 @@ function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(rea
     burstFx("dust", [meta.color,"#fff6d8","#ffffff"], 70);
     $("machine").classList.add("shake"); setTimeout(()=>$("machine").classList.remove("shake"),500);
   }
-  await sleep(level>=2?2300:2100);
+  await sleep(level>=2 ? 2300 : Math.max(2100, lineUntil962-performance.now()));
   card.classList.remove("show");
   if(gaugeEl && gaugeWas) gaugeEl.classList.add("show");
   if(progEl && progWas) progEl.classList.add("show");
@@ -14903,11 +14957,13 @@ function breakResGauge(){
 function aoriHide(){ const b=$("aoriBanner"); if(b) b.classList.remove("show"); clearTimeout(aoriShow._t); }
 function aoriShow(text, isMax){
   const b=$("aoriBanner"), tx=$("aoriText"); if(!b||!tx) return;
+  const n962=performance.now(); if(n962<aoriUntil962 || lineBusy962()) return;
+  const r962=readMs962(text); aoriUntil962=n962+r962;
   tx.textContent=text;
   b.className="aori show"+(isMax?" max":"");
   restartAnim929(tx);
   clearTimeout(aoriShow._t);
-  aoriShow._t=setTimeout(()=>{ b.classList.remove("show"); }, 1150);
+  aoriShow._t=setTimeout(()=>{ b.classList.remove("show"); }, r962);
 }
 async function figureCrisis(level, targetNum){
   setReachStage("mid", window.__reachGen, "figureCrisis"); /* 充填のない弱リーチでも mid 段階を成立させる */
@@ -15043,7 +15099,7 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
   lcdEl.classList.remove("btn-on");
   setResCharge(toPct+bonus, "自らの手で、星環を回し切った…！");
   if(route) routeProgSet(route, Math.min(100, toPct+bonus));
-  if(taps>=6){ SE.upgrade(); SE.shimmer(2); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 60); guidePick("joy","tapGood",2600); }   /* 充填完了は未確定の場面：プレミアム音ではなく昇格音＋ベルで応える */
+  if(taps>=6){ SE.upgrade(); SE.shimmer(2); burstFx("dust", ["#ffd76e","#fff6d8","#ffffff"], 60); }   /* 充填完了は未確定の場面：プレミアム音ではなく昇格音＋ベルで応える */
   return taps;
 }
 async function cutinBarrage(route, level, targetNum){
@@ -15141,7 +15197,7 @@ async function showTelop(grade){
   el.className = "telop show"+(grade==="red"?" red":grade==="gold"?" gold":"");
   if(grade==="gold"){ SE.upgrade(); safeFlash("#ffd76e"); }
   else if(grade==="red"){ SE.warn(); } else SE.tick();
-  await sleep(grade==="gold"?1000:760);
+  await sleep(grade==="gold"?1400:1200);
   el.classList.remove("show");
 }
 function showMini(num){
@@ -15528,10 +15584,10 @@ async function awakenSequence(route){
   charCutShow("resolve", st.crisisLine, "CRISIS ― "+st.foe, 2000);
   setMsg(st.crisisMsg, "warn");
   SE.warn(); SE.thud(); vibe([50,30,50]);
-  await sleep(2050);
+  await sleep(Math.max(2050, lineUntil962-performance.now()));
   charCutHide();
   sexPlay("awaken2");   /* SE-26：覚醒 第2段階（決意）専用SE */
-  await showStoryCard("awaken", "決意", charLine("awaken"), "AWAKENING", 1950);
+  { const l962=charLine("awaken"); await showStoryCard("awaken", "決意", l962, "AWAKENING", Math.max(1950, readMs962(l962))); }
   sexPlay("awaken3");   /* SE-27：覚醒 第3段階（覚醒カットイン）専用SE */
   /* 第3段階は縦型の覚醒映像（覚醒ステージ）で見せる。再生できない場合は
      従来の覚醒カットイン（静止画）へ戻る。どちらも表示時間は同等 */
@@ -15542,7 +15598,7 @@ async function awakenSequence(route){
        同時に出すとセイラの文が2か所に重なって読めなくなる */
     await sleep(2200);
   }
-  guideSay("awaken", "覚醒、完了。ここからは、私が前に出ます。", 2400);
+  guideSay("awaken", "ここからは、私が前に出ます。", 2400);
 }
 /* 必殺技「星環杖・斉射」：起動 → 発動（決め台詞）→ 結果 の一貫構成。
    覚醒した力の"行使"であり、覚醒そのものとは分ける */
@@ -20762,9 +20818,9 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
       routeProgShow(perf.route);
       const rstory0=ROUTE_STORY[perf.route]||ROUTE_STORY.orbit;
       sexPlay("storyCard");   /* EX-02：物語導入カード専用SE */
-      await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 2100);
+      await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 3200);
       if(!alive()) return;
-      await sleep(2200);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
+      await sleep(1100);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
     }
     aoriShow("星環、震えている…！", false);
     await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
@@ -20910,6 +20966,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     $("lcdState").textContent = S.mode==="st" ? "STAR CHAIN" : "SEIKAN SYSTEM";
   }
 
+  if(!isHit && !fast && plan!=="miss") await lineRest962(1800);
   stopHeartbeat();
   stopReachMovie();
  forceResetReachGlow("cleanup", spinGen927); /* 開始時捕捉の世代で判定する */
