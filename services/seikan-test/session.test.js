@@ -251,6 +251,15 @@ test('right-hand play costs no balls, starts only on screen and cannot bank draw
   assert.equal(get().balls,won,'free shots never buy prize balls');
 });
 
+test('two right-hand shots are enough for one spin, but not for two',()=>{
+  const {command}=scenario([0,.9,.9]);
+  const hit=command('draw',{fired:5});
+  command('spin-start',{seq:hit.seq});
+  command('payout',{type:'jackpot',seq:hit.seq,fired:0});
+  command('draw',{fired:2});
+  assert.throws(()=>command('draw',{fired:0}));
+});
+
 test('right-hand play ends with the spin that leaves it',()=>{
   const {command,get}=scenario([0,.9,.9]);
   const hit=command('draw',{fired:5});
