@@ -2,24 +2,18 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 
-// Keep the canonical npm scripts unchanged. Run two independent sequential
-// lanes on each existing runner; same-port / same-artifact cases stay together.
+// Keep the canonical npm scripts unchanged. Four runners with two sequential lanes each, balanced by the
+// durations measured in CI (2026-12-26: 62-74 s a lane, before 118-164 s on two runners).
+// A script that runs twice (Chromium and WebKit) writes the same files, so it never runs in both lanes of one runner.
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
-const lanes={
-  "core": [
-    "hoyo-browser-check",
-    "browser-check",
-    "music-layout-browser-check",
-    "casino-browser-check",
-    "sfx-browser-check",
-    "casino-more-browser-check",
-    "relic-summon-stress-browser-check",
-    "stock-browser-check",
-    "activity-live-browser-check"
-  ],
-  "extended": [
-    "coach-browser-check"
-  ]
+const shards={
+ '1':[['coach webkit'],['activity-live','music-layout webkit','steam webkit']],
+ '2':[['coach','valo-mode webkit','private-casino','hoyo'],
+      ['discord-auth','community','race-live','music-layout','pachinko-physics','pachinko-physics webkit']],
+ '3':[['pachinko-editor','pachinko-editor webkit','d1-ten-user','valo-mode','steam'],
+      ['desktop webkit','community webkit','sfx','relic-summon-stress','stock','trend']],
+ '4':[['browser','casino','casino-more','kp','hoyo webkit'],
+      ['private-casino webkit','mobile-startup','fund','desktop','race-festival','race-festival webkit']],
 };
 function expand(name,seen=[]){
  if(seen.includes(name)||typeof pkg.scripts[name]!=='string')throw Error('invalid browser script '+name);
@@ -31,19 +25,24 @@ function expand(name,seen=[]){
   return [{script:test[1],args:test[2]?[test[2]]:[],key:command}];
  });
 }
-const plans=Object.fromEntries(Object.entries(lanes).map(([suite,group])=>{
- const cases=expand('test:browser:'+suite);
- const first=cases.filter(c=>group.some(n=>c.script==='scripts/'+n+'.cjs'));
- const second=cases.filter(c=>!first.includes(c));
- if(!first.length||!second.length)throw Error('empty browser lane '+suite);
- return [suite,[first,second]];
-}));
-const canonical=expand('test:browser:all').map(c=>c.key).sort();
+const all=expand('test:browser:all');
+const nameOf=c=>[c.script.replace(/^scripts\/|-?browser-check\.cjs$/g,'')||'browser',...c.args].join(' ');
+const byName=new Map(all.map(c=>[nameOf(c),c]));
+const plans=Object.fromEntries(Object.entries(shards).map(([suite,lanes])=>[suite,lanes.map(lane=>lane.map(name=>{
+ if(!byName.has(name))throw Error('unknown browser case '+name);
+ return byName.get(name);
+}))]));
+// A case that is missing here, listed twice or new in package.json fails every runner instead of being skipped.
+const canonical=all.map(c=>c.key).sort();
 const actual=Object.values(plans).flat(2).map(c=>c.key).sort();
-if(new Set(canonical).size!==canonical.length||JSON.stringify(canonical)!==JSON.stringify(actual))
+const suites=['core','extended'].flatMap(name=>expand('test:browser:'+name)).map(c=>c.key).sort();
+if(byName.size!==all.length||new Set(canonical).size!==canonical.length||
+ JSON.stringify(canonical)!==JSON.stringify(actual)||JSON.stringify(canonical)!==JSON.stringify(suites))
  throw Error('browser coverage mismatch: every original command must run exactly once');
+for(const [suite,[first,second]] of Object.entries(plans))
+ if(first.some(a=>second.some(b=>a.script===b.script)))throw Error('one script in both lanes of runner '+suite);
 const suite=process.argv[2];
-if(!Object.hasOwn(plans,suite))throw Error('expected core or extended');
+if(!Object.hasOwn(plans,suite))throw Error('expected runner '+Object.keys(plans).join(', '));
 console.log('BROWSER_PLAN '+JSON.stringify({suite,total:canonical.length,lanes:plans[suite].map(l=>l.map(c=>c.key))}));
 const start=performance.now();
 const results=await Promise.all(plans[suite].map(async(cases,lane)=>{

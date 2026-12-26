@@ -3,11 +3,14 @@
  * D1.batch is a single SQLite transaction: failed migration rolls back.
  */
 import type {KpEnv} from './kp.ts';
+import {schemaMark} from './schema-marker.ts';
 
 const oldGames="'othello','gomoku','connect4','hitblow','bluffdice','poker'";
 const allowed=new Set(['kp_board_duels','kp_duel_pve_sessions','kp_duel_mode_skill','kp_duel_progress_receipts']);
 export async function ensureTrioGameConstraint(env:Pick<KpEnv,'DB'>,table:string,knownCreateSql?:string){
  if(!allowed.has(table))throw Error('Unsupported duel migration table');
+ const mark=await schemaMark(env,'trio:'+table,[oldGames+",'trio'"]);if(mark.done)return;
+ const record=async()=>{if(mark.record.length)await env.DB.batch(mark.record);};
  // The board duel initializer already read the exact table DDL on this DB binding.
  // Reuse it only in that path, avoiding a redundant sqlite_master SELECT.
  const row=knownCreateSql===undefined
@@ -15,7 +18,7 @@ export async function ensureTrioGameConstraint(env:Pick<KpEnv,'DB'>,table:string
     .bind(table).first<{sql:string}>()
   :{sql:knownCreateSql};
  if(!row)return; // The usual CREATE TABLE path will install the new schema.
- if(row.sql.includes("'trio'"))return;
+ if(row.sql.includes("'trio'")){await record();return;}
  if(!row.sql.includes(oldGames))throw Error('既存の決闘テーブル制約が未知のため安全に移行できません。');
  // Read under the same D1 connection; migration is never used for other tables.
  const indexes=(await env.DB.prepare(
@@ -47,7 +50,8 @@ export async function ensureTrioGameConstraint(env:Pick<KpEnv,'DB'>,table:string
   env.DB.prepare('DROP TABLE '+table),
   env.DB.prepare('ALTER TABLE '+newName+' RENAME TO '+table),
   ...indexes.map(obj=>env.DB.prepare(obj.sql)),
-  ...triggers.map(obj=>env.DB.prepare(obj.sql))
+  ...triggers.map(obj=>env.DB.prepare(obj.sql)),
+  ...mark.record
  ];
  await env.DB.batch(commands);
 }

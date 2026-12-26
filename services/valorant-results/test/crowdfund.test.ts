@@ -106,6 +106,8 @@ test('a database that still asks for three backers is changed once, and a waitin
  const f=await fixture(t),p=await f.start(10_000),short=await startFund(f.env,guild,b,flake(),{title:'机',goal:50_000,days:7});
  const read=()=>String(f.sql.prepare("SELECT sql FROM sqlite_master WHERE name='kp_fund_pledge_apply'").get()!.sql);
  const three=read().replace('backers>=1;','backers>=3;');assert.notEqual(three,read());f.sql.exec('DROP TRIGGER kp_fund_pledge_apply');f.sql.exec(three);
+ // That release recorded no fingerprint of its setup.
+ f.sql.exec("DELETE FROM kp_settings WHERE key='schema:crowdfund'");
  await f.pledge(a,p.id,'horse-gold');await f.cheer(a,short.id,5_000);assert.equal((await readFund(f.env,guild,p.id))!.status,'open');assert.equal((await f.box(a)).length,0);
  const next={...f.env,DB:new Proxy(f.env.DB,{get:(d,k)=>{const v=(d as any)[k];return typeof v==='function'?v.bind(d):v;}})} as typeof f.env;
  await ensureFund(next);assert.match(read(),/backers>=1;/);

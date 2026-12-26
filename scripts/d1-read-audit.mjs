@@ -2,6 +2,7 @@
 // Summary totals cover the returned TOP entries, not necessarily all queries.
 import {execFileSync} from 'node:child_process';
 import {appendFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {rankReadHotspots} from './d1-read-hotspots.mjs';
 const databases=[
  ['D1-A','93625c27-74b4-4154-a0a5-2d7485083f33'],
@@ -15,6 +16,8 @@ const hourlyHotspots=['','## Highest 1-hour SQL shapes (top-50 lower bound, sani
  '| Database | Rank | Operation | Tables | Calls | Rows read | Share of returned top-50 |',
  '|:---|---:|:---|:---|---:|---:|---:|'];
 const detail=['','## Top 20 shapes per window','','| Window | Database | Rank | Tables | Calls | Rows read | Rows/call | SQL type |','|:---|:---|---:|:---|---:|---:|---:|:---|'];
+// Identifies a statement in this repository (sha256 of its text) without printing it.
+const fingerprint=sql=>createHash('sha256').update(sql).digest('hex').slice(0,10);
 const fmt=n=>Number(n).toLocaleString('en-US');
 // 80k Rows read/h is an early-warning ceiling (~1.92M/day if sustained).
 // It is not Cloudflare's 5M hard quota, and Insights top-50 undercounts totals.
@@ -59,7 +62,7 @@ if(!process.env.CLOUDFLARE_API_TOKEN||!process.env.CLOUDFLARE_ACCOUNT_ID){
     fmt(Math.round(num(row.avgRowsRead))),op].join(' | ')+' |');
    if(period==='1d')console.log('D1_READ_TOP_24H '+label+' rank='+(index+1)+
     ' op='+op+' tables='+tables.replace(/\\s/g,'_')+' calls='+num(row.numberOfTimesRun)+
-    ' rows='+num(row.totalRowsRead)+' avg='+Math.round(num(row.avgRowsRead)));
+    ' rows='+num(row.totalRowsRead)+' avg='+Math.round(num(row.avgRowsRead))+' sql='+fingerprint(sql));
   }
   console.log('D1_READ_AUDIT '+period+' '+label+' top='+rows.length+
    ' calls='+totalCalls+' read_lower_bound='+totalRead);
@@ -72,6 +75,18 @@ if(!process.env.CLOUDFLARE_API_TOKEN||!process.env.CLOUDFLARE_ACCOUNT_ID){
   console.warn('D1_READ_AUDIT_UNAVAILABLE '+period+' '+label+': '+reason);
  }
 }
+
+// The daily write allowance is much smaller than the read one (100,000 rows). Extra evidence only: a failure here never
+// changes the result of the read audit.
+if(process.env.CLOUDFLARE_API_TOKEN&&process.env.CLOUDFLARE_ACCOUNT_ID)for(const [label,id] of databases)try{
+ const rows=JSON.parse(execFileSync('npx',['--no-install','wrangler','d1','insights',id,'--time-period=1d','--sort-by=writes','--sort-type=sum','--sort-direction=DESC','--limit=15','--json'],
+  {cwd:'services/valorant-results',encoding:'utf8',timeout:90000,env:process.env,stdio:['ignore','pipe','pipe']}));
+ for(const [index,row] of rows.entries()){
+  const sql=String(row.query??''),written=Number(row.totalRowsWritten)||0;if(!written)continue;
+  const tables=[...sql.matchAll(/\b(?:UPDATE|INTO|DELETE\s+FROM)\s+(?!SET\b)["`]?([A-Za-z_][\w]*)/gi)].map(x=>x[1]).filter((v,i,a)=>a.indexOf(v)===i).slice(0,3).join(',')||'-';
+  console.log('D1_WRITE_TOP_24H '+label+' rank='+(index+1)+' tables='+tables+' calls='+(Number(row.numberOfTimesRun)||0)+' written='+written+' sql='+fingerprint(sql));
+ }
+}catch{console.warn('D1_WRITE_TOP_UNAVAILABLE '+label);}
 
 if(oneHourOk===databases.length){
  out.push('','**1h account top-50 lower bound:** '+fmt(read1h)+' / early-warning '+fmt(WARN_ROWS_PER_HOUR)+' Rows read/h. Goal: maintain substantial headroom below Cloudflare\'s 5M daily limit.');

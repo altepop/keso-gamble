@@ -186,7 +186,7 @@ jobs:
         run: node scripts/race-video/run.mjs --check
   # Activity flows in a real browser against mocked Worker answers (demo, live wallet, racing, Discord login,
   # casino, stocks, Mリーグ/履歴/pulse). No secrets and no network beyond the runner.
-  # Keep every existing Chromium/WebKit browser case; run independent halves on
+  # Keep every existing Chromium/WebKit browser case; run independent quarters on
   # separate runners. The 'browser' fan-in below keeps the required CI status stable.
   browser-shards:
     name: Browser (${{ matrix.suite }})
@@ -201,7 +201,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, extended]
+        suite: ['1', '2', '3', '4']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,10 +230,11 @@ jobs:
           COACH_V6_SCREENSHOTS_DIR: ${{ runner.temp }}/coach-v6-comparison
           COACH_JAPANESE_AUDIT: ${{ runner.temp }}/coach-v6-comparison/japanese.json
       - name: Keep prototype comparison and Japanese check evidence
-        if: always() && matrix.suite == 'extended'
+        # The coach page is checked on runner 1 (WebKit) and runner 2 (Chromium); each keeps its own pictures.
+        if: always() && (matrix.suite == '1' || matrix.suite == '2')
         uses: actions/upload-artifact@v7
         with:
-          name: coach-v6-comparison
+          name: coach-v6-comparison-${{ matrix.suite == '1' && 'webkit' || 'chromium' }}
           path: ${{ runner.temp }}/coach-v6-comparison
           if-no-files-found: error
           retention-days: 7

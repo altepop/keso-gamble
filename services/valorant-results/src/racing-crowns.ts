@@ -51,6 +51,8 @@ export async function crownEvents(env:KpEnv,mapping:KpMapping,now:number):Promis
  await ensureCrowns(env);
  const events:Event[]=[];
  for(const account of mapping.accounts){
+  // Most minutes nobody has just played: one index entry answers that, and the eleven results are read only after a match.
+  if(!await env.DB.prepare("SELECT 1 AS n FROM notifications WHERE riot_id=? AND outcome IN ('win','loss') AND ended_at>=? LIMIT 1").bind(account.riotId,now-FRESH).first())continue;
   // Ten straight losses is the largest threshold. An eleventh prior result
   // distinguishes exactly ten from eleven-plus, while 3 preceding wins fit.
   // Reading 40 matches per player every monitor run is unnecessary.
