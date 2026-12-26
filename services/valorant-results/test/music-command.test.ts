@@ -9,7 +9,7 @@ const command=(name:string,value?:string|number)=>({
  id,guild_id:guild,member:{user:{id}},data:{name:'music',options:[{name,type:1,
   options:value===undefined?[]:[{name:name==='play'?'song':name==='volume'?'percent':'mode',type:3,value}]}]},
 });
-test('/music offers twenty-three authorized tracks including makekowa and yuzuan with controls',()=>{
+test('/music offers twenty-four authorized tracks including makekowa and yuzuan with controls',()=>{
  assert.equal(MUSIC_COMMAND.options.length,13);
  const choices=MUSIC_COMMAND.options[0].options[0].choices;
  assert.equal(choices.length,24);
