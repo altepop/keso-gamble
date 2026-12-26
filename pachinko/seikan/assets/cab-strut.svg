@@ -1,0 +1,32 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 150 18" width="150" height="18">
+  <!-- D2 cabinet part: support foot / strut (under the chassis, bridging
+       machine deck -> console row). Light source: top-left, as all cab-* parts. -->
+  <defs>
+    <linearGradient id="foot" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#8b99bb"/>
+      <stop offset=".45" stop-color="#39445e"/>
+      <stop offset="1" stop-color="#141a2c"/>
+    </linearGradient>
+    <linearGradient id="rod" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f4f7ff"/>
+      <stop offset=".5" stop-color="#aebadd"/>
+      <stop offset="1" stop-color="#39445e"/>
+    </linearGradient>
+    <radialGradient id="fbolt" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#f4f7ff"/>
+      <stop offset=".4" stop-color="#aebadd"/>
+      <stop offset="1" stop-color="#39445e"/>
+    </radialGradient>
+  </defs>
+  <!-- foot plate -->
+  <rect x="1" y="8" width="148" height="9" rx="3" fill="url(#foot)" stroke="#0a0e1a"/>
+  <rect x="2" y="9" width="146" height="1.6" fill="#ffffff" opacity=".28"/>
+  <!-- piston rod rising to the chassis -->
+  <rect x="66" y="1" width="18" height="8" rx="2" fill="url(#rod)" stroke="#0a0e1a"/>
+  <rect x="60" y="6" width="30" height="4" rx="2" fill="#232c44" stroke="#0a0e1a"/>
+  <rect x="61" y="6.6" width="28" height="1.2" fill="#e6c877" opacity=".8"/>
+  <!-- end bolts -->
+  <circle cx="12" cy="12.5" r="3.2" fill="url(#fbolt)" stroke="#0a0e1a"/>
+  <circle cx="138" cy="12.5" r="3.2" fill="url(#fbolt)" stroke="#0a0e1a"/>
+  <path d="M10 10.9 L14 14.1 M136 14.1 L140 10.9" stroke="#141a2c" stroke-width="1.3"/>
+</svg>

@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <!-- D2 cabinet part: comm-station antenna (dish + mast) for Seira's
+       communication station. Light source: top-left, as all cab-* parts. -->
+  <defs>
+    <linearGradient id="dish" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#e8edf8"/>
+      <stop offset=".45" stop-color="#8b99bb"/>
+      <stop offset="1" stop-color="#232c44"/>
+    </linearGradient>
+    <linearGradient id="mast" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#f4f7ff"/>
+      <stop offset=".5" stop-color="#8b99bb"/>
+      <stop offset="1" stop-color="#1c2438"/>
+    </linearGradient>
+    <radialGradient id="abolt" cx=".35" cy=".3" r=".9">
+      <stop offset="0" stop-color="#f4f7ff"/>
+      <stop offset=".4" stop-color="#aebadd"/>
+      <stop offset="1" stop-color="#39445e"/>
+    </radialGradient>
+  </defs>
+  <!-- mast -->
+  <rect x="30" y="26" width="4" height="32" fill="url(#mast)"/>
+  <!-- base -->
+  <path d="M20 58 L44 58 L40 63 L24 63 Z" fill="#232c44" stroke="#0a0e1a"/>
+  <rect x="21" y="57" width="22" height="1.6" fill="#ffffff" opacity=".3"/>
+  <!-- dish: parabolic bowl opening to the upper-left (toward the light/sky) -->
+  <path d="M8 10 A 26 26 0 0 0 44 30 A 30 30 0 0 1 8 10 Z" fill="url(#dish)" stroke="#0a0e1a" stroke-width="1.2"/>
+  <path d="M11 13 A 22 22 0 0 0 40 28" fill="none" stroke="#ffffff" stroke-width="1.6" opacity=".45"/>
+  <!-- gold rim accent -->
+  <path d="M8 10 A 26 26 0 0 0 44 30" fill="none" stroke="#e6c877" stroke-width="2"/>
+  <!-- feed arm + receiver tip -->
+  <path d="M26 22 L33 33" stroke="#39445e" stroke-width="2.4"/>
+  <circle cx="26" cy="21" r="3.4" fill="url(#abolt)" stroke="#0a0e1a"/>
+  <!-- signal arcs -->
+  <path d="M14 6 A 12 12 0 0 1 24 2" fill="none" stroke="#7fd4ff" stroke-width="2" opacity=".8" stroke-linecap="round"/>
+  <path d="M8 12 A 20 20 0 0 1 26 -4" fill="none" stroke="#7fd4ff" stroke-width="2" opacity=".45" stroke-linecap="round" transform="translate(2 4)"/>
+</svg>
