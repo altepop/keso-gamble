@@ -8,7 +8,7 @@ export interface DeathUnratedVerdict {
 }
 const count = (value: unknown): value is number => Number.isSafeInteger(value) && Number(value) >= 0;
 
-export type LastDeathReason = 'complete' | 'no_final_death' | 'later_teammate_death'
+export type LastDeathReason = 'match_won' | 'complete' | 'no_final_death' | 'later_teammate_death'
   | 'missing_team' | 'missing_rounds' | 'invalid_rounds' | 'missing_kills'
   | 'invalid_kills' | 'duplicate_kills' | 'missing_personal_deaths' | 'missing_team_deaths';
 export interface LastDeathCheck {
@@ -21,6 +21,12 @@ export function lastDeathCheck(raw: Match, puuid: string): LastDeathCheck {
   const unknown = (reason: LastDeathReason, finalRound: number | null = null): LastDeathCheck => ({ value: null, reason, finalRound });
   const player = raw.players?.find(member => member.puuid === puuid);
   const team = player ? raw.players.filter(member => member.team_id === player.team_id) : [];
+  const own = raw.teams?.find(t => t.team_id === player?.team_id);
+  const enemy = raw.teams?.find(t => t.team_id !== player?.team_id);
+  // A confirmed win overrides even a cached last death or missing kill feed.
+  if (player?.team_id && raw.teams?.length === 2 && own?.won === true && enemy?.won === false) {
+    return { value: false, reason: 'match_won', finalRound: null };
+  }
   if (!player?.team_id || team.length !== 5 || new Set(team.map(member => member.puuid)).size !== 5) return unknown('missing_team');
   if (!Array.isArray(raw.rounds) || !raw.rounds.length) return unknown('missing_rounds');
   const roundIds = raw.rounds.map(round => round?.id);
@@ -55,7 +61,7 @@ export function lastDeathCheck(raw: Match, puuid: string): LastDeathCheck {
 }
 
 const lastDeathReasons: Record<LastDeathReason, string> = {
-  complete: '', no_final_death: '', later_teammate_death: '',
+  match_won: '勝利のため対象外', complete: '', no_final_death: '', later_teammate_death: '',
   missing_team: '味方の情報が不足', missing_rounds: 'ラウンド履歴が未取得',
   invalid_rounds: '最終ラウンドを特定できない', missing_kills: 'デス履歴が未取得',
   invalid_kills: 'デス履歴・時刻が不整合', duplicate_kills: 'デス履歴に重複あり',
@@ -87,10 +93,11 @@ export function deathUnratedMessage(raw: Match, puuid: string, name: string, pre
     + ' ' + label + '：' + (check === true ? '該当' : check === false ? '非該当' : 'データ不足') + detail;
   const title = result.verdict === 'competitive' ? '☠️ ' + name + '、コンペに出頭してください。'
     : result.verdict === 'safe' ? '🕊️ ' + name + '、今回はセーフ！' : '⏳ ' + name + '、判定保留';
+  const reason = lastDeathCheck(raw, puuid).reason;
   return title + '（' + deathName(isDeathMode(raw.metadata.queue.id) ? raw.metadata.queue.id : 'unrated') + '）'
     + line('KDマイナス', result.negativeKD, kd)
     + line('最終R・自チーム内ラストデス', result.lastDeath,
-      result.lastDeath === null ? '（' + lastDeathReasons[lastDeathCheck(raw, puuid).reason] + '）' : '')
+      result.lastDeath === null || reason === 'match_won' ? '（' + lastDeathReasons[reason] + '）' : '')
     + line('チーム内ACS最下位', result.bottomACS)
     + (result.verdict === 'competitive' ? '\n🚨 次はコンペへ出頭してください。'
       : result.verdict === 'unknown' ? '\n判定できない条件があるため、セーフ確定にはしません。' : '');
