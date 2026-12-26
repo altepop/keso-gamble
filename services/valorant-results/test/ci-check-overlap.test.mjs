@@ -13,7 +13,7 @@ test('CI overlap runs both tasks together and fails closed for either failure',(
    copyFileSync(new URL('../../../scripts/ci-check-overlap.sh',import.meta.url),join(root,'scripts/ci-check-overlap.sh'));
    const wait='for i in $(seq 1 100); do test -f "$MARKER" && break; sleep .02; done; test -f "$MARKER" || exit 90';
    writeFileSync(join(root,'scripts/race-video/prepare.sh'),'touch "$FIXTURE/prep-start"\nprintf "VIDEO_PYTHON=fixture-python\\n" >> "$GITHUB_ENV"\nMARKER="$FIXTURE/worker-start"; '+wait+'\nexit "$PREP_EXIT"\n');
-   writeFileSync(join(root,'bin/npm'),'#!/usr/bin/env bash\nset -eu\ntest "$1 $2" = "run check"\ntouch "$FIXTURE/worker-start"\nMARKER="$FIXTURE/prep-start"; '+wait+'\nexit "$WORKER_EXIT"\n',{mode:0o755});
+   writeFileSync(join(root,'bin/npm'),'#!/usr/bin/env bash\nset -eu\ntest "$1 $2" = "run check:worker"\ntouch "$FIXTURE/worker-start"\nMARKER="$FIXTURE/prep-start"; '+wait+'\nexit "$WORKER_EXIT"\n',{mode:0o755});
    writeFileSync(join(root,'global.env'),'UNRELATED=preserved\n');
    const out=spawnSync('bash',['scripts/ci-check-overlap.sh'],{cwd:root,env:{...process.env,PATH:join(root,'bin')+':'+process.env.PATH,FIXTURE:root,RUNNER_TEMP:root,GITHUB_ENV:join(root,'global.env'),WORKER_EXIT:String(worker),PREP_EXIT:String(prep)},encoding:'utf8',timeout:10000});
    assert.match(out.stdout,new RegExp('check='+worker+' prep='+prep));

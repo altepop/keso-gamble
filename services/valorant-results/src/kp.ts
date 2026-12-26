@@ -377,9 +377,18 @@ export async function kpSession(env:KpEnv,token:string){
 }
 export async function revokeKpSession(env:KpEnv,token:string){await env.DB.prepare('DELETE FROM kp_sessions WHERE hash=?').bind(await kpHash(token)).run();}
 
+const DIRECTIVES_POSTED='directives_posted';
+/** Everything that can change what has to be posted: a new directive raises MAX(rowid); completing, exempting or handing one
+ * over changes the set of open ones (nothing ever becomes open again). Both come from an index, so an idle minute reads a
+ * handful of rows instead of the whole history (about 109 rows, 1,600 times a day). */
+const directiveState=(env:KpEnv,guild:string)=>env.DB.prepare(`SELECT COALESCE((SELECT MAX(rowid) FROM kp_directives),0)||'|'||COALESCE((SELECT group_concat(id||'>'||target,'|') FROM (SELECT id,target FROM kp_directives WHERE guild=? AND status='active' ORDER BY at,id)),'') AS now,(SELECT value FROM kp_settings WHERE key='${DIRECTIVES_POSTED}') AS posted`).bind(guild).first<{now:string;posted:string|null}>();
 export async function flushKpDirectives(env:KpEnv & {DISCORD_WEBHOOK_URL:string;KP_EARNINGS_WEBHOOK_URL?:string},mapping:KpMapping){
+ // Read before the list: a directive that arrives in between is seen as a change on the next run.
+ const state=await directiveState(env,mapping.guildId);
+ if(state&&state.now===state.posted)return;
  const rows=(await env.DB.prepare("SELECT d.id,d.issuer,d.target,d.task,d.game,d.cost,d.status,d.status||CASE WHEN t.directive_id IS NULL THEN '' ELSE ':'||t.new_target END AS delivery_status FROM kp_directives d LEFT JOIN kp_directive_deliveries r ON r.id=d.id LEFT JOIN kp_directive_transfers t ON t.directive_id=d.id WHERE d.guild=? AND (r.status IS NULL OR r.status!=d.status||CASE WHEN t.directive_id IS NULL THEN '' ELSE ':'||t.new_target END) ORDER BY d.at LIMIT 4").bind(mapping.guildId).all<{id:string;issuer:string;target:string;task:string;game:string;cost:number;status:string;delivery_status:string}>()).results;
- if(!rows.length)return;
+ // Only a run that found nothing left to post may be remembered; a failed or partial delivery is looked at again.
+ if(!rows.length){if(state)await env.DB.prepare('INSERT INTO kp_settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value').bind(DIRECTIVES_POSTED,state.now).run();return;}
  // KESO PLAY posts go to the earnings channel once its webhook is set; until then, to the results channel.
  const url=new URL(env.KP_EARNINGS_WEBHOOK_URL||env.DISCORD_WEBHOOK_URL);if(url.protocol!=='https:'||url.hostname!=='discord.com'||!url.pathname.startsWith('/api/webhooks/'))throw Error('Invalid webhook');
  for(const d of rows){

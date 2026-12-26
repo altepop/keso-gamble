@@ -18,6 +18,8 @@ const guild='100000000000000100',one='100000000000000101',two='10000000000000010
 const mapping:KpMapping={guildId:guild,accounts:[{riotId:'One#JP1',discordUserId:one},{riotId:'Two#JP1',discordUserId:two}]};
 const MIN=60_000,DAY=1440*MIN,T0=Date.parse('2026-12-24T21:30:00+09:00');
 const WIN:[number,number]=[3,5],LOSE:[number,number]=[3,4];
+// The earlier releases recorded no fingerprint of their setup, so a database they left behind has none.
+const BEFORE_MARKS="DELETE FROM kp_settings WHERE key LIKE 'schema:%'";
 async function fixture(){
  const sql=new DatabaseSync(':memory:');
  for(const file of readdirSync(new NodeURL('../migrations/',import.meta.url)).filter(f=>f.endsWith('.sql')).sort())sql.exec(readFileSync(new NodeURL('../migrations/'+file,import.meta.url),'utf8'));
@@ -177,7 +179,7 @@ test('a wallet draw: the next match replaces the last, spent KP is not at stake,
 });
 test('the trigger of the first release is replaced, keeping tickets and results',async()=>{
  const f=await fixture();await f.card(T0);f.sql.exec('UPDATE kp_ichigeki_state SET free=1');
- f.sql.exec("DROP TRIGGER kp_ichigeki_apply;CREATE TRIGGER kp_ichigeki_apply AFTER INSERT ON kp_ichigeki_rolls BEGIN SELECT RAISE(ABORT,'old'); END");
+ f.sql.exec("DROP TRIGGER kp_ichigeki_apply;CREATE TRIGGER kp_ichigeki_apply AFTER INSERT ON kp_ichigeki_rolls BEGIN SELECT RAISE(ABORT,'old'); END");f.sql.exec(BEFORE_MARKS);
  await ensureIchigeki({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
  assert.equal(f.free(),1);f.owe(9000);await f.repay(2000,T0);assert.ok(await f.roll(T0,WIN));assert.equal(await f.debt(),5000);f.audit();
 });
@@ -247,7 +249,7 @@ test('buying debits once, refuses a second one, adds the title to a bought one a
  t.mock.timers.setTime(SALE+DAY);await buy({item:'ichigeki-book'});await assert.rejects(buy({item:'ichigeki-book'}),/今週は購入済み/);assert.equal(balance(),405000);
 });
 test('the daily index of the earlier release is replaced, and its draws still count',async()=>{
- const f=await shopFixture();f.sql.exec('DROP INDEX kp_ichigeki_rolls_day;CREATE UNIQUE INDEX kp_ichigeki_rolls_day ON kp_ichigeki_rolls(guild,user,day)');
+ const f=await shopFixture();f.sql.exec('DROP INDEX kp_ichigeki_rolls_day;CREATE UNIQUE INDEX kp_ichigeki_rolls_day ON kp_ichigeki_rolls(guild,user,day)');f.sql.exec(BEFORE_MARKS);
  f.earn(1000,SALE);await f.draw('free',SALE);f.own('goka',SALE);
  await ensureIchigeki({...f.env,DB:{prepare:f.env.DB.prepare,batch:f.env.DB.batch} as unknown as D1Database});
  f.earn(1000,SALE+20*MIN);assert.equal(await f.draw('free',SALE+20*MIN),null);assert.ok(await f.draw('goka',SALE+20*MIN));

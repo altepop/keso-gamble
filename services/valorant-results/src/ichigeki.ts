@@ -1,4 +1,5 @@
 import type {KpEnv} from './kp.ts';
+import {schemaMark} from './schema-marker.ts';
 import {ensureDebt} from './kp-debt.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 import {ensureLuxury} from './luxury.ts';
@@ -47,11 +48,7 @@ const ready=new WeakSet<object>();
 export async function ensureIchigeki(env:KpEnv){
  if(ready.has(env.DB))return;
  await ensureDebt(env);await ensureLuxury(env);
- // Earlier releases settled only 借KP draws, or only the free ticket, and allowed one draw a day of any kind. Their trigger and
- // index are replaced once, under the same names, so an old Worker that is still running cannot add them back next to the new ones.
- const old=(await env.DB.prepare("SELECT type,name FROM sqlite_master WHERE (name='kp_ichigeki_apply' AND sql NOT LIKE '%goka%') OR (name='kp_ichigeki_rolls_day' AND sql NOT LIKE '%goka%')").all<{type:string;name:string}>()).results;
- await env.DB.batch([
-  ...old.map(o=>`DROP ${o.type==='index'?'INDEX':'TRIGGER'} IF EXISTS ${o.name}`),
+ const schema=[
   // granted=0: the two launch tickets are untouched and no month has been counted yet.
   `CREATE TABLE IF NOT EXISTS kp_ichigeki_state(guild TEXT NOT NULL,user TEXT NOT NULL,free INTEGER NOT NULL DEFAULT ${ICHIGEKI_TICKETS} CHECK(free BETWEEN 0 AND ${ICHIGEKI_TICKETS}),granted INTEGER NOT NULL DEFAULT 0,receipt TEXT,amount INTEGER NOT NULL DEFAULT 0 CHECK(amount>=0),since INTEGER NOT NULL DEFAULT 0,repaid_at INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,user))`,
   `CREATE TABLE IF NOT EXISTS kp_ichigeki_rolls(guild TEXT NOT NULL,user TEXT NOT NULL,receipt TEXT NOT NULL,day INTEGER NOT NULL,ticket TEXT NOT NULL,stake INTEGER NOT NULL CHECK(typeof(stake)='integer' AND stake>0),die1 INTEGER NOT NULL CHECK(die1 BETWEEN 1 AND 6),die2 INTEGER NOT NULL CHECK(die2 BETWEEN 1 AND 6),debt_before INTEGER NOT NULL,interaction TEXT NOT NULL,at INTEGER NOT NULL,PRIMARY KEY(guild,user,receipt))`,
@@ -86,7 +83,12 @@ export async function ensureIchigeki(env:KpEnv){
    SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'ichigeki ticket missing') END;
    UPDATE kp_ichigeki_earned SET receipt=NULL,amount=0 WHERE guild=NEW.guild AND user=NEW.user;
   END`,
- ].map(sql=>env.DB.prepare(sql)));
+ ];
+ const mark=await schemaMark(env,'ichigeki',schema);if(mark.done){ready.add(env.DB);return;}
+ // Earlier releases settled only 借KP draws, or only the free ticket, and allowed one draw a day of any kind. Their trigger and
+ // index are replaced once, under the same names, so an old Worker that is still running cannot add them back next to the new ones.
+ const old=(await env.DB.prepare("SELECT type,name FROM sqlite_master WHERE (name='kp_ichigeki_apply' AND sql NOT LIKE '%goka%') OR (name='kp_ichigeki_rolls_day' AND sql NOT LIKE '%goka%')").all<{type:string;name:string}>()).results;
+ await env.DB.batch([...[...old.map(o=>`DROP ${o.type==='index'?'INDEX':'TRIGGER'} IF EXISTS ${o.name}`),...schema].map(sql=>env.DB.prepare(sql)),...mark.record]);
  ready.add(env.DB);
 }
 interface Roll {ticket:string;day:number;receipt:string;stake:number;die1:number;die2:number;debt_before:number;interaction:string;at:number}

@@ -4,6 +4,7 @@ import {applyLuck,luckFor,luckLabel} from './luck.ts';
 import type {KpEnv} from './kp.ts';
 import {evaluateRelicBonus,winLoadout,relicFlags,relicWinFactor,uniteRelicWeek,type RelicCollection} from './relics.ts';
 import {UNITE_REWARD_SCHEMA} from './unite-reward-schema.ts';
+import {schemaMark} from './schema-marker.ts';
 // @ts-expect-error The shared pure table has no TypeScript declarations.
 import {unitePokemon,unitePokemonBonus} from '../../../js/unite-bonus.js';
 /** Only public, individually verified rank-match stats grant a performance bonus. */
@@ -70,8 +71,10 @@ export function uniteQuote(win:boolean,wins:number,losses:number,seed:string,res
 export async function ensureUniteRewards(env:KpEnv){
  // Normal production deployment provisions the schema before switching code.
  // Local/older environments can recover missing additive tables on initialization.
+ const mark=await schemaMark(env,'unite-rewards',UNITE_REWARD_SCHEMA);if(mark.done)return;
  const ready=await env.DB.prepare("SELECT COUNT(*) n FROM sqlite_master WHERE name IN ('unite_streaks','unite_rewards','unite_reward_apply','unite_relic_weekly','relic_effect_logs','unite_atomic_receipts','unite_atomic_receipts_at','unite_atomic_apply_v1','unite_pending_receipts','unite_pending_member')").first<{n:number}>();
- if(ready?.n!==UNITE_REWARD_SCHEMA.length)await env.DB.batch(UNITE_REWARD_SCHEMA.map(sql=>env.DB.prepare(sql)));
+ const steps=[...(ready?.n!==UNITE_REWARD_SCHEMA.length?UNITE_REWARD_SCHEMA.map(sql=>env.DB.prepare(sql)):[]),...mark.record];
+ if(steps.length)await env.DB.batch(steps);
 }
 interface UniteSettlement {note:string;delta:number;relicBonus:number}
 async function readUniteSettlement(env:KpEnv,id:string,guild:string,user:string):Promise<UniteSettlement|null>{

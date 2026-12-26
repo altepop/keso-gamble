@@ -29,11 +29,20 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+# A newer commit on the same pull request makes the older run useless; runs on main are never cancelled.
+concurrency:
+  group: duel-demo-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   six-modes:
-    name: Screenshot and test all six PvP games
+    name: Screenshot and test all six PvP games (${{ matrix.engine }})
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # One runner per browser: each installs only its own engine, and the demo's fixed port is never shared.
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,33 +60,23 @@ jobs:
             printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
           fi
           printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
-      - name: Install Chromium and WebKit with signed Ubuntu dependencies
+      - name: Install the browser with signed Ubuntu dependencies
         timeout-minutes: 5
-        run: npx playwright install --with-deps chromium webkit
-      - name: Walk through all 6 modes on mobile Chromium
+        run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Walk through all 6 modes
         env:
           DUEL_DEMO_SHOTS: ${{ runner.temp }}/duel-screens
-        run: node scripts/duel-demo-browser-check.cjs
-      - name: Walk through all 6 modes on iPhone WebKit
-        env:
-          DUEL_DEMO_SHOTS: ${{ runner.temp }}/duel-screens
-        run: node scripts/duel-demo-browser-check.cjs webkit
-      - name: Verify automatic Othello pass continues on mobile Chromium
-        run: node scripts/duel-othello-pass-browser-check.cjs
-      - name: Verify automatic Othello pass continues on iPhone WebKit
-        run: node scripts/duel-othello-pass-browser-check.cjs webkit
-      - name: Verify production Activity Gomoku touch flow in Chromium
-        run: node scripts/duel-live-touch-browser-check.cjs
-      - name: Verify production Activity Gomoku touch flow in iPhone WebKit
-        run: node scripts/duel-live-touch-browser-check.cjs webkit
-      - name: Test CPU practice in mobile Chromium
-        run: node scripts/duel-cpu-browser-check.cjs
-      - name: Test CPU practice in iPhone WebKit
-        run: node scripts/duel-cpu-browser-check.cjs webkit
+        run: node scripts/duel-demo-browser-check.cjs ${{ matrix.engine }}
+      - name: Verify automatic Othello pass continues
+        run: node scripts/duel-othello-pass-browser-check.cjs ${{ matrix.engine }}
+      - name: Verify production Activity Gomoku touch flow
+        run: node scripts/duel-live-touch-browser-check.cjs ${{ matrix.engine }}
+      - name: Test CPU practice
+        run: node scripts/duel-cpu-browser-check.cjs ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: duel-demo-six-modes
+          name: duel-demo-six-modes-${{ matrix.engine }}
           path: ${{ runner.temp }}/duel-screens/*.png
           if-no-files-found: warn
           retention-days: 14

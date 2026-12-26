@@ -25,9 +25,12 @@ function streak(rows: { outcome: Outcome }[]): string {
 }
 async function latestAct(db: D1Database, players: Player[], mode: string): Promise<Act | null> {
   if (!players.length) return null;
-  return db.prepare(`SELECT act_id,act_name FROM notifications WHERE riot_id IN (${players.map(() => '?').join(',')})
-    AND mode=? AND act_id IS NOT NULL AND outcome IN ('win','loss','draw') ORDER BY ended_at DESC,match_id DESC LIMIT 1`)
-    .bind(...players.map(player => player.riotId), mode).first<Act>();
+  // One indexed look at each player's newest match. All players in one statement had to read and sort their whole history (2,100 rows).
+  const sql = `SELECT act_id,act_name,ended_at,match_id FROM notifications WHERE riot_id=? AND mode=? AND act_id IS NOT NULL
+    AND outcome IN ('win','loss','draw') ORDER BY ended_at DESC,match_id DESC LIMIT 1`;
+  const newest = (await Promise.all(players.map(player => db.prepare(sql).bind(player.riotId, mode).first<Act & { ended_at: number; match_id: string }>())))
+    .filter(row => row !== null).sort((a, b) => b.ended_at - a.ended_at || (a.match_id < b.match_id ? 1 : a.match_id > b.match_id ? -1 : 0))[0];
+  return newest ? { act_id: newest.act_id, act_name: newest.act_name } : null;
 }
 async function history(db: D1Database, player: Player, mode: string, period: Act | Period) {
   return (await db.prepare(`SELECT outcome FROM notifications WHERE riot_id=? AND mode=?

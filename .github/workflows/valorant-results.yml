@@ -163,6 +163,34 @@ jobs:
         env:
           C3_ASSETS_ROOT: ${{ github.workspace }}/services/valorant-results/.cache/c3-model
         run: node scripts/mahjong-review-smoke.mjs
+      - run: npm run build
+      - name: Test deploy smoke protocol (mocked endpoints)
+        working-directory: .
+        run: node --test scripts/post-deploy-smoke.test.mjs
+      - name: Publish isolated video environment only for the render
+        working-directory: .
+        run: cat "$RUNNER_TEMP/keso-video-prepare.env" >> "$GITHUB_ENV"
+      - name: Render a fixture replay (no Discord delivery)
+        working-directory: .
+        run: node scripts/race-video/run.mjs --check
+  # The second half of the checks, beside 'check' instead of after it: the Worker's deployment scripts and the Activity's logic.
+  check-activity:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/valorant-results
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 2}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: services/valorant-results/package-lock.json
+      - run: npm ci
+      - run: node scripts/prepare-local.mjs
+      - name: Check deployment scripts and the daily D1 guard
+        run: npm run test:deploy && npm run test:budget
       - name: Check Activity logic
         run: |
           npm --prefix ../.. ci
@@ -174,19 +202,9 @@ jobs:
           npm --prefix ../.. run build:activity
           npm --prefix ../.. run check:activity
           npm --prefix ../.. test
-      - run: npm run build
-      - name: Test deploy smoke protocol (mocked endpoints)
-        working-directory: .
-        run: node --test scripts/post-deploy-smoke.test.mjs
-      - name: Publish isolated video environment only for the render
-        working-directory: .
-        run: cat "$RUNNER_TEMP/keso-video-prepare.env" >> "$GITHUB_ENV"
-      - name: Render a fixture replay (no Discord delivery)
-        working-directory: .
-        run: node scripts/race-video/run.mjs --check
   # Activity flows in a real browser against mocked Worker answers (demo, live wallet, racing, Discord login,
   # casino, stocks, Mリーグ/履歴/pulse). No secrets and no network beyond the runner.
-  # Keep every existing Chromium/WebKit browser case; run independent halves on
+  # Keep every existing Chromium/WebKit browser case; run independent quarters on
   # separate runners. The 'browser' fan-in below keeps the required CI status stable.
   browser-shards:
     name: Browser (${{ matrix.suite }})
@@ -201,7 +219,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [core, extended]
+        suite: ['1', '2', '3', '4']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -230,10 +248,11 @@ jobs:
           COACH_V6_SCREENSHOTS_DIR: ${{ runner.temp }}/coach-v6-comparison
           COACH_JAPANESE_AUDIT: ${{ runner.temp }}/coach-v6-comparison/japanese.json
       - name: Keep prototype comparison and Japanese check evidence
-        if: always() && matrix.suite == 'extended'
+        # The coach page is checked on runner 1 (WebKit) and runner 2 (Chromium); each keeps its own pictures.
+        if: always() && (matrix.suite == '1' || matrix.suite == '2')
         uses: actions/upload-artifact@v7
         with:
-          name: coach-v6-comparison
+          name: coach-v6-comparison-${{ matrix.suite == '1' && 'webkit' || 'chromium' }}
           path: ${{ runner.temp }}/coach-v6-comparison
           if-no-files-found: error
           retention-days: 7
@@ -249,7 +268,7 @@ jobs:
         run: test "$SHARDS_RESULT" = "success"
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [check, browser]
+    needs: [check, check-activity, browser]
     runs-on: ubuntu-latest
     defaults:
       run:

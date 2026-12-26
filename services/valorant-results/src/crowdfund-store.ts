@@ -1,4 +1,5 @@
 import type {KpEnv} from './kp.ts';
+import {schemaMark} from './schema-marker.ts';
 // クラウドファンディング (/kurafan): tables and triggers. A pledge and a claim are ordinary wallet operations, so the KP, the
 // pledge, reaching the goal and the rewards of every backer change in one insert. Closing a project is one UPDATE whose
 // trigger either pays the owner or refunds everyone. Nothing is ever paid twice: ledger ids are fixed per project and member.
@@ -9,10 +10,7 @@ const grantClaims=(at:string,which:string)=>`INSERT OR IGNORE INTO kp_fund_claim
 const ready=new WeakSet<object>();
 export async function ensureFund(env:KpEnv){
  if(ready.has(env.DB))return;
- const old=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='kp_fund_pledge_apply'").first<{sql:string}>(),replace=!!old&&!old.sql.includes(`backers>=${FUND_BACKERS};`);
- const NOW=Date.now();
- await env.DB.batch([
-  ...(replace?['DROP TRIGGER IF EXISTS kp_fund_pledge_apply']:[]),
+ const schema=[
   // posted: how far the 稼ぎch posts have come (1 opened, 2 funded, 3 closed).
   `CREATE TABLE IF NOT EXISTS kp_fund_projects(id TEXT PRIMARY KEY,guild TEXT NOT NULL,owner TEXT NOT NULL,title TEXT NOT NULL,goal INTEGER NOT NULL CHECK(goal>0),raised INTEGER NOT NULL DEFAULT 0,backers INTEGER NOT NULL DEFAULT 0,status TEXT NOT NULL DEFAULT 'open' CHECK(status IN('open','funded','done','failed')),month TEXT NOT NULL,created_at INTEGER NOT NULL,ends_at INTEGER NOT NULL,funded_at INTEGER,closed_at INTEGER,posted INTEGER NOT NULL DEFAULT 0,UNIQUE(guild,owner,month))`,
   `CREATE INDEX IF NOT EXISTS kp_fund_active ON kp_fund_projects(guild,ends_at) WHERE status IN('open','funded')`,
@@ -56,12 +54,19 @@ export async function ensureFund(env:KpEnv){
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-payout:'||NEW.id,NEW.guild,NEW.owner,NEW.raised,'crowdfund',NEW.closed_at WHERE NEW.status='done' AND NEW.raised>0;
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-refund:'||NEW.id||':'||user,NEW.guild,user,SUM(paid),'crowdfund-refund',NEW.closed_at FROM kp_fund_pledges WHERE project=NEW.id AND NEW.status='failed' GROUP BY user;
   END`,
+ ];
+ const mark=await schemaMark(env,'crowdfund',schema);if(mark.done){ready.add(env.DB);return;}
+ const old=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='kp_fund_pledge_apply'").first<{sql:string}>(),replace=!!old&&!old.sql.includes(`backers>=${FUND_BACKERS};`);
+ const NOW=Date.now();
+ await env.DB.batch([...[
+  ...(replace?['DROP TRIGGER IF EXISTS kp_fund_pledge_apply']:[]),
+  ...schema,
   // A project that already had the KP but was waiting for more people reaches its goal now, with its rewards.
   ...(replace?[
    `UPDATE kp_fund_projects SET status='funded',funded_at=${NOW} WHERE status='open' AND raised>=goal AND backers>=${FUND_BACKERS} AND ends_at>${NOW}`,
    grantClaims('p.funded_at','1=1'),
   ]:[]),
- ].map(sql=>env.DB.prepare(sql)));
+ ].map(sql=>env.DB.prepare(sql)),...mark.record]);
  ready.add(env.DB);
 }
 /** 「ケソタウン市長」 during the term, and 「○○の支援者」 for everyone who backed a project that reached its goal; the latest one when there are several. */
