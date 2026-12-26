@@ -62,7 +62,12 @@ export async function inspectD1Schedule(env=process.env,request=fetch,now=Date.n
  }else if(jobs.length!==3)return report;
  if(inspect?.status!=='completed'||inspect.conclusion!=='success'||
     fallback?.status!=='completed'||fallback.conclusion!=='failure'||
-    budget?.status!=='completed'||budget.conclusion!=='skipped'||!Array.isArray(fallback.steps))return report;
+    budget?.status!=='completed'||budget.conclusion!=='skipped')return report;
+ if(!onlyFallbackAlarms(fallback))return report;
+ return {...report,state:'secondary-alerts-failed'};
+}
+export function onlyFallbackAlarms(fallback){
+ if(fallback?.name!=='deployment-watch-fallback'||fallback.status!=='completed'||fallback.conclusion!=='failure'||!Array.isArray(fallback.steps))return false;
  const steps=fallback.steps;
  const passed=name=>steps.filter(s=>s?.name===name).length===1&&steps.some(s=>s.name===name&&s.status==='completed'&&s.conclusion==='success');
  const independent=new Set(['Independently detect missing hourly deployment health schedule','Independently detect missing backup watchdog Scheduled']);
@@ -71,10 +76,8 @@ export async function inspectD1Schedule(env=process.env,request=fetch,now=Date.n
     !passed('Fallback check of production Pages and Worker via GitHub metadata')||
     !failed.length||failed.some(s=>s.status!=='completed'||!independent.has(s.name)||
      steps.filter(t=>t?.name===s.name).length!==1)||
-    steps.some(s=>s?.status!=='completed'||!['success','failure','skipped'].includes(s.conclusion)))return report;
- // Keep failure status and the original independent alerts. Do not open a
- // second, misleading D1 schedule incident for an already isolated alarm.
- return {...report,state:'secondary-alerts-failed'};
+    steps.some(s=>s?.status!=='completed'||!['success','failure','skipped'].includes(s.conclusion)))return false;
+ return true;
 }
 export function d1ScheduleIssue(report){
  if(!report||report.ok!==false||!validStates.has(report.state))return null;

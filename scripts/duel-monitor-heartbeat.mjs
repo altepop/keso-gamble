@@ -32,10 +32,13 @@ export async function inspectMonitorHeartbeat(env=process.env,request=fetch,now=
  const data=await res.json();
  if(!Array.isArray(data?.workflow_runs))throw Error('Unexpected GitHub Actions heartbeat response');
  const result=evaluateMonitorHeartbeat(data.workflow_runs,now);
+ return classifyMonitorAttempt(result,data.workflow_runs,env,request);
+}
+export async function classifyMonitorAttempt(result,runs,env,request){
  // A completed failed run can be a healthy deployment check followed by
  // independent schedule alarms. Keep those alarms failing; distinguish liveness.
  if(result.state!=='failed')return result;
- const latest=data.workflow_runs.find(r=>r.id===result.runId);
+ const latest=runs.find(r=>r.id===result.runId);
  if(latest?.conclusion!=='failure')return result;
  const attempt=latest.run_attempt;
  if(!Number.isSafeInteger(attempt)||attempt<1)return result;
@@ -54,7 +57,7 @@ export async function inspectMonitorHeartbeat(env=process.env,request=fetch,now=
  const allowed=new Set(['Independently notify on missing D1 Insights Scheduled executions','Independently detect missing backup watchdog Scheduled','Independently notify on missing scheduled operations audit','Independently notify on missing administrator evidence schedule']);
  const passed=name=>steps.filter(s=>s?.name===name).length===1&&steps.some(s=>s.name===name&&s.status==='completed'&&s.conclusion==='success');
  const failed=steps.filter(s=>s?.conclusion==='failure');
- if(!passed(primary)||!passed(validation)||failed.length===0||failed.some(s=>s.status!=='completed'||!allowed.has(s.name)))return result;
+ if(!passed(primary)||!passed(validation)||failed.length===0||failed.some(s=>s.status!=='completed'||!allowed.has(s.name)||steps.filter(t=>t?.name===s.name).length!==1))return result;
  if(steps.some(s=>s?.status!=='completed'||!['success','skipped','failure'].includes(s.conclusion)))return result;
  // Keep ok:false: the workflow really failed, but do not call this a missing
  // heartbeat or send a second generic incident for an already isolated alarm.
@@ -71,7 +74,8 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    '| State | '+result.state+' |\n| Run ID | '+(result.runId??'none')+
    ' |\n| Age minutes | '+(result.ageMinutes??'unknown')+' |\n\n'+
    'No D1, KP or Cloudflare operations. GitHub scheduled runs may be delayed or skipped.\n');
-  if(!result.ok)process.exitCode=1;
+  if(result.state==='secondary-alerts-failed')console.warn('::warning::Deployment check passed. See independent alarm failures in run '+result.runId);
+  else if(!result.ok)process.exitCode=1;
  }).catch(e=>{
   // Monitoring blindness is actionable even when the source API cannot respond.
   // Do not forward untrusted API response bodies, bearer tokens, or raw errors

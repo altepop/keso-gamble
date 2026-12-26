@@ -4,6 +4,7 @@
  * GitHub metadata only, no Cloudflare/D1/KP reads or writes.
  */
 import {pathToFileURL} from 'node:url';
+import {classifyMonitorAttempt} from './duel-monitor-heartbeat.mjs';
 const root='https://api.github.com/repos/altepop/keso-gamble';
 export const DEPLOYMENT_SCHEDULE_ISSUE='P12 hourly duel deployment health schedule gap: investigation required';
 export const DEPLOYMENT_SCHEDULE_GRACE_MS=120*60_000;
@@ -57,7 +58,9 @@ export async function inspectAndNotifyDeploymentSchedule(env=process.env,request
   if(!res.ok)throw Error('Schedule metadata unavailable');
   const data=await res.json();
   if(!Array.isArray(data?.workflow_runs))throw Error('Invalid schedule list');
-  report=evaluateDeploymentSchedule(data.workflow_runs,now);
+  report=await classifyMonitorAttempt(evaluateDeploymentSchedule(data.workflow_runs,now),data.workflow_runs,env,request);
+  if(report.state==='secondary-alerts-failed')
+   return {state:report.state,action:'independent-alerts-retained',runId:report.runId};
  }catch{
   report={state:'unknown',ok:false,slot:lastMaturedDeploymentSlot(now),runId:null};
  }
@@ -82,6 +85,7 @@ export async function inspectAndNotifyDeploymentSchedule(env=process.env,request
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  inspectAndNotifyDeploymentSchedule().then(r=>{
   console.log('DUEL_DEPLOYMENT_SCHEDULE',JSON.stringify(r));
+  if(r.state==='secondary-alerts-failed')console.warn('::warning::Independent alarm failures in deployment run '+r.runId);
   if(['missing','stalled','failed','unknown'].includes(r.state))process.exitCode=1;
  }).catch(()=>{console.error('DUEL_DEPLOYMENT_SCHEDULE_UNAVAILABLE');process.exitCode=1;});
 }
