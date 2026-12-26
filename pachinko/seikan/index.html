@@ -5769,6 +5769,29 @@ body:has(#resultCard.show) :is(.holds,#left960){visibility:hidden;}
 /* 9.61 PC: 中央寄せの帯は、登場の動きの間も中央に置く */
 @keyframes sceneEnterMid961{from{opacity:0;transform:translateX(-50%) translateY(14px) scale(.988);}to{opacity:1;transform:translateX(-50%);}}
 @media (min-width:900px){body.entered.layout-kabd :is(.stats,.modebar){animation-name:sceneEnterMid961 !important;}}
+
+/* 9.65 大役物 */
+#machine > #drop965{display:none; position:absolute; inset:0; z-index:70; pointer-events:none; overflow:hidden; border-radius:inherit;}
+#machine > #drop965.go{display:block;}
+#drop965 i{position:absolute; display:block;}
+#drop965 .d-dim{inset:0; background:radial-gradient(circle at 50% 46%, rgba(3,6,18,.35), rgba(2,4,12,.86)); animation:d965dim var(--t) linear both;}
+#drop965 .d-ring{position:absolute; left:50%; top:46%; width:var(--d); height:var(--d); margin:calc(var(--d) / -2) 0 0 calc(var(--d) / -2);}
+#drop965 img{position:absolute; top:0; width:50%; height:100%; object-fit:fill; will-change:transform;}
+#drop965 .d-l{left:2%; clip-path:inset(0 4% 0 0); transform-origin:100% 50%; animation:d965l var(--t) linear both;}
+#drop965 .d-r{right:2%; clip-path:inset(0 0 0 4%); transform-origin:0 50%; animation:d965r var(--t) linear both;}
+#drop965 .d-glow{inset:-18%; border-radius:50%; background:radial-gradient(circle, rgba(120,240,230,.55), rgba(90,190,255,.20) 45%, transparent 68%); animation:d965glow var(--t) linear both;}
+#drop965 .d-core{inset:31%; border-radius:50%; background:radial-gradient(circle, #fff 0 12%, rgba(190,255,248,.95) 30%, rgba(80,225,215,.55) 55%, transparent 72%); animation:d965core var(--t) linear both;}
+#drop965 .d-wave{inset:8%; border-radius:50%; border:3px solid rgba(255,232,170,.95); animation:d965wave var(--t) linear both;}
+@keyframes d965dim{0%{opacity:0;} 12%,84%{opacity:1;} 100%{opacity:0;}}
+@keyframes d965l{0%,6%{transform:translate(-95%,-150%) rotate(-38deg); animation-timing-function:cubic-bezier(.6,.02,.9,.4);} 34%{transform:none; animation-timing-function:ease-out;} 37%{transform:translate(-3.5%,0) rotate(-1deg); animation-timing-function:ease-in;} 41%,80%{transform:none; animation-timing-function:cubic-bezier(.5,0,.8,.4);} 100%{transform:translate(-150%,0) rotate(-16deg);}}
+@keyframes d965r{0%,6%{transform:translate(95%,-150%) rotate(38deg); animation-timing-function:cubic-bezier(.6,.02,.9,.4);} 34%{transform:none; animation-timing-function:ease-out;} 37%{transform:translate(3.5%,0) rotate(1deg); animation-timing-function:ease-in;} 41%,80%{transform:none; animation-timing-function:cubic-bezier(.5,0,.8,.4);} 100%{transform:translate(150%,0) rotate(16deg);}}
+@keyframes d965glow{0%,33%{opacity:0; transform:scale(.8);} 38%{opacity:1; transform:scale(1.05);} 60%{opacity:.65; transform:scale(.98);} 80%{opacity:1; transform:scale(1.08);} 100%{opacity:0; transform:scale(1.5);}}
+@keyframes d965core{0%,33%{opacity:0; transform:scale(.3);} 37%{opacity:1; transform:scale(1.5);} 48%{opacity:.75; transform:scale(.85);} 78%{opacity:.95; transform:scale(1);} 86%{opacity:1; transform:scale(1.9);} 100%{opacity:0; transform:scale(3);}}
+@keyframes d965wave{0%,34%{opacity:0; transform:scale(.9);} 35%{opacity:1; transform:scale(.95);} 56%,100%{opacity:0; transform:scale(1.7);}}
+#drop965.soft .d-l,#drop965.soft .d-r{animation-name:d965soft;}
+@keyframes d965soft{0%{opacity:0;} 34%,80%{opacity:1;} 100%{opacity:0;}}
+#machine.slam965{animation:d965slam .42s cubic-bezier(.2,.8,.3,1);}
+@keyframes d965slam{0%{translate:0 0;} 14%{translate:0 11px;} 32%{translate:0 -6px;} 52%{translate:0 4px;} 74%{translate:0 -2px;} 100%{translate:0 0;}}
 </style>
 </head>
 <body>
@@ -10610,6 +10633,9 @@ function perfVfcAttach(v){
 setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise")); perfVfcAttach(document.getElementById("vidReach")); }catch(e){} }, 3000);
 /* 【2026-12-09 60fps切り分け】変動・発射・舞台・映像送り・ガバナー切替の時刻を残し、
    フレーム停止と同時刻の出来事を突き合わせられるようにする */
+const ops965=[]; function op965(n){ ops965.push([Math.round(performance.now()),n]); if(ops965.length>24) ops965.shift(); }
+(function(){ const P=HTMLMediaElement.prototype; for(const k of ["play","pause","load"]){ const o=P[k]; P[k]=function(){ op965(k+":"+(this.id||this.tagName)); return o.apply(this,arguments); }; }
+  document.addEventListener("loadeddata",function(e){ op965("data:"+(e.target.id||"")); },true); })();
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
 try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
@@ -10645,7 +10671,7 @@ addEventListener("DOMContentLoaded",function(){ const l=document.getElementById(
 /* 9.42: 250ms以上止まった時の様子（2秒に1回・最大30件） */
 (function(){ let last=0, prev=0, n=0; requestAnimationFrame(function f(t){ requestAnimationFrame(f); const dt=t-prev; prev=t;
   if(dt<250 || dt===t || document.hidden || n>=30 || t-last<2000) return; last=t; n++;
-  try{ perfEvent("slow", { dt:Math.round(dt), page:document.documentElement.scrollHeight, y:Math.round(scrollY), cls:document.body.className, lcd:document.getElementById("lcd").className,
+  try{ const n965=performance.now(); perfEvent("slow", { dt:Math.round(dt), ops:ops965.filter(o=>n965-o[0]<dt+700).map(o=>Math.round(o[0]-n965)+" "+o[1]), page:document.documentElement.scrollHeight, y:Math.round(scrollY), cls:document.body.className, lcd:document.getElementById("lcd").className,
     msg:document.getElementById("msg").textContent.slice(0,20), nodes:document.getElementsByTagName("*").length,
     vids:[...document.querySelectorAll("video")].filter(function(v){return !v.paused;}).map(function(v){return v.id;}),
     anim:document.getAnimations().filter(function(a){return a.playState==="running";}).slice(0,16).map(function(a){ const e=a.effect.target; return (e.id||String(e.className).slice(0,16))+":"+(a.animationName||a.transitionProperty||""); }) }); }catch(e){}
@@ -10823,7 +10849,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.64",
+    batch: "9.65",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -12359,6 +12385,7 @@ function syncAmbientMovie(){
   try{
     if(S.mode==="st"){
       if(stAmbPhase===0){
+        if(typeof overlayAmbKey!=="undefined" && overlayAmbKey) return;   /* 9.65: 前の映像が終わると再開要求が来る */
         stAmbPhase=1;
         vidAmbient.poster = POSTERS2.stloopS;
         if(vidAmbient.getAttribute("src")!==CLIPS2.stloopS) vidAmbient.src=CLIPS2.stloopS;
@@ -16027,7 +16054,7 @@ const balls=[];
    ラウンド中に打つ玉は減らず、抽選もしない（球数・抽選は従来のまま） */
 /* 9.59: 電チュー。連星・残響の刻だけ、1.5秒ごとに0.75秒開く。抽選の間隔に釣り合わせ、
    通常時は閉じたまま（右打ちしても入らない）。時計は玉の物理時間 */
-const DEN959 = {t:0, k:0, per:1.5, dur:.75};
+const DEN959 = {t:0, k:0, per:1.2, dur:.8};   /* 9.65: 1回転より速く入り、保留が切れない */
 function denOn959(){ return !S.inBonus && (S.mode==="st" || S.mode==="jitan"); }
 function denOpen959(){ return denOn959() && DEN959.t%DEN959.per < DEN959.dur; }
 function drawDen959(now){
@@ -16130,7 +16157,7 @@ function launchBall(){
   if(S.mode==="normal" && S.uchi==="right" && !free958 && !S.spinning && !S.fever) setMsg("左打ちに戻してください","hot");
   if(free958){ SE.launch(); handleFx(); }
   else if(support960()){
-    if(SERVER_MODE){ _firedSinceDraw++; _shotPaid960.push(0); const c=window.__credit943|0; window.__credit943=Math.max(c,Math.min(15,c+2)); window.__flush943(); }
+    if(SERVER_MODE){ _firedSinceDraw++; _shotPaid960.push(0); const c=window.__credit943|0; window.__credit943=Math.max(c,Math.min(15,c+3)); window.__flush943(); }
     SE.launch(); handleFx();
   }
   else if(SERVER_MODE){
@@ -16607,6 +16634,25 @@ const metalImg = new Image();
 metalImg.onload = ()=>{ boardDirty = true; };
 metalImg.src = "assets/tex-blue.jpg";
 
+/* 9.65: モードごとに焼いた盤面を取っておく。切り替わりのコマで描き直さない */
+const boardStock965 = new Map();
+function boardKey965(){ return S.mode+"|"+effSide()+"|"+(S.inBonus?1:0)+"|"+boardBase.width+"x"+boardBase.height+"|"+boardScale; }
+function boardBake965(){
+  if(boardDirty) boardStock965.clear();
+  const k=boardKey965(), c=boardStock965.get(k);
+  if(c){ const g=boardBase.getContext("2d"); g.setTransform(1,0,0,1,0,0); g.globalAlpha=1; g.globalCompositeOperation="copy"; g.drawImage(c,0,0); g.globalCompositeOperation="source-over"; boardMode=S.mode; return; }
+  renderBoardBase();
+  const n=document.createElement("canvas"); n.width=boardBase.width; n.height=boardBase.height; n.getContext("2d").drawImage(boardBase,0,0);
+  if(boardStock965.size>=5) boardStock965.delete(boardStock965.keys().next().value);
+  boardStock965.set(k,n);
+}
+/* 連星の刻の盤面を、手の空いた通常の変動中に先に焼いておく（同じ同期処理の中で元へ戻す） */
+setInterval(function(){
+  if(document.hidden || boardDirty || S.mode!=="normal" || S.inBonus || S.fever || window.__reachGrade || !boardStock965.size) return;
+  const m=S.mode, side=boardSide; S.mode="st"; const has=boardStock965.has(boardKey965());
+  if(!has) boardBake965();
+  S.mode=m; if(!has) boardBake965(); boardSide=side;
+}, 5000);
 function renderBoardBase(){
   boardMode = S.mode; boardDirty = false;
   const g = boardBase.getContext("2d");
@@ -19619,7 +19665,7 @@ function drawBoard(now){
     /* 【第2弾】静的ベース再描画の所要時間を遷移ログへ残す（モード遷移・
        打ち方変更・ガバナーrefit のたびに走るため、遷移時スパイクの
        内訳を実測で切り分けられるようにする） */
-    const rbT0 = performance.now(); renderBoardBase();
+    const rbT0 = performance.now(); boardBake965();
     const rbDt = performance.now() - rbT0;
     if(rbDt > 8) perfTransLog("boardbase", Math.round(rbDt) + "ms mode=" + S.mode);
   }
@@ -20263,15 +20309,33 @@ function reachClockStart(){ window.__reachClock = { t0: performance.now(), pushW
 async function reachPushWait(fn){ const t0 = performance.now(); reachMark("pushWait.start"); const r = await fn(); const d = performance.now() - t0; if(window.__reachClock){ window.__reachClock.pushWait += d; window.__reachClock.pushSegs.push(Math.round(d)); } reachMark("pushWait.end", { dur: Math.round(d) }); return r; }
 /* 【9.35】決着前の溜め（約10秒）を、寄り引きと短い言葉でつなぐ。
    入力は級と残り時間だけで当否を渡さない。総時間は pad のまま変えない */
+function dropEl965(){
+  let d=document.getElementById("drop965"); if(d) return d;
+  d=document.createElement("div"); d.id="drop965"; d.setAttribute("aria-hidden","true");
+  d.innerHTML='<i class="d-dim"></i><div class="d-ring"><i class="d-glow"></i><img class="d-l" src="assets/ring-l.webp" alt=""><img class="d-r" src="assets/ring-r.webp" alt=""><i class="d-core"></i><i class="d-wave"></i></div>';
+  document.getElementById("machine").appendChild(d); return d;
+}
+function dropReady965(){ try{ dropEl965().querySelectorAll("img").forEach(i=>{ if(i.decode) i.decode().catch(()=>{}); }); }catch(e){} }
+function dropPlay965(ms){
+  const d=dropEl965(), m=$("machine"), gen=window.__reachGen, T=Math.max(1700, Math.min(2600, ms-60));
+  const r=m.getBoundingClientRect(); d.style.setProperty("--d", Math.round(Math.min(r.width*1.02, r.height*.8, innerHeight*.86))+"px"); d.style.setProperty("--t", T+"ms");
+  op965("drop"); perfEvent("drop965", { ms:Math.round(T) });
+  aoriHide(); d.className=""; void d.offsetWidth; d.className="go"+(fxReduced()?" soft":"");
+  SE.riser(2, T*.34);
+  const at=(k,f)=>setTimeout(()=>{ if(gen===window.__reachGen && d.classList.contains("go")) f(); }, T*k);
+  at(.34, ()=>{ SE.riserStop(); SE.thud(); SE.orchHit && SE.orchHit(); vibe([90,30,140]); if(!fxReduced()){ m.classList.add("slam965"); setTimeout(()=>m.classList.remove("slam965"), 420); } });
+  at(.80, ()=>{ if(window.__sexPlay) window.__sexPlay("mechanismDeploy"); });
+  setTimeout(()=>{ d.className=""; }, T+40);
+}
 async function padBeats935(level, pad){
-  const end=performance.now()+pad, gen=window.__reachGen, m=$("machine");
+  const end=performance.now()+pad, gen=window.__reachGen, m=$("machine"), n965=Math.max(1, Math.min(5, Math.floor(pad/2000)));
   const say=(face,text)=>guideSay(face, text, 1900, {pri:2, lineId:"guide:pad935", gen:gen});
   const beats=[
     ()=>aoriShow("決まれ…決まれ…！！", level>=2),
     ()=>{ say("resolve", level>=2 ? "この星環は、離しません。" : "まだ、離しません。"); },
     ()=>aoriShow("星環、限界まで高まる…！", level>=2),
     ()=>{ say("serious", "次が、最後の星です。"); lampFlash(); },
-    ()=>aoriShow("最後の星へ――！", level>=2)
+    ()=>{ if(level>=1 && window.__drop965){ window.__drop965=false; dropPlay965(pad/n965); } else aoriShow("最後の星へ――！", level>=2); }
   ];
   const n=Math.max(1, Math.min(beats.length, Math.floor(pad/2000)));
   const pickBeat=i=> n===1 ? 0 : Math.round(i*(beats.length-1)/(n-1));
@@ -20498,6 +20562,7 @@ function designPerf(hit, fast){
       cu: rollFrom([["rainbow",0.08],["gold",0.37],["red",0.35],["white",0.20]]),
       route: routeFor(true),
       say: rollFrom([[2,0.25],[1,0.35],[0,0.40]]),
+      drop: talkRng936("drop965")()<0.5,
       telop: my.telop, mini: my.mini, fig: my.fig, startPat: my.startPat,
       full: fullP>0 && rngPerf()<fullP,
       fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
@@ -20517,6 +20582,7 @@ function designPerf(hit, fast){
     cu: rollFrom([["rainbow",0.0031],["gold",0.03],["red",0.18],["white",0.7869]]),
     route: routeFor(false),
     say: rollFrom([[2,0.0325],[1,0.1718],[0,0.7957]]),
+    drop: talkRng936("drop965")()<0.104,
     telop: myM.telop, mini: myM.mini, fig: myM.fig, startPat: myM.startPat,
     full: fullPM>0 && rngPerf()<fullPM,
     fullKind: rollFrom([["movie",0.55],["engulf",0.25],["finale",0.20]]),
@@ -20829,7 +20895,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     aoriShow("星環、震えている…！", false);
     await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
 
-    say938.v = isSuper ? (perf.say||0) : 0;
+    say938.v = isSuper ? (perf.say||0) : 0; window.__drop965 = !!(isSuper && perf.drop); if(isSuper) dropReady965();
     if(!isSuper){
       /* 【弱リーチ：予兆→決着の2段階】発展・対決の段階は踏まない。
          盤面のざわつき（予兆）を静かに畳み、最終図柄のスローへ直接渡す。

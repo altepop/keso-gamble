@@ -46,7 +46,7 @@ function consumeShots(s, fired, over = 0) {
     // Right-hand play in ST / short time: shots cost nothing and earn draws faster.
     // The stock of draws is capped, so idling here cannot bank free draws.
     s.firingBudget -= fired;
-    s.credits = Math.max(s.credits,Math.min(20,s.credits + fired*2));
+    s.credits = Math.max(s.credits,Math.min(20,s.credits + fired*3));
     return;
   }
   requireState(s.balls >= fired && s.reserved >= fired,'insufficient_reserved_balls');
