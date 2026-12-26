@@ -59,3 +59,4 @@ KESO PLAY内の音楽プレイヤーは運営が配信した楽曲のみ再生�
 - `ichigeki-chohan.mp3` — 一撃丁半（2026-12-24 採用、原音）
 - `gobyo-no-kishin.mp3` — 5秒の鬼神（2026-12-25 採用、原音）
 - `escalation.mp3` — エスカレーション（2026-12-26 採用、原音）
+- `fujimu-rap.mp3` — FUJIMU RAP（2026-12-27 採用、B版・漢字歌詞）

@@ -113,5 +113,10 @@
     "id": "escalation",
     "title": "エスカレーション",
     "file": "escalation.mp3"
+  },
+  {
+    "id": "fujimura",
+    "title": "FUJIMU RAP",
+    "file": "fujimu-rap.mp3"
   }
 ]

@@ -24,7 +24,8 @@
     {id:"tokinoirodori",title:"季乃彩",src:"music/assets/tokinoirodori.mp3",icon:"♨️"},
     {id:"ichigeki",title:"一撃丁半",src:"music/assets/ichigeki-chohan.mp3",icon:"🎲"},
     {id:"gobyo",title:"5秒の鬼神",src:"music/assets/gobyo-no-kishin.mp3",icon:"👹"},
-    {id:"escalation",title:"エスカレーション",src:"music/assets/escalation.mp3",icon:"🎷"}
+    {id:"escalation",title:"エスカレーション",src:"music/assets/escalation.mp3",icon:"🎷"},
+    {id:"fujimura",title:"FUJIMU RAP",src:"music/assets/fujimu-rap.mp3",icon:"🎤"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};
