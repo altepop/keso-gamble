@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {MUSIC_TRACKS} from '../src/music-command.ts';
 import {ensureMusicCommand,musicCommandStatus,MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION}
  from '../src/music-command-registration.ts';
 import discord from '../discord-config.json' with {type:'json'};
@@ -30,7 +31,7 @@ test('the searchable /music guild command is upserted once, leaving other comman
  assert.equal(song.autocomplete,true);assert.equal(song.choices,undefined);
  assert.equal(values.get(MUSIC_REGISTRATION_KEY),MUSIC_REGISTRATION_VERSION);
  assert.deepEqual(await musicCommandStatus(db),
-  {registered:true,version:MUSIC_REGISTRATION_VERSION,tracks:27});
+  {registered:true,version:MUSIC_REGISTRATION_VERSION,tracks:MUSIC_TRACKS.length});
  assert.equal(await ensureMusicCommand(env,request as typeof fetch),true);
  assert.equal(calls.length,2,'already registered version should skip Discord network');
 });

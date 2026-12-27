@@ -166,7 +166,7 @@ test('two new official MP3s are selectable and match exact GitHub filenames',asy
  assert.equal(s.saved.get('keso.music.track'),'ouenka');
 });
 
-test('background playback advances across twenty-seven songs then wraps to beginning',async()=>{
+test('background playback advances across the full catalog then wraps to beginning',async()=>{
  const s=setup();
  await tick();
  s.document.hidden=true;
