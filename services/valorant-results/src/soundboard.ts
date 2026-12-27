@@ -13,14 +13,14 @@ const DAY=86_400_000;
 /** until of 永久券; also far beyond every date a timed pass can reach. */
 export const FOREVER=9_007_199_254_740_991;
 export const SE_PASSES:Readonly<Record<PassKind,{name:string;price:number;ms:number}>>={
- day:{name:'1日券',price:3_000,ms:DAY},
- week:{name:'7日券',price:15_000,ms:7*DAY},
- forever:{name:'永久券',price:100_000,ms:FOREVER},
+ day:{name:'1日券',price:10_000,ms:DAY},
+ week:{name:'7日券',price:50_000,ms:7*DAY},
+ forever:{name:'永久券',price:500_000,ms:FOREVER},
 };
 interface Sound {id:string;label:string;emoji?:string;file:string;gain?:number}
 export const SOUNDS:readonly Sound[]=sounds;
 const PER_PAGE=20;
-export const SE_COMPONENT=/^se:(?:go:(\d{1,2})|play:([a-z0-9-]{1,30}):(\d{1,2})|ask:(day|week|forever):(\d{1,2})|buy:(day|week|forever):(\d{15,22}):(\d{1,2}))$/;
+export const SE_COMPONENT=/^se:(?:go:(\d{1,2})|play:([a-z0-9-]{1,30}):(\d{1,2})|ask:(day|week|forever):(\d{1,2})|buy:(day|week|forever):(\d{15,22}):(\d{1,2})(?::(\d{1,9}))?)$/;
 
 const schema=[
  `CREATE TABLE IF NOT EXISTS kp_sound_passes(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN('day','week','forever')),price INTEGER NOT NULL CHECK(typeof(price)='integer' AND price>0),until INTEGER NOT NULL,at INTEGER NOT NULL)`,
@@ -131,15 +131,21 @@ export function passConfirm(wallet:SoundWallet,kind:PassKind,nonce:string,page:n
  const end=kind==='forever'?'期限なし':`<t:${Math.floor((Math.max(now,wallet.until)+pass.ms)/1000)}:f> まで`;
  return {content:[`🎟️ **${pass.name}を買いますか？**`,`${money(pass.price)}・${end}鳴らし放題`,`残高 ${money(wallet.balance)} → ${money(wallet.balance-pass.price)}`,
    ...(kind!=='forever'&&wallet.until?['いまの券の終わりから延びます。']:[]),'買ったあとの取り消しはできません。'].join('\n'),
-  components:[row([button(`買う（−${money(pass.price)}）`,`se:buy:${kind}:${nonce}:${page}`,3),button('やめる',`se:go:${page}`)])]};
+  components:[row([button(`買う（−${money(pass.price)}）`,`se:buy:${kind}:${nonce}:${page}:${pass.price}`,3),button('やめる',`se:go:${page}`)])]};
 }
 /** The command and every button of its panel. */
 export async function runSoundboard(env:Env,guild:string,user:string,interactionId:string,custom?:string,request:typeof fetch=fetch,origin?:string,now=Date.now()):Promise<Card>{
  const m=custom===undefined?null:SE_COMPONENT.exec(custom);
  const page=Number(m?.[1]??m?.[3]??m?.[5]??m?.[8]??0);
+ // The button carries the price it showed: a confirmation opened before a price change never charges the new one unseen.
+ const stale=Boolean(m?.[6])&&Number(m![9])!==SE_PASSES[m![6] as PassKind].price;
  let notice='';
  if(m?.[2])notice=await playSound(env,guild,user,m[2],interactionId,request,origin,now);
- else if(m?.[6])notice=await buyPass(env,guild,user,m[6] as PassKind,m[7],now);
+ else if(m?.[6]&&!stale)notice=await buyPass(env,guild,user,m[6] as PassKind,m[7],now);
  const wallet=await soundWallet(env,guild,user,now);
+ if(stale){
+  const card=passConfirm(wallet,m![6] as PassKind,interactionId,page,now);
+  return {...card,content:'値段が変わりました。まだ買っていません。\n\n'+card.content};
+ }
  return m?.[4]?passConfirm(wallet,m[4] as PassKind,interactionId,page,now):soundPanel(wallet,page,notice);
 }
