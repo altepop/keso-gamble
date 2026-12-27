@@ -28,7 +28,8 @@
     {id:"fujimura",title:"FUJIMU RAP",src:"music/assets/fujimu-rap.mp3",icon:"🎤"},
     {id:"kunigamae",title:"聖杯",src:"music/assets/seihai.mp3",icon:"🍜"},
     {id:"uobei",title:"YAOBEI",src:"music/assets/yaobei.mp3",icon:"🥬"},
-    {id:"metsubo",title:"限界集落交響曲 第一番 ニ短調「滅亡」",src:"music/assets/genkai-symphony-metsubo.mp3",icon:"🎻"}
+    {id:"metsubo",title:"限界集落交響曲 第一番 ニ短調「滅亡」",src:"music/assets/genkai-symphony-metsubo.mp3",icon:"🎻"},
+    {id:"gulliver",title:"ガリバア（誠にまずい！）",src:"music/assets/gulliver.mp3",icon:"🍟"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};

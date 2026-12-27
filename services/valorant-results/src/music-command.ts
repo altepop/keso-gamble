@@ -21,15 +21,16 @@ export const musicControls=()=>[
 export const MUSIC_TRACKS:ReadonlyArray<{id:string;title:string}>=tracks;
 /** Width, case, spaces, marks and hiragana/katakana do not matter when looking for a song. */
 const plainTitle=(text:string)=>text.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[^\p{L}\p{N}]/gu,'');
+const songNames=(t:{id:string;title:string})=>t.id==='gulliver'?[t.title,'ガリバー','ガリバア'].map(plainTitle):[plainTitle(t.title)];
 /** Songs for /music play's field: newest first, narrowed by what was typed (Discord shows at most 25). */
 export function musicChoices(i:MusicInteraction):Array<{name:string;value:string}>{
  const sub=i.data?.options?.[0],typed=plainTitle(String(sub?.name==='play'?sub.options?.find(o=>o.name==='song')?.value??'':''));
- return [...tracks].reverse().filter(t=>plainTitle(t.title).includes(typed)).slice(0,25).map(t=>({name:t.title.slice(0,100),value:t.id}));
+ return [...tracks].reverse().filter(t=>songNames(t).some(name=>name.includes(typed))).slice(0,25).map(t=>({name:t.title.slice(0,100),value:t.id}));
 }
 /** The field also accepts a title that was typed out and sent without picking a candidate. */
 const trackId=(value:unknown)=>{
  const text=String(value??'');if(tracks.some(t=>t.id===text))return text;
- const typed=plainTitle(text),found=typed?tracks.filter(t=>plainTitle(t.title)===typed):[];
+ const typed=plainTitle(text),found=typed?tracks.filter(t=>songNames(t).includes(typed)):[];
  return found.length===1?found[0].id:undefined;
 };
 export const MUSIC_COMMAND={
