@@ -5792,6 +5792,29 @@ body:has(#resultCard.show) :is(.holds,#left960){visibility:hidden;}
 @keyframes d965soft{0%{opacity:0;} 34%,80%{opacity:1;} 100%{opacity:0;}}
 #machine.slam965{animation:d965slam .42s cubic-bezier(.2,.8,.3,1);}
 @keyframes d965slam{0%{translate:0 0;} 14%{translate:0 11px;} 32%{translate:0 -6px;} 52%{translate:0 4px;} 74%{translate:0 -2px;} 100%{translate:0 0;}}
+
+/* 9.67 PCの通し検品 */
+@media (min-width:900px){
+  html body.layout-kabd{background:none;}
+  html:has(body.layout-kabd){background:#02040b;}
+  body.layout-kabd::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(2,4,12,.22),rgba(2,4,12,.4) 60%,rgba(2,4,12,.86)),url(assets/title-bg-pc-night.webp) 50% 40%/cover no-repeat;}
+  html body.layout-kabd .machine{background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,0) 6%),url(assets/cabinet-pc.webp) center/100% 100% no-repeat #060a1a;background-size:100% 100%,115% 110% !important;box-shadow:0 10px 50px rgba(0,0,0,.85),0 0 0 1px rgba(190,150,80,.35);}
+  body.layout-kabd .lcd:has(#miniCutin.show) #msg{opacity:0 !important;}
+  html body.layout-kabd .machine.machine[data-stage] .lcd.btn-on #cueLine935{bottom:116px;}
+  body.layout-kabd .charcut .cc-line{word-break:auto-phrase;text-wrap:balance;}
+  html body.layout-kabd .storycard.stgate .sc-big{font-size:27px !important;white-space:nowrap !important;letter-spacing:.06em !important;}
+  html body.layout-kabd .machine.machine .storycard.stgate{position:fixed;inset:0;width:auto;height:auto;max-width:none;max-height:none;border-radius:inherit;background:radial-gradient(70% 70% at 50% 46%,rgba(255,90,120,.26),rgba(255,90,120,0) 70%),linear-gradient(180deg,rgba(24,3,10,.9),rgba(16,2,8,.94)) !important;}
+  html body.layout-kabd .machine.machine[data-stage="develop"] #cueLine935{bottom:58px;}
+  body.layout-kabd:has(#resultCard.show) :is(.holds,#totalbar){visibility:hidden !important;}
+  body.layout-kabd .machine:has(#reachCard.show) #msg{opacity:0 !important;}
+  body.layout-kabd .machine:has(#cutin.show) #aoriBanner{opacity:0 !important;}
+  body.layout-kabd:has(#totalbar.show) .machine #left960{translate:0 46px;}
+  body.layout-kabd .machine #msg{transition:opacity .15s .4s;}
+  body.layout-kabd .machine:has(#storyCard.show,#aoriBanner.show) #msg{opacity:0 !important;transition:none;}
+  body.layout-kabd .machine .cinebar{display:none;}
+  body.layout-kabd:has(#totalbar.show) .lcd :is(.holds,#msg){translate:0 30px;}
+  body.layout-kabd:has(#resultCard.show) #charCut{opacity:0 !important;transition:opacity .15s !important;}
+}
 </style>
 </head>
 <body>
@@ -10849,7 +10872,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.65",
+    batch: "9.67",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent,
@@ -15195,7 +15218,7 @@ const pr948=(function(){
   let el=null,n=0;
   function box(){ if(el) return el; el=document.createElement("div"); el.id="pr948"; el.setAttribute("aria-hidden","true"); el.innerHTML='<i class="pr-ring"></i><i></i><i></i><i></i><b style="margin-top:-64px"></b>'; document.body.appendChild(el); return el; }
   function at(btn){ const r=btn.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2,w:r.width,h:r.height}; }
-  function text(p,t,big){ const e=box().querySelector("b"); e.textContent=t; const x=Math.min(innerWidth-46,Math.max(46,p.x)); e.style.left=x+"px"; e.style.top=(p.y-p.h/2-20)+"px";
+  function text(p,t,big){ const e=box().querySelector("b"); e.textContent=t; const x=Math.min(innerWidth-46,Math.max(46,p.x)); e.style.left=x+"px"; e.style.top=(p.y-p.h/2-20)+"px"; if(innerWidth>=900){ e.style.left=(p.x-p.w/2-96)+"px"; e.style.top=(p.y+46)+"px"; }
     e.getAnimations().forEach(a=>a.cancel()); e.animate([{opacity:1,scale:big?"1.9":"1.6"},{opacity:1,scale:"1",offset:.3},{opacity:1,scale:"1",offset:.75},{opacity:0,scale:"1"}],{duration:big?800:700,easing:"ease-out"}); }
   return {
     start(){ n=0; },
@@ -15206,7 +15229,7 @@ const pr948=(function(){
       if(!hold && !fxReduced()){ const w=b.querySelectorAll("i:not(.pr-ring)")[n%3],d=p.h+10; w.style.cssText="left:"+(p.x-d/2)+"px;top:"+(p.y-d/2)+"px;width:"+d+"px;height:"+d+"px"; w.getAnimations().forEach(a=>a.cancel()); w.animate([{opacity:1,scale:".7"},{opacity:0,scale:"2.1"}],{duration:380,easing:"cubic-bezier(.1,.7,.3,1)"}); }
       text(p,n+"連打",false); },
     done(btn){ const p=at(btn); box().classList.remove("ring"); text(p,"MAX！",true); },
-    end(){ if(el) el.classList.remove("ring"); },
+    end(){ if(!el) return; el.classList.remove("ring"); if(innerWidth>=900) el.querySelectorAll("b,i").forEach(x=>x.getAnimations().forEach(a=>a.cancel())); },
     /* ボタンの周りでも、台の画面のどこを押しても反応する（実機の大きなボタンの代わり） */
     wide(btn,down,up){
       const d=e=>{ if(!e.isTrusted || btn.contains(e.target) || !e.target.closest || !e.target.closest("#machine,#overlay") || e.target.closest("button,input,a,select,#handleBtn")) return; down(e); };
@@ -21385,7 +21408,7 @@ async function stChallenge(stEntry, fakeFail, sess){
       if(power>=target) finish();
     },120);
     function finish(){
-      wideOff948();
+      wideOff948(); pr948.end();
       if(done) return; done=true;
       waitNoteHide(); $("ovRound").textContent="";
       /* §17：確定の区別。成功確定の時だけ後段（enterST）が突入映像を
