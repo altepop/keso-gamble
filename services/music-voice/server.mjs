@@ -197,6 +197,8 @@ server.requestTimeout=30_000;
 server.listen(PORT,'0.0.0.0',()=>console.info('music_voice_http_ready'));
 client.once('clientReady',()=>{
  console.info('music_voice_discord_ready');
+ // After a restored song has started: decoding is cheap once, not while listeners wait.
+ setTimeout(()=>void music.warmSounds(),15_000).unref();
  if(stateOrigin)void beginRestore();
 });
 if(configured)client.login(DISCORD_BOT_TOKEN).catch(()=>{
