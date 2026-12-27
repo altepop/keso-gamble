@@ -85,25 +85,37 @@ test('without enough KP, or while 借KP is owed, the bot is not even asked',asyn
 test('a pass is confirmed first, bought once, makes presses free, and ends on time',async()=>{
  const f=await fixture();f.set(20_000);
  const ask=await f.press('se:ask:day:0');
- assert.match(ask.content,/1日券を買いますか/);assert.match(ask.content,/20,000 KP → 17,000 KP/);assert.equal(f.balance(),20_000);
+ assert.match(ask.content,/1日券を買いますか/);assert.match(ask.content,/20,000 KP → 10,000 KP/);assert.equal(f.balance(),20_000);
  const buy=ids(ask).find(x=>x.startsWith('se:buy:'))!;
- assert.match((await f.press(buy)).content,/1日券を買いました（−3,000 KP）/);
- assert.match((await f.press(buy)).content,/もう買ってあります/);assert.equal(f.balance(),17_000,'a double tap is one purchase');
- assert.match((await f.press('se:play:win:0')).content,/券で無料/);assert.equal(f.balance(),17_000);
- assert.match((await f.press('se:play:win:0',flake(),NOW+DAY)).content,/−300 KP/);assert.equal(f.balance(),16_700);
+ assert.match((await f.press(buy)).content,/1日券を買いました（−10,000 KP）/);
+ assert.match((await f.press(buy)).content,/もう買ってあります/);assert.equal(f.balance(),10_000,'a double tap is one purchase');
+ assert.match((await f.press('se:play:win:0')).content,/券で無料/);assert.equal(f.balance(),10_000);
+ assert.match((await f.press('se:play:win:0',flake(),NOW+DAY)).content,/−300 KP/);assert.equal(f.balance(),9_700);
  assert.equal((await soundWallet(f.env,guild,other,NOW)).until,0,'only the buyer has it');
  f.owe(100);assert.match((await f.press('se:play:win:0')).content,/券で無料/,'a paid pass keeps working');
 });
 test('passes add up, and 永久券 never ends and cannot be bought twice',async()=>{
- const f=await fixture();f.set(500_000);
+ const f=await fixture();f.set(1_000_000);
  await buyPass(f.env,guild,user,'day',flake(),NOW);await buyPass(f.env,guild,user,'week',flake(),NOW+1000);
  assert.equal((await soundWallet(f.env,guild,user,NOW)).until,NOW+8*DAY);
  await buyPass(f.env,guild,user,'forever',flake(),NOW);
- const left=500_000-SE_PASSES.day.price-SE_PASSES.week.price-SE_PASSES.forever.price;assert.equal(f.balance(),left);
+ const left=1_000_000-SE_PASSES.day.price-SE_PASSES.week.price-SE_PASSES.forever.price;assert.equal(f.balance(),left);
  const wallet=await soundWallet(f.env,guild,user,NOW+100_000*DAY);assert.equal(wallet.until,FOREVER);
  for(const kind of ['day','week','forever'] as const)assert.match(await buyPass(f.env,guild,user,kind,flake(),NOW),/永久券を持っています/);
  assert.equal(f.balance(),left);assert.ok(!ids(soundPanel(wallet)).some(x=>x.startsWith('se:ask')));
  f.set(0,other);assert.match(await buyPass(f.env,guild,other,'day',flake(),NOW),/KPが足りません/);assert.equal(f.balance(other),0);
+});
+test('passes cost 10,000 / 50,000 / 500,000, and a confirmation with an older price buys nothing',async()=>{
+ assert.deepEqual([SE_PRICE,SE_PASSES.day.price,SE_PASSES.week.price,SE_PASSES.forever.price],[300,10_000,50_000,500_000]);
+ const f=await fixture();f.set(600_000);
+ for(const old of [`se:buy:forever:${flake()}:0`,`se:buy:forever:${flake()}:0:100000`]){
+  assert.match(old,SE_COMPONENT);const card=await f.press(old);
+  assert.match(card.content,/値段が変わりました。まだ買っていません/);assert.match(card.content,/500,000 KP・期限なし/);
+  assert.equal(f.balance(),600_000);assert.equal(f.rows(),0);
+  assert.ok(ids(card)[0].endsWith(':500000'));assert.ok(ids(card)[0].length<=100);
+ }
+ const again=await f.press('se:ask:forever:0');
+ assert.match((await f.press(ids(again)[0])).content,/永久券を買いました（−500,000 KP）/);assert.equal(f.balance(),100_000);
 });
 test('the panel fits Discord: 5 rows of 5, unique ids, and pages after 20 sounds',()=>{
  const many=Array.from({length:45},(_,i)=>({id:'s'+i,label:'音'+i,file:'x'})),wallet={balance:0,debt:0,until:0};
