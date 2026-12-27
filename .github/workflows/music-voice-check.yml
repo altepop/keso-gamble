@@ -5,6 +5,7 @@ on:
     paths:
       - 'services/music-voice/**'
       - 'music/assets/**'
+      - 'audio/**'
       - '.github/workflows/music-voice-check.yml'
   workflow_dispatch:
 

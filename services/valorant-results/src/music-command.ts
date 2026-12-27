@@ -119,10 +119,8 @@ export function parseMusic(i:MusicInteraction){
  if(sub.name==='loop'&&!['off','one','all'].includes(String(loop)))throw Error('リピート方式を選んでほしい。');
  return {action:sub.name,track,volume,loop};
 }
-export async function runMusicDetails(env:MusicBridgeEnv,i:MusicInteraction,request:typeof fetch=fetch,workerOrigin?:string):Promise<MusicReply>{
- const parsed=parseMusic(i);
- const guildId=i.guild_id,userId=i.member?.user?.id,requestId=i.id;
- if(![guildId,userId,requestId].every(x=>/^\d{15,22}$/.test(x??'')))throw Error('Discordの操作を確認できない。');
+/** Checks the voice server's address and wakes it with a read-only GET, so waking can never play or queue anything twice. */
+export async function wakeVoice(env:MusicBridgeEnv,request:typeof fetch,workerOrigin?:string):Promise<{base:URL}|MusicReply>{
  if(!env.MUSIC_VOICE_URL||!env.MUSIC_BRIDGE_TOKEN||env.MUSIC_BRIDGE_TOKEN.length<32)
   return {message:'🎵 音楽Botの再生サーバーはまだ接続されていない。管理者の設定完了後に利用できる。'};
  let base:URL;
@@ -132,7 +130,6 @@ export async function runMusicDetails(env:MusicBridgeEnv,i:MusicInteraction,requ
    !(base.hostname.endsWith('.onrender.com')||base.hostname.endsWith('.render.com')))
     throw Error('invalid server');
  }catch{return {message:'⚙️ 音楽Botの接続設定を確認してほしい。'};}
- // A sleep wake-up is a read-only GET, so it cannot enqueue a song twice.
  try{
   const headers:Record<string,string>={Authorization:'Bearer '+env.MUSIC_BRIDGE_TOKEN};
   if(workerOrigin){
@@ -146,6 +143,15 @@ export async function runMusicDetails(env:MusicBridgeEnv,i:MusicInteraction,requ
   const ready=status.ok ? (await status.json() as {status?:unknown}).status==='ready':false;
   if(!ready)return {message:'⏳ 音楽Botを起動中だ。自動復帰を試みる。',pending:true};
  }catch{return {message:'⏳ 音楽Botの起動を確認できなかった。自動復帰を試みる。',pending:true};}
+ return {base};
+}
+export async function runMusicDetails(env:MusicBridgeEnv,i:MusicInteraction,request:typeof fetch=fetch,workerOrigin?:string):Promise<MusicReply>{
+ const parsed=parseMusic(i);
+ const guildId=i.guild_id,userId=i.member?.user?.id,requestId=i.id;
+ if(![guildId,userId,requestId].every(x=>/^\d{15,22}$/.test(x??'')))throw Error('Discordの操作を確認できない。');
+ const awake=await wakeVoice(env,request,workerOrigin);
+ if(!('base' in awake))return awake;
+ const {base}=awake;
  try{
   const response=await request(new URL('/v1/music',base),{
    method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+env.MUSIC_BRIDGE_TOKEN},

@@ -15,6 +15,7 @@ services:
       paths:
         - services/music-voice/**
         - music/assets/**
+        - audio/**
         - render.yaml
     envVars:
       - key: NODE_VERSION

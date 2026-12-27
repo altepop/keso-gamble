@@ -4,6 +4,7 @@ import {Client,GatewayIntentBits} from 'discord.js';
 import {MusicController} from './player.mjs';
 import {validDuelCue} from './duel-cue.mjs';
 import catalog from './catalog.json' with {type:'json'};
+import soundboard from './soundboard.json' with {type:'json'};
 
 const DISCORD_BOT_TOKEN=process.env.DISCORD_BOT_TOKEN;
 const MUSIC_BRIDGE_TOKEN=process.env.MUSIC_BRIDGE_TOKEN;
@@ -72,6 +73,7 @@ function takeStateHint(request){
 client.on('voiceStateUpdate',(oldState,newState)=>music.onVoiceStateUpdate(newState.guild?newState:oldState));
 const receipts=new Map();
 const duelCueReceipts=new Map();
+const soundReceipts=new Map();
 function pruneReceipts(now){
  if(receipts.size<200)return;
  for(const [id,entry] of receipts)if(entry.expiresAt<now)receipts.delete(id);
@@ -93,7 +95,7 @@ const server=createServer(async(req,res)=>{
   const ready=music.health().ready&&(!stateOrigin||restored);
   return reply(res,200,{status:!configured?'configuration_required':ready?'ready':'starting',
     active:music.health().active,tracks:catalog.length,
-    trackIds:catalog.map(track=>track.id)});
+    trackIds:catalog.map(track=>track.id),sounds:soundboard.length});
  }
  // The only duel voice endpoint. Worker-to-Node service credential must match
  // the existing private music bridge. This never joins an unoccupied VC.
@@ -122,6 +124,33 @@ const server=createServer(async(req,res)=>{
   }
   const outcome=await receipt.result;
   return reply(res,200,{ok:true,played:outcome.played,reason:outcome.reason});
+ }
+ // The soundboard. The Worker takes the KP only after {played:true}, so every refusal is an ordinary answer.
+ if(path==='/v1/sound'){
+  if(req.method!=='POST')return reply(res,405,{ok:false,reason:'method'});
+  if(!configured)return reply(res,503,{ok:false,reason:'not_configured'});
+  const token=String(req.headers.authorization??'').replace(/^Bearer /,'');
+  if(!equal(token,MUSIC_BRIDGE_TOKEN))return reply(res,401,{ok:false,reason:'unauthorized'});
+  let data;
+  try{data=await readBody(req);}catch{return reply(res,400,{ok:false,reason:'invalid'});}
+  const {guildId,userId,requestId,applicationId,sound}=data??{};
+  if(guildId!==MUSIC_GUILD_ID||!/^\d{15,22}$/.test(userId??'')||!/^\d{15,22}$/.test(requestId??'')
+    ||typeof sound!=='string'||sound.length>30)return reply(res,400,{ok:false,reason:'invalid'});
+  if(!client.isReady()||(stateOrigin&&!restored)){
+   if(stateOrigin)void beginRestore();
+   return reply(res,503,{ok:false,reason:'bot_unavailable'});
+  }
+  if(applicationId!==client.user?.id)return reply(res,403,{ok:false,reason:'identity'});
+  // One Discord press plays once, even if the Worker asks twice.
+  const now=Date.now();
+  for(const [id,row] of soundReceipts)if(row.expiresAt<=now)soundReceipts.delete(id);
+  let receipt=soundReceipts.get(requestId);
+  if(!receipt){
+   receipt={expiresAt:now+15*60_000,result:music.playSound({guildId,userId,sound})};
+   soundReceipts.set(requestId,receipt);
+  }
+  const outcome=await receipt.result;
+  return reply(res,200,{ok:true,...outcome});
  }
  if(req.method!=='POST'||path!=='/v1/music')
   return reply(res,404,{ok:false,message:'Not found'});

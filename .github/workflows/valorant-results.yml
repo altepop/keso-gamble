@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'services/valorant-results/**'
+      - 'services/music-voice/soundboard.json'
       - '.github/workflows/valorant-results.yml'
       - 'index.html'
       - 'coach.html'
@@ -44,6 +45,7 @@ on:
     branches: [main]
     paths:
       - 'services/valorant-results/**'
+      - 'services/music-voice/soundboard.json'
       - '.github/workflows/valorant-results.yml'
       - 'index.html'
       - 'coach.html'
@@ -334,6 +336,7 @@ jobs:
           cp coach/*.js "$RUNNER_TEMP/kp-app/coach/"
           mkdir -p "$RUNNER_TEMP/kp-app/services/music-voice"
           cp services/music-voice/catalog.json "$RUNNER_TEMP/kp-app/services/music-voice/"
+          cp services/music-voice/soundboard.json "$RUNNER_TEMP/kp-app/services/music-voice/"
           cd "$RUNNER_TEMP/kp-app/services/valorant-results"
           npm ci
       - name: Recover existing Worker configuration
