@@ -93,6 +93,41 @@ function showCover(){
   },100);
 }
 warmPictures();
+// The same sky sits behind the hall and fills what a small window leaves above and below the table.
+function sky(){
+  const title=titlePicture(), image="url("+base+title.file+")";
+  document.body.style.setProperty('--sky',image);
+  play.style.background=computer?'linear-gradient(rgba(3,6,18,.72),rgba(3,6,18,.72)),'+image+' center/cover #000':'';
+}
+sky();
+// Without a GPU the browser draws every frame on the CPU and the table stutters. Only then say how to turn it on.
+function drawsOnCpu(){
+  try{
+    const gl=document.createElement('canvas').getContext('webgl');
+    if(!gl)return true;
+    const info=gl.getExtension('WEBGL_debug_renderer_info');
+    const name=String(gl.getParameter(info?info.UNMASKED_RENDERER_WEBGL:gl.RENDERER));
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return /swiftshader|llvmpipe|basic render|software/i.test(name);
+  }catch{return false;}
+}
+function gpuNotice(){
+  const agent=navigator.userAgent;
+  if(!computer||sessionStorage.getItem('gpu-later')||!drawsOnCpu())return;
+  const [where,address]=/Discord\//.test(agent)?['Discordの設定 → 詳細設定 →「ハードウェアアクセラレーション」をオン','']:
+    /Firefox\//.test(agent)?['Firefoxの設定 → 一般 → パフォーマンス →「ハードウェアアクセラレーション機能を使用する」をオン','about:preferences']:
+    /Edg\//.test(agent)?['Edgeの設定 → システムとパフォーマンス →「グラフィック アクセラレーション」をオン → 再起動','edge://settings/system']:
+    /Chrome\//.test(agent)?['Chromeの設定 → システム →「グラフィック アクセラレーション」をオン → 再起動','chrome://settings/system']:['ブラウザの設定で「ハードウェアアクセラレーション」をオン',''];
+  byId('gpuHow').textContent=where;
+  byId('gpuCopy').hidden=!address;
+  byId('gpuCopy').onclick=async()=>{
+    try{await navigator.clipboard.writeText(address);byId('gpuCopy').textContent='コピーしました';}
+    catch{byId('gpuCopy').textContent=address;}
+  };
+  byId('gpuLater').onclick=()=>{sessionStorage.setItem('gpu-later','1');byId('gpu').hidden=true;};
+  byId('gpu').hidden=false;
+}
+try{gpuNotice();}catch{}
 let busy=false;
 let recoveryQuote=null;
 const retained=new Map();
@@ -162,6 +197,18 @@ for(const machine of catalog) {
 byId('settle').onclick=()=>act(async()=>{
   if(typeof frame.contentWindow.__seikanSettle!=='function')throw Error('台の読み込みを待ってください。');
   frame.contentWindow.stopFiring?.();
+  // Spins already on the table run out first. A win or a new shot in the meantime calls the settlement off.
+  const table=frame.contentWindow.__table969;
+  if(table?.().busy){
+    const {mark}=table();
+    setMessage('残りの変動が終わったら精算します。');
+    while(table().busy||table().mark!==mark){
+      if(table().mark!==mark)throw Error('当たりが出たので、精算を取りやめました。');
+      if(table().firing)throw Error('発射を再開したので、精算を取りやめました。');
+      await new Promise(resolve=>setTimeout(resolve,300));
+    }
+    setMessage('');
+  }
   await frame.contentWindow.__seikanSettle();
   if(document.fullscreenElement===play)await document.exitFullscreen().catch(()=>{});
   frame.removeAttribute('src');

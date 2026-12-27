@@ -9,6 +9,18 @@ body{margin:auto;max-width:720px;padding:16px}h1{margin:0 0 12px;font-size:1.5re
 section{padding:16px;margin:12px 0;background:#1a2736;border-radius:12px}h2{font-size:1.1rem;margin:0 0 8px}
 button,select{font:inherit;min-height:44px;padding:6px 12px;margin:4px 4px 4px 0}
 #machines button{background:#ffd38a;color:#321f12;border:0;border-radius:8px;font-weight:700}
+html{min-height:100%}
+body:not(.playing)::before{content:"";position:fixed;inset:0;z-index:-1;background:linear-gradient(rgba(5,10,26,.62),rgba(5,10,26,.8)),var(--sky,none) center/cover #0a1226}
+h1{font-family:"Hiragino Mincho ProN","Yu Mincho",serif;letter-spacing:.06em;color:#f3e3b4;text-shadow:0 2px 10px #000}
+section:not(#play){background:rgba(10,18,40,.78);border:1px solid rgba(214,184,112,.38);border-radius:10px}
+#hall h2{color:#f0d999}
+#hall button,#hall select{border:1px solid rgba(214,184,112,.6);border-radius:8px;background:#16223f;color:#f4ecd6;cursor:pointer}
+#hall button:hover{background:#22335c}#hall button:disabled{opacity:.45;cursor:default}
+#hall button:focus-visible,#hall select:focus-visible{outline:2px solid #ffe3a0;outline-offset:2px}
+#hall #machines button{background:linear-gradient(#ffe2a4,#d9ab54);color:#2a1a08;border:0;min-height:52px;padding:8px 28px;font-size:1.1rem}
+#hall #machines button:hover{background:linear-gradient(#ffeabb,#e6bb68)}
+#gpu{border-color:#e0a94a!important}
+@media(min-width:900px){body:not(.playing){padding-top:9vh}}
 [hidden]{display:none!important}
 html:has(body.playing),body.playing{overflow:hidden;overscroll-behavior:none;background:#000}
 body.playing{max-width:none;width:100%;padding:0;margin:0}
@@ -29,6 +41,9 @@ body.playing{max-width:none;width:100%;padding:0;margin:0}
 </head>
 <body><main id="hall"><h1>KESO PLAY パチンコホール</h1>
 <p id="balance"></p>
+<section id="gpu" aria-label="動きが重くなる設定" hidden><h2>動きが重くなる設定です</h2>
+<p id="gpuHow"></p>
+<button id="gpuCopy" type="button">設定ページのアドレスをコピー</button><button id="gpuLater" type="button">このまま遊ぶ</button></section>
 <section id="exchange" aria-label="玉交換"><h2>玉交換</h2>
 <label>交換単位 <select id="pack"><option>100</option><option>500</option><option value="1000">1,000</option><option value="5000">5,000</option></select>発</label>
 <p>1発あたり50 テストKP</p>
