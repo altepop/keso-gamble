@@ -25,7 +25,10 @@
     {id:"ichigeki",title:"一撃丁半",src:"music/assets/ichigeki-chohan.mp3",icon:"🎲"},
     {id:"gobyo",title:"5秒の鬼神",src:"music/assets/gobyo-no-kishin.mp3",icon:"👹"},
     {id:"escalation",title:"エスカレーション",src:"music/assets/escalation.mp3",icon:"🎷"},
-    {id:"fujimura",title:"FUJIMU RAP",src:"music/assets/fujimu-rap.mp3",icon:"🎤"}
+    {id:"fujimura",title:"FUJIMU RAP",src:"music/assets/fujimu-rap.mp3",icon:"🎤"},
+    {id:"kunigamae",title:"聖杯",src:"music/assets/seihai.mp3",icon:"🍜"},
+    {id:"uobei",title:"YAOBEI",src:"music/assets/yaobei.mp3",icon:"🥬"},
+    {id:"metsubo",title:"限界集落交響曲 第一番 ニ短調「滅亡」",src:"music/assets/genkai-symphony-metsubo.mp3",icon:"🎻"}
   ];
   var playable=tracks.filter(function(t){return !!t.src;});
   var lyrics=globalThis.KesoMusicLyrics||{};
@@ -73,6 +76,7 @@
     playable.map(function(t){return '<option value="'+t.id+'">'+esc(t.title)+'</option>';}).join(""),
     '</select></div><div class="music-song-list">',items,'</div></div>',
     '<div id="music-lyrics-panel" hidden><div class="music-lyrics-heading"><strong id="music-lyrics-title"></strong><small id="music-lyrics-source"></small></div>',
+    '<div id="music-about" class="music-about" hidden><strong id="music-about-lead"></strong><p id="music-about-text"></p><small id="music-about-note"></small></div>',
     '<div id="music-lyrics-content" class="music-lyrics-content" tabindex="0" aria-label="歌詞本文"></div></div>',
     '<div class="music-bottom"><label class="music-volume-label" for="music-volume"><span>音量</span><output id="music-percent">',volume,'%','</output></label>',
     '<input type="range" id="music-volume" min="0" max="100" step="1" value="',volume,'" aria-label="BGM音量">',
@@ -123,6 +127,10 @@
     var lyric=lyrics[id];
     $("#music-lyrics-title").textContent=info.title;
     $("#music-lyrics-source").textContent=lyric?lyric.source||"制作原稿版":"公式歌詞は未登録";
+    $("#music-about").hidden=!(lyric&&lyric.about);
+    $("#music-about-lead").textContent=lyric&&lyric.lead||"";
+    $("#music-about-text").textContent=lyric&&lyric.about||"";
+    $("#music-about-note").textContent=lyric&&lyric.note||"";
     $("#music-lyrics-content").textContent=lyric&&lyric.text?lyric.text:"この曲の歌詞は未登録です。音源と一致する歌詞を確認してから追加します。";
   }
   function render(){

@@ -17,7 +17,7 @@
 #keso-music .music-now{display:flex;align-items:center;gap:13px;padding:13px;border:1px solid #ffffff20;background:#ffffff0b;border-radius:16px}
 #keso-music .music-art{display:grid;place-items:center;width:76px;height:76px;flex-shrink:0;border-radius:13px;background:linear-gradient(135deg,#23a68c,#24406d 60%,#624687);box-shadow:0 10px 20px #0006;font-size:38px;color:#f6fff9}
 #keso-music .music-now-text{display:flex;flex-direction:column;min-width:0;gap:6px}
-#keso-music .music-now-text strong{font-size:17px;line-height:1.25;overflow-wrap:anywhere}
+#keso-music .music-now-text strong{font-size:17px;white-space:normal;line-height:1.25;overflow-wrap:anywhere}
 #keso-music .music-now-text small{font-size:10px;font-weight:800;letter-spacing:.12em;color:var(--music-accent)}
 #keso-music .music-now-text span{color:var(--music-muted);font-size:11px}
 #keso-music .music-timeline{display:flex;flex-direction:column;gap:1px}
@@ -51,6 +51,12 @@
 #keso-music .music-lyrics-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px}
 #keso-music .music-lyrics-heading strong{font-size:15px}
 #keso-music .music-lyrics-heading small{font-size:10px;color:#a7b6cd;text-align:right}
+#keso-music .music-about{margin-bottom:12px;font-size:13px;line-height:1.75;color:#d5deeb}
+#keso-music .music-about[hidden]{display:none}
+#keso-music .music-about strong{font-size:14px;color:#fff}
+#keso-music .music-about p{margin:6px 0}
+#keso-music .music-about small{font-size:11px;color:#a7b6cd}
+#keso-music .music-about small:empty{display:none}
 #keso-music .music-lyrics-content{padding:17px 16px;max-height:min(40vh,330px);min-height:125px;overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;font-weight:650;line-height:2;color:#f0fff4;border-radius:14px;background:linear-gradient(170deg,#153a3c,#16223d);border:1px solid #77e7b83a}
 #keso-music .music-bottom{display:grid;gap:3px;border-top:1px solid #ffffff20;padding-top:9px}
 #keso-music .music-volume-label{display:flex;justify-content:space-between;color:#dceae7;font-weight:700;font-size:12px}

@@ -17,7 +17,7 @@ import {runSpikeCompensation} from './spike-compensation.ts';
 import {settlePredictions,expirePredictions,reconcilePredictionPosts,recoverPendingPredictions,predictionCardsDue} from './valo-predictions.ts';
 import {ensurePredictionCommand,predictionRegistrationStatus} from './predict-registration.ts';
 import {ensureGameCommands,gameCommandStatus} from './game-command-registration.ts';
-import {MUSIC_COMMAND_VERSION,MUSIC_COMMAND} from './music-command.ts';
+import {MUSIC_COMMAND_VERSION,MUSIC_TRACKS} from './music-command.ts';
 import {commandSlotDue} from './command-schedule.ts';
 import {ensureMusicCommand,musicCommandStatus} from './music-command-registration.ts';
 import {musicKeepalive,musicStateApi} from './music-session.ts';
@@ -697,7 +697,7 @@ export default {
     if(new URL(request.url).pathname==='/api/discord/music/state')return musicStateApi(request,env);
     if(request.method==='GET'&&new URL(request.url).pathname==='/api/discord/music/status')
       return musicCommandStatus(env.DB).then(registration=>Response.json({
-        version:MUSIC_COMMAND_VERSION,tracks:MUSIC_COMMAND.options[0].options[0].choices.length,
+        version:MUSIC_COMMAND_VERSION,tracks:MUSIC_TRACKS.length,
         registered:registration.registered,
         bridgeConfigured:Boolean(env.MUSIC_VOICE_URL&&env.MUSIC_BRIDGE_TOKEN),
         recoveryConfigured:Boolean(env.MUSIC_SESSION),status:'voice_service_separate'},

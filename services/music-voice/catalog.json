@@ -118,5 +118,20 @@
     "id": "fujimura",
     "title": "FUJIMU RAP",
     "file": "fujimu-rap.mp3"
+  },
+  {
+    "id": "kunigamae",
+    "title": "聖杯",
+    "file": "seihai.mp3"
+  },
+  {
+    "id": "uobei",
+    "title": "YAOBEI",
+    "file": "yaobei.mp3"
+  },
+  {
+    "id": "metsubo",
+    "title": "限界集落交響曲 第一番 ニ短調「滅亡」",
+    "file": "genkai-symphony-metsubo.mp3"
   }
 ]
