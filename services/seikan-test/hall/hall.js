@@ -12,6 +12,19 @@ function showPlay(active){
   hall.hidden=active;play.hidden=!active;document.body.classList.toggle('playing',active);
   menu.open=false;byId('playMessage').textContent='';byId('message').textContent='';
 }
+// The machine picks its phone or computer layout from its own width alone. In a small or zoomed window
+// on a computer, give it a computer-sized area and shrink the result to fit. Tall windows stay as they are.
+const computer=matchMedia('(hover:hover) and (pointer:fine)').matches||/Windows NT|CrOS/.test(navigator.userAgent)||
+  (/Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints<2);
+function fitFrame(){
+  const w=play.clientWidth, h=play.clientHeight;
+  if(!w||!h)return;
+  const scale=computer&&w>=h*.8?Math.min(1,w/1000,h/640):1;
+  if(scale===1){frame.style.cssText='';return;}
+  const tall=Math.min(h,Math.ceil(w*.68)), top=Math.floor((h-tall)/2);   // The computer layout is wide, so centre it.
+  frame.style.cssText=`width:${Math.ceil(w/scale)}px;height:${Math.ceil(tall/scale)}px;transform-origin:0 0;transform:translateY(${top}px) scale(${scale})`;
+}
+new ResizeObserver(fitFrame).observe(play);
 function syncFullscreen(){
   full.hidden=!document.fullscreenEnabled||typeof play.requestFullscreen!=='function';
   full.textContent=document.fullscreenElement===play?'全画面を解除':'全画面表示';
@@ -35,7 +48,7 @@ function titlePicture(){
 }
 function warmPictures(){
   const names=[titlePicture().file,'title-unit-939.webp','btn-pill.webp','char-main.webp','stat-plate.webp','modebar-plate.webp','btn-dial.webp',
-    matchMedia('(min-width:900px)').matches?'cabinet-pc.webp':'cabinet-d.webp','video-poster-cruise-cat-space.webp',
+    matchMedia('(min-width:900px)').matches||(computer&&innerWidth>=innerHeight*.8)?'cabinet-pc.webp':'cabinet-d.webp','video-poster-cruise-cat-space.webp',
     ...[1,2,3,4,5,6,7,8,9].map(n=>'medal-'+n+'.webp')];
   let next=0;
   const take=()=>{if(next>=names.length)return;const picture=new Image();picture.onload=picture.onerror=take;picture.src=base+names[next++];};
@@ -130,7 +143,7 @@ for(const [id,direction] of [['buy','buy'],['sell','sell']]) {
 }
 function openTable(machine,query){
   warming.abort();
-  showPlay(true);showCover();
+  showPlay(true);fitFrame();showCover();
   frame.src=machine.path+'?'+new URLSearchParams({server:'1',...query});
 }
 for(const machine of catalog) {
