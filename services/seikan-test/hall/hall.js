@@ -42,9 +42,11 @@ const cover=byId('cover'), coverText=byId('coverText'), reopen=byId('reopen');
 let coverTimer=0;
 const base='/pachinko/seikan/assets/';
 function titlePicture(){
-  const hour=new Date().getHours(), dawn=hour>=6&&hour<18, tall=matchMedia('(orientation: portrait)').matches;
+  const hour=new Date().getHours(), dawn=hour>=6&&hour<18, shown=play.hidden?null:frame.getBoundingClientRect(),
+    tall=shown&&shown.width?shown.height>=shown.width:matchMedia('(orientation: portrait)').matches&&!(computer&&innerWidth>=innerHeight*.8);
+  const wide=!tall&&(computer||innerWidth>=900);
   return {file:'title-bg-'+(tall?'sp':'pc')+'-'+(dawn?'dawn':'night')+'.webp',
-    size:tall?'auto 132%':'auto 135%',at:tall?(dawn?'center 66%':'center 80%'):(dawn?'center 62%':'center 86%')};
+    size:wide?'cover':tall?'auto 132%':'auto 135%',at:wide?'50% 58%':tall?(dawn?'center 66%':'center 80%'):(dawn?'center 62%':'center 86%')};
 }
 function warmPictures(){
   const names=[titlePicture().file,'title-unit-939.webp','btn-pill.webp','char-main.webp','stat-plate.webp','modebar-plate.webp','btn-dial.webp',
@@ -67,6 +69,7 @@ async function warmRest(){
 addEventListener('load',()=>{void warmRest();});
 function showCover(){
   const title=titlePicture(), since=Date.now();
+  const area=frame.getBoundingClientRect();cover.style.top=area.top+'px';cover.style.bottom=Math.max(0,play.clientHeight-area.bottom)+'px';
   cover.style.backgroundImage='url('+base+title.file+')';cover.style.backgroundSize=title.size;cover.style.backgroundPosition=title.at;
   cover.hidden=false;reopen.hidden=true;coverText.textContent='台を開いています…';
   clearInterval(coverTimer);

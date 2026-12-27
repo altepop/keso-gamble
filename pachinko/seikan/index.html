@@ -5815,6 +5815,21 @@ body:has(#resultCard.show) :is(.holds,#left960){visibility:hidden;}
   body.layout-kabd:has(#totalbar.show) .lcd :is(.holds,#msg){translate:0 30px;}
   body.layout-kabd:has(#resultCard.show) #charCut{opacity:0 !important;transition:opacity .15s !important;}
 }
+
+/* 9.68 PCのタイトルと設定 */
+@media (min-width:900px){
+  body.entered-done935 .splash.hide{display:none !important;}
+  .splash.pc968{align-items:center;justify-content:flex-start;}
+  .splash.pc968.night968{justify-content:flex-end;}
+  .splash.pc968::before{background:linear-gradient(90deg,rgba(6,12,30,.42),rgba(6,12,30,0) 46%),linear-gradient(180deg,rgba(4,6,13,0) 74%,rgba(4,6,13,.5));}
+  .splash.pc968.night968::before{background:linear-gradient(270deg,rgba(3,6,18,.5),rgba(3,6,18,0) 48%),linear-gradient(180deg,rgba(4,6,13,0) 74%,rgba(4,6,13,.5));}
+  html body.layout-kabd .splash.pc968 .splash-in{zoom:1;width:36vw;max-width:none;margin:7vh 4.5vw 0;padding:0;}
+  .splash.pc968 .sp-unit{width:100%;}
+  html body.layout-kabd .splash.pc968 .tap-start{zoom:var(--tz968,1);margin-top:26px;background:linear-gradient(180deg,rgba(14,22,48,.82),rgba(6,10,26,.88)) !important;}
+  .splash.pc968 .tap-start .ts-sub{color:#f3dfa6 !important;}
+  .splash.pc968 .sp-note{font-size:calc(11px * var(--tz968,1));color:#f2f5ff;text-shadow:0 0 3px #0a1230,0 1px 4px #0a1230,0 0 14px #0a1230;}
+  #vibrateBtn,#vibeBtn{display:none !important;}
+}
 </style>
 </head>
 <body>
@@ -10659,6 +10674,12 @@ setInterval(function(){ try{ perfVfcAttach(document.getElementById("vidCruise"))
 const ops965=[]; function op965(n){ ops965.push([Math.round(performance.now()),n]); if(ops965.length>24) ops965.shift(); }
 (function(){ const P=HTMLMediaElement.prototype; for(const k of ["play","pause","load"]){ const o=P[k]; P[k]=function(){ op965(k+":"+(this.id||this.tagName)); return o.apply(this,arguments); }; }
   document.addEventListener("loadeddata",function(e){ op965("data:"+(e.target.id||"")); },true); })();
+function gpu968(){
+  if(gpu968.v===undefined){ gpu968.v="不明"; try{ const g=document.createElement("canvas").getContext("webgl"); if(!g) gpu968.v="なし";
+    else { const x=g.getExtension("WEBGL_debug_renderer_info"); gpu968.v=String(g.getParameter(x?x.UNMASKED_RENDERER_WEBGL:g.RENDERER)); const l=g.getExtension("WEBGL_lose_context"); if(l) l.loseContext(); } }catch(e){} }
+  return gpu968.v;
+}
+function gpuSoft968(){ return /なし|swiftshader|llvmpipe|basic render|software/i.test(gpu968()); }
 function perfEvent(type, detail){ try{ PerfStats.events.push({ t:Math.round(performance.now()), type:type, detail:detail||null }); if(PerfStats.events.length>800) PerfStats.events.shift(); }catch(e){} }
 try{ if(navigator.getBattery) navigator.getBattery().then(function(b){ window.__perfBattery={ charging:b.charging, level:b.level }; b.addEventListener("chargingchange", function(){ window.__perfBattery.charging=b.charging; }); b.addEventListener("levelchange", function(){ window.__perfBattery.level=b.level; }); }); }catch(e){}
 window.__perfStats = PerfStats;
@@ -10872,10 +10893,10 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.67",
+    batch: "9.68",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
-    userAgent: navigator.userAgent,
+    userAgent: navigator.userAgent, gpu: gpu968(),
     screen: { w: screen.width, h: screen.height, dpr: window.devicePixelRatio, innerW: window.innerWidth, innerH: window.innerHeight },
     touch: !!(window.matchMedia && window.matchMedia("(pointer:coarse)").matches),
     overall: window.__perfSummary(),
@@ -11612,7 +11633,7 @@ vqApply();
         const fps = s ? s.fpsAvg : 0;
         const maxed = (typeof PerfGov !== "undefined" && PerfGov.level >= 2);
         el.textContent = "描画 60fps必須 ― 実測 " + fps + " fps（中央値 " + (s ? s.frameMedianMs : "--") + "ms／P95 " + (s ? s.frameP95Ms : "--") + "ms／P99 " + (s ? s.frameP99Ms : "--") + "ms／50ms超停止 " + (s ? s.stopsGe50 : "--") + "件・直近3秒）"
-          + (fps >= 59.5 ? " ― 60fpsを維持しています" : (maxed ? " ― 60fps未満：最軽量段階でも届いていません（端末性能の上限）" : " ― 60fps未満：性能ガバナーが描画負荷を自動で下げます"));
+          + (fps >= 59.5 ? " ― 60fpsを維持しています" : (gpuSoft968() ? " ― ブラウザがGPUを使っていない可能性があります（描画："+gpu968()+"）" : maxed ? " ― 60fps未満：最軽量段階でも届いていません（描画："+gpu968()+"）" : " ― 60fps未満：性能ガバナーが描画負荷を自動で下げます"));
       } else {
         el.textContent = "描画 60fps必須 ― 計測中…（フレーム標本を集めています）";
       }
@@ -21627,12 +21648,18 @@ try{
     sp.style.backgroundImage = "url(assets/title-bg-" + (portrait?"sp":"pc") + "-" + (dawn?"dawn":"night") + ".webp)";
     sp.style.backgroundSize = portrait ? "auto 132%" : "auto 135%";
     sp.style.backgroundPosition = portrait ? (dawn ? "center 66%" : "center 80%") : (dawn ? "center 62%" : "center 86%");
+    const pc968 = !portrait && matchMedia("(min-width:900px)").matches;
+    sp.classList.toggle("pc968", pc968); sp.classList.toggle("night968", !dawn);
+    if(pc968){ sp.style.backgroundSize = "cover"; sp.style.backgroundPosition = "50% 58%"; sp.style.setProperty("--tz968", Math.max(1, innerWidth/1500).toFixed(3)); }
+    const main968 = sp.querySelector(".ts-main"), note968 = sp.querySelector(".sp-note");
+    if(main968 && matchMedia("(hover:hover) and (pointer:fine)").matches){ main968.textContent = "CLICK TO START"; note968.innerHTML = note968.innerHTML.replace("タップで","クリックで"); }
     /* 【高画質化】大画面では遊技画面の地（筐体の外側）も同じ
        キービジュアルで揃える（CSS の @media 900px 以上で使用） */
     document.body.style.setProperty("--pagebg", "url(assets/title-bg-pc-" + (dawn?"dawn":"night") + ".webp)");
   }
   pick();
   matchMedia("(orientation: portrait)").addEventListener("change", pick);
+  matchMedia("(min-width:900px)").addEventListener("change", pick);
 })();
 $("soundBtn").addEventListener("click", function(){
   S.sound=!S.sound;
