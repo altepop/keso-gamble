@@ -5838,6 +5838,11 @@ body .machine .lcd:has(#storyCard.show) .msg{opacity:0 !important;transition:non
 body .machine .lcd:not(:has(#storyCard.show,#aoriBanner.show)) .msg{transition:opacity .18s ease .42s !important;}
 .charcut:not(.show) .cc-box{opacity:0 !important;transition:opacity .1s linear !important;}
 @media (max-width:899px){ body .machine:not([data-stage]) .charcut .cc-line{font-size:17px;letter-spacing:.01em;} }
+
+/* 9.70 */
+.story970{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s linear .35s;}
+.machine[data-stage="develop"] .story970.on970,.machine[data-stage="mid"] .story970.on970{opacity:1;visibility:visible;transition:opacity .3s;}
+body .machine.story-on970 .devstill{opacity:0 !important;}
 </style>
 </head>
 <body>
@@ -5994,6 +5999,7 @@ document.addEventListener("pointerdown",function __et(e){var sp=document.getElem
       <video class="lcdvid seira" id="vidSeira" muted playsinline preload="none"></video>
       <!-- 【9.25 P0-01】発展専用静止素材：develop（全格）と格1 mid は巡航静止顔を
            流用せず、顔位置を設計した専用静止画を顔目標矩形へ配置する -->
+      <video class="story970" id="vidStory970" muted playsinline preload="none" aria-hidden="true"></video>
       <img class="devstill" id="devStill" alt="" aria-hidden="true">
       <!-- 【9.25 P0-03】final の密度設計：図柄背後の静的ロック盤と停止ランプ帯 -->
       <div id="aura954" aria-hidden="true"><i></i></div><div id="hitSeira952" aria-hidden="true"><img class="hs-wide953" data-late939="assets/char-awaken.webp" alt=""><img class="hs-main" data-late939="assets/char-awaken.webp" alt=""><video id="hit955" class="hs-main" muted playsinline preload="none"></video></div>
@@ -10903,7 +10909,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.69",
+    batch: "9.70",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent, gpu: gpu968(),
@@ -11852,7 +11858,7 @@ function warmClips(){
    「その場面で使う動画以外」を全て pause し、場面の終了時には
    背景動画（巡航／ST背景）の同期を取り直して復帰させる */
 function allVideoEls(){
-  return ["vidAmbient","vidCruise","vidReach","vidSeira","vidOverlay","vidOverlay2","vidZenkai","vidResult","vidAwaken","fsVideo"]
+  return ["vidAmbient","vidCruise","vidReach","vidSeira","vidOverlay","vidOverlay2","vidZenkai","vidResult","vidAwaken","fsVideo","vidStory970"]
     .map(function(id){ return document.getElementById(id); }).filter(Boolean);
 }
 function pauseVideosExcept(keep){
@@ -12159,6 +12165,7 @@ faceMediaStart(vidSeira); /* 通常プレイでも提示フレーム追跡を有
     vidSeira.style.removeProperty("opacity"); vidSeira.style.removeProperty("visibility"); vidSeira.style.removeProperty("transition");
     vidSeira.classList.add("on");
     vidSeira._hk = layerKey;
+    if(/^super(S|Crystal|Voyage)$/.test(layerKey)) Story970.climax();
     /* 【9.26 TD-05】再生開始時点でトークンを凍結し、終了ハンドラの
        クロージャへ不変捕捉する。イベント処理時に可変プロパティ
        （_playTok）を読み直す方式は廃止した。_playTok は状態参照用に
@@ -13787,7 +13794,7 @@ if(stage==="develop" || stage==="mid") fault927(stage); /* 故障注入点（発
   const cur = window.__reachPhase;
   if(stage === "none"){
     if(cur === null) return true;
-    const t0 = performance.now();
+    const t0 = performance.now(); Story970.end();
     window.__reachPhase = null; window.__stageSeq++;
     m.classList.remove("stage-seira","stage-reel","stage-settle","settle-hit","settle-miss"); m.removeAttribute("data-stage");
     const sb0=$("settleBanner"); if(sb0) sb0.classList.remove("show","miss");
@@ -13801,6 +13808,7 @@ window.__stageLog.push({ t: Math.round(t0), gen: window.__reachGen, from: cur, t
     return true;
   }
   if(!REACH_STAGE_ORDER[stage]) return false;
+  if(cur !== stage){ if(stage!=="develop") Story970.hide(); }
   if(cur === stage) return true;   /* 同一段階再入：副作用の重複なし */
   const expected = cur ? REACH_STAGE_ORDER[cur] + 1 : 1;
   if(REACH_STAGE_ORDER[stage] !== expected){
@@ -13819,7 +13827,7 @@ window.__stageLog.push({ t: Math.round(t0), gen: window.__reachGen, from: cur, t
     if(window.__settleResult==="hit") m.classList.add("settle-hit");
     else if(window.__settleResult==="miss") m.classList.add("settle-miss");
     const sb=$("settleBanner");
-    if(sb){ sb.textContent = window.__settleResult==="hit" ? "星環共鳴・成立" : "……届かなかった"; sb.classList.toggle("miss", window.__settleResult!=="hit"); sb.classList.add("show"); }
+    if(sb){ sb.textContent = settleText970(window.__settleResult==="hit"); sb.classList.toggle("miss", window.__settleResult!=="hit"); sb.classList.add("show"); }
     if(window.__gimmickStage) window.__gimmickStage("settle", window.__settleResult);
     /* 決着時の一括消去：旧段階UI（充填表示・入力待ち・進捗・煽り）を残留させない */
     try{ waitNoteHide(); }catch(e){}
@@ -14901,7 +14909,35 @@ n++;burstFx("dust", cols, level>=2?18:10);
 window.__reachFxTimerId = reachFxTimer;
 return tok;
 }
-function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(reachFxTimer){ clearInterval(reachFxTimer); reachFxTimer=null; window.__reachFxTimerId=null;}}   /* 【9.24 TD-06】id指定時は自分のタイマーの場合のみ停止する */async function showReachTitle(route, level){
+function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(reachFxTimer){ clearInterval(reachFxTimer); reachFxTimer=null; window.__reachFxTimerId=null;}}   /* 【9.24 TD-06】id指定時は自分のタイマーの場合のみ停止する */
+/* 9.70 リーチの物語映像。舞台→危機（発展）と山場（対決の途中）を系統ごとの1本で見せる。当落は渡さない */
+const Story970={ route:null, key:null, timer:0, stop:0, tok:0,
+  v(){ return document.getElementById("vidStory970"); },
+  src(route){ const pc=matchMedia("(min-width:900px)").matches, n="m970-"+route+(pc?"-pc":"-sp");
+    return { src:"assets/"+(pc?"video60s":(window.__slow940?"video30m":"video60m"))+"/"+n+".mp4", poster:"assets/"+n+".webp" }; },
+  warm(route){ const v=this.v(), a=this.src(route); this.route=route; if(!v) return; if(v.getAttribute("src")!==a.src){ v.poster=a.poster; v.preload="auto"; v.src=a.src; } },
+  /* リーチ成立の瞬間の処理と重ねない */
+  soon(route){ setTimeout(()=>this.warm(route),220); },
+  show(from,to){ const v=this.v(); if(!v||!this.route) return; const my=++this.tok; clearInterval(this.stop); clearTimeout(this.timer);
+    v.loop=false; try{ if(Math.abs(v.currentTime-from)>.4) v.currentTime=from; }catch(e){}
+    if(!fxReduced()){ const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }
+    v.classList.add("on970"); machine.classList.add("story-on970");
+    this.stop=setInterval(()=>{ if(my!==this.tok) return; if(v.currentTime>=to){ clearInterval(this.stop); v.pause(); } },40); },
+  hide(){ const v=this.v(); this.tok++; clearInterval(this.stop); clearTimeout(this.timer); machine.classList.remove("story-on970"); if(v){ v.classList.remove("on970"); if(!v.paused) v.pause(); } },
+  open(route){ this.warm(route); this.show(0,5.4); },
+  climax(){ if(!this.route) return; clearTimeout(this.timer); const g=window.__reachGen; this.timer=setTimeout(()=>{
+    if(window.__reachGen!==g || window.__reachPhase!=="mid" || !this.route) return;
+    if(document.querySelector(".charcut.show,.fullvid.show,.cutin.show,.overlay.show")) return;
+    this.show(5.55,8.5); this.timer=setTimeout(()=>{ if(window.__reachGen===g) this.hide(); },3000); },3800); },
+  end(){ this.hide(); this.route=null; }
+};
+const STORY_SAY970={
+  orbit:{ msg:"軌道が、崩れていく…！", go:"軌道を、引き戻せ！！", cut:"環が、軌道を外れます。引き戻します！", tap:"傾き、抑えます！", hold:"まだ、傾いています。", ok:"軌道、取り戻した", ng:"軌道、崩れた…" },
+  crystal:{ msg:"結晶核が、暴れだす…！", go:"結晶核を、鎮めろ！！", cut:"結晶核が、暴走しています。鎮めます！", tap:"亀裂、塞ぎます！", hold:"まだ、暴れています。", ok:"結晶核、鎮まった", ng:"結晶核、砕けた…" },
+  voyage:{ msg:"航路が、塞がれていく…！", go:"航路を、切り開け！！", cut:"航路が、塞がれます。切り開きます！", tap:"岩塊、退けます！", hold:"まだ、塞がっています。", ok:"航路、切り開いた", ng:"航路、閉ざされた…" } };
+function say970(k,def){ const r=Story970.route; return (r&&STORY_SAY970[r]&&STORY_SAY970[r][k])||def; }
+function settleText970(hit){ return hit ? say970("ok","星環共鳴・成立") : say970("ng","……届かなかった"); }
+async function showReachTitle(route, level){
   sexPlay("reachTitle");   /* EX-04：リーチタイトルカード専用SE */
   const meta=ROUTE_META[route]||ROUTE_META.orbit;
   const card=$("reachCard");
@@ -14919,7 +14955,7 @@ function stopReachFx(id){ if(id!==undefined && reachFxTimer!==id) return; if(rea
   card.dataset.route = route;   /* 系統キービジュアル（3枚描き分け）の切り替え */
   /* 発展の要所でセイラが大きく姿を現す。ハイパーでは呼び出し側が先に
      危機→決意→覚醒（awakenSequence）を演じるため、ここでは出さない */
-  if(level<2) charCutShow("serious", hotLine938("super"),
+  if(level<2) charCutShow("serious", (say938.v || !Story970.route) ? hotLine938("super") : (say938.shown=0, say970("cut","")),
     (ROUTE_META[route]||ROUTE_META.orbit).name+" ― 発展", 2000);
   $("rcKicker").textContent = level>=2 ? "星環・完全共鳴" : "星環、共鳴開始";
   const big=$("rcBig");
@@ -15091,7 +15127,7 @@ if(level>=2 && window.__c931Play) __c931Play("lock931");
   /* 【9.22 P1-03】mid の演技：対決の入口でセイラの真剣な表情を一度だけ大きく見せる */
   if(!window.__midCutShown){ window.__midCutShown=true;
     /* 【9.33】級2(level1)のmidカットインは専用固定文(P0)。級3は従来superプール */
-    if(level===1) charCutShow("resolve", "傾き、抑えます！", "対決 ― セイラ", 1500,
+    if(level===1) charCutShow("resolve", say970("tap","傾き、抑えます！"), "対決 ― セイラ", 1500,
       {pri:0, lineId:"cue:recover931:INTENT_VISIBLE:cutin"});
     else charCutShow("serious", "星環機関、完全同期に入る！", "対決 ― セイラ", 1250,
       {pri:0, lineId:"cue:lock931:INTENT_VISIBLE:cutin"});   /* 9.35: 級3も因果文をカットインが担い、文の衝突をなくす */
@@ -17426,7 +17462,7 @@ function c931Emit(st,cue,mediaTime){
       if(!(cue.lineOnce && st._dlgOnce933 && st._dlgOnce933[onceKey])){
         if(cue.lineOnce){ (st._dlgOnce933 = st._dlgOnce933||{})[onceKey] = true; }
         const lineSeq=(st._lineSeq=(st._lineSeq||0)+1);
-        dlgCueLine933(cue.face||"serious", cue.line, {
+        dlgCueLine933(cue.face||"serious", cue.line==="まだ、傾いています。" ? say970("hold",cue.line) : cue.line, {
           gen:st.gen, seq:st.seq, persist:!!st.persist,
           lineId:"cue:"+st.key+":"+cue.e,
           lineMs:cue.lineMs||1600,
@@ -20220,7 +20256,7 @@ const m=$("machine"); if(!m) return;
 m.classList.remove("settle-hit","settle-miss");
 if(result==="hit") m.classList.add("settle-hit"); else if(result==="miss") m.classList.add("settle-miss");
 const sb=$("settleBanner");
-if(sb){ sb.textContent = result==="hit"? "星環共鳴・成立": "……届かなかった"; sb.classList.toggle("miss", result!=="hit"); sb.classList.add("show");}
+if(sb){ sb.textContent = settleText970(result==="hit"); sb.classList.toggle("miss", result!=="hit"); sb.classList.add("show");}
 if(window.__gimmickStage) window.__gimmickStage("settle", result);
 }
 /* 【9.24 P0-02】決着保護窓の開始・終了。保護中は図柄のアニメーション・
@@ -20934,6 +20970,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
     /* 2つ揃った＝リーチ成立：ここから鼓動が始まり、発展ごとに速く・大きくなる */
     reelEls[0].classList.add("tenpai"); reelEls[1].classList.add("tenpai");   /* 【9.8】テンパイ図柄の強調 */
     lampFlash(); SE.reach(); SE.riser(0,900); safeFlash("#ffffff");
+    if(isSuper) Story970.soon(STORY_SAY970[perf.route]?perf.route:"orbit"); else Story970.end();
     startHeartbeat(0);
     setMsg("共鳴まで、あと1つ！！","hot");
     $("lcdState").textContent="共鳴接近";
@@ -20946,11 +20983,12 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
       routeProgShow(perf.route);
       const rstory0=ROUTE_STORY[perf.route]||ROUTE_STORY.orbit;
       sexPlay("storyCard");   /* EX-02：物語導入カード専用SE */
+      Story970.open(STORY_SAY970[perf.route]?perf.route:"orbit");
       await showStoryCard(perf.route, "危機接近 ― "+rstory0.foe, rstory0.intro, rstory0.foeSub, 4000);
       if(!alive()) return;
       await sleep(300);   /* 【9.21】develop の読み取れる滞留：物語カードの後に発展構図を見せる（総秒数は reachPad が吸収） */
     }
-    aoriShow("星環、震えている…！", false);
+    aoriShow(isSuper ? say970("msg","星環、震えている…！") : "星環、震えている…！", false);
     await sleep(550);   /* 【9.21】develop 滞留（総秒数は reachPad が吸収） */
 
     say938.v = isSuper ? (perf.say||0) : 0; window.__drop965 = !!(isSuper && perf.drop); if(isSuper) dropReady965();
@@ -20978,7 +21016,7 @@ fault927("pre-reach"); /* 故障注入点（検証時のみ有効） */
       const routeColor = perf.route==="crystal" ? "#b07dff" : perf.route==="voyage" ? "#7fd4ff" : "#ffd76e";
       lcdEl.classList.remove("route-orbit","route-crystal","route-voyage");
       lcdEl.classList.add("route-"+perf.route);
-      setMsg("星環、大きく開く！！","max");
+      setMsg(say970("go","星環、大きく開く！！"),"max");
       $("lcdState").textContent="星環加速";
       setHeartbeatLevel(1); SE.riser(1,1300);
       { const _tok=startReachFx(1, perf.route); setReachGlow(1, perf.route, _tok.gen, _tok.owner);}
@@ -22746,12 +22784,15 @@ window.__openHelp=openHelp;
     const stopNums=[n,n,n];
     if(!isHit){ let c=riPerf(1,9); if(c===n) c=(n%9)+1; stopNums[2]=c; }
     setReachGrade(level+1);   /* 検証再生でも本編と同じく格でBGM場面を選ぶ（イントロのlayer1で通常曲が一瞬鳴らないよう先に確定） */
+    if(level>=1) Story970.soon(route); else Story970.end();
     await reachIntro(n);
     reachClockStart();
     if(level>=1){
       routeProgShow(route);
       const rstoryD=ROUTE_STORY[route]||ROUTE_STORY.orbit;
+      Story970.open(route);
       await showStoryCard(route, "危機接近 ― "+rstoryD.foe, rstoryD.intro, rstoryD.foeSub, 2100);
+      setTimeout(()=>{ if(window.__reachPhase==="develop") aoriShow(say970("msg","星環、震えている…！"),false); },300);
       await sleep(2200);   /* 【9.21】本編と同じ develop 滞留 */
     }
     if(level===0){
@@ -22773,7 +22814,7 @@ window.__openHelp=openHelp;
       lcdEl.classList.add("super","zoomfx");
       playReachMovie(route);
       lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-"+route);
-      setMsg("星環、大きく開く！！","max");
+      setMsg(say970("go","星環、大きく開く！！"),"max");
       setHeartbeatLevel(1); SE.riser(1,1300);
       { const _tok=startReachFx(1,route); setReachGlow(1,route,_tok.gen,_tok.owner);}
       await showReachTitle(route,1);
@@ -22796,7 +22837,7 @@ window.__openHelp=openHelp;
       lcdEl.classList.add("super","zoomfx");
       playReachMovie(route);
       lcdEl.classList.remove("route-orbit","route-crystal","route-voyage"); lcdEl.classList.add("route-"+route);
-      setMsg("星環、大きく開く！！","max");
+      setMsg(say970("go","星環、大きく開く！！"),"max");
       setHeartbeatLevel(1); SE.riser(1,1300);
       { const _tok=startReachFx(1,route); setReachGlow(1,route,_tok.gen,_tok.owner);}
       await showReachTitle(route,1);
