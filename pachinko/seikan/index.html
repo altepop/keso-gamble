@@ -10591,7 +10591,7 @@ function perfGovTick(dtMs){
   if(!(dtMs>0)) return;
   /* 【第9次§7】長時間停止を学習から除外しない。100ms以上の停止は
      重大なカクつきとして即座に一段下げる（EMAへの寄与は100msで頭打ち） */
-  if(dtMs >= 100 && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
+  if(dtMs >= 100 && PerfCoarse && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
   /* バースト検知：60Hzの1フレーム欠落（約33.3ms）を捉えるため閾値は30ms。
      30ms超が1.5秒以内に3回出たら即座に一段下げる */
   if(dtMs > 30){
@@ -10600,7 +10600,7 @@ function perfGovTick(dtMs){
     const bArr = PerfGov.burst || (PerfGov.burst = []);
     let bw = 0; for(let bi = 0; bi < bArr.length; bi++){ if(nowB - bArr[bi] < 1500) bArr[bw++] = bArr[bi]; }
     bArr.length = bw; bArr.push(nowB);
-    if(bArr.length >= 3 && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
+    if(bArr.length >= (PerfCoarse ? 3 : 12) && PerfGov.level < 2){ PerfGov.level++; PerfGov.burst = []; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
   }
   PerfGov.emaMs = PerfGov.emaMs*0.85 + Math.min(dtMs,100)*0.15;
   if(PerfGov.emaMs > 19.5){ PerfGov.hotMs += dtMs; PerfGov.coolMs = 0; }
@@ -10608,7 +10608,7 @@ function perfGovTick(dtMs){
   else { PerfGov.hotMs = 0; PerfGov.coolMs = 0; }
   if(PerfFlags.govLock >= 0){ if(PerfGov.level !== PerfFlags.govLock){ PerfGov.level = PerfFlags.govLock; perfGovApply(); } return; }
   if(PerfGov.hotMs > 700 && PerfGov.level < 2){ PerfGov.level++; PerfGov.hotMs = 0; PerfGov.switches++; perfGovApply(); }
-  else if(PerfGov.coolMs > 10000 && PerfGov.level > (PerfCoarse ? 1 : 0)){ PerfGov.level--; PerfGov.coolMs = 0; PerfGov.switches++; perfGovApply(); }
+  else if(PerfGov.coolMs > (PerfCoarse ? 10000 : 4000) && PerfGov.level > (PerfCoarse ? 1 : 0)){ PerfGov.level--; PerfGov.coolMs = 0; PerfGov.switches++; perfGovApply(); }
 }
 /* フレーム実測の蓄積（§35）：直近4000フレーム分の {時刻, フレーム時間,
    場面} を保持し、場面別に 中央値／p95／p99／平均fps を出す。
@@ -10909,7 +10909,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.70",
+    batch: "9.71",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent, gpu: gpu968(),
@@ -11269,7 +11269,7 @@ function vqSdEntry(key, r){
 function vqResolveEntry(key, want){
   const r = CLIP_REGISTRY[key];
   if(!r) return null;
-  if(VQ_BACKDROP_KEYS[key]) want = "sd";
+  if(VQ_BACKDROP_KEYS[key]){ if(PerfCoarse || (window.__videoQuality && window.__videoQuality.mode === "sd") || !vqDeviceCanHQ()) want = "sd"; }
   else if(want !== "hq" && window.__pcHi937 && r.sd.w === 704 && !(window.__videoQuality && window.__videoQuality.mode === "sd")) want = "hq";   /* 9.37: 液晶の実画素が標準素材を超えるPC（4K等）では、短いリーチ映像も高画質側を使う */
   if(want === "hq"){
     if(r.hq.available && r.hq.src !== r.sd.src){
