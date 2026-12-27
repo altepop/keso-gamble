@@ -90,7 +90,10 @@ for(const [id,title,file,sha256] of [
  ['ichigeki','一撃丁半','ichigeki-chohan.mp3','91d9574d8a6f840c90ea7354f6752d76cd65d0a53be90691280e53c82ef8fac1'],
  ['gobyo','5秒の鬼神','gobyo-no-kishin.mp3','cdf2b226a724eb9be8c71163ca2b409f116cfdcaf864c84732ee2cdf25c4e66d'],
  ['escalation','エスカレーション','escalation.mp3','94ab2ceb4398c186783d91a867b79e4be2e2e284cbeaf12b96fbe9b0f028acd5'],
- ['fujimura','FUJIMU RAP','fujimu-rap.mp3','d9d711fda21e7ddb1e0b5e750b993a8601de11bde6ea2e01eb7a9a92b8717356']
+ ['fujimura','FUJIMU RAP','fujimu-rap.mp3','d9d711fda21e7ddb1e0b5e750b993a8601de11bde6ea2e01eb7a9a92b8717356'],
+ ['kunigamae','聖杯','seihai.mp3','861cef7eeb9e83f50858dcbbc24916ab07a194a4384b79eac6151706e24f4407'],
+ ['uobei','YAOBEI','yaobei.mp3','10020037ea21ff33790b9be1a3fc3b0b7948660209793f52fc4fbe2d914bfa6f'],
+ ['metsubo','限界集落交響曲 第一番 ニ短調「滅亡」','genkai-symphony-metsubo.mp3','114584786b361f45e2bf6f05d9a979a3bcbc87391380fd9e374a2ae57af28581']
 ]) test(title+' web and voice use the adopted recording',()=>{
  assert.deepEqual(catalog.filter(t=>t.id===id),[{id,title,file}]);
  assert.ok(browser.includes(`id:"${id}",title:"${title}",src:"music/assets/${file}"`));

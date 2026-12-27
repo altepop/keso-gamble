@@ -1,4 +1,4 @@
-import {musicPanel,runMusicDetails,parseMusic,MUSIC_COMMAND,type MusicInteraction,type MusicReply} from './music-command.ts';
+import {musicPanel,runMusicDetails,parseMusic,MUSIC_TRACKS,type MusicInteraction,type MusicReply} from './music-command.ts';
 import type {Env} from './index.ts';
 import discord from '../discord-config.json' with {type:'json'};
 
@@ -8,7 +8,7 @@ interface DeferredMusic { interaction:MusicInteraction; token:string; origin:str
   applicationId:string; expiresAt:number; reply?:MusicReply; }
 interface SavedMusic {guildId:string; savedAt:number; snapshot:unknown}
 const LIMIT_PENDING=12;
-const catalogIds=new Set<string>(MUSIC_COMMAND.options[0].options[0].choices.map(track=>track.value));
+const catalogIds=new Set<string>(MUSIC_TRACKS.map(track=>track.id));
 const AGE_MS=3*60_000;
 const RETRY_MS=6_000;
 const allowedOrigin=(value:string)=>{

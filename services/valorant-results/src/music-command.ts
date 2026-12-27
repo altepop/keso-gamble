@@ -1,7 +1,7 @@
 import tracks from '../../music-voice/catalog.json' with {type:'json'};
 import discord from '../discord-config.json' with {type:'json'};
 
-export const MUSIC_COMMAND_VERSION='music-voice-v15-twenty-four-tracks-fujimura';
+export const MUSIC_COMMAND_VERSION='music-voice-v16-song-search';
 export const MUSIC_BUTTON=/^ms:(pause|resume|skip|stop|queue|leave|all|radio|shuffle)$/;
 export const musicControls=()=>[
  {type:1,components:[
@@ -18,12 +18,26 @@ export const musicControls=()=>[
   {type:2,style:2,label:'🔀 シャッフル',custom_id:'ms:shuffle'},
  ]},
 ];
+export const MUSIC_TRACKS:ReadonlyArray<{id:string;title:string}>=tracks;
+/** Width, case, spaces, marks and hiragana/katakana do not matter when looking for a song. */
+const plainTitle=(text:string)=>text.normalize('NFKC').toLowerCase().replace(/[\u30a1-\u30f6]/g,c=>String.fromCharCode(c.charCodeAt(0)-0x60)).replace(/[^\p{L}\p{N}]/gu,'');
+/** Songs for /music play's field: newest first, narrowed by what was typed (Discord shows at most 25). */
+export function musicChoices(i:MusicInteraction):Array<{name:string;value:string}>{
+ const sub=i.data?.options?.[0],typed=plainTitle(String(sub?.name==='play'?sub.options?.find(o=>o.name==='song')?.value??'':''));
+ return [...tracks].reverse().filter(t=>plainTitle(t.title).includes(typed)).slice(0,25).map(t=>({name:t.title.slice(0,100),value:t.id}));
+}
+/** The field also accepts a title that was typed out and sent without picking a candidate. */
+const trackId=(value:unknown)=>{
+ const text=String(value??'');if(tracks.some(t=>t.id===text))return text;
+ const typed=plainTitle(text),found=typed?tracks.filter(t=>plainTitle(t.title)===typed):[];
+ return found.length===1?found[0].id:undefined;
+};
 export const MUSIC_COMMAND={
  type:1,name:'music',description:'KESO PLAY｜オリジナル曲の再生・ラジオ・全曲再生',
  options:[
   {type:1,name:'play',description:'選んだ曲をVCで再生・キューに追加',options:[
    {type:3,name:'song',description:'再生するオリジナル曲',required:true,
-    choices:tracks.map(t=>({name:t.title,value:t.id}))},
+    autocomplete:true}, // Discord allows 25 fixed choices; musicChoices answers with any number of songs
   ]},
   {type:1,name:'radio',description:'KESO RADIO：全曲が一巡するまで重複せずランダム再生し続ける'},
   {type:1,name:'all',description:'全オリジナル楽曲を収録順に1回ずつ再生する'},
@@ -110,10 +124,10 @@ export function parseMusic(i:MusicInteraction){
  const allowed=new Set(['play','radio','all','shuffle','panel','queue','skip','pause','resume','stop','leave','volume','loop']);
  if(!allowed.has(sub.name??''))throw Error('音楽コマンドが不正だ。');
  const v=(key:string)=>sub.options?.find(o=>o.name===key)?.value;
- const track=sub.name==='play'?v('song'):undefined;
+ const track=sub.name==='play'?trackId(v('song')):undefined;
  const volume=sub.name==='volume'?v('percent'):undefined;
  const loop=sub.name==='loop'?v('mode'):undefined;
- if(sub.name==='play'&&!tracks.some(t=>t.id===track))throw Error('再生する曲を選んでほしい。');
+ if(sub.name==='play'&&!track)throw Error('その曲は見つからない。候補から選んでほしい。');
  if(sub.name==='volume'&&(!Number.isSafeInteger(volume)||Number(volume)<1||Number(volume)>100))
   throw Error('音量は1〜100で指定してほしい。');
  if(sub.name==='loop'&&!['off','one','all'].includes(String(loop)))throw Error('リピート方式を選んでほしい。');

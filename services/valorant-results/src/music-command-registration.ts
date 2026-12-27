@@ -1,11 +1,10 @@
 import discord from '../discord-config.json' with {type:'json'};
-import {MUSIC_COMMAND,MUSIC_COMMAND_VERSION} from './music-command.ts';
+import {MUSIC_COMMAND,MUSIC_COMMAND_VERSION,MUSIC_TRACKS} from './music-command.ts';
 
 // One indexed D1 read per existing 10-minute registration check; a single write after
-// successful Discord confirmation. The marker changes when the catalog changes.
+// successful Discord confirmation. Songs are answered by the Worker, so a new song needs no registration.
 export const MUSIC_REGISTRATION_KEY='music:discord:registered:v1';
-export const MUSIC_REGISTRATION_VERSION=MUSIC_COMMAND_VERSION+':'+
- MUSIC_COMMAND.options[0].options[0].choices.map(t=>t.value).join(',');
+export const MUSIC_REGISTRATION_VERSION=MUSIC_COMMAND_VERSION;
 export interface MusicRegistrationEnv {DB:D1Database;DISCORD_CLIENT_SECRET?:string}
 
 export async function musicCommandStatus(db:D1Database){
@@ -13,7 +12,7 @@ export async function musicCommandStatus(db:D1Database){
   .bind(MUSIC_REGISTRATION_KEY).first<{value:string}>();
  return {registered:row?.value===MUSIC_REGISTRATION_VERSION,
   version:MUSIC_REGISTRATION_VERSION,
-  tracks:MUSIC_COMMAND.options[0].options[0].choices.length};
+  tracks:MUSIC_TRACKS.length};
 }
 
 // Only upsert the /music guild command, never bulk-replace other commands or
@@ -46,19 +45,12 @@ export async function ensureMusicCommand(env:MusicRegistrationEnv,request:typeof
    name?:unknown;type?:unknown;options?:unknown};
  const options=Array.isArray(saved.options)?saved.options:[];
  const play=options.find((o:unknown)=>!!o&&typeof o==='object'&&'name' in o&&o.name==='play') as
-  {options?:Array<{name?:string;choices?:Array<{name?:string;value?:string}>}>}|undefined;
- const choices=play?.options?.find(o=>o.name==='song')?.choices;
+  {options?:Array<{name?:string;autocomplete?:boolean;choices?:unknown[]}>}|undefined;
+ const song=play?.options?.find(o=>o.name==='song');
  if(typeof saved.id!=='string'||!/^\d{15,22}$/.test(saved.id)||
     saved.application_id!==discord.applicationId||saved.guild_id!==discord.guildId||
     saved.name!=='music'||saved.type!==1||
-    !Array.isArray(choices)||
-    choices.length!==MUSIC_COMMAND.options[0].options[0].choices.length||
-    !MUSIC_COMMAND.options[0].options[0].choices.every((expected,i)=>
-      // Discord may return emoji presentation selectors (U+FE0F, e.g. in
-      // '岩に謝れ‼️') stripped; compare names without them so a successful
-      // registration is not rejected forever and retried every 10 minutes.
-      choices[i]?.name?.replace(/\uFE0F/g,'')===expected.name.replace(/\uFE0F/g,'')&&
-      choices[i]?.value===expected.value))
+    song?.autocomplete!==true||song.choices?.length)
   throw Error('Music command full catalog registration unconfirmed');
  await env.DB.prepare('INSERT INTO monitor_state(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value')
   .bind(MUSIC_REGISTRATION_KEY,MUSIC_REGISTRATION_VERSION).run();

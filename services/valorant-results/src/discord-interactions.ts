@@ -3,7 +3,7 @@ import {isEscalationRanking} from './escalation-rank-command.ts';
 import {SKIRMISH_BUTTON,decideSkirmish,withoutSkirmishButtons} from './skirmish.ts';
 import {PREDICTION_BUTTON,PREDICTION_MODAL,predictionModal,predictionAmount,openPrediction,buyPrediction,predictionWasAccepted,predictionBetAnnouncement,linkPredictionMessage} from './valo-predictions.ts';
 import {activityLaunchComponents} from './activity-link.ts';
-import {MUSIC_BUTTON,isMusicCommand,runMusicDetails,musicPanel} from './music-command.ts';
+import {MUSIC_BUTTON,isMusicCommand,musicChoices,runMusicDetails,musicPanel} from './music-command.ts';
 import {queueMusicRecovery} from './music-session.ts';
 import {CHOOSE_BUTTON,RECRUIT_BUTTON,DUEL_BUTTON,GAME_IDS,gameCenterCard,gameDetailCard,duelInviteCard,recruitCard,type GameId} from './game-center.ts';
 import {startDiscordDuel,respondDiscordDuel} from './game-duel.ts';
@@ -152,7 +152,7 @@ export async function discordInteractions(request: Request, env: Env, ctx: Execu
     const name=interaction.data?.name;
     // Discord drops an answer after three seconds ("オプション読み込み失敗"); a cold start must still answer in time.
     const choices = await withinDeadline<Array<{ name: string; value: string | number }>>(
-      (name==='bet'?betChoices(env,interaction):Promise.resolve([])).catch(() => []),
+      (name==='bet'?betChoices(env,interaction):Promise.resolve(name==='music'?musicChoices(interaction):[])).catch(() => []),
       AUTOCOMPLETE_DEADLINE_MS, () => name==='bet' ? betFallbackChoices() : []);
     return Response.json({ type: 8, data: { choices } });
   }
