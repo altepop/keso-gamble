@@ -8,6 +8,7 @@ import ffmpegStatic from 'ffmpeg-static';
 import {ChannelType} from 'discord.js';
 import catalog from './catalog.json' with {type:'json'};
 import hiddenCatalog from './hidden.json' with {type:'json'};
+import soundboard from './soundboard.json' with {type:'json'};
 import {MusicQueue} from './queue.mjs';
 import {duelCuePcm,validDuelCue} from './duel-cue.mjs';
 
@@ -29,6 +30,12 @@ const hidden=new Map(hiddenCatalog.map(t=>{
   const path=fileURLToPath(new URL('./'+t.file,import.meta.url));
   return [t.id,{...t,path,hidden:true,durationSec:durationSec(path)}];
 }));
+// The soundboard (/se). `file` is relative to the repository root.
+const sounds=new Map(soundboard.map(s=>[s.id,{...s,path:fileURLToPath(new URL('../../'+s.file,import.meta.url))}]));
+/** One sound for the whole server in this time, and a sound never holds the music longer than SOUND_MAX_MS. */
+export const SOUND_GAP_MS=10_000,SOUND_MAX_MS=5_500;
+// A little louder than the song it interrupts; /music volume moves both.
+const soundLoudness=(queue,sound)=>Math.min(1,queue.volume/100*1.5*(sound.gain??1));
 const loudness=queue=>queue.volume/100*(queue.current?.track.gain??1);
 const pretty=s=>String(s??'').slice(0,150);
 const VOICE_READY_MS=20_000;
@@ -38,7 +45,7 @@ const EMPTY_VOICE_MS=90_000;
 export class MusicController {
  constructor(client,{checkpoint=async()=>{}}={}){
   this.client=client;this.rooms=new Map();this.locks=new Map();
-  this.checkpoint=checkpoint;
+  this.checkpoint=checkpoint;this.lastSoundAt=new Map();
  }
  async locked(guild,handler){
   const previous=this.locks.get(guild)??Promise.resolve();
@@ -89,6 +96,57 @@ export class MusicController {
     }
    }
   });
+ }
+
+ /** Soundboard: joins the member's VC if the bot is in none, holds the song, plays one short file, and continues the song.
+  * Answers as soon as the sound is really playing (the Worker takes the KP only then); the music lock is kept until it ends. */
+ async playSound({guildId,userId,sound}){
+  if(!/^\d{15,22}$/.test(guildId??'')||!/^\d{15,22}$/.test(userId??''))return {played:false,reason:'invalid'};
+  const found=sounds.get(String(sound));
+  if(!found||!existsSync(found.path))return {played:false,reason:'unknown_sound'};
+  return new Promise(resolve=>{
+   void this.locked(guildId,()=>this.sound({guildId,userId,found},()=>resolve({played:true})))
+    .then(result=>resolve(result),error=>{console.warn('soundboard_failed',{code:error?.code??'audio'});resolve({played:false,reason:'audio_error'});});
+  });
+ }
+ async sound({guildId,userId,found},started){
+  const guild=this.client.guilds.cache.get(guildId);
+  if(!guild||!this.client.isReady())return {played:false,reason:'bot_unavailable'};
+  const channel=guild.voiceStates.cache.get(userId)?.channel;
+  if(!channel||channel.type!==ChannelType.GuildVoice)return {played:false,reason:'not_in_voice'};
+  let room=this.session(guildId);
+  if(room&&room.channelId!==channel.id)return {played:false,reason:'other_voice'};
+  const wait=(this.lastSoundAt.get(guildId)??-Infinity)+SOUND_GAP_MS-Date.now();
+  if(wait>0)return {played:false,reason:'too_soon',waitSec:Math.ceil(wait/1000)};
+  if(!room){try{room=await this.connect(guild,channel);}catch{return {played:false,reason:'connect_failed'};}}
+  const playing=room.player.state.status===AudioPlayerStatus.Playing;
+  const voice=createAudioPlayer({behaviors:{noSubscriber:NoSubscriberBehavior.Pause}});
+  let timer,heard=false;
+  try{
+   const ended=new Promise(resolve=>{
+    voice.once(AudioPlayerStatus.Playing,()=>{heard=true;this.lastSoundAt.set(guildId,Date.now());started();});
+    voice.once(AudioPlayerStatus.Idle,resolve);
+    voice.once('error',resolve);
+    timer=setTimeout(resolve,SOUND_MAX_MS);timer.unref?.();
+   });
+   const resource=createAudioResource(found.path,{inlineVolume:true});
+   resource.volume?.setVolume(soundLoudness(room.queue,found));
+   if(playing)room.player.pause(true);
+   room.connection.subscribe(voice);
+   voice.play(resource);
+   await ended;
+   return heard?{played:true}:{played:false,reason:'audio_error'};
+  }finally{
+   if(timer)clearTimeout(timer);
+   voice.stop(true);
+   if(!room.closed){
+    // Everyone may have left meanwhile: then the song stays held, as onVoiceStateUpdate wants it.
+    try{room.connection.subscribe(room.player);
+     if(playing){if(room.emptyTimer)room.autoPaused=true;else room.player.unpause();}}
+    catch{console.warn('soundboard_music_restore_pending');}
+    if(!room.queue.current&&!room.queue.upcoming.length)this.scheduleIdle(room);
+   }
+  }
  }
 
  async request({guildId,userId,action,track,volume,loop}){

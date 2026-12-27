@@ -15,7 +15,7 @@ export async function rankRegistrationStatus(db: D1Database) {
 }
 
 // This job is called once every ten minutes, but usually performs just one indexed
-// read. Discord writes only the owned /esca, /kp, /ichigeki, /kurafan, /item and /uo guild commands, never bulk-overwrites.
+// read. Discord writes only the owned /esca, /kp, /ichigeki, /kurafan, /item, /uo and /se guild commands, never bulk-overwrites.
 export async function ensureRankCommand(env: RankRegistrationEnv,
   request: HttpFetch = fetch, pause = (ms: number) => new Promise<void>(done => setTimeout(done, ms))): Promise<boolean> {
   const status = await rankRegistrationStatus(env.DB);
@@ -35,7 +35,7 @@ export async function ensureRankCommand(env: RankRegistrationEnv,
   const credentials = await tokenReply.json() as { access_token?: unknown; token_type?: unknown };
   if (typeof credentials.access_token !== 'string' || !credentials.access_token
     || credentials.token_type !== 'Bearer') throw Error('Rank command credentials invalid');
-  const commands=[ESCA_COMMAND,...['kp','ichigeki','kurafan','item','uo'].map(name=>kpCommands.find(c=>c.name===name)!)];
+  const commands=[ESCA_COMMAND,...['kp','ichigeki','kurafan','item','uo','se'].map(name=>kpCommands.find(c=>c.name===name)!)];
   // Discord refuses a sixth write within about 20 seconds, and a retry starts over from the first command.
   for(const [i,command] of commands.entries()){
   if(i)await pause(5000);

@@ -1,0 +1,14 @@
+[
+  {"id":"coins","label":"コイン","emoji":"🪙","file":"audio/coins.e209c277.mp3"},
+  {"id":"win","label":"勝ち","emoji":"🎉","file":"audio/win.344c2973.mp3"},
+  {"id":"lose","label":"負け","emoji":"💧","file":"audio/lose.fc5014d9.mp3"},
+  {"id":"slot-spin","label":"リール回転","emoji":"🎰","file":"audio/slot-spin.24677872.mp3"},
+  {"id":"reel-stop","label":"リール停止","emoji":"🛑","file":"audio/reel-stop.d5201604.mp3"},
+  {"id":"fanfare-big","label":"ファンファーレ","emoji":"🎺","file":"audio/fanfare-big.65336afb.mp3"},
+  {"id":"fanfare-mega","label":"大ファンファーレ","emoji":"🎊","file":"audio/fanfare-mega.0af33ed7.mp3"},
+  {"id":"voice-big","label":"声：BIG","emoji":"🗣️","file":"audio/voice-big.41a19517.mp3"},
+  {"id":"voice-mega","label":"声：MEGA","emoji":"🗣️","file":"audio/voice-mega.2a501547.mp3"},
+  {"id":"voice-super","label":"声：SUPER","emoji":"🗣️","file":"audio/voice-super.24c50a4c.mp3"},
+  {"id":"voice-golden","label":"声：GOLDEN","emoji":"🗣️","file":"audio/voice-golden.151f52c7.mp3"},
+  {"id":"voice-jackpot","label":"声：JACKPOT","emoji":"🗣️","file":"audio/voice-jackpot.b3f2a6f3.mp3"}
+]
