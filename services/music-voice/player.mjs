@@ -11,6 +11,7 @@ import hiddenCatalog from './hidden.json' with {type:'json'};
 import soundboard from './soundboard.json' with {type:'json'};
 import {MusicQueue} from './queue.mjs';
 import {duelCuePcm,validDuelCue} from './duel-cue.mjs';
+import {Overlay,decodeSound,mixedResource} from './mixer.mjs';
 
 if(ffmpegStatic)process.env.FFMPEG_PATH=ffmpegStatic;
 function durationSec(path){
@@ -32,20 +33,22 @@ const hidden=new Map(hiddenCatalog.map(t=>{
 }));
 // The soundboard (/se). `file` is relative to the repository root.
 const sounds=new Map(soundboard.map(s=>[s.id,{...s,path:fileURLToPath(new URL('../../'+s.file,import.meta.url))}]));
-/** One sound for the whole server in this time, and a sound never holds the music longer than SOUND_MAX_MS. */
+/** One sound for the whole server in this time, and no sound is longer than SOUND_MAX_MS. */
 export const SOUND_GAP_MS=10_000,SOUND_MAX_MS=5_500;
-// A little louder than the song it interrupts; /music volume moves both.
+// A little louder than the song under it; /music volume moves both.
 const soundLoudness=(queue,sound)=>Math.min(1,queue.volume/100*1.5*(sound.gain??1));
 const loudness=queue=>queue.volume/100*(queue.current?.track.gain??1);
 const pretty=s=>String(s??'').slice(0,150);
 const VOICE_READY_MS=20_000;
+// The server has 0.15 CPU: a stall of up to a second is waited out. The default (0.1 s) ends the song instead.
+const PLAYER_BEHAVIORS={noSubscriber:NoSubscriberBehavior.Pause,maxMissedFrames:50};
 const IDLE_DISCONNECT_MS=120_000;
 const EMPTY_VOICE_MS=90_000;
 
 export class MusicController {
  constructor(client,{checkpoint=async()=>{}}={}){
   this.client=client;this.rooms=new Map();this.locks=new Map();
-  this.checkpoint=checkpoint;this.lastSoundAt=new Map();
+  this.checkpoint=checkpoint;this.lastSoundAt=new Map();this.decoded=new Map();
  }
  async locked(guild,handler){
   const previous=this.locks.get(guild)??Promise.resolve();
@@ -98,18 +101,30 @@ export class MusicController {
   });
  }
 
- /** Soundboard: joins the member's VC if the bot is in none, holds the song, plays one short file, and continues the song.
-  * Answers as soon as the sound is really playing (the Worker takes the KP only then); the music lock is kept until it ends. */
+ /** The samples of a sound, decoded once. A failed attempt is tried again by the next press. */
+ soundPcm(found){
+  let pcm=this.decoded.get(found.id);
+  if(!pcm){pcm=decodeSound(found.path,SOUND_MAX_MS);this.decoded.set(found.id,pcm);pcm.catch(()=>{if(this.decoded.get(found.id)===pcm)this.decoded.delete(found.id);});}
+  return pcm;
+ }
+ /** Decodes every sound ahead of time, one after the other, so that a press only has to mix. */
+ async warmSounds(){
+  for(const found of sounds.values())try{await this.soundPcm(found);}catch{console.warn('soundboard_decode_failed',{sound:found.id});}
+ }
+ /** Soundboard: joins the member's VC if the bot is in none, and mixes one short file on top of the song, which goes on.
+  * Answers as soon as the sound is really playing: the Worker takes the KP only then. */
  async playSound({guildId,userId,sound}){
   if(!/^\d{15,22}$/.test(guildId??'')||!/^\d{15,22}$/.test(userId??''))return {played:false,reason:'invalid'};
   const found=sounds.get(String(sound));
   if(!found||!existsSync(found.path))return {played:false,reason:'unknown_sound'};
-  return new Promise(resolve=>{
-   void this.locked(guildId,()=>this.sound({guildId,userId,found},()=>resolve({played:true})))
-    .then(result=>resolve(result),error=>{console.warn('soundboard_failed',{code:error?.code??'audio'});resolve({played:false,reason:'audio_error'});});
-  });
+  const asked=Date.now();let state='none',result;
+  try{result=await this.locked(guildId,()=>this.sound({guildId,userId,found},status=>{state=status;}));}
+  catch(error){console.warn('soundboard_failed',{code:error?.code??error?.message??'audio'});result={played:false,reason:'audio_error'};}
+  // No member or server: only what is needed to see why a press was silent.
+  console.info('soundboard',{sound:found.id,played:result.played,reason:result.reason??null,song:state,ms:Date.now()-asked});
+  return result;
  }
- async sound({guildId,userId,found},started){
+ async sound({guildId,userId,found},seen){
   const guild=this.client.guilds.cache.get(guildId);
   if(!guild||!this.client.isReady())return {played:false,reason:'bot_unavailable'};
   const channel=guild.voiceStates.cache.get(userId)?.channel;
@@ -118,35 +133,41 @@ export class MusicController {
   if(room&&room.channelId!==channel.id)return {played:false,reason:'other_voice'};
   const wait=(this.lastSoundAt.get(guildId)??-Infinity)+SOUND_GAP_MS-Date.now();
   if(wait>0)return {played:false,reason:'too_soon',waitSec:Math.ceil(wait/1000)};
+  const pcm=await this.soundPcm(found);
   if(!room){try{room=await this.connect(guild,channel);}catch{return {played:false,reason:'connect_failed'};}}
-  const playing=room.player.state.status===AudioPlayerStatus.Playing;
-  const voice=createAudioPlayer({behaviors:{noSubscriber:NoSubscriberBehavior.Pause}});
-  let timer,heard=false;
-  try{
-   const ended=new Promise(resolve=>{
-    voice.once(AudioPlayerStatus.Playing,()=>{heard=true;this.lastSoundAt.set(guildId,Date.now());started();});
-    voice.once(AudioPlayerStatus.Idle,resolve);
-    voice.once('error',resolve);
-    timer=setTimeout(resolve,SOUND_MAX_MS);timer.unref?.();
-   });
-   const resource=createAudioResource(found.path,{inlineVolume:true});
-   resource.volume?.setVolume(soundLoudness(room.queue,found));
-   if(playing)room.player.pause(true);
-   room.connection.subscribe(voice);
-   voice.play(resource);
-   await ended;
-   return heard?{played:true}:{played:false,reason:'audio_error'};
-  }finally{
-   if(timer)clearTimeout(timer);
-   voice.stop(true);
-   if(!room.closed){
-    // Everyone may have left meanwhile: then the song stays held, as onVoiceStateUpdate wants it.
-    try{room.connection.subscribe(room.player);
-     if(playing){if(room.emptyTimer)room.autoPaused=true;else room.player.unpause();}}
-    catch{console.warn('soundboard_music_restore_pending');}
-    if(!room.queue.current&&!room.queue.upcoming.length)this.scheduleIdle(room);
-   }
-  }
+  const {status}=room.player.state;seen(status);
+  const gain=soundLoudness(room.queue,found);
+  // A song that is just starting takes the sound with its first packet; a held or missing song leaves the connection free.
+  const heard=status===AudioPlayerStatus.Playing||status===AudioPlayerStatus.Buffering
+   ?room.overlay.start(pcm,gain):this.soundAlone(room,pcm,gain);
+  if(!await heard)return {played:false,reason:'audio_error'};
+  this.lastSoundAt.set(guildId,Date.now());
+  return {played:true};
+ }
+ /** Nothing is playing: the sound gets a player of its own and the (held) song's player is put back when it ends. */
+ soundAlone(room,pcm,gain){
+  const overlay=new Overlay(),heard=overlay.start(pcm,gain);
+  const voice=createAudioPlayer({behaviors:PLAYER_BEHAVIORS});
+  let done=false;
+  const finish=()=>{
+   if(done)return;done=true;clearTimeout(timer);overlay.stop();voice.stop(true);
+   if(room.alone===finish)room.alone=null;
+   if(room.closed)return;
+   try{room.connection.subscribe(room.player);}catch{console.warn('soundboard_music_restore_pending');}
+   if(!room.queue.current&&!room.queue.upcoming.length)this.scheduleIdle(room);
+  };
+  const timer=setTimeout(finish,SOUND_MAX_MS+3000);timer.unref?.();
+  room.alone?.();room.alone=finish;
+  voice.once(AudioPlayerStatus.Idle,finish);voice.once('error',finish);
+  this.cancelIdle(room);
+  room.connection.subscribe(voice);
+  voice.play(mixedResource({overlay,volume:()=>0}));
+  return heard;
+ }
+ /** Every song goes through here. A sound that has the connection to itself gives it back first. */
+ playTrack(room,track){
+  room.alone?.();
+  room.player.play(mixedResource({path:track.path,overlay:room.overlay,volume:()=>loudness(room.queue)}));
  }
 
  async request({guildId,userId,action,track,volume,loop}){
@@ -220,6 +241,7 @@ export class MusicController {
    room.queue.paused=true;return '⏸ 一時停止した。';
   }
   if(action==='resume'){
+   room.alone?.();
    if(!room.player.unpause())throw Error('一時停止中の曲がない。');
    room.queue.paused=false;return '▶️ 再開した。';
   }
@@ -237,7 +259,6 @@ export class MusicController {
   }
   if(action==='volume'){
    room.queue.setVolume(Number(volume));
-   room.player.state.resource?.volume?.setVolume(loudness(room.queue));
    return '🔊 音量を'+room.queue.volume+'%に変更した。';
   }
   if(action==='loop'){
@@ -247,12 +268,12 @@ export class MusicController {
   throw Error('未対応の音楽コマンドだ。');
  }
  async connect(guild,channel){
-  const player=createAudioPlayer({behaviors:{noSubscriber:NoSubscriberBehavior.Pause}});
+  const player=createAudioPlayer({behaviors:PLAYER_BEHAVIORS});
   const connection=joinVoiceChannel({guildId:guild.id,channelId:channel.id,
     adapterCreator:guild.voiceAdapterCreator,selfDeaf:true,selfMute:false});
   try{await entersState(connection,VoiceConnectionStatus.Ready,VOICE_READY_MS);}
   catch{connection.destroy();throw Error('VCに接続できなかった。接続・発言権限を確認してほしい。');}
-  const room={guildId:guild.id,channelId:channel.id,connection,player,queue:new MusicQueue(),
+  const room={guildId:guild.id,channelId:channel.id,connection,player,queue:new MusicQueue(),overlay:new Overlay(),alone:null,
     forceSkip:false,replacePending:false,idleTimer:null,emptyTimer:null,autoPaused:false,closed:false,recovering:false};
   connection.subscribe(player);
   player.on(AudioPlayerStatus.Idle,()=>{if(!room.closed){
@@ -290,9 +311,7 @@ export class MusicController {
   if(!item){this.scheduleIdle(room);void this.save(room.guildId);return;}
   this.cancelIdle(room);
   try{
-   const resource=createAudioResource(item.track.path,{inlineVolume:true});
-   resource.volume?.setVolume(loudness(room.queue));
-   room.player.play(resource);
+   this.playTrack(room,item.track);
    void this.save(room.guildId);
   }catch{
    console.warn('music_resource_unavailable');
@@ -307,7 +326,7 @@ export class MusicController {
  }
  destroy(room,{preserve=false}={}){
   if(room.closed)return;
-  room.closed=true;this.cancelIdle(room);
+  room.closed=true;this.cancelIdle(room);room.alone?.();room.overlay?.stop();
   if(room.emptyTimer){clearTimeout(room.emptyTimer);room.emptyTimer=null;}
   if(this.rooms.get(room.guildId)===room)this.rooms.delete(room.guildId);
   try{room.player.stop(true);}catch{}
@@ -325,9 +344,7 @@ export class MusicController {
   const item=room.queue.current;
   if(!item)return this.advance(room);
   try{
-   const resource=createAudioResource(item.track.path,{inlineVolume:true});
-   resource.volume?.setVolume(loudness(room.queue));
-   room.player.play(resource);
+   this.playTrack(room,item.track);
    if(room.queue.paused)room.player.pause(true);
   }catch{console.warn('music_restore_resource_failed');this.advance(room,{skip:true});}
  }

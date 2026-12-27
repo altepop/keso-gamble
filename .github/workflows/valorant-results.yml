@@ -151,6 +151,7 @@ jobs:
         run: |
           node --check ../music-voice/server.mjs
           node --check ../music-voice/player.mjs
+          node --check ../music-voice/mixer.mjs
           node --check ../music-voice/queue.mjs
           node --test ../music-voice/test/*.test.mjs
       - name: Restore existing optional model cache for read-only verification
