@@ -5843,6 +5843,13 @@ body .machine .lcd:not(:has(#storyCard.show,#aoriBanner.show)) .msg{transition:o
 .story970{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:3;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .35s,visibility 0s linear .35s;}
 .machine[data-stage="develop"] .story970.on970,.machine[data-stage="mid"] .story970.on970{opacity:1;visibility:visible;transition:opacity .3s;}
 body .machine.story-on970 .devstill{opacity:0 !important;}
+
+/* 9.72 */
+.machine[data-stage="settle"].settle-hit .story970.on972{opacity:1;visibility:visible;z-index:4;transition:opacity .12s;}
+.machine[data-stage="settle"].settle-hit .story970{z-index:4;transition:opacity .5s,visibility 0s linear .5s;}
+@media (min-width:900px){
+html body .machine.machine.machine.machine.machine[data-stage] #vidSeira[src*="m972-reach"]{width:100% !important;object-position:50% 50% !important;-webkit-mask:none !important;mask:none !important;}
+}
 </style>
 </head>
 <body>
@@ -10909,7 +10916,7 @@ window.__perfExport = function(){
   const perScene = {};
   Object.keys(scenes).forEach(function(sc){ perScene[sc] = window.__perfSummary(sc); });
   return {
-    batch: "9.71",
+    batch: "9.72",
     cruiseShown: (function(){ try{ return { on:vidCruise.classList.contains("on"), paused:vidCruise.paused, rs:vidCruise.readyState, opacity:getComputedStyle(vidCruise).opacity }; }catch(e){ return null; } })(),   /* 【9.32 TD-30】ログ内部の batch 表記を現行バッチへ正す */
     exportedAt: new Date().toISOString(),
     userAgent: navigator.userAgent, gpu: gpu968(),
@@ -11220,6 +11227,14 @@ window.__clipRegistry = CLIP_REGISTRY;
 /* 互換ビュー：場面側の再生コードは CLIPS2／CLIPS2_SD／CLIPS2_HQ を
    参照し続けるが、その実体はレジストリの明示参照から構築する
    （文字列置換による派生は一切しない） */
+/* 9.72 */
+if(window.matchMedia && matchMedia("(min-width:900px)").matches){
+  [["superS","orbit","24db388a552b899447a8030674e0848e035c79d9e8d22680845f37a1eacd1133"],["superCrystal","crystal","6692492ff1a35bdae7c7b5cf43f14b72e5dbd8f9e73846d8f086a406d12b36e5"],["superVoyage","voyage","fd3e7d1e16839f5cf414d04abfac968f3ad117194c9156a9fb100280db4b91af"]].forEach(function(a){
+    const r = CLIP_REGISTRY[a[0]], src = "assets/video60s/m972-reach-"+a[1]+"-pc.mp4"; if(!r) return;
+    ["sd","hq"].forEach(function(q){ r[q] = Object.assign({}, r[q], { src:src, sha256:a[2], w:1920, h:1080, aspect:"16:9", dur:8.0 }); });
+    CLIPS2[a[0]] = src; POSTERS2[a[0]] = "assets/m972-reach-"+a[1]+"-pc.webp";
+  });
+}
 const CLIPS2_SD = {}, CLIPS2_HQ = {};
 Object.keys(CLIP_REGISTRY).forEach(function(k){
   const r = CLIP_REGISTRY[k];
@@ -13808,7 +13823,7 @@ window.__stageLog.push({ t: Math.round(t0), gen: window.__reachGen, from: cur, t
     return true;
   }
   if(!REACH_STAGE_ORDER[stage]) return false;
-  if(cur !== stage){ if(stage!=="develop") Story970.hide(); }
+  if(cur !== stage){ if(stage!=="develop") Story970.hide(); if(stage==="final") Story970.prep(); }
   if(cur === stage) return true;   /* 同一段階再入：副作用の重複なし */
   const expected = cur ? REACH_STAGE_ORDER[cur] + 1 : 1;
   if(REACH_STAGE_ORDER[stage] !== expected){
@@ -14929,7 +14944,14 @@ const Story970={ route:null, key:null, timer:0, stop:0, tok:0,
     if(window.__reachGen!==g || window.__reachPhase!=="mid" || !this.route) return;
     if(document.querySelector(".charcut.show,.fullvid.show,.cutin.show,.overlay.show")) return;
     this.show(5.55,8.5); this.timer=setTimeout(()=>{ if(window.__reachGen===g) this.hide(); },3000); },3800); },
-  end(){ this.hide(); this.route=null; }
+  end(){ this.hide(); this.route=null; clearTimeout(this.done); const v=this.v(); if(v) v.classList.remove("on972"); },
+  done:0,
+  clearSrc(){ const a=this.src(this.route); return { src:a.src.replace("m970-","m972-clear-"), poster:a.poster.replace("m970-","m972-clear-") }; },
+  /* 最終図柄の間に読み込む（当落によらず同じ） */
+  prep(){ const v=this.v(); if(!v||!this.route||fxReduced()) return; const a=this.clearSrc(); setTimeout(()=>{ if(!this.route||machine.dataset.stage!=="final") return; if(v.getAttribute("src")!==a.src){ v.poster=a.poster; v.preload="auto"; v.src=a.src; } },900); },
+  clear(){ const v=this.v(); if(!v||!this.route||v.getAttribute("src")!==this.clearSrc().src) return false;
+    try{ v.currentTime=.3; }catch(e){} const p=v.play(); if(p&&p.catch) p.catch(()=>{}); v.classList.add("on972"); clearTimeout(this.done);
+    this.done=setTimeout(()=>{ v.classList.remove("on972"); setTimeout(()=>{ if(!v.classList.contains("on972")&&!v.classList.contains("on970")) v.pause(); },600); },1900); return true; }
 };
 const STORY_SAY970={
   orbit:{ msg:"軌道が、崩れていく…！", go:"軌道を、引き戻せ！！", cut:"環が、軌道を外れます。引き戻します！", tap:"傾き、抑えます！", hold:"まだ、傾いています。", ok:"軌道、取り戻した", ng:"軌道、崩れた…" },
@@ -15280,7 +15302,7 @@ async function cutinBarrage(route, level, targetNum){
     if(now===was) return; was=now;
     if(fxReduced()) return;
     if(st==="mid"){ off(); const k=(window.__reachGrade||0)>=2 ? "hitB955" : (alt++%2 ? "hitA955" : "hitC955"), src=CLIPS2[k]; if(src && v.getAttribute("src")!==src){ v.src=src; } v.preload="auto"; }
-    else if(hit && v.getAttribute("src")){ try{ v.currentTime=0; }catch(e){} const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }
+    else if(hit){ const go=()=>{ if(!m.classList.contains("settle-hit")||!v.getAttribute("src")) return; try{ v.currentTime=0; }catch(e){} const p=v.play(); if(p&&p.catch) p.catch(()=>{}); }; if(Story970.clear()) setTimeout(go,1500); else go(); }
     else if(!st) off();
   }).observe(m,{attributes:true,attributeFilter:["data-stage","class"]});
 })();
