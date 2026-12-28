@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-0159beb1ffd9b71e';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-0159beb1ffd9b71e';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-0159beb1ffd9b71e';
-import {ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-0159beb1ffd9b71e';
+import {pageBoard} from './page-board.js?v=web-fd62c142b2293532';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-fd62c142b2293532';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-fd62c142b2293532';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-fd62c142b2293532';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -25,29 +25,31 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-0159beb1ffd9b71e');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-fd62c142b2293532');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  function formalDisplay(){
   const ui=current(),s=ui.session;
   if(!ui.owner)return '<section class="asset-card"><p class="helper">KP口座につなぐと打てます。デモでは対局できません。</p></section>';
   const btn=(name,title,n='',off=false)=>'<button type="button" class="action-btn" data-action="mahjong-'+name+'" data-mahjong-choice="'+escape(n)+'"'+(ui.busy||off?' disabled':'')+'>'+escape(title)+'</button>';
-  let h='<section class="asset-card" aria-label="鬼神卓"><p class="helper">参加費は最大5,000 KP。1位＋200%、2位＋50%、3位−25%、4位−100%。条件を確認してから始まります。</p>';
+  let h='<section class="asset-card" aria-label="鬼神卓"><p class="helper">東風は最大5,000 KP、上位の半荘は最大1,000,000 KP。1位＋200%、2位＋50%、3位−25%、4位−100%。条件を確認してから始まります。</p>';
   h+=btn('formal-refresh',ui.loaded?'最新の状態に更新':'鬼神卓を開く','',Boolean(ui.pending));
   if(ui.loaded&&!ui.canStart)h+='<p class="helper">新規参加停止中。進行中の対局は再開できます。</p>';
   if(ui.loaded&&ui.canStart&&!ui.pending&&s?.status!=='playing'){
-   h+='<div class="mahjong-lobby">'+ENTRY_OPTIONS.map(n=>btn('formal-select',format(n)+' KP 卓',n)).join('')+'</div>';
+   const lobby=entries=>'<div class="mahjong-lobby">'+entries.map(n=>btn('formal-select',format(n)+' KP 卓',n)).join('')+'</div>';
+   h+='<h3>鬼神卓 ・ 東風</h3>'+lobby(EAST_ENTRIES);
+   if(ui.hanchan)h+='<h3>上位鬼神卓 ・ 半荘</h3><p class="helper">東1局から南4局まで（連荘あり）。順位で精算。遺物で損失が増えると借KPが発生する場合があります。</p>'+lobby(HANCHAN_ENTRIES);
    if(ui.selected!==null){
     const n=ui.selected;
-    h+='<p>参加費 '+format(n)+' KP ／ 遺物なしの最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p><p class="helper">🔮 遺物も効く：勝ちの純利益に最大＋'+format(n*6)+' KP。負けは減る額も増える（4位で最大−'+format(n*3)+' KP。足りない分は借KP）。</p>'+btn('formal-start','条件を確認して開始',n)+btn('formal-cancel','キャンセル');
+    h+='<h3>'+(isHanchan(n)?'上位鬼神卓 ・ 半荘':'鬼神卓 ・ 東風')+'</h3><p>参加費 '+format(n)+' KP ／ 遺物なしの最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p><p class="helper">🔮 遺物も効く：勝ちの純利益に最大＋'+format(n*6)+' KP。3位は最大−'+format(n*3/4)+' KP、4位は最大−'+format(n*3)+' KPの追加損失。</p><p><strong>遺物込みの最大損失は3位で−'+format(n)+' KP、4位で−'+format(n*4)+' KP</strong>。残高の不足分は借KPになります。</p>'+btn('formal-start',isHanchan(n)?format(n)+' KPで半荘を開始':'条件を確認して開始',n)+btn('formal-cancel','キャンセル');
    }
   }
-  const show=playback(ui.board,s?.lastRound,s?.entry?'参加費 '+format(s.entry)+' KP':'',true);
+  const show=playback(ui.board,s?.lastRound,s?.entry?(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP':'',true);
   if(show&&!ui.pending&&!ui.busy)return show;
   if(s?.lastRound&&ui.board.seen!==s.lastRound.number&&!ui.pending&&!ui.busy)return resultBoard(s.lastRound,names,s.status==='finished',escape,ui.board);
   if(s?.status==='playing'&&tileLabel){
    if(ui.busy||(!ui.pending&&!ui.message.includes('再試行'))){
-    h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,'参加費 '+format(s.entry)+' KP',true,ui.busy);
+    h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP',true,ui.busy);
    }
   }else if(s?.status==='finished'){
    h+='<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('');
@@ -92,7 +94,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     const response=await wallet.mahjongEastState();if(current()!==ui)return;
     if(ui.session?.matchId!==response.session?.matchId)ui.board=newControls();
     await present(ui.board,response.session?.proof,[]);
-    ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
+    ui.hanchan=HANCHAN_ENTRIES.every(n=>response.entries?.includes(n));ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
     ui.message=response.isolated?'隔離検証用の卓です。':'';
    }else{
     const pending=ui.pending,waited=performance.now(),own=thrown(ui),response=await sendOperation(ui,pending);if(current()!==ui)return;
@@ -117,7 +119,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  function display(){
   const ui=current();
   if(ui.session?.status==='playing'||(ui.session?.lastRound&&ui.board.seen!==ui.session.lastRound.number))return formalDisplay();
-  return pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人東風戦',title:'1位なら参加費の2倍が増える'})+formalDisplay();
+  return pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay();
  }
  async function action(type,index){
   if(['board-tick','board-speed','board-resume'].includes(type)){

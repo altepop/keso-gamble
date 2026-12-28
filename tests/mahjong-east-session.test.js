@@ -3,9 +3,10 @@ import assert from 'node:assert/strict';
 import {MAX_ENTRY_KP,ENTRY_OPTIONS,entryKP,payoutFor} from '../js/mahjong-east/terms.js';
 import {createEastSession,baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
 import {createC3EastCpu} from '../services/valorant-results/src/mahjong-east-c3.js';
-test('entry and rank payout cap: net loss never exceeds 5000 KP',()=>{
- assert.equal(MAX_ENTRY_KP,5000);
- for(const n of [0,-1,5001,10000,1000000,1000001,10000000,'5000',NaN,500001])assert.throws(()=>entryKP(n));
+test('entry and rank payout cap: net loss before relics is bounded by entry',()=>{
+ assert.equal(MAX_ENTRY_KP,1000000);
+ for(const n of [0,-1,5001,9999,10001,1000001,10000000,'5000',NaN,500001])assert.throws(()=>entryKP(n));
+ assert.deepEqual(ENTRY_OPTIONS,[100,500,1000,5000,10000,50000,100000,500000,1000000]);
  for(const entry of ENTRY_OPTIONS){
   const scores=[40000,30000,20000,10000];
   const results=scores.map((_,i)=>payoutFor(entry,scores,i));
@@ -35,4 +36,22 @@ test('C3 receives only masked MJAI history and rejects model failure',async()=>{
   throw Error('fixture model unavailable');
  });
  await assert.rejects(cpu(q,g.current),/fixture model unavailable/);
+});
+
+test('upper table continues through South 4, including a South checkpoint restore',async()=>{
+ const opts={seed:17,entry:1000000,chooseCpu:baselineEastCpu()};
+ let session=await createEastSession(opts),s=session.snapshot(),restored=false;
+ while(s.status==='playing'){
+  assert.ok(s.seq<4000);
+  if(!restored&&s.request.view.round>=4){
+   session=await createEastSession({...opts,checkpoint:session.exportCheckpoint()});
+   assert.equal(session.snapshot().request.view.round,s.request.view.round);
+   restored=true;
+  }
+  s=await session.move({sequence:s.seq,choice:0});
+ }
+ assert.ok(restored);
+ assert.equal(s.lastRound.round,7);
+ assert.equal(s.status,'finished');
+ assert.equal(s.settlement.entry,1000000);
 });

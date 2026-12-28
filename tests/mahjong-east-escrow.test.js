@@ -7,10 +7,10 @@ import {createEastEscrow} from '../services/valorant-results/src/mahjong-east-es
 const schema=readFileSync(new URL('../services/valorant-results/schema/mahjong-east-isolated.sql',import.meta.url),'utf8');
 const subject={guild:'100000000000000100',user:'100000000000000101'};
 const matchId='match-000000000001',entry=5000;
-function fixture(){
+function fixture(sql=schema){
  const db=new DatabaseSync(':memory:');
  db.exec("CREATE TABLE kp_wallets(guild TEXT,user TEXT,balance INTEGER CHECK(balance>=0),PRIMARY KEY(guild,user));CREATE TABLE kp_debts(guild TEXT,user TEXT,amount INTEGER);CREATE TABLE kp_ledger(id TEXT PRIMARY KEY,guild TEXT,user TEXT,delta INTEGER,kind TEXT,at INTEGER);CREATE TRIGGER kp_ledger_apply AFTER INSERT ON kp_ledger BEGIN UPDATE kp_wallets SET balance=balance+NEW.delta WHERE guild=NEW.guild AND user=NEW.user;SELECT CASE WHEN changes()!=1 THEN RAISE(ABORT,'missing wallet') END;END;");
- db.exec(schema);
+ db.exec(sql);
  db.prepare('INSERT INTO kp_wallets VALUES(?,?,?)').run(subject.guild,subject.user,entry*2);
  const d1={prepare(sql){return {bind(...args){return {async run(){return db.prepare(sql).run(...args)},async first(){return db.prepare(sql).get(...args)??null}}}}}};
  const balance=()=>db.prepare('SELECT balance FROM kp_wallets').get().balance;
@@ -73,5 +73,26 @@ test('v3 commands reject old terms and insufficient player balance, then settle 
   assert.equal(balance(),5000);
   run('east-miai-v3','move',3);
   assert.equal(balance(),8750);
+ }finally{db.close();}
+});
+
+test('live additive schema preserves East games and settles each upper stake once',async()=>{
+ const ledger=readFileSync(new URL('../services/valorant-results/schema/mahjong-east-ledger.sql',import.meta.url),'utf8');
+ const {db,escrow,balance}=fixture(ledger.split('-- Additive:')[0]);
+ try{
+  db.exec("INSERT INTO mahjong_east_matches VALUES('old', '"+subject.guild+"','"+subject.user+"',5000,'east-miai-v3','open',NULL,1,NULL)");
+  db.exec(ledger);db.exec(ledger);
+  const first={operationId:'operation-00000001',matchId,entry:10000,at:1};
+  await assert.rejects(escrow.start(subject,first),/match conflict/);
+  db.exec("UPDATE mahjong_east_matches SET status='refunded',payout=entry,closed_at=2 WHERE id='old'");
+  for(const stake of [10000,50000,100000,500000,1000000]){
+   db.exec('UPDATE kp_wallets SET balance='+stake);
+   const cmd={operationId:'start-operation-'+stake,matchId:'match-operation-'+stake,entry:stake,at:3};
+   await escrow.start(subject,cmd);await escrow.start(subject,cmd);
+   assert.equal(balance(),0);
+   const close={...cmd,at:4,operationId:'close-operation-'+stake,session:{snapshot:()=>({status:'finished',entry:stake,scores:[40000,30000,20000,10000]})}};
+   await escrow.settle(subject,close);await escrow.settle(subject,close);
+   assert.equal(balance(),stake*3);
+  }
  }finally{db.close();}
 });

@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-0159beb1ffd9b71e';
-import {boardStyle} from './board-style.js?v=web-0159beb1ffd9b71e';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-fd62c142b2293532';
+import {boardStyle} from './board-style.js?v=web-fd62c142b2293532';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-0159beb1ffd9b71e';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-0159beb1ffd9b71e';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-0159beb1ffd9b71e';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-fd62c142b2293532';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-fd62c142b2293532';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-fd62c142b2293532';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -273,7 +273,7 @@ export function resultBoard(r,names,done,escape,state={}){
  const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
  return `<east-board data-auto="-1"><div class="frame" style="visibility:hidden"><section class="mb-stage"><div class="mb-felt"></div>
  <div class="mb-result-bg"><div class="mb-result" role="dialog" aria-label="局の結果">
- <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">東${NUM[r.round]}局　${+r.honba}本場${spoken?'　'+spoken:''}</p>
+ <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">${WIND[Math.floor(r.round/4)]}${NUM[r.round%4]}局　${+r.honba}本場${spoken?'　'+spoken:''}</p>
  ${tiles}<p style="font-size:25px">${r.tenpai&&r.tenpai.some(Boolean)?'テンパイ　':''}${details}</p>
  <div class="mb-deltas">${r.delta.map((d,i)=>`<div class="mb-delta me"><span>${names[i]}</span><b class="${d>0?'plus':'minus'}">${d>0?'+':''}${Number(d).toLocaleString()}</b></div>`).join('')}</div>
  ${review?`<button class="mb-btn proof-result" data-wall>牌山を確認　${proofStatus(review)}</button>`:''}

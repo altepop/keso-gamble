@@ -1,4 +1,4 @@
-import {stockStoryChoices} from './stock-stories.js?v=web-0159beb1ffd9b71e';
+import {stockStoryChoices} from './stock-stories.js?v=web-fd62c142b2293532';
 const kp=n=>Math.floor(n).toLocaleString('ja-JP')+' KP';
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 export function stockPrice(base,benefits){const percent=benefits?.percent??0;return base-Math.min(2000,Math.floor(base*percent/100));}
