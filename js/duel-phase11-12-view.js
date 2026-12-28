@@ -187,11 +187,12 @@ export function duelHistoryPanel({open=false,busy=false,data=null,error='',mode=
 }
 const kp=n=>Number(n).toLocaleString('ja-JP')+' KP';
 /** CPU戦 board: what is left today, the seven games, and the rules in one place. status comes from the server. */
-export function duelBrainVerdict(iq){
- if(iq===58)return '🪦 全部かんたん。お前、今日いちばん頭使ったのログインだろ。CPUが接待疲れで有休申請してきたぞ。';
- if(iq<80)return '📉 速報です。7種目すべてで勝利した選手が、たった今、知能指数に敗北しました。本人はまだ勝ったと思っています。';
- if(iq<90)return '🧠 脳みそ、家に忘れてきた？ 取りに帰れ。道がわからなかったら「かんたん」のCPUに迎えに来てもらえ。';
- if(iq<100)return '🤡 ちょっと待て。7勝もして知能指数はまだ二桁！？ そのドヤ顔いったんしまえ。記念撮影は三桁になってからだ。';
+export function duelBrainVerdict(iq,easy=0,strong=0){
+ if(iq===58)return '全種目かんたんてお前wwwwww どんだけ負けんの怖いねん。７回も「かんたん」押しといて、最後に「知能指数」だけは一丁前に見に来たんか。アホすぎるやろ。';
+ if(iq<100&&strong>0)return 'はいはい「つよいに'+strong+'種目勝った」な。そこだけ声デカいのほんまキモいわwwww 「かんたんで'+easy+'種目済ませて知能指数'+iq+'でした」まで一息で言えや。';
+ if(iq<80)return 'どひゃーwwwwww 知能指数'+iq+'て。お前が今日いちばん頭使うん、今から難易度のとこだけ綺麗に切り取ってスクショ上げる時やろ。姑息なアホやなあ。';
+ if(iq<90)return '「７種目いけたわ」ちゃうねん。こっちは「ふつう」押す勇気が何回あったか聞いとんねん。急に黙んなやヘタレwwww';
+ if(iq<100)return 'うっっっわ、二桁で止まっとるwwww あと'+(100-iq)+'足りんかったなあ。何が足りんかって？ 頭や。聞き返すな、二度手間やねん。';
  if(iq<=120)return '今日の調子はまずまず。7種目お疲れさま。';
  if(iq<130)return '👏 いや、頭キレすぎだろ！！ 盤面も駆け引きもここまでこなすのか。今日の作戦会議、全部お前に任せたい。';
  if(iq<142)return '🏆 天才すぎる！！ その頭脳、限界集落で独占していいのか！？ 今日からお前が参謀総長だ。全員、メモを取れ！！';
@@ -211,7 +212,7 @@ export function duelBrainReport(left,now,compact=false){
  const strong=levels.filter(level=>level==='strong').length;
  const iq=107-7*easy+5*strong,age=39+3*easy-3*strong;
  const headline='今日の知能指数は '+iq+'！ 脳年齢は '+age+'歳！';
- const verdict=duelBrainVerdict(iq);
+ const verdict=duelBrainVerdict(iq,easy,strong);
  if(compact)return '<p role="status">🧠 '+headline+'（ゲーム内評価）<br>'+verdict+'</p>';
  const rows=games.map((game,i)=>'<tr><th scope="row">'+names[game]+'</th><td>'+DUEL_CPU_LEVELS[levels[i]]+'</td></tr>').join('');
  return '<section class="panel"><div class="card-body" role="status">'+
