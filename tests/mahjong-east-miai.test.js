@@ -167,10 +167,12 @@ test('while a reply is pending the player can leave the table and come back, but
  await reply();await move;assert.doesNotMatch(ui.display(),/data-locked/);
 });
 
-test('the table shows the entry fee, not the engine name',async()=>{
- const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
- const session={...s.snapshot(),matchId:'sample'};
- const ui=createMahjongPanel({wallet:{mahjongEastState:async()=>({session})},context:()=>({live:true,owner:'a'}),render:()=>{}});
- await ui.action('formal-refresh');
- assert.match(ui.display(),/class="table-name">参加費 100 KP</);
-});
+for(const [entry,label] of [[100,'東風 ・ 参加費 100 KP'],[1000000,'半荘 ・ 参加費 1,000,000 KP']]){
+ test('table shows format and entry fee: '+label,async()=>{
+  const s=await createEastSession({seed:17,entry,chooseCpu:baselineEastCpu()});
+  const session={...s.snapshot(),matchId:'sample'};
+  const ui=createMahjongPanel({wallet:{mahjongEastState:async()=>({session})},context:()=>({live:true,owner:'a'}),render:()=>{}});
+  await ui.action('formal-refresh');
+  assert.ok(ui.display().includes('class="table-name">'+label+'<'));
+ });
+}
