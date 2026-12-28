@@ -226,7 +226,7 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  if(mode==='home')return header+duelEntryPanel({info,user,live,cpu,debt,progress:entryProgress,busy:entryProgressBusy,error:entryProgressError,delta:entryProgressDelta})+nav+'</div>';
  if(mode==='pve')return header+back+
   '<section class="duel-mode-header"><h2>🤖 PvE・CPU攻略</h2><p>種目と強さを選んで勝つと、その場でKPが入る。</p></section>'+
-  duelCpuBoard({status:cpu,debt})+duelSportPicker({mode:'pve',progress:entryProgress,selected:pveUi?.game,cpu})+duelPvePanel({...pveUi,cpu,live,open:true})+
+  duelCpuBoard({status:cpu,debt})+(live?duelMindPanel(entryProgress):'')+duelSportPicker({mode:'pve',progress:entryProgress,selected:pveUi?.game,cpu})+duelPvePanel({...pveUi,cpu,live,open:true})+
   '<details class="panel duel-secondary"><summary>報酬・詳しい戦績</summary><div class="card-body"><p class="helper">確定済みの履歴は「7種目の対局履歴・熟練度を見る」から確認できる。</p>'+
   '<button type="button" class="action-btn" data-duel-pve-rewards="1">報酬・戦績を取得</button></div></details>'+nav+'</div>';
  if(mode==='practice')return header+back+
@@ -326,3 +326,109 @@ export function duelScreen({info,user,live,cash,selectedId,game='othello',stake=
  ${duelOperationsPanel(operationsUi??{})}
  ${nav}</div>`;
 }
+
+
+export function duelMindPanel(progress){
+ if(!Array.isArray(progress?.skills))return '<p class="helper">知能テストの解放にはCPU戦績の取得が必要だ。</p>';
+ const missing=sportsGames.filter(([id])=>!progress.skills.some(s=>s.mode==='pve'&&s.game===id&&Number(s.wins)>0));
+ return '<section class="panel"><div class="card-body"><h3 class="panel-title">🧠 決闘知能テスト ・ '+(sportsGames.length-missing.length)+' / '+sportsGames.length+'</h3>'+
+ (missing.length?'<p class="helper">各種目でCPUに累計1勝すると解放。難易度は自由。<br>残り '+missing.map(g=>g[2]).join('、')+'</p>':
+ '<p class="helper">全種目制覇！ 全9問・時間制限なし。KP変動なし。正式なIQとは異なるゲーム内スコアだ。</p><button type="button" class="action-btn primary" data-mind-start>測定する</button>')+
+ '</div></section>';
+}
+
+export function mindQuestions(){
+ const pick=n=>Math.floor(Math.random()*n);
+ const shuffle=items=>{
+  for(let i=items.length-1;i>0;i--){
+   const j=pick(i+1);
+   [items[i],items[j]]=[items[j],items[i]];
+  }
+  return items;
+ };
+ const questions=[];
+ for(let level=0;level<3;level++){
+  const a=1+pick(8),b=2+pick(5);
+  const seq=[a];
+  for(let i=0;i<5;i++)seq.push(level===0?seq[i]+b:level===1?seq[i]+b+i:seq[i]*2+b);
+  const answer=seq.pop();
+  questions.push({area:'規則性',prompt:seq.join(' → ')+' → ？',answer,
+   choices:shuffle([answer,answer+1,answer-2,answer+b]),
+   why:['毎回 '+b+' を足す。','足す数が '+b+' から毎回1ずつ増える。','毎回2倍して '+b+' を足す。'][level]});
+
+  const order=shuffle(['A','B','C','D','E','F'].slice(0,4+level));
+  const clues=shuffle(order.slice(1).map((x,i)=>pick(2)?order[i]+'は'+x+'より先':x+'は'+order[i]+'より後'));
+  const rank=1+pick(order.length-2);
+  questions.push({area:'論理',prompt:order.length+'人の着順。'+(rank+1)+'位は誰？\n'+clues.join('。 '),
+   answer:order[rank],choices:shuffle([...order]),why:'先着順は '+order.join(' → ')+'。'});
+
+  const dirs=['↑','→','↓','←'],start=pick(4);
+  let facing=start;
+  const steps=Array.from({length:2+level},()=>{
+   const turn=1+pick(3);
+   facing=(facing+turn)%4;
+   return ['','右90°','180°','左90°'][turn];
+  });
+  questions.push({area:'空間把握',prompt:dirs[start]+' から順に回転。最後の向きは？\n'+steps.join(' → '),
+   answer:dirs[facing],choices:dirs,why:'右回りに換算すると合計で '+((facing-start+4)%4)*90+'°（一周分を除く）。'});
+ }
+ return questions;
+}
+
+function openMindTest(){
+ const dialog=document.createElement('dialog');
+ dialog.className='panel';
+ dialog.style.cssText='width:min(92vw,420px);max-height:85dvh;overflow:auto;margin:auto;padding:20px;background:#131c30;color:white;border:1px solid #526482;border-radius:18px;white-space:pre-line';
+ const add=(tag,label,action)=>{
+  const el=document.createElement(tag);
+  el.textContent=label;
+  if(action){
+   el.type='button';
+   el.className='action-btn';
+   el.style.margin='4px';
+   el.onclick=action;
+  }
+  dialog.append(el);
+  return el;
+ };
+ function begin(){
+  const questions=mindQuestions(),answers=[];
+  function draw(){
+   dialog.replaceChildren();
+   const current=questions[answers.length];
+   if(current){
+    add('p',current.area+'  ・  '+(answers.length+1)+' / '+questions.length);
+    add('h3',current.prompt);
+    for(const option of current.choices)add('button',String(option),()=>{
+     answers.push(option);
+     draw();
+    });
+   }else{
+    const scores=new Map();
+    const correct=questions.filter((q,i)=>{
+     const hit=q.answer===answers[i];
+     scores.set(q.area,(scores.get(q.area)||0)+Number(hit));
+     return hit;
+    }).length;
+    add('h2','決闘知能スコア  '+Math.round(correct*100/questions.length)+' / 100');
+    add('p',correct+'問正解 ・ 正答率を四捨五入したゲーム内評価');
+    for(const [area,n] of scores)add('p',area+'  '+n+' / 3');
+    add('button','新しい問題で再挑戦',begin);
+    questions.forEach((q,i)=>{
+     if(answers[i]!==q.answer)add('p','問'+(i+1)+'  '+q.prompt+'\n回答 '+answers[i]+' ／ 正解 '+q.answer+'\n'+q.why);
+    });
+   }
+   add('button',current?'中止する':'閉じる',()=>dialog.close());
+   dialog.scrollTop=0;
+   dialog.querySelector('button').focus({preventScroll:true});
+  }
+  draw();
+ }
+ dialog.addEventListener('close',()=>dialog.remove(),{once:true});
+ document.body.append(dialog);
+ dialog.showModal();
+ begin();
+}
+if(typeof document!=='undefined')document.addEventListener('click',event=>{
+ if(event.target.closest?.('[data-mind-start]'))openMindTest();
+});
