@@ -187,10 +187,34 @@ export function duelHistoryPanel({open=false,busy=false,data=null,error='',mode=
 }
 const kp=n=>Number(n).toLocaleString('ja-JP')+' KP';
 /** CPU戦 board: what is left today, the seven games, and the rules in one place. status comes from the server. */
+// Decode the best tier using the same daily prices as the reward board.
+// Cosmetic only. No bonus for repeat wins or the daily multiplier.
+export function duelBrainReport(left,now,compact=false){
+ const games=Object.keys(names);
+ if(left.cleared!==games.length)return compact?'':
+  '<p class="helper">🧠 今日の知能指数と脳年齢は全7種目クリアで発表！ あと'+(games.length-left.cleared)+'種目</p>';
+ const levels=games.map(game=>Object.keys(DUEL_CPU_LEVELS).find(level=>
+  left.best[game]===duelCpuKp(game,level,now)));
+ if(levels.some(level=>!level))return '';
+ const points=levels.reduce((sum,level)=>sum+({easy:0,normal:1,strong:2})[level],0);
+ const iq=72+5*points,age=60-3*points;
+ const headline='今日の知能指数は '+iq+'！ 脳年齢は '+age+'歳！';
+ if(compact)return '<p role="status">🧠 '+headline+'（ゲーム内評価）</p>';
+ const rows=games.map((game,i)=>'<tr><th scope="row">'+names[game]+'</th><td>'+DUEL_CPU_LEVELS[levels[i]]+'</td></tr>').join('');
+ return '<section class="panel"><div class="card-body" role="status">'+
+  '<h3 class="panel-title">🧠 今日の脳診断 ・ 7種目制覇</h3>'+
+  '<strong class="led amber">'+headline+'</strong>'+
+  '<p>'+(points===14?'全種目つよい達成！ 今日は脳がフル回転だ。':'もっと強いCPUを倒すと記録更新！')+'</p>'+
+  '<details><summary>クリア難易度と採点方法</summary><table><tbody>'+rows+'</tbody></table>'+
+  '<p class="helper">今日の各種目の最高難易度を集計。かんたん0点、ふつう1点、つよい2点。合計'+points+' / 14点。1点ごとに知能指数は72から5上がり、脳年齢は60歳から3歳下がる。日本時間0時にリセット。</p></details>'+
+  '<small>決闘の成績をもとにした遊びの評価だ。実際のIQや脳年齢は測定できない。</small></div></section>';
+}
+
 export function duelCpuBoard({status=null,debt=0,now=Date.now()}={}){
  const left=duelCpuLeft(status,now),today=duelCpuTodayGame(now);
  return pageBoard({icon:'duels',label:'今日のCPU戦',aside:'0時に更新',title:left.total?'あと最大':'今日の分は全部取った',value:left.total?kp(left.total):'',
   note:left.sweep?'7種目すべてに勝つと、さらに +'+kp(left.sweep)+'（いま '+left.cleared+'/'+left.count+'）':'7種目制覇 達成！'+(left.extra?' 2勝目からは +'+kp(DUEL_CPU_EXTRA)+'（あと'+left.extra+'回）':'')})+
+ duelBrainReport(left,now)+
  (debt>0?'<p class="duel-cpu-debt"><b>借KP '+kp(debt)+' がある間も遊べる。</b>参加費はなく、勝って入ったKPは1分ほどで自動的に返済に回る。</p>':'')+
  '<details class="panel duel-cpu-rules"><summary>CPU戦の報酬</summary><div class="card-body"><table><caption class="helper">その日、その種目で最初に勝った時</caption><tbody>'+
  Object.entries(DUEL_CPU_KP).map(([level,amount])=>'<tr><th scope="row">'+DUEL_CPU_LEVELS[level]+'</th><td>+'+kp(amount)+'</td></tr>').join('')+'</tbody></table>'+
@@ -204,7 +228,7 @@ export function duelCpuResult(match,now=Date.now()){
  if(match?.turn!=='finished'||!match.winner)return '';
  if(!reward)return '<p role="status">報酬を読み込めなかった。「資産」の入出金履歴で確認できる。</p>';
  const left=duelCpuLeft(reward.today,now),total=reward.amount+reward.sweep,won=match.winner==='human'||match.winner==='draw'&&duelCpuDrawWins(match.game,match.level);
- return '<div class="duel-cpu-paid" role="status">'+(total?'<small>'+(match.winner==='draw'?'引き分けで達成':'勝利の報酬')+'</small><strong class="led amber">+'+kp(total)+'</strong>'+(reward.sweep?'<b>7種目制覇！ +'+kp(reward.sweep)+' 込み</b>':''):
+ return duelBrainReport(left,now,true)+'<div class="duel-cpu-paid" role="status">'+(total?'<small>'+(match.winner==='draw'?'引き分けで達成':'勝利の報酬')+'</small><strong class="led amber">+'+kp(total)+'</strong>'+(reward.sweep?'<b>7種目制覇！ +'+kp(reward.sweep)+' 込み</b>':''):
   '<b>'+(won?'今日はこの勝ち方の報酬を全部受け取った':'今回は 0 KP。減ってはいない')+'</b>')+'<p>'+(left.total?'今日はあと最大 '+kp(left.total)+(left.sweep?'・7種目 '+left.cleared+'/'+left.count:''):'今日の分は全部取った。0時に復活する')+'</p></div>';
 }
 export function duelPvePanel({cpu=null,now=Date.now(),live=false,busy=false,preview=null,match=null,error='',message='',sessionInput='',pending=null,open=false,game='othello',level='normal',rewardsOpen=false,rewards=null,rewardsError='',historyUi=null,abandonConfirm='',skillSummary=null,selectedCell=null,pokerPicks=[],animationSlots=[]}={}){
