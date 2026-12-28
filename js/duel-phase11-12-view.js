@@ -187,6 +187,17 @@ export function duelHistoryPanel({open=false,busy=false,data=null,error='',mode=
 }
 const kp=n=>Number(n).toLocaleString('ja-JP')+' KP';
 /** CPU戦 board: what is left today, the seven games, and the rules in one place. status comes from the server. */
+export function duelBrainVerdict(iq){
+ if(iq===58)return '🪦 全部かんたん。お前、今日いちばん頭使ったのログインだろ。CPUが接待疲れで有休申請してきたぞ。';
+ if(iq<80)return '📉 速報です。7種目すべてで勝利した選手が、たった今、知能指数に敗北しました。本人はまだ勝ったと思っています。';
+ if(iq<90)return '🧠 脳みそ、家に忘れてきた？ 取りに帰れ。道がわからなかったら「かんたん」のCPUに迎えに来てもらえ。';
+ if(iq<100)return '🤡 ちょっと待て。7勝もして知能指数はまだ二桁！？ そのドヤ顔いったんしまえ。記念撮影は三桁になってからだ。';
+ if(iq<=120)return '今日の調子はまずまず。7種目お疲れさま。';
+ if(iq<130)return '👏 いや、頭キレすぎだろ！！ 盤面も駆け引きもここまでこなすのか。今日の作戦会議、全部お前に任せたい。';
+ if(iq<142)return '🏆 天才すぎる！！ その頭脳、限界集落で独占していいのか！？ 今日からお前が参謀総長だ。全員、メモを取れ！！';
+ return '👑 全種目つよい制覇！！ 最高記録だ！！ CPUが7体そろって弟子入り志願。もう決闘の攻略本はお前の対局履歴でいい。';
+}
+
 // Decode the best tier using the same daily prices as the reward board.
 // Cosmetic only. No bonus for repeat wins or the daily multiplier.
 export function duelBrainReport(left,now,compact=false){
@@ -200,13 +211,14 @@ export function duelBrainReport(left,now,compact=false){
  const strong=levels.filter(level=>level==='strong').length;
  const iq=107-7*easy+5*strong,age=39+3*easy-3*strong;
  const headline='今日の知能指数は '+iq+'！ 脳年齢は '+age+'歳！';
- if(compact)return '<p role="status">🧠 '+headline+'（ゲーム内評価）</p>';
+ const verdict=duelBrainVerdict(iq);
+ if(compact)return '<p role="status">🧠 '+headline+'（ゲーム内評価）<br>'+verdict+'</p>';
  const rows=games.map((game,i)=>'<tr><th scope="row">'+names[game]+'</th><td>'+DUEL_CPU_LEVELS[levels[i]]+'</td></tr>').join('');
  return '<section class="panel"><div class="card-body" role="status">'+
   '<h3 class="panel-title">🧠 今日の脳診断 ・ 7種目制覇</h3>'+
-  '<strong class="led amber">'+headline+'</strong>'+
-  '<p>'+(easy?'かんたん止まりが'+easy+'種目で知能指数 −'+(7*easy)+'。ふつうで勝てば1種目につき7回復！':strong===games.length?'全種目つよい達成！ 今日は脳がフル回転だ。':'もっと強いCPUを倒すと記録更新！')+'</p>'+
+  '<strong class="led amber">'+headline+'</strong><p>'+verdict+'</p>'+
   '<details><summary>クリア難易度と採点方法</summary><table><tbody>'+rows+'</tbody></table>'+
+  (easy?'<p>かんたん止まりが'+easy+'種目で知能指数 −'+(7*easy)+'。ふつうで勝てば1種目につき7回復！</p>':'')+
   '<p class="helper">今日の各種目の最高難易度を集計。全種目ふつうで知能指数107・脳年齢39歳。1種目ごとに、かんたんは指数−7・年齢＋3歳、つよいは指数＋5・年齢−3歳。日本時間0時にリセット。</p></details>'+
   '<small>決闘の成績をもとにした遊びの評価だ。実際のIQや脳年齢は測定できない。</small></div></section>';
 }
