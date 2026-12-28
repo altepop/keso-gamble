@@ -68,7 +68,14 @@ function yakuOf(v, counts, k) {
 }
 const waitInfo = (counts, melds, vis, v) => waitsOf(counts, melds).map((k) => ({ k, left: Math.max(0, 4 - vis[k]), ...(v ? yakuOf(v, counts, k) : { ron: true, tsumo: true }) }));
 
-const FURITEN_JA = { temp: 'フリテン（同巡内・次の打牌で解消）', riichi: 'フリテン（リーチ後の見逃し）', discard: 'フリテン（捨て牌に待ち）' };
+const FURITEN_JA = { temp: 'フリテン（同巡内・次の打牌で解消）', riichi: 'フリテン（リーチ後の見逃し）', discard: 'フリテン（自分の捨て牌・全待ちロン不可）' };
+// Include called-away discards and the proposed discard, even on a no-yaku wait.
+export function discardFuriten(v,list,cut){
+  if(v.furiten==='riichi')return 'riichi';
+  if(cut==null&&v.furiten==='temp')return 'temp';
+  const river=v.discards[v.seat];
+  return list.some(w=>w.k===cut||river.some(d=>kindOf(d.id)===w.k))?'discard':null;
+}
 function waitsHtml(list, { furiten = null, title = '待ち' } = {}) {
   const total = list.reduce((s, w) => s + w.left, 0);
   const noYaku = list.every((w) => !w.ron && !w.tsumo);
@@ -121,7 +128,7 @@ function myHandHtml(v, req,S) {
       const k = kindOf(id);
       if (candWaits[k] !== undefined) continue;
       counts[k]--;
-      const w = waitInfo(counts, melds, vis, v);
+      const w = waitInfo(counts, melds, vis, S.riichiMode ? {...v,riichi:v.riichi.map((x,i)=>i===v.seat||x)} : v);
       counts[k]++;
       candWaits[k] = w.length ? w : null;
     }
@@ -136,12 +143,19 @@ function myHandHtml(v, req,S) {
   const sorted = v.hand.filter((id) => id !== lastDrawn).sort((a, b) => a - b);
   const drawn = lastDrawn != null && v.hand.includes(lastDrawn) ? `<span class="mb-drawn">${one(lastDrawn)}</span>` : '';
   const selK = S.selected != null ? kindOf(S.selected) : null;
-  const waitPanels = Object.entries(candWaits).filter(([, w]) => w).map(([k, w]) => `<div class="mb-cand-waits" data-for="${k}" ${Number(k) === selK ? '' : 'hidden'}>${waitsHtml(w, { title: `${kindName(Number(k))}を切ると` })}</div>`).join('');
+  const waitPanels = Object.entries(candWaits).filter(([, w]) => w).map(([k, w]) => `<div class="mb-cand-waits" data-for="${k}" ${Number(k) === selK ? '' : 'hidden'}>${waitsHtml(w, { furiten: discardFuriten(v,w,Number(k)), title: `${kindName(Number(k))}を切ると` })}</div>`).join('');
   // 相手の番：今の手がテンパイなら待ちと残り枚数を出す
   let now = '';
+  if (turn && selK == null && lastDrawn != null) {
+    const w = candWaits[kindOf(lastDrawn)];
+    if (w && !S.riichiMode) {
+      const reason = discardFuriten(v,w);
+      if (reason) now = waitsHtml(w,{furiten:reason,title:'ツモ前'});
+    }
+  }
   if (!turn && v.hand.length % 3 === 1) {
     const w = waitInfo(toCounts(v.hand.map(kindOf)), melds, vis, v);
-    if (w.length) now = waitsHtml(w, { furiten: v.furiten, title: 'テンパイ' });
+    if (w.length) now = waitsHtml(w, { furiten: v.furiten || discardFuriten(v,w), title: 'テンパイ' });
   }
   return `<div class="mb-hand-wrap"><div class="mb-hand">${sorted.map(one).join('')}${drawn}</div></div>
     <div class="mb-my-melds">${meldsHtml(v.melds[v.seat])}</div>

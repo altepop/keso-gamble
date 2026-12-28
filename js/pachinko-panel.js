@@ -75,21 +75,21 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
     render();
     try {
       if (name === 'refresh') {
-        ui.spec = await wallet.pachinkoSpec();
+        const [spec, active, history] = await Promise.all([wallet.pachinkoSpec(), wallet.pachinkoState(), wallet.pachinkoHistory()]);
         if (current() !== ui) return;
-        const [active, history] = await Promise.all([wallet.pachinkoState(), wallet.pachinkoHistory()]);
-        if (current() !== ui) return;
+        ui.spec = spec;
         ui.session = active.session;
         ui.items = history.items;
       } else {
+        const action = ui.pending.action;
         const result = await wallet.pachinkoOperation(ui.pending);
         if (current() !== ui) return;
         ui.pending = null;
         ui.session = result.session;
-        if (name === 'start' || name === 'settle' || name === 'retry') {
-          await refreshWallet();
+        if (action === 'start' || action === 'settle' || result.session.status === 'settled') {
+          const [, history] = await Promise.all([refreshWallet(), result.session.status === 'settled' ? wallet.pachinkoHistory() : null]);
           if (current() !== ui) return;
-          if (result.session.status === 'settled') ui.items = (await wallet.pachinkoHistory()).items;
+          if (history) ui.items = history.items;
         }
       }
     } catch (error) {

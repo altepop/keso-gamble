@@ -99,7 +99,7 @@ export const boardStyle = String.raw`
 .mb-my-rank.r1 { color: #ffd36b; } .mb-my-rank.r4 { color: #ff8a80; }
 .mb-waits-slot { position: absolute; left: 16px; bottom: calc(120px + var(--mb-hand-lift)); }
 .mb-waits { padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .75); border: 1px solid rgba(255, 255, 255, .3); }
-.mb-waits-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 16px; }
+.mb-waits-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 16px; }
 .mb-waits-head b { color: #ffd36b; } .mb-waits-head em { font-style: normal; font-size: 22px; font-weight: 900; margin: 0 2px; }
 .mb-furiten { padding: 0 8px; border-radius: 4px; background: #c62828; font-weight: 900; font-size: 16px !important; }
 .mb-waits-tiles { display: flex; gap: 8px; }

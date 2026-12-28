@@ -21,7 +21,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   if(move?.type!=='discard')return null;
   const discards=q.view.discards.map(r=>r.slice());
   discards[0].push({id:move.id,tsumogiri:move.id===q.drawn,riichi:!!move.riichi,called:false});
-  return {type:'watch',from:0,tile:move.id,options:{},view:{...q.view,discards,hand:q.view.hand.filter(id=>id!==move.id)}};
+  return {type:'watch',from:0,tile:move.id,options:{},view:{...q.view,furiten:q.view.furiten==='riichi'?'riichi':null,discards,hand:q.view.hand.filter(id=>id!==move.id)}};
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){

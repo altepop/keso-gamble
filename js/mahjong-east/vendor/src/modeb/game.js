@@ -59,11 +59,26 @@ export function viewFor(g, r, seat) {
   };
 }
 
-function furitenKind(r, seat) {
+// The same 13-tile hand is examined for calls, passes, and replay frames.
+// Cache only the wait shape; river and temporary flags change between calls.
+const roundWaits = new WeakMap();
+function winningKinds(r, seat) {
+  let cache = roundWaits.get(r);
+  if (!cache) { cache = []; roundWaits.set(r, cache); }
+  const hand = r.hands[seat], melds = r.melds[seat].length;
+  const key = melds + ':' + hand.join(',');
+  if (cache[seat]?.key !== key)
+    cache[seat] = { key, kinds: new Set(waits(countsOfIds(hand), melds)) };
+  return cache[seat].kinds;
+}
+
+export function furitenKind(r, seat) {
   if (r.riichi[seat]?.furiten) return 'riichi';
-  if (r.tempFuriten[seat]) return 'temp';
-  const w = new Set(waits(countsOfIds(r.hands[seat]), r.melds[seat].length));
-  return r.discards[seat].some((d) => w.has(kindOf(d.id))) ? 'discard' : null;
+  if (r.hands[seat].length % 3 === 1) {
+    const w = winningKinds(r, seat);
+    if (r.discards[seat].some(d => w.has(kindOf(d.id)))) return 'discard';
+  }
+  return r.tempFuriten[seat] ? 'temp' : null;
 }
 
 function draw(r, seat) {
@@ -119,11 +134,7 @@ function scoreFor(g, r, seat, winId, { tsumo, rinshan = false, chankan = false }
   });
 }
 
-function isFuriten(r, seat) {
-  if (r.tempFuriten[seat] || r.riichi[seat]?.furiten) return true;
-  const w = new Set(waits(countsOfIds(r.hands[seat]), r.melds[seat].length));
-  return r.discards[seat].some((d) => w.has(kindOf(d.id)));
-}
+
 
 /**
  * リーチ後の暗槓ができるか（公式ルール：面子構成の変わらない暗槓なら可能。役の増減は問わない）。
@@ -212,7 +223,7 @@ function turnOptions(g, r, seat, drawn, rinshan) {
 function callOptions(g, r, seat, id, from, { chankan = false } = {}) {
   const o = {};
   const k = kindOf(id);
-  if (!isFuriten(r, seat)) {
+  if (!furitenKind(r, seat)) {
     const s = scoreFor(g, r, seat, id, { tsumo: false, chankan });
     if (s) o.ron = s;
   }
@@ -366,7 +377,7 @@ export function* playRound(g) {
       let a = { type: 'pass' };
       if (o) a = (yield { type: 'call', seat: s, tile: id, from: seat, options: o, view: viewFor(g, r, s) }) ?? { type: 'pass' };
       if (a.type !== 'pass') check(o && o[a.type], '鳴けない');
-      if (a.type !== 'ron' && waits(countsOfIds(r.hands[s]), r.melds[s].length).includes(k)) {
+      if (a.type !== 'ron' && winningKinds(r, s).has(k)) {
         r.tempFuriten[s] = true;
         if (r.riichi[s]) r.riichi[s].furiten = true;
       }

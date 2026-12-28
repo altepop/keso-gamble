@@ -148,3 +148,20 @@ export function continuedCasinoState(state,action,args,result){
   return {...state,cash,mines:game};
  return null;
 }
+
+// Apply only the known game fields. Reject a response from an older session
+// or an out-of-order read instead of rolling back an already displayed hand.
+export function mergeCasinoView(state,view){
+ if(!view||!state.selfUserId||view.owner!==state.selfUserId||!view.games||
+    !Number.isSafeInteger(view.cash)||view.cash<0||!Number.isSafeInteger(view.debt)||view.debt<0||
+    !Number.isSafeInteger(view.walletVersion)||view.walletVersion<state.walletVersion||
+    !Number.isSafeInteger(view.stateVersion)||view.stateVersion<state.stateVersion)return null;
+ const next={...state,cash:view.cash,walletVersion:view.walletVersion,stateVersion:view.stateVersion,
+  debt:{...state.debt,amount:view.debt}};
+ for(const k of ['spins','blackjack','bjHistory','chinchiro','slots','vp','vpHistory','mines','minesHistory','baccarat']){
+  if(Object.hasOwn(view.games,k))next[k]=view.games[k];
+ }
+ if(view.jackpot)next.jackpot=view.jackpot;
+ if(state.relics)next.relics={...state.relics,lastNativeEffect:view.lastNativeEffect};
+ return next;
+}
