@@ -152,7 +152,7 @@ test('quota rejection is final and already-settled jackpot receipts remain retri
 test('Mines safe pick skips the full dashboard, preserves unrelated state and replays once',async t=>{
  const f=await fixture();f.credit('mp',10000);
  await operateKp(f.env,mapping,one,'mines-quick-start-01','mines-start',{amount:1000,mines:3});
- t.mock.method(globalThis.crypto,'getRandomValues',((a:Uint32Array)=>{a.fill(20);return a;}) as never);
+ t.mock.method((globalThis as unknown as {crypto:Crypto}).crypto,'getRandomValues',((a:Uint32Array)=>{a.fill(20);return a;}) as never);
  const saved=()=>JSON.parse(String(f.sql.prepare('SELECT data FROM kp_state WHERE user=?').get(one)!.data));
  const before=saved();
  const play=()=>operateKp(f.env,mapping,one,'mines-quick-pick-001','mines-pick',{cell:7});
