@@ -13,11 +13,17 @@ test('daily brain report follows seven best CPU tiers, even on double days',()=>
    assert.match(report(),/あと[1-7]種目/);
    best[game]=duelCpuKp(game,'easy',now);
   }
-  assert.match(report(),/72！ 脳年齢は 60歳/);
+  assert.match(report(),/58！ 脳年齢は 60歳/);
   best.trio=duelCpuKp('trio','strong',now);
-  assert.match(report(),/82！ 脳年齢は 54歳/);
+  assert.match(report(),/70！ 脳年齢は 54歳/);
   for(const game of games)best[game]=duelCpuKp(game,'normal',now);
   assert.match(report(),/107！ 脳年齢は 39歳/);
+  best.poker=duelCpuKp('poker','easy',now);
+  assert.match(report(),/100！ 脳年齢は 42歳/);
+  assert.match(report(),/知能指数 −7/);
+  best.poker=duelCpuKp('poker','normal',now);
+  assert.match(report(),/107！ 脳年齢は 39歳/);
+  assert.doesNotMatch(report(),/かんたん止まり/);
   for(const game of games)best[game]=duelCpuKp(game,'strong',now);
   assert.match(report(),/142！ 脳年齢は 18歳/);
   assert.match(report(now+15*3600000),/あと7種目/);

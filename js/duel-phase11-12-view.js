@@ -196,17 +196,18 @@ export function duelBrainReport(left,now,compact=false){
  const levels=games.map(game=>Object.keys(DUEL_CPU_LEVELS).find(level=>
   left.best[game]===duelCpuKp(game,level,now)));
  if(levels.some(level=>!level))return '';
- const points=levels.reduce((sum,level)=>sum+({easy:0,normal:1,strong:2})[level],0);
- const iq=72+5*points,age=60-3*points;
+ const easy=levels.filter(level=>level==='easy').length;
+ const strong=levels.filter(level=>level==='strong').length;
+ const iq=107-7*easy+5*strong,age=39+3*easy-3*strong;
  const headline='今日の知能指数は '+iq+'！ 脳年齢は '+age+'歳！';
  if(compact)return '<p role="status">🧠 '+headline+'（ゲーム内評価）</p>';
  const rows=games.map((game,i)=>'<tr><th scope="row">'+names[game]+'</th><td>'+DUEL_CPU_LEVELS[levels[i]]+'</td></tr>').join('');
  return '<section class="panel"><div class="card-body" role="status">'+
   '<h3 class="panel-title">🧠 今日の脳診断 ・ 7種目制覇</h3>'+
   '<strong class="led amber">'+headline+'</strong>'+
-  '<p>'+(points===14?'全種目つよい達成！ 今日は脳がフル回転だ。':'もっと強いCPUを倒すと記録更新！')+'</p>'+
+  '<p>'+(easy?'かんたん止まりが'+easy+'種目で知能指数 −'+(7*easy)+'。ふつうで勝てば1種目につき7回復！':strong===games.length?'全種目つよい達成！ 今日は脳がフル回転だ。':'もっと強いCPUを倒すと記録更新！')+'</p>'+
   '<details><summary>クリア難易度と採点方法</summary><table><tbody>'+rows+'</tbody></table>'+
-  '<p class="helper">今日の各種目の最高難易度を集計。かんたん0点、ふつう1点、つよい2点。合計'+points+' / 14点。1点ごとに知能指数は72から5上がり、脳年齢は60歳から3歳下がる。日本時間0時にリセット。</p></details>'+
+  '<p class="helper">今日の各種目の最高難易度を集計。全種目ふつうで知能指数107・脳年齢39歳。1種目ごとに、かんたんは指数−7・年齢＋3歳、つよいは指数＋5・年齢−3歳。日本時間0時にリセット。</p></details>'+
   '<small>決闘の成績をもとにした遊びの評価だ。実際のIQや脳年齢は測定できない。</small></div></section>';
 }
 
