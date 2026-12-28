@@ -200,13 +200,23 @@ const walletCasinoActions=new Set([
  'mines-start','mines-pick','mines-cashout','vp-deal','vp-draw','slot','baccarat'
 ]);
 async function readCasinoState(env:KpEnv,guild:string,user:string,action:string){
+ // SQLite resolves stock_markets even for the disabled commit guard. Only
+ // roulette needs actual prices for its safe-integer portfolio ceiling.
+ await ensureStocks(env);
+ const market=action==='spin'?await prepareStocks(env,guild,user):null;
  const row=await env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
   FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
   WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>();
  if(!row)throw Error('口座が見つかりません。');
  const state=JSON.parse(row.data);
  if(state.relics)relicCollection(state);
- if(action==='spin')state.spins??=[];
+ if(market){
+  state.spins??=[];
+  state.prices=market.prices;
+  state.history=market.history;
+  state.lastMarketAt=market.at;
+  state.holdings={...Object.fromEntries((MARKET as {id:string}[]).map(s=>[s.id,0])),...state.holdings};
+ }
  else if(action==='chinchiro'||action.startsWith('bj-'))Object.assign(state,hydrateCasino(state));
  else Object.assign(state,hydrateMoreCasino(state));
  if(action==='slot')state.jackpot=await jackpotOf(env,guild);
