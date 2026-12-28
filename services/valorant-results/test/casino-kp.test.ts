@@ -175,7 +175,9 @@ test('casino reads only the wallet snapshot before drawing and returns committed
   queries.length=0;
   const response=await operateKp(f.env,mapping,one,id,action,args) as {result:{cashAfter:number;done:unknown}};
   assert.equal(queries.filter(q=>q.includes('FROM kp_state s JOIN kp_wallets w')).length,1);
-  assert.ok(!queries.some(q=>/FROM (?:race_|kp_duel_|stock_lots|kp_ledger |kp_voice_)/i.test(q)));
+  // Schema bootstrap includes trigger bodies referring to stock lots, not dashboard reads.
+  const reads=queries.filter(q=>/^\s*(SELECT|WITH)\b/i.test(q));
+  assert.deepEqual(reads.filter(q=>/FROM (?:race_|kp_duel_|stock_lots|kp_ledger |kp_voice_)/i.test(q)),[]);
   assert.equal(response.result.done,null);
   assert.equal(response.result.cashAfter,f.balance());
  };
