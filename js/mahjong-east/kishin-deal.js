@@ -1,6 +1,6 @@
-import {deal} from './vendor/src/modeb/wall.js?v=web-1600190c311f42a8';
-import {shanten} from './vendor/src/modeb/shanten.js?v=web-1600190c311f42a8';
-import {kindOf,toCounts} from './vendor/src/modeb/tiles.js?v=web-1600190c311f42a8';
+import {deal} from './vendor/src/modeb/wall.js?v=web-f2bdba417ced9ffc';
+import {shanten} from './vendor/src/modeb/shanten.js?v=web-f2bdba417ced9ffc';
+import {kindOf,toCounts} from './vendor/src/modeb/tiles.js?v=web-f2bdba417ced9ffc';
 
 const positions=Array.from({length:4},(_,dealer)=>deal({live:Array.from({length:52},(_,i)=>i)},dealer).hands);
 // Prefer exchanges of isolated tiles. The shuffle supplies a neutral seat order.

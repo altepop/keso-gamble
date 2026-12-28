@@ -1,14 +1,14 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-1600190c311f42a8';
-import {homeIcon} from './home-icons.js?v=web-1600190c311f42a8';
-import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-1600190c311f42a8';
-import {MARKET} from './engine.js?v=web-1600190c311f42a8';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-1600190c311f42a8';
-import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-1600190c311f42a8';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-1600190c311f42a8';
-import {ORDERS} from './progression.js?v=web-1600190c311f42a8';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelPickupGame} from './duel-bonus.js?v=web-1600190c311f42a8';
+import {CASINO_GAMES} from './casino-view.js?v=web-f2bdba417ced9ffc';
+import {homeIcon} from './home-icons.js?v=web-f2bdba417ced9ffc';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-f2bdba417ced9ffc';
+import {MARKET} from './engine.js?v=web-f2bdba417ced9ffc';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-f2bdba417ced9ffc';
+import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-f2bdba417ced9ffc';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-f2bdba417ced9ffc';
+import {ORDERS} from './progression.js?v=web-f2bdba417ced9ffc';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelPickupGame} from './duel-bonus.js?v=web-f2bdba417ced9ffc';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;
