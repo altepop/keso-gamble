@@ -1,4 +1,4 @@
-import {RUN_MS} from './racing.js?v=web-7fd1d1dc7df12df7';
+import {RUN_MS} from './racing.js?v=web-f27c90b5cddf301d';
 // The demo has no server ledger: list what this device's own records say moved the KP, newest first.
 const RACE={win:'単勝',place:'複勝',trifecta:'3連単'};
 export function demoMoves(state,nameOf=id=>id){

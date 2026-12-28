@@ -1,15 +1,15 @@
-import { postRiichiSafeDiscards } from './public-safety.js?v=web-7fd1d1dc7df12df7';
+import { postRiichiSafeDiscards } from './public-safety.js?v=web-f27c90b5cddf301d';
 // モードB：半荘の進行（Mリーグルール）。画面とAIからは独立したジェネレーター。
 // 判断が必要なところで {type:'turn'|'call'|'draw', seat, options, view} をyieldし、選んだ行動をnext()で受け取る。
 // viewには自分の手牌と公開情報だけを入れる（他家の手牌と山は渡さない）。
 // カンドラは全てのカンで即時にめくる（公式ルール第4章第5条）。搶槓されたカンではめくらない。
 // リーチ後の暗槓は、面子構成が変わらないときだけ（同条）。責任払い（包）は第8章どおり（大三元・大四喜・四槓子）。
-import { buildWall, deal } from './wall.js?v=web-7fd1d1dc7df12df7';
-import { kindOf, isRed, toCounts } from './tiles.js?v=web-7fd1d1dc7df12df7';
-import { shanten, waits, decompose } from './shanten.js?v=web-7fd1d1dc7df12df7';
-import { scoreHand } from './score.js?v=web-7fd1d1dc7df12df7';
-import { scoreHanchan, leftoverKyotakuShares, notenPayments } from '../engine/scoring.js?v=web-7fd1d1dc7df12df7';
-import { deriveSeed } from '../engine/rng.js?v=web-7fd1d1dc7df12df7';
+import { buildWall, deal } from './wall.js?v=web-f27c90b5cddf301d';
+import { kindOf, isRed, toCounts } from './tiles.js?v=web-f27c90b5cddf301d';
+import { shanten, waits, decompose } from './shanten.js?v=web-f27c90b5cddf301d';
+import { scoreHand } from './score.js?v=web-f27c90b5cddf301d';
+import { scoreHanchan, leftoverKyotakuShares, notenPayments } from '../engine/scoring.js?v=web-f27c90b5cddf301d';
+import { deriveSeed } from '../engine/rng.js?v=web-f27c90b5cddf301d';
 
 export const ROUND_NAMES = ['東1局', '東2局', '東3局', '東4局', '南1局', '南2局', '南3局', '南4局'];
 const LIVE = 122;
@@ -23,6 +23,29 @@ export function newHanchan(seed) {
 const countsOfIds = (ids) => toCounts(ids.map(kindOf));
 const wallLeft = (r) => LIVE - r.next - r.kans;
 const meldTiles = (m) => m.tiles;
+
+/**
+ * テンパイと認める待ち。自分の手牌と副露で4枚とも使い切った牌は除く（公式ルール第3章第11条）。
+ * フリテンの判定には使わない（あちらは「アガリ形を構成できる牌」で見る）。
+ * g.legacyRules は、この規則より前に始まった対局の棋譜を同じ進み方で復元するときだけ立つ。
+ */
+function readyWaits(g, counts, melds) {
+  const list = waits(counts, melds.length);
+  if (g.legacyRules) return list;
+  const own = countsOfIds(melds.flatMap(meldTiles));
+  return list.filter((k) => counts[k] + own[k] < 4);
+}
+
+/** 喰い替えになる牌の種類（公式ルール第7章第2条）：鳴いた牌そのものと、チーなら反対側の牌 */
+export function swapKinds(type, use, k) {
+  const forbid = new Set([k]);
+  if (type === 'chi') {
+    const lo = Math.min(k, ...use.map(kindOf));
+    if (k === lo && lo % 9 <= 5) forbid.add(lo + 3);
+    if (k === lo + 2 && lo % 9 >= 1) forbid.add(lo - 1);
+  }
+  return forbid;
+}
 
 function newRound(g) {
   const dealer = g.round % 4;
@@ -209,7 +232,7 @@ function turnOptions(g, r, seat, drawn, rinshan) {
   if (drawn != null && menzen && wallLeft(r) > 0) {
     for (const id of hand) {
       counts[kindOf(id)]--;
-      if (shanten(counts, r.melds[seat].length) === 0 && waits(counts, r.melds[seat].length).length) o.riichi.push(id);
+      if (shanten(counts, r.melds[seat].length) === 0 && readyWaits(g, counts, r.melds[seat]).length) o.riichi.push(id);
       counts[kindOf(id)]++;
     }
   }
@@ -229,8 +252,14 @@ function callOptions(g, r, seat, id, from, { chankan = false } = {}) {
   }
   if (!chankan && !r.riichi[seat] && wallLeft(r) > 0) {
     const hand = r.hands[seat];
+    // 鳴いた後に喰い替えの牌しか残らない鳴きはできない
+    const canCut = (type, use) => {
+      if (g.legacyRules) return true;
+      const forbid = swapKinds(type, use, k);
+      return hand.some((x) => !use.includes(x) && !forbid.has(kindOf(x)));
+    };
     const pon = takeIds(hand, k, 2);
-    if (pon) o.pon = pon;
+    if (pon && canCut('pon', pon)) o.pon = pon;
     const kan = takeIds(hand, k, 3);
     if (kan && r.kans < 4) o.minkan = kan;
     if ((from + 1) % 4 === seat && k < 27) {
@@ -239,7 +268,7 @@ function callOptions(g, r, seat, id, from, { chankan = false } = {}) {
       const chi = [];
       for (const [a, b] of pairs) {
         const x = takeIds(hand, base + n + a, 1), y = takeIds(hand, base + n + b, 1);
-        if (x && y) chi.push([x[0], y[0]]);
+        if (x && y && canCut('chi', [x[0], y[0]])) chi.push([x[0], y[0]]);
       }
       if (chi.length) o.chi = chi;
     }
@@ -275,7 +304,7 @@ function* exhaustiveDraw(g, r) {
   const tenpai = [false, false, false, false];
   for (let s = 0; s < 4; s++) {
     const c = countsOfIds(r.hands[s]);
-    if (shanten(c, r.melds[s].length) !== 0 || !waits(c, r.melds[s].length).length) continue;
+    if (shanten(c, r.melds[s].length) !== 0 || !readyWaits(g, c, r.melds[s]).length) continue;
     // リーチ者はテンパイ宣言のみ。他はノーテン宣言もできる
     if (r.riichi[s]) { tenpai[s] = true; continue; }
     const a = yield { type: 'draw', seat: s, options: { tenpai: true, noten: true }, view: viewFor(g, r, s) };
@@ -415,13 +444,7 @@ export function* playRound(g) {
       r.events.push({ t: 'call', s, type: call.type, tiles: [...use, id], from: seat, id });
       const py = call.type === 'pon' ? paoAfterCall(r.melds[s], 'pon', k) : null;
       if (py && !r.pao[s]) r.pao[s] = { by: seat, yaku: py };
-      const forbid = new Set([k]);
-      if (call.type === 'chi') {
-        const lo = kinds[0];
-        if (k === lo && lo % 9 <= 5) forbid.add(lo + 3);
-        if (k === lo + 2 && lo % 9 >= 1) forbid.add(lo - 1);
-      }
-      r.kuikae[s] = forbid;
+      r.kuikae[s] = swapKinds(call.type, use, k);
       seat = s;
       drawn = null;
       continue;
