@@ -40,7 +40,7 @@ import {createMahjongPanel} from './mahjong-east-panel.js?v=web-66341931e6b8c8fa
 import {createPachinkoPanel} from './pachinko-panel.js?v=web-66341931e6b8c8fa';
 import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-66341931e6b8c8fa';
 import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-66341931e6b8c8fa';
-import { playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-66341931e6b8c8fa';
+import { continuedCasinoState, playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-66341931e6b8c8fa';
 import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-66341931e6b8c8fa';
 import { showBigWin } from './bigwin.js?v=web-66341931e6b8c8fa';
 import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-66341931e6b8c8fa';
@@ -779,7 +779,7 @@ async function signInAgain(){
 async function refreshWallet(resume=false){
  const prior=state;
  try{if(resume&&wallet.pending)await wallet.resume();const fresh=await wallet.state();
-  if(!resume&&prior!==state&&state.mines!==prior.mines)return;
+  if(!resume&&prior!==state&&(state.mines!==prior.mines||state.blackjack!==prior.blackjack||state.vp!==prior.vp))return;
   state=fresh;observeRelicLedger();connectionError='';if(!detail)render();}
  catch(error){if(error.status===401&&!error.relayed){
    if(!resume&&await signInAgain())return;
@@ -904,16 +904,9 @@ async function liveOperation(action,args){
  if(connectionError)throw Error('残高を更新してから操作してください。');
  const prior=state;
  const result=await wallet.operate(action,args);
- // Only accept the exact next board of this round. On a different tab's
- // move, an old receipt, or any settlement, fetch the authoritative wallet.
- if(action==='mines-pick'&&result?.done===null&&prior===state&&live&&!connectionError){
-  const prev=prior.mines,next=result.game;
-  if(prev&&next&&prev.time===next.time&&prev.bet===next.bet&&prev.mines===next.mines&&
-     Array.isArray(next.opened)&&next.opened.length===prev.opened.length+1&&
-     next.opened.at(-1)===args.cell&&prev.opened.every((cell,i)=>next.opened[i]===cell)){
-   state={...state,mines:next};
-   return result;
-  }
+ if(prior===state&&live&&!connectionError){
+  const next=continuedCasinoState(prior,action,args,result);
+  if(next){state=next;return result;}
  }
  try{state=await wallet.state();observeRelicLedger();connectionError='';}catch{connectionError='決済済みです。残高を更新してください。';}
  if(Number(result?.relicBonus)>0){

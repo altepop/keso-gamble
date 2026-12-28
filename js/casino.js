@@ -116,3 +116,35 @@ export function hydrateCasino(raw){
  if(Array.isArray(raw?.bjHistory))casino.bjHistory=raw.bjHistory.filter(r=>r&&validInt(r.bet,CASINO_MIN)&&cards(r.player)&&cards(r.dealer)&&typeof r.result==='string'&&validInt(r.payout)&&validInt(r.time)).slice(0,20);
  return casino;
 }
+
+// A settlement, mismatched hand, or older Worker response needs a wallet read.
+// Never predict the next card, draw, or remaining balance on the client.
+export function continuedCasinoState(state,action,args,result){
+ if(result?.done!==null||!Number.isSafeInteger(result.cashAfter)||result.cashAfter<0||
+    result.relicBonus||result.relicPenalty)return null;
+ const {hand,game,cashAfter:cash}=result;
+ const cards=(a,n)=>Array.isArray(a)&&a.length===n&&a.every(validCard);
+ const same=(a,b)=>a.r===b.r&&a.s===b.s;
+ if(action==='bj-hit'){
+  const old=state.blackjack;
+  if(old&&hand&&old.time===hand.time&&old.bet===hand.bet&&old.doubled===hand.doubled&&
+     cards(hand.player,old.player.length+1)&&cards(hand.dealer,old.dealer.length)&&
+     old.player.every((c,i)=>same(c,hand.player[i]))&&old.dealer.every((c,i)=>same(c,hand.dealer[i])))
+   return {...state,cash,blackjack:hand};
+ }
+ if(action==='mines-pick'){
+  const old=state.mines;
+  if(old&&game&&old.time===game.time&&old.bet===game.bet&&old.mines===game.mines&&
+     Array.isArray(game.opened)&&game.opened.length===old.opened.length+1&&
+     game.opened.at(-1)===args.cell&&old.opened.every((c,i)=>game.opened[i]===c))
+   return {...state,cash,mines:game};
+ }
+ if(!Number.isSafeInteger(args.amount)||cash!==state.cash-args.amount)return null;
+ if(action==='bj-start'&&!state.blackjack&&hand?.bet===args.amount&&cards(hand.player,2)&&cards(hand.dealer,1))
+  return {...state,cash,blackjack:hand};
+ if(action==='vp-deal'&&!state.vp&&hand?.bet===args.amount&&cards(hand.cards,5))
+  return {...state,cash,vp:hand};
+ if(action==='mines-start'&&!state.mines&&game?.bet===args.amount&&game.mines===args.mines&&Array.isArray(game.opened)&&!game.opened.length)
+  return {...state,cash,mines:game};
+ return null;
+}

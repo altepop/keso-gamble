@@ -193,16 +193,24 @@ export function casinoPost(user:string,action:string,result:unknown):string|null
  if(done.net<=-5000)return `🃏 <@${user}> ブラックジャック卓で −${yen(done.net)} 溶かした`;
  return null;
 }
-// A pick only mutates the Mines board/history and (on automatic payout) cash.
-// Keep every other persisted field and use the common versioned commit below.
-async function readMinesPickState(env:KpEnv,guild:string,user:string){
+// Only games whose round is wholly in kp_state use this path. Keep the
+// common receipt, debt checks, relic effects and versioned commit below.
+const walletCasinoActions=new Set([
+ 'spin','chinchiro','bj-start','bj-hit','bj-stand','bj-double',
+ 'mines-start','mines-pick','mines-cashout','vp-deal','vp-draw','slot','baccarat'
+]);
+async function readCasinoState(env:KpEnv,guild:string,user:string,action:string){
  const row=await env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
   FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
   WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>();
  if(!row)throw Error('口座が見つかりません。');
  const state=JSON.parse(row.data);
- const {mines,minesHistory}=hydrateMoreCasino(state);
- return Object.assign(state,{mines,minesHistory,cash:row.balance,serverWallet:true,stateVersion:row.stateVersion,walletVersion:row.walletVersion});
+ if(state.relics)relicCollection(state);
+ if(action==='spin')state.spins??=[];
+ else if(action==='chinchiro'||action.startsWith('bj-'))Object.assign(state,hydrateCasino(state));
+ else Object.assign(state,hydrateMoreCasino(state));
+ if(action==='slot')state.jackpot=await jackpotOf(env,guild);
+ return Object.assign(state,{cash:row.balance,serverWallet:true,stateVersion:row.stateVersion,walletVersion:row.walletVersion});
 }
 
 export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void){
@@ -227,7 +235,8 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   const existing=await env.DB.prepare('SELECT request_hash,response FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(mapping.guildId,user,id).first<{request_hash:string;response:string}>();
   if(existing){if(existing.request_hash!==requestHash)throw Error('同じ操作IDを別の操作には使えません。');return JSON.parse(existing.response);}
   const knownGiftTarget=action==='gift'&&/^\d{15,22}$/.test(String(args.to??''))&&await isKpParticipant(env,mapping,String(args.to))&&Boolean(await env.DB.prepare('SELECT 1 FROM kp_wallets WHERE guild=? AND user=?').bind(mapping.guildId,String(args.to)).first());
-  const state=action==='mines-pick'?await readMinesPickState(env,mapping.guildId,user):await readKpState(env,mapping,user),before=state.cash;let result:unknown;
+  const casinoOnly=walletCasinoActions.has(action);
+  const state=casinoOnly?await readCasinoState(env,mapping.guildId,user,action):await readKpState(env,mapping,user),before=state.cash;let result:unknown;
   const loadoutBefore=snapshotLoadout((state as {relics?:RelicCollection}).relics);let directive:Record<string,unknown>|null=null;let stockTrade:Record<string,unknown>|undefined;
   // 借KP: no bet or purchase at all while any is owed, decided before any draw. Checking the result instead would let a
   // winning roll through and refuse only the losing one. Selling, finishing a blackjack hand and settings stay open.
@@ -367,6 +376,9 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   if(relicPenalty&&result&&typeof result==='object')result={...result,relicPenalty};
   // 借KP: nothing that costs KP while any is owed (the database refuses it too).
   if(state.cash<before&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
+  if(casinoOnly&&result&&typeof result==='object'&&'done' in result&&result.done===null){
+   result={...result,cashAfter:state.cash};
+  }
   const activity=publicTrade(action,args,result);
   const response={result,...(ownerRound?{operationSource:'owner-casino'}:{}),...(stockTrade?{stockTrade}:{}),...(activity?{activity}:{})};const safeState={...state,claims:[],directives:[]};delete safeState.privateCasino;delete safeState.debt;delete safeState.jackpot;delete safeState.mleague;delete safeState.ledger;delete safeState.members;delete safeState.racing;delete safeState.horses;delete safeState.mastery;delete safeState.luxury;delete safeState.stockMarket;delete safeState.stockBenefits;
   let inserted;
@@ -378,7 +390,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    const commitArgs=steamClaim?[String(sourceArgs.event??''),mapping.guildId,user,mapping.guildId,user,steamRelicDay()]:[];
    inserted=await env.DB.prepare(`INSERT INTO kp_operations(id,guild,user,request_hash,response,delta,state,directive,at)
    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_wallets w JOIN kp_state s ON w.guild=s.guild AND w.user=s.user WHERE w.guild=? AND w.user=? AND w.version=? AND s.version=?) AND (?=0 OR EXISTS(SELECT 1 FROM stock_markets WHERE guild=? AND version=?)) ${commitGuard} ON CONFLICT(guild,user,id) DO NOTHING`)
-   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,action==='mines-pick'?0:state.stockMarket.version,
+   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,casinoOnly?0:state.stockMarket.version,
     ...commitArgs).run();
   }catch(error){
    if(String((error as Error)?.message).includes('kp_festival_tickets'))throw Error('この祭りレースの馬券は1人1枚です。');

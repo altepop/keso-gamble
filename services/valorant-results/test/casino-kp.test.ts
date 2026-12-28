@@ -164,3 +164,26 @@ test('Mines safe pick skips the full dashboard, preserves unrelated state and re
  await assert.rejects(operateKp(f.env,mapping,one,'mines-quick-pick-002','mines-pick',{cell:7}),/もう開いて/);
  assert.equal(f.balance(),9000);
 });
+
+test('casino reads only the wallet snapshot before drawing and returns committed in-play cash',async t=>{
+ const f=await fixture();f.credit('fast-round',10000);
+ const queries:string[]=[];
+ const prepare=f.env.DB.prepare.bind(f.env.DB);
+ t.mock.method(f.env.DB,'prepare',(sql:string)=>{queries.push(sql);return prepare(sql);});
+ t.mock.method((globalThis as unknown as {crypto:Crypto}).crypto,'getRandomValues',((a:Uint32Array)=>{a.fill(2);return a;}) as never);
+ const play=async(id:string,action:string,args:Record<string,unknown>)=>{
+  queries.length=0;
+  const response=await operateKp(f.env,mapping,one,id,action,args) as {result:{cashAfter:number;done:unknown}};
+  assert.equal(queries.filter(q=>q.includes('FROM kp_state s JOIN kp_wallets w')).length,1);
+  assert.ok(!queries.some(q=>/FROM (?:race_|kp_duel_|stock_lots|kp_ledger |kp_voice_)/i.test(q)));
+  assert.equal(response.result.done,null);
+  assert.equal(response.result.cashAfter,f.balance());
+ };
+ await play('casino-quick-start-001','bj-start',{amount:500});
+ await play('casino-quick-hit-00001','bj-hit',{});
+ await play('casino-quick-mines-001','mines-start',{amount:1000,mines:3});
+ assert.equal(f.balance(),8500);
+ const state=await readKpState(f.env,mapping,one);
+ assert.equal(state.blackjack.player.length,3);
+ assert.equal(state.mines.bet,1000);
+});
