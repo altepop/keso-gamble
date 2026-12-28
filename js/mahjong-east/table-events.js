@@ -1,6 +1,7 @@
+import {furitenKind} from './vendor/src/modeb/game.js?v=web-7fd1d1dc7df12df7';
 // AES-256-CTR stream keyed by a unique server-only seed. No external dependencies.
-import {newEast} from './east.js?v=web-6b65dd9e247321fa';
-import {kishinDeal} from './kishin-deal.js?v=web-6b65dd9e247321fa';
+import {newEast} from './east.js?v=web-7fd1d1dc7df12df7';
+import {kishinDeal} from './kishin-deal.js?v=web-7fd1d1dc7df12df7';
 const ROUNDS=64,WORDS=256;
 export const newEastSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export async function secureEastGame(secret,boost=false){
@@ -45,7 +46,7 @@ export function capture(frames,g,q,a){
  if(!q.seat||a.type!=='discard')return;
  const {round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards}=q.view;
  const view={round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards,
-  seat:0,hand:g.current.hands[0].slice().sort((x,y)=>x-y)};
+  seat:0,furiten:furitenKind(g.current,0),hand:g.current.hands[0].slice().sort((x,y)=>x-y)};
  const number=g.log.length+1;
  if(frames.at(-1)?.number!==number)frames.push({number,from:q.seat,type:'watch',options:{},view});
  const rows=discards.map(r=>r.slice());

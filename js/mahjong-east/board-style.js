@@ -99,7 +99,7 @@ export const boardStyle = String.raw`
 .mb-my-rank.r1 { color: #ffd36b; } .mb-my-rank.r4 { color: #ff8a80; }
 .mb-waits-slot { position: absolute; left: 16px; bottom: calc(120px + var(--mb-hand-lift)); }
 .mb-waits { padding: 10px 12px; border-radius: 12px; background: rgba(0, 0, 0, .75); border: 1px solid rgba(255, 255, 255, .3); }
-.mb-waits-head { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 16px; }
+.mb-waits-head { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 8px; font-size: 16px; }
 .mb-waits-head b { color: #ffd36b; } .mb-waits-head em { font-style: normal; font-size: 22px; font-weight: 900; margin: 0 2px; }
 .mb-furiten { padding: 0 8px; border-radius: 4px; background: #c62828; font-weight: 900; font-size: 16px !important; }
 .mb-waits-tiles { display: flex; gap: 8px; }
@@ -203,7 +203,11 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .throw-label .tile.mini{width:36px;height:48px}
 .mb-exit{gap:6px;padding:6px;font-size:17px}
 .mb-exit button{padding:10px 12px}
-.mb-opp.pos-top{left:716px}
+.mb-river{--tile-w:42px}.mb-portrait .mb-river{--tile-w:48px}.mb-tall .mb-river{--tile-w:54px}
+.mb-river-row{display:flex;flex:none;width:100%}.mb-river-row .tile{flex:none}.mb-river-row .tile+.tile{margin-left:calc(var(--tile-w)*-1*var(--squeeze))!important}
+/* Sideways, the waits stay in the free strip left of the discards. */
+.frame:not(.mb-portrait) .mb-waits-slot{max-width:312px}
+.mb-waits-tiles{flex-wrap:wrap}
 .mb-portrait .mb-exit{font-size:23px}
 .mb-portrait .mb-plate-name .origin{font-size:21px}
 .throw-label.waiting{animation:table-wait 1.1s ease-in-out infinite alternate}
@@ -249,4 +253,17 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .mb-portrait .mb-autos{top:148px;left:10px;right:10px;grid-template-columns:repeat(3,1fr)}
 .mb-portrait .mb-actions{bottom:300px}
 .mb-portrait .mb-auto{width:auto;min-height:84px;justify-content:center}
+/* The seat across: its name sits beside its discards when the screen is wide, and above them on a phone. */
+.frame:not(.mb-portrait) .mb-opp.pos-top{left:auto;right:772px;justify-items:end}
+.frame:not(.mb-portrait) .mb-opp.pos-top .mb-opp-melds{max-width:186px;justify-content:flex-end}
+.mb-portrait .mb-stage .mb-opp.pos-top{left:14px;top:calc(var(--mb-center-top) - 130px);margin-top:0}
+.mb-tall .mb-stage .mb-opp.pos-top{left:325px;top:auto;bottom:calc(100% - var(--mb-center-top) + 230px)}
+.mb-portrait .mb-stage .mb-opp.pos-right{top:auto;bottom:calc(100% - var(--mb-center-top) + 6px)}
+.frame:not(.mb-portrait) .mb-opp.pos-left .mb-opp-melds{max-width:186px}
+.mb-portrait .mb-opp-melds{max-width:260px}
+.mb-tall .mb-stage .mb-opp.pos-left{top:auto;bottom:calc(100% - var(--mb-center-top) + 6px)}
+.mb-portrait .mb-waits-slot{max-width:264px}
+.mb-portrait:not(.mb-tall) .mb-waits-slot{bottom:112px}
+.mb-portrait:not(.mb-tall) .mb-actions{bottom:290px}
+.mb-portrait:not(.mb-tall) .mb-stage .mb-opp.pos-left{top:calc(var(--mb-center-top) + 298px)}
 `;

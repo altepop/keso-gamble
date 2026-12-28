@@ -223,6 +223,28 @@ async function readCasinoState(env:KpEnv,guild:string,user:string,action:string)
  return Object.assign(state,{cash:row.balance,serverWallet:true,stateVersion:row.stateVersion,walletVersion:row.walletVersion});
 }
 
+// Post-commit view, never persisted in the idempotency receipt. Only return
+// the requesting owner's casino fields. Never expose the raw kp_state row.
+async function casinoView(env:KpEnv,guild:string,user:string,action=''){
+ const [row,debt,jackpot]=await Promise.all([
+  env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
+   FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
+   WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>(),
+  debtOf(env,guild,user),(!action||action==='slot')?jackpotOf(env,guild):undefined
+ ]);
+ if(!row)throw Error('口座が見つかりません。');
+ const raw=JSON.parse(row.data);
+ const games={...hydrateCasino(raw),...hydrateMoreCasino(raw),spins:(raw.spins??[]).slice(0,30)};
+ const fields:Record<string,string[]>={
+  spin:['spins'],chinchiro:['chinchiro'],bj:['blackjack','bjHistory'],mines:['mines','minesHistory'],
+  vp:['vp','vpHistory'],baccarat:['baccarat'],slot:['slots']
+ };
+ const keys=action?fields[action.split('-')[0]]:Object.keys(games);
+ return {owner:user,cash:row.balance,walletVersion:row.walletVersion,stateVersion:row.stateVersion,
+  debt,jackpot,lastNativeEffect:raw.relics?.lastNativeEffect??null,
+  games:Object.fromEntries(keys.map(key=>[key,games[key as keyof typeof games]]))};
+}
+
 export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void){
  if(!/^[a-zA-Z0-9-]{16,80}$/.test(id))throw Error('操作IDが不正です。');
  // Owner-only stock manipulation is a market event, not a wallet transaction.
@@ -794,6 +816,8 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
     rates:rarityRatesForLevel(level),maxRates:rarityRatesForLevel(10),ratesByLevel:Array.from({length:10},(_,i)=>rarityRatesForLevel(i+1)),
     modeNames:RELIC_MODE_NAMES,catalog:ALL_NORMAL_RELICS,consumableCatalog:NORMAL_CONSUMABLES,relicMarket,exchange:{yields:SHARD_YIELDS,prices:SHARD_PRICES,horseVoucherPrice:MY_HORSE_VOUCHER_PRICE},milestones:SUMMON_MILESTONES,previews,spikeGamesBefore,diagnosis,externalLogs:logs,presets:listRelicPresets(ownedState.relics),economy:personalEconomy,lastNativeEffect:ownedState.relics?.lastNativeEffect??null,nativeRemaining:null});
   }
+  if(request.method==='GET'&&path==='/api/kp/state'&&new URL(request.url).searchParams.get('view')==='casino')
+   return response({casinoView:await casinoView(env,mapping.guildId,owner.user)});
   if(request.method==='GET'&&path==='/api/kp/state')return response(await readKpState(env,mapping,owner.user));
   // 監視状態: members only, aggregates only.
   if(request.method==='GET'&&path==='/api/kp/health')return response(await healthReport(env,mapping.guildId));
@@ -828,6 +852,11 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
     return response({error:'操作回数が多すぎます。1分後に再試行してください。',retryable:false},429);
    }
    const result=await operateKp(env,mapping,owner.user,body.id,body.action,body.args,deferPostCommit);
+   if(body.casinoView===true&&walletCasinoActions.has(body.action)&&
+      (result as {result?:{done?:unknown}}).result?.done!==null){
+    try{return response({...result,casinoView:await casinoView(env,mapping.guildId,owner.user,body.action)});}
+    catch{/* Already committed. Return the receipt and let the client refresh. */}
+   }
    return response(result);
   }
   return response({error:'Not found'},404);

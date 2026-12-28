@@ -49,10 +49,12 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
  let checking=false;
  const retryablePending=()=>Boolean(pending?.owner&&pending.owner===ownerUserId&&!pending.retryAttempted&&!['stock-shock','stock-guerrilla-toggle'].includes(pending.action));
  function clearPending(){write(pendingKey,null);pending=null;}
- async function submitPending(retry=false){
-  let result;try{result=await api('operation',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&[400,403,429].includes(error.status))clearPending();throw error;}
+ async function submitPending(retry=false,onCasinoView){
+  let result;try{result=await api('operation',{...(onCasinoView?{casinoView:true}:{}),id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&[400,403,429].includes(error.status))clearPending();throw error;}
   if(!result||!Object.hasOwn(result,'result'))throw Error('応答を確認できません。通信結果を確認してください。');
-  clearPending();return result.result;
+  clearPending();
+  if(onCasinoView&&result.casinoView)onCasinoView(result.casinoView);
+  return result.result;
  }
  async function resume(){
   if(!pending)return null;
@@ -89,7 +91,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   get connected(){return !!token;},get remembered(){return remembered;},get pending(){return !!pending;},
   async connect(code){const result=await api('auth',{code:code.trim()});return acceptSession(result.token);},
   activityConfig:()=>api('activity/config'),activityChallenge:codeChallenge=>api('activity/challenge',{codeChallenge}),exchangeActivity:input=>api('activity/auth',input),acceptActivitySession:acceptSession,
-  state:readState,resume,
+  state:readState,casinoState:()=>api('state?view=casino'),resume,
   async restoreStoredSession(){
    if(!token)throw Error('保存済みの接続がありません。Discordから再接続してください。');
    const state=await api('state');
@@ -174,7 +176,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),
   hoyoUnlink:game=>api('hoyo/unlink',{game}),
-  async operate(action,args){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:(action==='fund-pledge'?'fund-pledge-':'')+randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending();}finally{checking=false;}},
+  async operate(action,args,onCasinoView){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:(action==='fund-pledge'?'fund-pledge-':'')+randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending(false,onCasinoView);}finally{checking=false;}},
   discardRejected(){if(pending)throw Error('未確認の操作は破棄できません。');},
   async disconnect(){if(pending)throw Error('先に通信結果を確認してください。');if(token){try{await api('logout',{});}catch(error){if(error.status!==401)throw error;}}saveToken(null);token=null;clearSteamLink();},
  };

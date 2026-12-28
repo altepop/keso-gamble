@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-6b65dd9e247321fa';
-import {boardStyle} from './board-style.js?v=web-6b65dd9e247321fa';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-7fd1d1dc7df12df7';
+import {boardStyle} from './board-style.js?v=web-7fd1d1dc7df12df7';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-6b65dd9e247321fa';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-6b65dd9e247321fa';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-6b65dd9e247321fa';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-7fd1d1dc7df12df7';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-7fd1d1dc7df12df7';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-7fd1d1dc7df12df7';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -68,7 +68,14 @@ function yakuOf(v, counts, k) {
 }
 const waitInfo = (counts, melds, vis, v) => waitsOf(counts, melds).map((k) => ({ k, left: Math.max(0, 4 - vis[k]), ...(v ? yakuOf(v, counts, k) : { ron: true, tsumo: true }) }));
 
-const FURITEN_JA = { temp: 'フリテン（同巡内・次の打牌で解消）', riichi: 'フリテン（リーチ後の見逃し）', discard: 'フリテン（捨て牌に待ち）' };
+const FURITEN_JA = { temp: 'フリテン（同巡内・次の打牌で解消）', riichi: 'フリテン（リーチ後の見逃し）', discard: 'フリテン（自分の捨て牌・全待ちロン不可）' };
+// Include called-away discards and the proposed discard, even on a no-yaku wait.
+export function discardFuriten(v,list,cut){
+  if(v.furiten==='riichi')return 'riichi';
+  if(cut==null&&v.furiten==='temp')return 'temp';
+  const river=v.discards[v.seat];
+  return list.some(w=>w.k===cut||river.some(d=>kindOf(d.id)===w.k))?'discard':null;
+}
 function waitsHtml(list, { furiten = null, title = '待ち' } = {}) {
   const total = list.reduce((s, w) => s + w.left, 0);
   const noYaku = list.every((w) => !w.ron && !w.tsumo);
@@ -82,8 +89,14 @@ function waitsHtml(list, { furiten = null, title = '待ち' } = {}) {
 // ---------- 卓の描画（対局と牌譜で共通） ----------
 // 画面は手番ごとに描き直すので、演出は経過時間ぶん先から再生する（同じ演出が2回出ないように）
 function riverHtml(rel, discards, last) {
-  const tiles = discards.map((d) => tileHtml(d.id, { cls: `${d.riichi ? 'sideways' : ''}${d.called ? ' called' : ''}${d.id === last && !d.called ? ' last' : ''}${d.tsumogiri ? ' tsumogiri' : ''}`, })).join('');
-  return `<div class="mb-river pos-${POS[rel]}" style="--rot:${RIVER_ROT[rel]}deg">${tiles}</div>`;
+  const tiles = discards.map((d) => tileHtml(d.id, { cls: `${d.riichi ? 'sideways' : ''}${d.called ? ' called' : ''}${d.id === last && !d.called ? ' last' : ''}${d.tsumogiri ? ' tsumogiri' : ''}`, }));
+  // Always three rows, six tiles wide. A row that needs more room (a sideways riichi tile, a 19th discard) overlaps its tiles a
+  // little, so nothing is ever hidden under the hand, a name plate or the edge of the screen.
+  const rows = [[0, 6], [6, 12], [12]].filter(([from]) => from < tiles.length).map(([from, to]) => {
+    const row = tiles.slice(from, to), wide = row.length + (discards.slice(from, to).some((d) => d.riichi) ? 1 / 3 : 0);
+    return `<div class="mb-river-row" style="--squeeze:${wide > 6 ? ((wide - 6) / (row.length - 1)).toFixed(3) : 0}">${row.join('')}</div>`;
+  }).join('');
+  return `<div class="mb-river pos-${POS[rel]}" style="--rot:${RIVER_ROT[rel]}deg">${rows}</div>`;
 }
 const meldsHtml = (melds) => melds.map((m) => `<span class="meld">${m.tiles.map((id) => tileHtml(id)).join('')}</span>`).join('');
 
@@ -121,7 +134,7 @@ function myHandHtml(v, req,S) {
       const k = kindOf(id);
       if (candWaits[k] !== undefined) continue;
       counts[k]--;
-      const w = waitInfo(counts, melds, vis, v);
+      const w = waitInfo(counts, melds, vis, S.riichiMode ? {...v,riichi:v.riichi.map((x,i)=>i===v.seat||x)} : v);
       counts[k]++;
       candWaits[k] = w.length ? w : null;
     }
@@ -136,12 +149,19 @@ function myHandHtml(v, req,S) {
   const sorted = v.hand.filter((id) => id !== lastDrawn).sort((a, b) => a - b);
   const drawn = lastDrawn != null && v.hand.includes(lastDrawn) ? `<span class="mb-drawn">${one(lastDrawn)}</span>` : '';
   const selK = S.selected != null ? kindOf(S.selected) : null;
-  const waitPanels = Object.entries(candWaits).filter(([, w]) => w).map(([k, w]) => `<div class="mb-cand-waits" data-for="${k}" ${Number(k) === selK ? '' : 'hidden'}>${waitsHtml(w, { title: `${kindName(Number(k))}を切ると` })}</div>`).join('');
+  const waitPanels = Object.entries(candWaits).filter(([, w]) => w).map(([k, w]) => `<div class="mb-cand-waits" data-for="${k}" ${Number(k) === selK ? '' : 'hidden'}>${waitsHtml(w, { furiten: discardFuriten(v,w,Number(k)), title: `${kindName(Number(k))}を切ると` })}</div>`).join('');
   // 相手の番：今の手がテンパイなら待ちと残り枚数を出す
   let now = '';
+  if (turn && selK == null && lastDrawn != null) {
+    const w = candWaits[kindOf(lastDrawn)];
+    if (w && !S.riichiMode) {
+      const reason = discardFuriten(v,w);
+      if (reason) now = waitsHtml(w,{furiten:reason,title:'ツモ前'});
+    }
+  }
   if (!turn && v.hand.length % 3 === 1) {
     const w = waitInfo(toCounts(v.hand.map(kindOf)), melds, vis, v);
-    if (w.length) now = waitsHtml(w, { furiten: v.furiten, title: 'テンパイ' });
+    if (w.length) now = waitsHtml(w, { furiten: v.furiten || discardFuriten(v,w), title: 'テンパイ' });
   }
   return `<div class="mb-hand-wrap"><div class="mb-hand">${sorted.map(one).join('')}${drawn}</div></div>
     <div class="mb-my-melds">${meldsHtml(v.melds[v.seat])}</div>
@@ -198,6 +218,9 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  </section></div>${wallDialog(wallCode,state.alerts[number])}</east-board>`;
 }
 
+// Switches that never play a tile. They act on the press itself: the table is redrawn every moment, and a redraw between
+// press and release would swallow the click.
+const SETTINGS=['board-auto','board-speed','board-diff'];
 if(globalThis.customElements&&!customElements.get('east-board')){
  customElements.define('east-board',class extends HTMLElement{
   connectedCallback(){
@@ -216,13 +239,13 @@ if(globalThis.customElements&&!customElements.get('east-board')){
      const portrait=h>w,sw=portrait?900:STAGE_W,sh=portrait?Math.max(1200,h/w*900):STAGE_H;
      const scale=Math.min(w/sw,h/sh);
      frame.classList.toggle('mb-portrait',portrait);frame.classList.toggle('mb-tall',portrait&&sh>=1600);
-     stage.style.cssText=`width:${sw}px;height:${sh}px;left:${(w-sw*scale)/2}px;top:${(h-sh*scale)/2}px;transform:scale(${scale});--mb-center-top:${portrait?Math.max(400,(sh-288)/2-40):186}px`;
+     stage.style.cssText=`width:${sw}px;height:${sh}px;left:${(w-sw*scale)/2}px;top:${(h-sh*scale)/2}px;transform:scale(${scale});--mb-center-top:${portrait?Math.max(440,(sh-288)/2-40):186}px`;
      frame.style.visibility='visible';
     };
     fit();
     this.observer=new ResizeObserver(()=>{cancelAnimationFrame(this.frame);this.frame=requestAnimationFrame(fit);});this.observer.observe(frame);
     const send=(cmd,n='')=>{
-     if(!this.isConnected||(this.hasAttribute('data-locked')&&!['board-close','board-diff'].includes(cmd)))return;
+     if(!this.isConnected||(this.hasAttribute('data-locked')&&!['board-close',...SETTINGS].includes(cmd)))return;
      clearTimeout(this.timer);
      // Preserve casino routing, including its screen and account checks.
      const b=document.createElement('button');b.type='button';b.hidden=true;
@@ -231,8 +254,13 @@ if(globalThis.customElements&&!customElements.get('east-board')){
     };
     root.addEventListener('click',e=>{
      e.stopPropagation();
-     const b=e.target.closest('[data-cmd],[data-diff]');
-     if(b)send(b.dataset.cmd||'board-diff',b.dataset.n);
+     const b=e.target.closest('[data-cmd],[data-diff]'),cmd=b&&(b.dataset.cmd||'board-diff');
+     // detail 0 is the keyboard; a pointer already switched it on the press.
+     if(b&&!(SETTINGS.includes(cmd)&&e.detail))send(cmd,b.dataset.n);
+    });
+    root.addEventListener('pointerdown',e=>{
+     const b=e.target.closest('[data-cmd],[data-diff]'),cmd=b&&(b.dataset.cmd||'board-diff');
+     if(b&&e.isPrimary&&!e.button&&SETTINGS.includes(cmd))send(cmd,b.dataset.n);
     });
     root.addEventListener('keydown',e=>{
      if(e.target.matches('[data-tile]')&&['Enter',' '].includes(e.key)){e.preventDefault();e.target.click();}
@@ -254,7 +282,11 @@ if(globalThis.customElements&&!customElements.get('east-board')){
      if(e.type==='pointerup'&&y-e.clientY>45&&Math.abs(e.clientX-x)<y-e.clientY)send(this.dataset.move,el.dataset.n);
     };
     root.addEventListener('pointerup',end);root.addEventListener('pointercancel',end);
-    connectTable(this,root,send,()=>!!drag);
+    // A short press also holds the redraw back, or the click on e.g. 中断 would be lost.
+    let pressed=0;
+    root.addEventListener('pointerdown',()=>{pressed=performance.now();});
+    for(const type of ['pointerup','pointercancel'])root.addEventListener(type,()=>{pressed=0;});
+    connectTable(this,root,send,()=>!!drag||(pressed>0&&performance.now()-pressed<1500));
    });
   }
   disconnectedCallback(){clearInterval(this.clockTimer);cancelAnimationFrame(this.frame);clearTimeout(this.timer);this.observer?.disconnect();}

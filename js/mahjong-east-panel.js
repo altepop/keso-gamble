@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-6b65dd9e247321fa';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-6b65dd9e247321fa';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-6b65dd9e247321fa';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-6b65dd9e247321fa';
+import {pageBoard} from './page-board.js?v=web-7fd1d1dc7df12df7';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-7fd1d1dc7df12df7';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-7fd1d1dc7df12df7';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-7fd1d1dc7df12df7';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -21,12 +21,16 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   if(move?.type!=='discard')return null;
   const discards=q.view.discards.map(r=>r.slice());
   discards[0].push({id:move.id,tsumogiri:move.id===q.drawn,riichi:!!move.riichi,called:false});
-  return {type:'watch',from:0,tile:move.id,options:{},view:{...q.view,discards,hand:q.view.hand.filter(id=>id!==move.id)}};
+  return {type:'watch',from:0,tile:move.id,options:{},view:{...q.view,furiten:q.view.furiten==='riichi'?'riichi':null,discards,hand:q.view.hand.filter(id=>id!==move.id)}};
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-6b65dd9e247321fa');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-7fd1d1dc7df12df7');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
+ }
+ // The result of the match that just ended, above the tables for the next one.
+ function finalCard(s){
+  return '<section class="asset-card mahjong-final" aria-label="対局の結果">'+'<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('')+'</section>';
  }
  function formalDisplay(){
   const ui=current(),s=ui.session;
@@ -51,9 +55,8 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(ui.busy||(!ui.pending&&!ui.message.includes('再試行'))){
     h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP',true,ui.busy);
    }
-  }else if(s?.status==='finished'){
-   h+='<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('');
-  }else if(s?.status==='rejected')h+='<p>開始できませんでした。参加費の確保条件を確認してください。</p>';
+  }
+  else if(s?.status==='rejected')h+='<p>開始できませんでした。参加費の確保条件を確認してください。</p>';
   else if(s?.status==='refunded')h+='<p>返金済み：'+format(s.payout)+' KP</p>';
   if(ui.pending)h+=btn('formal-retry','同じ操作の結果を再確認');
   return h+'<p class="helper" role="status">'+escape(ui.busy?'確認中です。':ui.message)+'</p></section>';
@@ -119,22 +122,32 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  function display(){
   const ui=current();
   if(ui.session?.status==='playing'||(ui.session?.lastRound&&ui.board.seen!==ui.session.lastRound.number))return formalDisplay();
-  return pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay();
+  return (ui.session?.status==='finished'?finalCard(ui.session):'')+pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay();
  }
  async function action(type,index){
-  if(['board-tick','board-speed','board-resume'].includes(type)){
+  // Settings of the player's own table: they work at any moment, also while the others play or a reply is on its way.
+  if(type==='board-speed'||type==='board-auto'){
+   const ui=current(),st=ui.board;
+   if(ui.session?.status!=='playing'||st.closed)return;
+   if(type==='board-speed')st.delay=st.delay===1200?1800:st.delay===1800?700:1200;
+   else if(Object.hasOwn(st.auto,index))st.auto[index]=!st.auto[index];
+   else return;
+   render();return;
+  }
+  if(['board-tick','board-resume'].includes(type)){
    const ui=current(),st=ui.board;
    if(ui.busy||ui.pending)return;
    if(type==='board-tick')st.frames.shift();
-   else if(type==='board-resume'){if(st.clock)st.clock.start+=Math.max(0,Number(index)||0);}
-   else st.delay=st.delay===1200?1800:st.delay===1800?700:1200;
+   else if(st.clock)st.clock.start+=Math.max(0,Number(index)||0);
    render();return;
   }
   if(type==='board-next'){
    stopVoices();
    const ui=current(),r=ui.session?.lastRound;
    if(r&&ui.board.seen!==r.number)ui.board.seen=r.number;
-   render();return;
+   render();
+   if(ui.session?.status==='finished')globalThis.document?.querySelector('.mahjong-final')?.scrollIntoView({block:'center'});
+   return;
   }
   if(type.startsWith('board-')||type==='formal-tile'){
    const ui=current(),st=ui.board;
@@ -151,7 +164,6 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(st.closed)return;
    const list=ui.session.choices;
    if(type==='board-close'){stopVoices();Object.assign(st,{auto:newControls().auto,selected:null,riichiMode:false,closed:true});render();return;}
-   if(type==='board-auto'&&Object.hasOwn(st.auto,index)){st.auto[index]=!st.auto[index];render();return;}
    if(type==='board-diff'){st.diff=!st.diff;render();return;}
    if(type==='board-reach'&&list.some(a=>a.riichi)){st.riichiMode=!st.riichiMode;st.selected=null;render();return;}
    if(type!=='formal-tile')return;
