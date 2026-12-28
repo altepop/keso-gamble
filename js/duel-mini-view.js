@@ -1,8 +1,8 @@
-import {duelBonusText} from './duel-bonus.js?v=web-01074199b7ddfc3b';
-import {hitBlowView} from './duel-hitblow-view.js?v=web-01074199b7ddfc3b';
-import {pokerView} from './duel-poker-view.js?v=web-01074199b7ddfc3b';
-import {bluffDiceView} from './duel-bluff-view.js?v=web-01074199b7ddfc3b';
-import {connect4LegalMoves,connect4WinningLine,pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-01074199b7ddfc3b';
+import {duelBonusText} from './duel-bonus.js?v=web-fd62c142b2293532';
+import {hitBlowView} from './duel-hitblow-view.js?v=web-fd62c142b2293532';
+import {pokerView} from './duel-poker-view.js?v=web-fd62c142b2293532';
+import {bluffDiceView} from './duel-bluff-view.js?v=web-fd62c142b2293532';
+import {connect4LegalMoves,connect4WinningLine,pokerHandName,pokerShowdownReason} from './duel-mini-games.js?v=web-fd62c142b2293532';
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const safeData=r=>{try{return JSON.parse(r.board);}catch{return {};}};
 const privateValue=r=>{try{return JSON.parse(r.private_hand);}catch{return r.private_hand??null;}};
