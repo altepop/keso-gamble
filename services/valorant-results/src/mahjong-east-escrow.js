@@ -1,19 +1,20 @@
 // Internal D1 adapter only. Never register an HTTP action directly against commit().
-import {entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
+import {isHanchan,entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 function id(v){if(typeof v!=='string'||!/^[A-Za-z0-9-]{16,80}$/.test(v))throw Error('invalid id');return v;}
 function subject(s){if(!/^\d{15,22}$/.test(s?.guild)||!/^\d{15,22}$/.test(s?.user))throw Error('invalid owner');return s;}
 export function createEastEscrow(db){
  async function read(s,matchId){
   subject(s);id(matchId);
-  return db.prepare('SELECT id,entry,terms,status,payout,created_at,closed_at FROM mahjong_east_matches WHERE guild=? AND user=? AND id=?').bind(s.guild,s.user,matchId).first();
+  return db.prepare('SELECT id,entry,terms,status,payout,created_at,closed_at FROM mahjong_east_matches WHERE guild=? AND user=? AND id=? UNION ALL SELECT id,entry,terms,status,payout,created_at,closed_at FROM mahjong_hanchan_matches WHERE guild=? AND user=? AND id=?').bind(s.guild,s.user,matchId,s.guild,s.user,matchId).first();
  }
  async function commit(s,{operationId,matchId,action,entry,rank=null,at}){
   subject(s);id(operationId);id(matchId);entryKP(entry);
   if(!Number.isSafeInteger(at)||at<0)throw Error('invalid time');
-  const prior=()=>db.prepare('SELECT match_id,action,entry,rank FROM mahjong_east_ops WHERE guild=? AND user=? AND id=?').bind(s.guild,s.user,operationId).first();
+  const ops=isHanchan(entry)?'mahjong_hanchan_ops':'mahjong_east_ops';
+  const prior=()=>db.prepare('SELECT match_id,action,entry,rank FROM '+ops+' WHERE guild=? AND user=? AND id=?').bind(s.guild,s.user,operationId).first();
   let row=await prior();
   if(!row){
-   try{await db.prepare('INSERT INTO mahjong_east_ops(terms,guild,user,id,match_id,action,entry,rank,at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(guild,user,id) DO NOTHING').bind(TERMS_VERSION,s.guild,s.user,operationId,matchId,action,entry,rank,at).run();}
+   try{await db.prepare('INSERT INTO '+ops+'(terms,guild,user,id,match_id,action,entry,rank,at) VALUES(?,?,?,?,?,?,?,?,?) ON CONFLICT(guild,user,id) DO NOTHING').bind(TERMS_VERSION,s.guild,s.user,operationId,matchId,action,entry,rank,at).run();}
    catch(e){row=await prior();if(!row)throw e;}
    row=await prior();
   }

@@ -1,8 +1,11 @@
 // Fixed, account-independent play-point terms. No wallet side effects.
-export const MAX_ENTRY_KP=5_000;
-export const ENTRY_OPTIONS=Object.freeze([100,500,1_000,MAX_ENTRY_KP]);
+export const MAX_ENTRY_KP=1_000_000;
+export const EAST_ENTRIES=Object.freeze([100,500,1_000,5_000]);
+export const HANCHAN_ENTRIES=Object.freeze([10_000,50_000,100_000,500_000,MAX_ENTRY_KP]);
+export const ENTRY_OPTIONS=Object.freeze([...EAST_ENTRIES,...HANCHAN_ENTRIES]);
+export const isHanchan=entry=>HANCHAN_ENTRIES.includes(entry);
 export const TERMS_VERSION='east-miai-v3';
-// Entry escrow is maximum loss. Net: +200%, +50%, -25%, -100%.
+// Before relic effects, entry escrow is maximum loss. Net: +200%, +50%, -25%, -100%.
 const PAYOUT_NUMERATORS=Object.freeze([12,6,3,0]);
 export function entryKP(value){
  if(!Number.isSafeInteger(value)||!ENTRY_OPTIONS.includes(value))throw Error('invalid mahjong entry');

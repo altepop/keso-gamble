@@ -1,15 +1,15 @@
-// East-only adapter. Offline engine; not a wallet or live API.
+// East and South adapter. Offline engine; not a wallet or live API.
 import {newHanchan,playRound} from './vendor/src/modeb/game.js?v=web-0159beb1ffd9b71e';
 import {scoreHanchan,leftoverKyotakuShares} from './vendor/src/engine/scoring.js?v=web-0159beb1ffd9b71e';
 import {createCommonAgent} from './vendor/src/modeb/legacy/ai-common-v108.js?v=web-0159beb1ffd9b71e';
-export const createBossAgent=()=>{const agent=createCommonAgent();return req=>agent({...req,view:{...req.view,lastRound:3}});};
+export const createBossAgent=()=>{const agent=createCommonAgent();return req=>agent({...req,view:{...req.view,lastRound:req.view.lastRound??3}});};
 export function newEast(seed){
  if(!Number.isSafeInteger(seed)||seed<0)throw Error('invalid seed');
  return newHanchan(seed);
 }
-export function* playEast(g){
+export function* playEast(g,hanchan=false){
  if(g.round!==0||g.result!==null)throw Error('fresh game required');
- while(g.round<4){
+ while(g.round<(hanchan?8:4)){
   if(g.log.length>=64)throw Error('round limit: abort without settlement');
   g.log.push(yield* playRound(g));
  }

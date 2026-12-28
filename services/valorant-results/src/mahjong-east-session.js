@@ -3,7 +3,7 @@ import {capture,receipt} from '../../../js/mahjong-east/table-events.js';
 // Do not expose the seed, game, iterator, or raw journal to a player.
 import {newEast,playEast,createBossAgent,lastRound} from '../../../js/mahjong-east/east.js';
 import {secureEastGame} from './mahjong-east-random.js';
-import {entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
+import {isHanchan,entryKP,payoutFor,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export function legalActions(q){
  const o=q.options,a=[];
  if(q.type==='turn'){
@@ -25,7 +25,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  // Unversioned checkpoints must reconstruct the original, unadjusted deal.
  const dealVersion=checkpoint?(checkpoint.dealVersion??0):1;
  if(![0,1].includes(dealVersion))throw Error('invalid deal version');
- const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed),iterator=playEast(game);
+ const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed),iterator=playEast(game,isHanchan(entry));
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
  let frames=[],proof=null;
@@ -36,7 +36,9 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  const advance=async()=>{
   while(!step.done&&step.value.seat!==0){
    const req=step.value;
-   const decision=await chooseCpu(structuredClone(req),game.current);
+   const input=structuredClone(req);
+   if(isHanchan(entry))input.view.lastRound=7;
+   const decision=await chooseCpu(input,game.current);
    // AI output must match a legal engine action (property order irrelevant).
    const legal=legalActions(req).find(a=>same(a,decision));
    if(!legal)throw Error('illegal CPU decision');
