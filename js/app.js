@@ -1,3 +1,4 @@
+import {createPveSender,transientPveError} from './duel-pve-send.js?v=web-f2bdba417ced9ffc';
 import {pageBoard} from './page-board.js?v=web-f2bdba417ced9ffc';
 import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-f2bdba417ced9ffc';
 import {trioPlayTurn} from './duel-trio.js?v=web-f2bdba417ced9ffc';
@@ -64,6 +65,7 @@ let duelParticipantPreview=null,duelParticipantPreviewError='';
 let duelSpectatorId='',duelSpectatorSnapshot=null,duelSpectatorVersion=null,duelSpectatorLastRead=0;
 let duelSpectatorWatching=false,duelSpectatorBusy=false,duelSpectatorMessage='',duelSpectatorError='';
 let duelSpectatorMatches=[],duelSpectatorLobbyLoaded=false,duelSpectatorLobbyLoading=false,duelSpectatorSound=false;
+const sendPveMove=createPveSender();
 const duelPveUi={busy:false,preview:null,match:null,error:'',message:'',sessionInput:'',pending:null,open:false,game:'othello',level:'normal',rewardsOpen:false,rewards:null,rewardsError:'',abandonConfirm:'',skillSummary:null,selectedCell:null,pokerPicks:[],animationSlots:[],animationAt:0};
 const duelHistoryUi={open:false,busy:false,data:null,error:'',mode:'all',game:'all'};
 let duelEntryMode='home';
@@ -1173,6 +1175,7 @@ addEventListener('click',async e=>{
   }
   if(t.dataset.duelPvePreview||t.dataset.duelPveStart||t.dataset.duelPveCustomStart||t.dataset.duelPveResume||t.dataset.duelPveCell!==undefined||t.dataset.duelPveBoardCol!==undefined||t.dataset.duelPveConfirm!==undefined||t.dataset.duelPveMove||t.dataset.duelPveRetry){
    if(!live||!wallet.connected||duelPveUi.busy)return;
+   if(Boolean(duelPveUi.pending)!==Boolean(t.dataset.duelPveRetry))return;
    const kind=t.dataset.duelPveRetry?(duelPveUi.pending?.kind??'move'):t.dataset.duelPvePreview?'preview':t.dataset.duelPveStart?'start':t.dataset.duelPveCustomStart?'custom':t.dataset.duelPveResume?'resume':'move';
    duelPveUi.busy=true;duelPveUi.error='';duelPveUi.message='';
    try{
@@ -1221,11 +1224,12 @@ addEventListener('click',async e=>{
       duelPveUi.pending={kind:'move',session:match.id,body:move};
      }
      // The same request id is sent again, so a move that did arrive is never played twice. Clicks meanwhile are ignored.
-     const result=await wallet.duelPveMove(move).catch(async error=>{
-      if(!error.relayed&&!error.network&&error.status!==429)throw error;
-      duelPveUi.message='通信が混み合っています。送り直しています…';render();await wait(2500);duelPveUi.message='';
-      return wallet.duelPveMove(move);
-     });
+     const pending=duelPveUi.pending,owner=state.selfUserId;
+     const current=()=>live&&wallet.connected&&state.selfUserId===owner&&duelPveUi.pending===pending;
+     const result=await sendPveMove(move,body=>wallet.duelPveMove(body),wait,
+      message=>{duelPveUi.message=message;if(message)render();},current);
+     if(!current())return;
+     if(!result){duelPveUi.pending=null;return;}
      duelPveUi.animationSlots=match.game==='connect4'
       ?classifyPveConnect4Transition(match.board,result.match.board):[];
      duelPveUi.animationAt=Date.now();
@@ -1250,7 +1254,8 @@ addEventListener('click',async e=>{
    }catch(error){
     duelPveUi.error=error.message||'CPU戦を確認できません。';
     // A definitive HTTP validation failure is not an ambiguous sent operation.
-    if(error.status&&!error.relayed)duelPveUi.pending=null;
+    if(error.status&&!transientPveError(error))duelPveUi.pending=null;
+    else if(duelPveUi.pending?.kind==='move')duelPveUi.error='手の確定を確認できません。少し待ってから同じ手を再確認してください。';
    }finally{duelPveUi.busy=false;render();}
    return;
   }
@@ -1930,7 +1935,7 @@ addEventListener('click',e=>{const note=e.target.closest?.('.market-disclaimer')
 addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCommunity();});
 let lastPulse=null,lastFull=0;
 async function refreshLive(){
-  if(document.hidden)return;
+  if(document.hidden||(screen==='duels'&&duelEntryMode==='pve'&&duelPveUi.busy))return;
   let pulse=null;
   try{pulse=await wallet.pulse();}catch{/* an older server or a network blip: fall back to the full state */}
   if(pulse!==null&&pulse===lastPulse&&Date.now()-lastFull<fullRefreshInterval(screen)&&!connectionError)return;
@@ -1999,6 +2004,7 @@ function startDuelEvents(){
  });
 }
 async function refreshDuel(force=false){
+ if(duelEntryMode==='pve'&&duelPveUi.busy)return;
  if(screen!=='duels'||!live||document.hidden||duelBusy||duelLoading||!wallet.connected)return;
  startDuelEvents();
  loadDuelHistory();loadDuelPending();
