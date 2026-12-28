@@ -41,7 +41,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(ui.hanchan)h+='<h3>上位鬼神卓 ・ 半荘</h3><p class="helper">東1局から南4局まで（連荘あり）。順位で精算。遺物で損失が増えると借KPが発生する場合があります。</p>'+lobby(HANCHAN_ENTRIES);
    if(ui.selected!==null){
     const n=ui.selected;
-    h+='<h3>'+(isHanchan(n)?'上位鬼神卓 ・ 半荘':'鬼神卓 ・ 東風')+'</h3><p>参加費 '+format(n)+' KP ／ 遺物なしの最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p><p class="helper">🔮 遺物も効く：勝ちの純利益に最大＋'+format(n*6)+' KP。負けは減る額も増える（4位で最大−'+format(n*3)+' KP。足りない分は借KP）。</p>'+btn('formal-start',isHanchan(n)?format(n)+' KPで半荘を開始':'条件を確認して開始',n)+btn('formal-cancel','キャンセル');
+    h+='<h3>'+(isHanchan(n)?'上位鬼神卓 ・ 半荘':'鬼神卓 ・ 東風')+'</h3><p>参加費 '+format(n)+' KP ／ 遺物なしの最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p><p class="helper">🔮 遺物も効く：勝ちの純利益に最大＋'+format(n*6)+' KP。3位は最大−'+format(n*3/4)+' KP、4位は最大−'+format(n*3)+' KPの追加損失。</p><p><strong>遺物込みの最大損失は3位で−'+format(n)+' KP、4位で−'+format(n*4)+' KP</strong>。残高の不足分は借KPになります。</p>'+btn('formal-start',isHanchan(n)?format(n)+' KPで半荘を開始':'条件を確認して開始',n)+btn('formal-cancel','キャンセル');
    }
   }
   const show=playback(ui.board,s?.lastRound,s?.entry?(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP':'',true);
