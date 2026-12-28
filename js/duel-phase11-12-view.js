@@ -1,10 +1,10 @@
-import {skillUp} from './duel-skill-view.js?v=web-f2bdba417ced9ffc';
-import {duelLegalMoves} from './duel-rules.js?v=web-f2bdba417ced9ffc';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-f2bdba417ced9ffc';
-import {bluffDie} from './duel-bluff-view.js?v=web-f2bdba417ced9ffc';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-f2bdba417ced9ffc';
-import {pageBoard} from './page-board.js?v=web-f2bdba417ced9ffc';
-import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-f2bdba417ced9ffc';
+import {skillUp} from './duel-skill-view.js?v=web-0159beb1ffd9b71e';
+import {duelLegalMoves} from './duel-rules.js?v=web-0159beb1ffd9b71e';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-0159beb1ffd9b71e';
+import {bluffDie} from './duel-bluff-view.js?v=web-0159beb1ffd9b71e';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-0159beb1ffd9b71e';
+import {pageBoard} from './page-board.js?v=web-0159beb1ffd9b71e';
+import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-0159beb1ffd9b71e';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP: amounts shown here are paid by the Worker.
  */

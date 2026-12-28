@@ -1,4 +1,4 @@
-import {clips,packs} from './voice-index.js?v=web-f2bdba417ced9ffc';
+import {clips,packs} from './voice-index.js?v=web-0159beb1ffd9b71e';
 
 let sound=true,ctx,buffers=[],epoch=0,playing=[];
 export const voiceOn=()=>sound;
