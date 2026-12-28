@@ -193,6 +193,18 @@ export function casinoPost(user:string,action:string,result:unknown):string|null
  if(done.net<=-5000)return `🃏 <@${user}> ブラックジャック卓で −${yen(done.net)} 溶かした`;
  return null;
 }
+// A pick only mutates the Mines board/history and (on automatic payout) cash.
+// Keep every other persisted field and use the common versioned commit below.
+async function readMinesPickState(env:KpEnv,guild:string,user:string){
+ const row=await env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
+  FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
+  WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>();
+ if(!row)throw Error('口座が見つかりません。');
+ const state=JSON.parse(row.data);
+ const {mines,minesHistory}=hydrateMoreCasino(state);
+ return Object.assign(state,{mines,minesHistory,cash:row.balance,serverWallet:true,stateVersion:row.stateVersion,walletVersion:row.walletVersion});
+}
+
 export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void){
  if(!/^[a-zA-Z0-9-]{16,80}$/.test(id))throw Error('操作IDが不正です。');
  // Owner-only stock manipulation is a market event, not a wallet transaction.
@@ -215,7 +227,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   const existing=await env.DB.prepare('SELECT request_hash,response FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(mapping.guildId,user,id).first<{request_hash:string;response:string}>();
   if(existing){if(existing.request_hash!==requestHash)throw Error('同じ操作IDを別の操作には使えません。');return JSON.parse(existing.response);}
   const knownGiftTarget=action==='gift'&&/^\d{15,22}$/.test(String(args.to??''))&&await isKpParticipant(env,mapping,String(args.to))&&Boolean(await env.DB.prepare('SELECT 1 FROM kp_wallets WHERE guild=? AND user=?').bind(mapping.guildId,String(args.to)).first());
-  const state=await readKpState(env,mapping,user),before=state.cash;let result:unknown;
+  const state=action==='mines-pick'?await readMinesPickState(env,mapping.guildId,user):await readKpState(env,mapping,user),before=state.cash;let result:unknown;
   const loadoutBefore=snapshotLoadout((state as {relics?:RelicCollection}).relics);let directive:Record<string,unknown>|null=null;let stockTrade:Record<string,unknown>|undefined;
   // 借KP: no bet or purchase at all while any is owed, decided before any draw. Checking the result instead would let a
   // winning roll through and refuse only the losing one. Selling, finishing a blackjack hand and settings stay open.
@@ -366,7 +378,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
    const commitArgs=steamClaim?[String(sourceArgs.event??''),mapping.guildId,user,mapping.guildId,user,steamRelicDay()]:[];
    inserted=await env.DB.prepare(`INSERT INTO kp_operations(id,guild,user,request_hash,response,delta,state,directive,at)
    SELECT ?,?,?,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM kp_wallets w JOIN kp_state s ON w.guild=s.guild AND w.user=s.user WHERE w.guild=? AND w.user=? AND w.version=? AND s.version=?) AND (?=0 OR EXISTS(SELECT 1 FROM stock_markets WHERE guild=? AND version=?)) ${commitGuard} ON CONFLICT(guild,user,id) DO NOTHING`)
-   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,state.stockMarket.version,
+   .bind(id,mapping.guildId,user,requestHash,JSON.stringify(response),state.cash-before,JSON.stringify(safeState),directive?JSON.stringify(directive):null,Date.now(),mapping.guildId,user,state.walletVersion,state.stateVersion,['trade','directive','luxury','fund-claim'].includes(action)?1:0,mapping.guildId,action==='mines-pick'?0:state.stockMarket.version,
     ...commitArgs).run();
   }catch(error){
    if(String((error as Error)?.message).includes('kp_festival_tickets'))throw Error('この祭りレースの馬券は1人1枚です。');

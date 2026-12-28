@@ -777,7 +777,10 @@ async function signInAgain(){
  }finally{signingIn=false;}
 }
 async function refreshWallet(resume=false){
- try{if(resume&&wallet.pending)await wallet.resume();state=await wallet.state();observeRelicLedger();connectionError='';if(!detail)render();}
+ const prior=state;
+ try{if(resume&&wallet.pending)await wallet.resume();const fresh=await wallet.state();
+  if(!resume&&prior!==state&&state.mines!==prior.mines)return;
+  state=fresh;observeRelicLedger();connectionError='';if(!detail)render();}
  catch(error){if(error.status===401&&!error.relayed){
    if(!resume&&await signInAgain())return;
    live=false;state=store.state;autoState='error';autoMessage='接続が切れました。同じDiscordアカウントで再接続してください。未確認の操作は保存されています。';connectionError='';screen='title';detail=null;render();}else{connectionError=error.message;if(!detail)render();}if(resume)throw error;}
@@ -851,7 +854,7 @@ async function doMoreCasino(action,extra={}){
   if(action==='vp-draw')args.hold=[...vpHold];
   const slow=['slot','baccarat'].includes(action)&&!reducedMotion?.matches;
   // The server settles before the animation. Keep wallet and result history masked.
-  casinoPresentation=structuredClone(state);relicRewardGate.begin();
+  casinoPresentation=action==='mines-pick'?state:structuredClone(state);relicRewardGate.begin();
   let keepGateForSlot=false;
   if(action==='slot'||action==='baccarat'){casinoSkipped=false;slotStage=null;}
   casinoBusy=true;render();
@@ -899,7 +902,19 @@ async function doMoreCasino(action,extra={}){
 const relicPenaltyText=result=>Number(result?.relicPenalty)>0?`🩸 遺物の反動 −${Number(result.relicPenalty).toLocaleString('ja-JP')} KP`:'';
 async function liveOperation(action,args){
  if(connectionError)throw Error('残高を更新してから操作してください。');
+ const prior=state;
  const result=await wallet.operate(action,args);
+ // Only accept the exact next board of this round. On a different tab's
+ // move, an old receipt, or any settlement, fetch the authoritative wallet.
+ if(action==='mines-pick'&&result?.done===null&&prior===state&&live&&!connectionError){
+  const prev=prior.mines,next=result.game;
+  if(prev&&next&&prev.time===next.time&&prev.bet===next.bet&&prev.mines===next.mines&&
+     Array.isArray(next.opened)&&next.opened.length===prev.opened.length+1&&
+     next.opened.at(-1)===args.cell&&prev.opened.every((cell,i)=>next.opened[i]===cell)){
+   state={...state,mines:next};
+   return result;
+  }
+ }
  try{state=await wallet.state();observeRelicLedger();connectionError='';}catch{connectionError='決済済みです。残高を更新してください。';}
  if(Number(result?.relicBonus)>0){
   const actual=state?.relics?.lastNativeEffect;
