@@ -148,3 +148,19 @@ test('quota rejection is final and already-settled jackpot receipts remain retri
  assert.equal(body.retryable,false,'rejected operations must not trap the wallet in a phantom pending state');
  assert.equal(f.balance(),before);
 });
+
+test('Mines safe pick skips the full dashboard, preserves unrelated state and replays once',async t=>{
+ const f=await fixture();f.credit('mp',10000);
+ await operateKp(f.env,mapping,one,'mines-quick-start-01','mines-start',{amount:1000,mines:3});
+ t.mock.method((globalThis as unknown as {crypto:Crypto}).crypto,'getRandomValues',((a:Uint32Array)=>{a.fill(20);return a;}) as never);
+ const saved=()=>JSON.parse(String(f.sql.prepare('SELECT data FROM kp_state WHERE user=?').get(one)!.data));
+ const before=saved();
+ const play=()=>operateKp(f.env,mapping,one,'mines-quick-pick-001','mines-pick',{cell:7});
+ const first=await play();
+ assert.deepEqual(await play(),JSON.parse(JSON.stringify(first)));
+ assert.deepEqual(saved().mines.opened,[7]);
+ assert.deepEqual(saved().holdings,before.holdings);
+ assert.equal(f.balance(),9000);
+ await assert.rejects(operateKp(f.env,mapping,one,'mines-quick-pick-002','mines-pick',{cell:7}),/もう開いて/);
+ assert.equal(f.balance(),9000);
+});

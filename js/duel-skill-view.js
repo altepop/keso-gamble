@@ -1,7 +1,7 @@
 // 決闘 skill, shown like a sports game's results: one number per game. Pure markup from the server's own records.
-import {DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-fd62c142b2293532';
-import {homeIcon} from './home-icons.js?v=web-fd62c142b2293532';
-import {lampBar} from './page-board.js?v=web-fd62c142b2293532';
+import {DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelPickupGame} from './duel-bonus.js?v=web-66341931e6b8c8fa';
+import {homeIcon} from './home-icons.js?v=web-66341931e6b8c8fa';
+import {lampBar} from './page-board.js?v=web-66341931e6b8c8fa';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const count0=v=>Math.max(0,Math.floor(Number(v)||0));
 /** Skill per game, the number in front. A game has one number for CPU matches and one for people; the higher one leads.
