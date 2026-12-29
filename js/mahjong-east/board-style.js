@@ -106,6 +106,8 @@ export const boardStyle = String.raw`
 .mb-drawn-tiles { display: flex; align-items: flex-end; gap: 1px; } .mb-drawn-tiles .tile { width: 36px; height: 50px; } .mb-drawn-tiles .meld { margin-left: 8px; }
 .mb-drawn-waits { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .mb-portrait .mb-drawn-row { flex-wrap: wrap; font-size: 26px; gap: 6px 14px; } .mb-portrait .mb-drawn-row > b { width: 210px; } .mb-portrait .mb-drawn-tiles { order: 3; width: 100%; } .mb-portrait .mb-drawn-tiles .tile { width: 44px; height: 61px; } .mb-portrait .mb-drawn-waits .tile { width: 33px; height: 45px; }
+.mb-goal { position: absolute; right: 14px; top: 98px; padding: 8px 14px; border-radius: 10px; background: #09192fdd; font-size: 19px; line-height: 1.35; font-weight: 700; white-space: nowrap; } .mb-goal b { margin-right: 10px; color: #ffd36b; } .mb-goal span + span { display: block; }
+.mb-portrait .mb-goal { right: auto; left: 100px; top: auto; bottom: 8px; padding: 4px 10px; font-size: 23px; } .mb-portrait .mb-goal ~ .table-name { display: none; }
 .mb-river .tile.taken { outline: 4px solid #ffd54a; outline-offset: 1px; }
 /* 鳴き・リーチ・和了の声：声を出した人の側に出す */
 .mb-shout { position: absolute; z-index: 4; left: 50%; bottom: 200px; transform: translateX(-50%); padding: 4px 26px; border-radius: 10px; background: #0b1626ee; border: 3px solid #fff; font-size: 52px; font-weight: 900; line-height: 1.25; white-space: nowrap; pointer-events: none; }

@@ -1,7 +1,9 @@
-import {pageBoard} from './page-board.js?v=web-6c67ded51aac88e8';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-6c67ded51aac88e8';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-6c67ded51aac88e8';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-6c67ded51aac88e8';
+import {pageBoard} from './page-board.js?v=web-b310d356f23a0d3b';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-b310d356f23a0d3b';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-b310d356f23a0d3b';
+import {statsView} from './mahjong-east/stats-view.js?v=web-b310d356f23a0d3b';
+import {savePref} from './mahjong-east/prefs.js?v=web-b310d356f23a0d3b';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-b310d356f23a0d3b';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -49,7 +51,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-6c67ded51aac88e8');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-b310d356f23a0d3b');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  // The result of the match that just ended, above the tables for the next one.
@@ -72,6 +74,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     h+='<h3>'+(isHanchan(n)?'上位鬼神卓 ・ 半荘':'鬼神卓 ・ 東風')+'</h3><p>参加費 '+format(n)+' KP ／ 遺物なしの最大損失 '+format(n)+' KP</p><p class="helper">純収支：1位 ＋'+format(n*2)+'、2位 ＋'+format(n/2)+'、3位 −'+format(n/4)+'、4位 −'+format(n)+' KP</p><p class="helper">🔮 遺物も効く：勝ちの純利益に最大＋'+format(n*6)+' KP。3位は最大−'+format(n*3/4)+' KP、4位は最大−'+format(n*3)+' KPの追加損失。</p><p><strong>遺物込みの最大損失は3位で−'+format(n)+' KP、4位で−'+format(n*4)+' KP</strong>。残高の不足分は借KPになります。</p>'+btn('formal-start',isHanchan(n)?format(n)+' KPで半荘を開始':'条件を確認して開始',n)+btn('formal-cancel','キャンセル');
    }
   }
+  if(s?.entry)ui.board.finalRound=isHanchan(s.entry)?7:3;
   const show=playback(ui.board,s?.lastRound,s?.entry?(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP':'',true);
   if(show&&(ui.board.live||(!ui.pending&&!ui.busy)))return show;
   if(s?.lastRound&&ui.board.seen!==s.lastRound.number&&!ui.pending&&!ui.busy)return resultBoard(s.lastRound,names,s.status==='finished',escape,ui.board);
@@ -121,7 +124,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     const response=await wallet.mahjongEastState();if(current()!==ui)return;
     if(ui.session?.matchId!==response.session?.matchId)ui.board=newControls();
     await present(ui.board,response.session?.proof,[]);
-    ui.hanchan=HANCHAN_ENTRIES.every(n=>response.entries?.includes(n));ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
+    ui.hanchan=HANCHAN_ENTRIES.every(n=>response.entries?.includes(n));ui.loaded=true;ui.canStart=response.canStart!==false;ui.stats=response.stats??ui.stats;ui.session=response.session;ui.selected=null;
     ui.message=response.isolated?'隔離検証用の卓です。':'';
    }else{
     const pending=ui.pending,waited=performance.now(),base=ui.session?.request?.view,board=ui.board;
@@ -137,7 +140,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     const stage={frames:[...queue],delay:ui.board.delay},same=base&&first&&first.view.round===base.round&&first.view.honba===base.honba;
     arrive(stage,got.length&&(queue===ui.board.frames)?frames.slice(got.length):frames,live?.since??waited,same?first.number:null);
     await present(ui.board,response.session?.proof,stage.frames);
-    ui.pending=null;ui.selected=null;ui.session=response.session;
+    ui.pending=null;ui.selected=null;ui.session=response.session;ui.stats=response.stats??ui.stats;
     if(pending.action==='start'||response.session.status==='finished'||response.session.status==='refunded')await refreshWallet();
    }
   }catch(e){
@@ -153,14 +156,14 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  function display(){
   const ui=current();
   if(ui.session?.status==='playing'||(ui.session?.lastRound&&ui.board.seen!==ui.session.lastRound.number))return formalDisplay();
-  return (ui.session?.status==='finished'?finalCard(ui.session):'')+pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay();
+  return (ui.session?.status==='finished'?finalCard(ui.session):'')+pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay()+(ui.owner&&ui.loaded?statsView(ui.stats,escape):'');
  }
  async function action(type,index){
   // Settings of the player's own table: they work at any moment, also while the others play or a reply is on its way.
   if(type==='board-speed'||type==='board-auto'){
    const ui=current(),st=ui.board;
    if(ui.session?.status!=='playing'||st.closed)return;
-   if(type==='board-speed')st.delay=st.delay===1200?1800:st.delay===1800?700:1200;
+   if(type==='board-speed'){st.delay=st.delay===1200?1800:st.delay===1800?700:1200;savePref('delay',st.delay);}
    else if(Object.hasOwn(st.auto,index))st.auto[index]=!st.auto[index];
    else return;
    render();return;
@@ -202,6 +205,13 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    if(a?.type!=='discard'||!!a.riichi!==st.riichiMode)return;
    if(st.selected!==a.id){st.selected=a.id;render();return;}
    type='formal-move';
+  }
+  if(type==='formal-move'){
+   // Letting a win go is asked once: a slip of the finger there cannot be taken back.
+   const ui=current(),st=ui.board,s=ui.session,list=s?.status==='playing'&&!ui.busy&&!ui.pending?s.choices:[],a=list[Number(index)];
+   const ask=a&&!['ron','tsumo'].includes(a.type)&&list.some(x=>x.type==='ron'||x.type==='tsumo')&&st.letGo!==s.seq+1;
+   if(ask){st.letGo=s.seq+1;render();return;}
+   st.letGo=null;
   }
   if(type.startsWith('formal-'))return formalAction(type,index);
  }

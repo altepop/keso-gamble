@@ -1,9 +1,11 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-6c67ded51aac88e8';
-import {boardStyle} from './board-style.js?v=web-6c67ded51aac88e8';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-b310d356f23a0d3b';
+import {goalText} from './goal.js?v=web-b310d356f23a0d3b';
+import {prefs} from './prefs.js?v=web-b310d356f23a0d3b';
+import {boardStyle} from './board-style.js?v=web-b310d356f23a0d3b';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-6c67ded51aac88e8';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-6c67ded51aac88e8';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-6c67ded51aac88e8';
+import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-b310d356f23a0d3b';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-b310d356f23a0d3b';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-b310d356f23a0d3b';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -200,7 +202,8 @@ function myHandHtml(v, req,S) {
 }
 
 export function newControls(){
- return {codes:{},alerts:{},frames:[],delay:1200,auto:{win:false,noCall:false,tsumogiri:false},selected:null,riichiMode:false,diff:false,closed:false};
+ const delay=prefs().delay;
+ return {codes:{},alerts:{},frames:[],delay:[700,1800].includes(delay)?delay:1200,auto:{win:false,noCall:false,tsumogiri:false},selected:null,riichiMode:false,diff:false,closed:false};
 }
 
 export function autoIndex(req,choices,state){
@@ -214,7 +217,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  const control=(action,value,text,cls='')=>`<button type="button" class="mb-btn ${cls}" data-cmd="${action}" data-n="${value}">${text}</button>`;
  const options=choices.map((a,i)=>{
   if(a.type==='discard'||state.riichiMode)return '';
-  const text={chi:'チー',pon:'ポン',minkan:'明槓',ankan:'暗槓',kakan:'加槓',ron:'ロン',tsumo:'ツモ',pass:'パス',tenpai:'テンパイ',noten:'ノーテン'}[a.type];
+  const text={chi:'チー',pon:'ポン',minkan:'明槓',ankan:'暗槓',kakan:'加槓',ron:'ロン',tsumo:'ツモ',pass:state.letGo?'見送る':'パス',tenpai:'テンパイ',noten:'ノーテン'}[a.type];
   const tiles=a.use?.map(id=>tileHtml(id,{cls:'mini'})).join('')??(a.kind!=null?kindTile(a.kind,'mini'):'');
   return control(command,i,text+tiles,['tsumo','ron'].includes(a.type)?'ron big':a.type==='pass'?'skip':'chi');
  }).join('');
@@ -234,7 +237,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  const pace=Math.round(spent>50?Math.max(50,beat-spent):beat);
  const clock=watching||locked?null:startClock(state,number);
  const countdown=clock?`<div class="decision" data-start="${clock.start}" data-bank="${clock.bank}" data-fallback="${timeoutIndex(q,choices)}" aria-label="持ち時間"><b>5</b><span>＋</span><em>${Math.ceil(clock.bank/1000)}</em></div>`:'';
- const hint=q.act?`<span class="throw-label">${q.act==='流局'?'流局':names[actor]+'　'+q.act+(q.target!=null?tileHtml(q.target,{cls:'mini'})+'（'+names[q.source]+'から）':'')}</span>`:locked&&(watching||state.retrying)?`<span class="throw-label waiting" role="status">${state.retrying?'AIの応答を待っています。自動で再確認中…':'相手が考えています…'}</span>`:watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップ（か上へスワイプ）で切る':choices.some(a=>a.type==='discard')?'あなたの番。切る牌をタップ':'あなたの番';
+ const hint=q.act?`<span class="throw-label">${q.act==='流局'?'流局':names[actor]+'　'+q.act+(q.target!=null?tileHtml(q.target,{cls:'mini'})+'（'+names[q.source]+'から）':'')}</span>`:locked&&(watching||state.retrying)?`<span class="throw-label waiting" role="status">${state.retrying?'AIの応答を待っています。自動で再確認中…':'相手が考えています…'}</span>`:watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.letGo?'アガリを見送る？　もう一度押すと見送り':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップ（か上へスワイプ）で切る':choices.some(a=>a.type==='discard')?'あなたの番。切る牌をタップ':'あなたの番';
  const toggles=Object.entries({win:'自動和了',noCall:'鳴きなし',tsumogiri:'ツモ切り'}).map(([key,name])=>
   `<button class="mb-auto ${state.auto[key]?'on':''}" data-cmd="board-auto" data-n="${key}" aria-pressed="${state.auto[key]}"><i></i>${name}</button>`).join('');
  const roundName=WIND[Math.floor(v.round/4)] + NUM[v.round%4]+'局';
@@ -254,6 +257,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  ${act&&!(locked&&q.act)?`<div class="mb-shout pos-${POS[act==='流局'?0:actor]}${q.end?' end':''}" aria-hidden="true">${act}</div>`:''}
  ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds${v.melds[i].length>2?' many':''}">${meldsHtml(v.melds[i],i,v.discards)}</div></div>`).join('')}
  <div class="mb-my-rank r${ranks[0]}">${ranks[0]}位</div><div class="mb-autos">${toggles}</div>
+ ${state.finalRound!=null&&v.round===state.finalRound?`<div class="mb-goal"><b>オーラス</b>${goalText(v).split('　').map(x=>`<span>${x}</span>`).join('')}</div>`:''}
  ${countdown}<small class="table-name">${title}</small><div class="mb-me ${watching?'':'active'}">${hands}</div>
  <div class="mb-actions">${hint?`<div class="mb-hint">${hint}</div>`:''}<div class="mb-btns">${options}${reach}</div></div>
  </section></div>${wallDialog(wallCode,state.alerts[number])}</east-board>`;

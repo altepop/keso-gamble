@@ -1804,3 +1804,5 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .unite-marks small{font-size:12px}
 .unite-panel .asset-line>strong{white-space:nowrap}
 .mines-grid:not(.closed) button.mines-cell.queued{border:2px dashed #fff;background:#12362a;box-shadow:none}
+.mahjong-stats table{width:100%;border-collapse:collapse;margin:4px 0 12px}.mahjong-stats th,.mahjong-stats td{padding:8px 4px;border-bottom:1px solid rgba(32,59,106,.48);text-align:right;font-variant-numeric:tabular-nums}.mahjong-stats th,.mahjong-stats td{white-space:nowrap}.mahjong-stats tbody th{text-align:left;font-weight:400;color:#aeb9d2}.mahjong-stats small{display:block;color:#aeb9d2}
+@media(max-width:360px){.mahjong-stats table{font-size:12px}.mahjong-stats th,.mahjong-stats td{padding:8px 2px}}
