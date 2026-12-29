@@ -114,3 +114,29 @@ test('a refusal from something in between is told apart from our own 401 and fro
  const ours=await ask(()=>Response.json({error:'接続が切れました。'},{status:401}));assert.deepEqual([ours.status,ours.relayed],[401,undefined]);
  assert.equal((await ask(()=>{throw Error('offline');})).network,true);
 });
+
+test('an operation that never arrived stops blocking play: after two minutes without a receipt, or when a resend is refused',async()=>{
+ const saved=storage(),key='keso-kp-pending-v1';saved.setItem('keso-kp-session-v1','session');
+ let now=1_000_000,answer=()=>{throw Error('offline');},receipt='unknown',n=0;const sent=[];
+ const request=async(url,init)=>{if(url.endsWith('/state'))return Response.json({selfUserId:'one'});if(url.endsWith('/operation/receipt'))return Response.json({status:receipt});sent.push(JSON.parse(init.body));return answer();};
+ const open=()=>createKpClient({storage:saved,request,clock:()=>now,randomId:()=>'stable-operation-id-'+n++});
+ let client=open();await client.state();await assert.rejects(client.operate('mines-pick',{cell:1}),/通信/);
+ await assert.rejects(client.operate('mines-pick',{cell:2}),/前の通信結果/);await assert.rejects(client.disconnect(),/通信結果/);
+ now+=30_000;await assert.rejects(client.resume(),/あと90秒/);await assert.rejects(client.retryPending(),/通信/);assert.equal(client.canRetryPending,false);
+ // Each send is waited for in full, also across a reload; the wait itself sends nothing.
+ now+=119_000;client=open();await client.state();await assert.rejects(client.resume(),/あと1秒/);
+ now+=1_000;assert.deepEqual(await client.resume(),{status:'not-arrived'});assert.equal(client.pending,false);assert.equal(saved.getItem(key),null);assert.equal(sent.length,2);
+ answer=()=>Response.json({result:{ok:true}});assert.deepEqual(await client.operate('mines-pick',{cell:2}),{ok:true});
+ // A committed one is always reported as such, however old.
+ answer=()=>{throw Error('offline');};await assert.rejects(client.operate('slot',{amount:100}),/通信/);now+=999_000;receipt='committed';assert.deepEqual(await client.resume(),{status:'committed'});receipt='unknown';
+ await assert.rejects(client.operate('mines-pick',{cell:3}),/通信/);answer=()=>Response.json({error:'マインズの勝負はありません。',retryable:false},{status:400});await assert.rejects(client.retryPending(),/勝負はありません/);assert.equal(client.pending,false);
+});
+test('an operation kept by an older version waits from the first reload; ownerless and owner-tool ones are never dropped',async()=>{
+ for(const [entry,ends] of [[{owner:'one',action:'mines-pick'},true],[{owner:'one',action:'mines-pick',at:9e15},true],[{action:'spin'},false],[{owner:'one',action:'stock-shock'},false]]){
+  const saved=storage();let now=5_000_000;saved.setItem('keso-kp-session-v1','session');saved.setItem('keso-kp-pending-v1',JSON.stringify({id:'stable-operation-id',args:{},retryAttempted:true,...entry}));
+  const open=()=>createKpClient({storage:saved,clock:()=>now,request:async url=>Response.json(url.endsWith('/state')?{selfUserId:'one'}:{status:'unknown'})});
+  let client=open();await client.state();await assert.rejects(client.resume(),/未成立/);now+=60_000;client=open();await client.state();now+=60_000;
+  if(ends)assert.deepEqual(await client.resume(),{status:'not-arrived'});else await assert.rejects(client.resume(),/未成立/);
+  assert.equal(client.pending,!ends);
+ }
+});
