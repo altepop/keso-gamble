@@ -215,3 +215,17 @@ test('casino view is optional, owner-scoped, and never replays stale wallet cash
  assert.ok('mines' in data.casinoView.games);
  for(const key of ['ledger','members','claims','stockMarket','racing','directives','relics'])assert.ok(!(key in data.casinoView));
 });
+test('a casino round waits for the database a few times, not once per question, and a refused round draws nothing',async()=>{
+ const f=await fixture();f.credit('waves',100000);const token=await createKpSession(f.env,guild,one);
+ const db=f.env.DB as unknown as {prepare:(t:string)=>Record<string,unknown>};
+ // Statements issued while others are in flight share one wait.
+ let flying=0,waits=0;const later=async(work:()=>unknown)=>{if(!flying++)waits++;await new Promise(r=>setImmediate(r));try{return work();}finally{flying--;}};
+ const wrap=(q:any):any=>({bind:(...v:unknown[])=>wrap(q.bind(...v)),first:()=>later(()=>q.first()),all:()=>later(()=>q.all()),run:()=>later(()=>q.run()),q});
+ const env={...f.env,DB:{prepare:(t:string)=>wrap(db.prepare(t)),batch:(qs:any[])=>later(()=>(f.env.DB as any).batch(qs.map(x=>x.q)))}} as unknown as KpEnv;
+ let n=0;const play=()=>kpApi(new Request('https://worker.example/api/kp/operation',{method:'POST',headers:{Authorization:'Bearer '+token},body:JSON.stringify({id:'wave-slot-operation-'+n++,action:'slot',args:{amount:100},casinoView:true})}),env,mapping);
+ assert.equal((await play()).status,200);waits=0;
+ assert.equal((await play()).status,200);assert.ok(waits<=7,`${waits} waits`); // 2 belong to the test mapping, 1 to spare
+ const before=f.balance(),rows=()=>f.sql.prepare('SELECT COUNT(*) AS n FROM kp_operations').get()!.n,had=rows();
+ f.sql.prepare('UPDATE kp_operation_limits SET count=120').run();
+ assert.equal((await play()).status,429);assert.equal(f.balance(),before);assert.equal(rows(),had);
+});

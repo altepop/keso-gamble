@@ -1,7 +1,7 @@
-import {pageBoard} from './page-board.js?v=web-f27c90b5cddf301d';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-f27c90b5cddf301d';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-f27c90b5cddf301d';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-f27c90b5cddf301d';
+import {pageBoard} from './page-board.js?v=web-d67779122dece793';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-d67779122dece793';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-d67779122dece793';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-d67779122dece793';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -13,6 +13,8 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  function playback(st,result,title,live){
   const q=st.frames[0];
   if(!q||st.closed||(result&&st.seen!==result.number&&q.number>result.number))return '';
+  // A redraw of the same moment (new balance, a switch) must not start its time over.
+  if(st.onstage!==q){st.onstage=q;st.stagedAt=performance.now();}
   return boardHtml(q,[],st,names,title,live,false);
  }
  // The player's own discard, drawn before the server answers. Display only: the next server view replaces it.
@@ -23,9 +25,31 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   discards[0].push({id:move.id,tsumogiri:move.id===q.drawn,riichi:!!move.riichi,called:false});
   return {type:'watch',from:0,tile:move.id,options:{},view:{...q.view,furiten:q.view.furiten==='riichi'?'riichi':null,discards,hand:q.view.hand.filter(id=>id!==move.id)}};
  }
+ // The others think for real, one after the other: show each tile and call as it happens instead of the whole round at once.
+ function arrive(st,frames,since,number){
+  const list=frames.slice();
+  // The wait itself already served as the first opponent's thinking pause.
+  if(!st.frames.length&&list[0]&&list[0].tile==null&&!list[0].act&&list[0].number===number&&performance.now()-since>=st.delay*.65)list.shift();
+  st.frames.push(...list);
+ }
+ async function follow(ui,pending){
+  const st=ui.board,number=st.number,live=st.live={got:[],since:performance.now()};
+  const on=()=>current()===ui&&ui.pending===pending&&st.live===live&&!st.closed&&!globalThis.document?.hidden;
+  for(let n=0;n<60&&on();n++){
+   let news;
+   try{news=await wallet.mahjongEastWatch(pending.matchId,pending.sequence,live.got.length);}catch{return;}
+   if(!on()||!Array.isArray(news?.frames))return;
+   if(news.frames.length){
+    const idle=!st.frames.length;
+    live.got.push(...news.frames);arrive(st,news.frames,live.since,number);
+    if(idle&&st.frames.length)render();
+   }
+   if(news.done)return;
+  }
+ }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-f27c90b5cddf301d');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-d67779122dece793');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  // The result of the match that just ended, above the tables for the next one.
@@ -49,11 +73,11 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    }
   }
   const show=playback(ui.board,s?.lastRound,s?.entry?(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP':'',true);
-  if(show&&!ui.pending&&!ui.busy)return show;
+  if(show&&(ui.board.live||(!ui.pending&&!ui.busy)))return show;
   if(s?.lastRound&&ui.board.seen!==s.lastRound.number&&!ui.pending&&!ui.busy)return resultBoard(s.lastRound,names,s.status==='finished',escape,ui.board);
   if(s?.status==='playing'&&tileLabel){
    if(ui.busy||(!ui.pending&&!ui.message.includes('再試行'))){
-    h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&thrown(ui))||s.request,s.choices,ui.board,names,(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP',true,ui.busy);
+    h+=ui.board.closed?'<p class="helper">対局は途中のまま。参加費 '+format(s.entry)+' KPは預けてあり、再開すると続きから打てる。</p>'+btn('board-open','対局を再開').replace(' disabled',''):boardHtml((ui.busy&&(ui.board.shown??thrown(ui)))||s.request,s.choices,ui.board,names,(isHanchan(s.entry)?'半荘 ・ ':'東風 ・ ')+'参加費 '+format(s.entry)+' KP',true,ui.busy);
    }
   }
   else if(s?.status==='rejected')h+='<p>開始できませんでした。参加費の確保条件を確認してください。</p>';
@@ -85,7 +109,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    ui.pending={action:'start',entry:n,terms:TERMS_VERSION,operationId:crypto.randomUUID()};
   }else if(type==='formal-move'){
    const n=Number(index),s=ui.session;if(s?.status!=='playing'||!Number.isInteger(n)||!s.choices[n])return;
-   finishClock(ui.board);ui.board.selected=null;ui.board.riichiMode=false;
+   finishClock(ui.board);ui.board.selected=null;ui.board.riichiMode=false;ui.board.shown=null;
    ui.pending={action:'move',operationId:crypto.randomUUID(),matchId:s.matchId,sequence:s.seq,choice:n};
    if(s.choices[n].type==='discard')tileClack(0,s.choices[n].id);
   }else if(type==='formal-retry'){if(!ui.pending)return;}
@@ -100,12 +124,19 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
     ui.hanchan=HANCHAN_ENTRIES.every(n=>response.entries?.includes(n));ui.loaded=true;ui.canStart=response.canStart!==false;ui.session=response.session;ui.selected=null;
     ui.message=response.isolated?'隔離検証用の卓です。':'';
    }else{
-    const pending=ui.pending,waited=performance.now(),own=thrown(ui),response=await sendOperation(ui,pending);if(current()!==ui)return;
+    const pending=ui.pending,waited=performance.now(),base=ui.session?.request?.view,board=ui.board;
+    if(pending.action==='move'&&wallet.mahjongEastWatch)void follow(ui,pending);
+    let response;
+    try{response=await sendOperation(ui,pending);}catch(e){board.live=null;board.frames=[];throw e;}
+    const live=board.live;board.live=null;
+    if(current()!==ui)return;
     if(pending.action==='start')ui.board=newControls();
-    const frames=response.session?.frames,first=frames?.[0];
-    // The wait for the reply already served as the first opponent's thinking pause.
-    if(own&&first&&first.tile==null&&first.view.round===own.view.round&&first.view.honba===own.view.honba&&performance.now()-waited>=ui.board.delay*.65)frames.shift();
-    await present(ui.board,response.session?.proof,frames);
+    const frames=response.session?.frames??[],first=frames[0],got=live?.got??[];
+    // Continue after what was already shown. If the server had to play this move again, its answer replaces everything.
+    const queue=got.length&&JSON.stringify(frames.slice(0,got.length))===JSON.stringify(got)?ui.board.frames:[];
+    const stage={frames:[...queue],delay:ui.board.delay},same=base&&first&&first.view.round===base.round&&first.view.honba===base.honba;
+    arrive(stage,got.length&&(queue===ui.board.frames)?frames.slice(got.length):frames,live?.since??waited,same?first.number:null);
+    await present(ui.board,response.session?.proof,stage.frames);
     ui.pending=null;ui.selected=null;ui.session=response.session;
     if(pending.action==='start'||response.session.status==='finished'||response.session.status==='refunded')await refreshWallet();
    }
@@ -136,8 +167,8 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
   }
   if(['board-tick','board-resume'].includes(type)){
    const ui=current(),st=ui.board;
-   if(ui.busy||ui.pending)return;
-   if(type==='board-tick')st.frames.shift();
+   if((ui.busy||ui.pending)&&!st.live)return;
+   if(type==='board-tick'){st.shown=st.frames.shift()??st.shown;if(st.live&&!st.frames.length)st.live.since=performance.now();}
    else if(st.clock)st.clock.start+=Math.max(0,Number(index)||0);
    render();return;
   }

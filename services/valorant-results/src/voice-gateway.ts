@@ -6,6 +6,11 @@ import {reactionRecruit} from './game-recruit.ts';
 import {recruitCard} from './game-center.ts';
 import {syncPredictionCards} from './valo-predictions.ts';
 export interface VoiceEnv extends KpEnv {KP_BOOTSTRAP_PRIVATE_KEY?:string;VOICE_GATEWAY?:DurableObjectNamespace}
+// An open Gateway socket keeps this object billed around the clock: 86,400 s a day out of the free 101,562 s that every
+// Durable Object of the account shares. So it is held only while somebody is in voice chat (or a ✅ recruitment is open);
+// otherwise the object sleeps and asks Discord once a minute whether a member has joined.
+const REST_AFTER_MS=3*60_000,REST_AFTER_FALSE_WAKE_MS=10*60_000,REST_POLL_MS=60_000,WATCH_REFRESH_MS=3600_000,WATCH_MAX=40;
+interface Rest {users:string[];afk:string|null;at:number}
 interface Packet {op:number;s?:number|null;t?:string;d?:any}
 const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 export async function decryptVoiceToken(env:VoiceEnv,ciphertext:string){
@@ -21,6 +26,7 @@ export class VoiceGateway {
  private voices=new Map<string,string|null>();private bots=new Map<string,boolean>();private channels=new Map<string,number>();private afk:string|null=null;
  private commandsRegistered=false;private commandsAfter=0;private commandsError='';
  private recruitSweepAfter=0;
+ private rest:Rest|null=null;private emptySince=0;private sawVoice=false;
  private apiAfter=0;private nextConnect=0;private error='unconfigured';private stopped=false;private tail:Promise<unknown>=Promise.resolve();private init:Promise<void>;private clock:VoiceClock;
  private ctx:DurableObjectState;private env:VoiceEnv;
  constructor(ctx:DurableObjectState,env:VoiceEnv){
@@ -29,7 +35,11 @@ export class VoiceGateway {
   this.init=ctx.blockConcurrencyWhile(async()=>{
    const config=await ctx.storage.get<{encryptedToken:string;guildId:string}>('config');
    if(config?.guildId===discord.guildId){try{this.token=await decryptVoiceToken(env,config.encryptedToken);this.encrypted=config.encryptedToken;this.error='connecting';}catch{this.error='configuration_error';}}
-   if(this.token)await ctx.storage.setAlarm(Date.now()+1000);
+   if(this.token){
+    this.rest=await ctx.storage.get<Rest>('rest')??null;if(this.rest)this.error='';
+    this.commandsRegistered=await ctx.storage.get('kp_command_version')===KP_COMMAND_VERSION;
+    await ctx.storage.setAlarm(Date.now()+1000);
+   }
   });
  }
  private serial<T>(work:()=>Promise<T>):Promise<T>{const run=this.tail.then(work,work);this.tail=run.catch(()=>{});return run;}
@@ -50,8 +60,53 @@ export class VoiceGateway {
   if(response.status===429){const detail=await response.json().catch(()=>null) as {retry_after?:number}|null;const retry=Number(detail?.retry_after??response.headers.get('retry-after'));this.apiAfter=Date.now()+Math.max(1000,(Number.isFinite(retry)&&retry>0?retry:60)*1000);this.nextConnect=Math.max(this.nextConnect,this.apiAfter);throw Error('Discord rate limit');}
   if(!response.ok)throw Error('discord_http_'+response.status);return response.status===204?null:await response.json() as any;
  }
+ private async watchList(){
+  const rows=await this.env.DB.prepare('SELECT user FROM kp_wallets WHERE guild=?').bind(this.guild).all<{user:string}>();
+  return rows.results.map(r=>r.user).filter(u=>/^\d{15,22}$/.test(u));
+ }
+ private async restIfEmpty(){
+  const now=Date.now();
+  // Someone whose human/bot flag is still unknown counts as present.
+  if(this.rest||!this.confirmed()||this.active().length||[...this.voices].some(([u,c])=>c&&!this.bots.has(u))){
+   if(this.active().length)this.sawVoice=true;
+   this.emptySince=0;return;
+  }
+  this.emptySince||=now;
+  if(now-this.emptySince<(this.sawVoice?REST_AFTER_MS:REST_AFTER_FALSE_WAKE_MS))return;
+  const recruits=await this.ctx.storage.list<number>({prefix:'gc:recruit:'});
+  if([...recruits.values()].some(until=>until>now))return;
+  const users=await this.watchList();
+  if(!users.length||users.length>WATCH_MAX)return;
+  const rest={users,afk:this.afk,at:now};
+  await this.ctx.storage.put('rest',rest);this.rest=rest;
+  this.disconnect('');this.session='';this.seq=null;this.resumeUrl='';this.voices.clear();
+ }
+ private async wake(){
+  if(!this.rest)return;
+  await this.ctx.storage.delete('rest');this.rest=null;this.emptySince=0;this.sawVoice=false;
+ }
+ /** true: a member is in voice chat, or Discord's answer is unclear and the socket has to find out. */
+ private async someoneInVoice(){
+  const rest=this.rest!,now=Date.now();
+  if(now<this.apiAfter)return false;
+  if(now-rest.at>=WATCH_REFRESH_MS)try{
+   const users=await this.watchList();if(!users.length||users.length>WATCH_MAX)return true;
+   rest.users=users;rest.at=now;await this.ctx.storage.put('rest',rest);
+  }catch{/* The previous list still works; try again next minute. */}
+  // Start at a different member every minute, so that a rate limit never hides the same people each time.
+  const from=Math.floor(now/REST_POLL_MS)%rest.users.length,order=[...rest.users.slice(from),...rest.users.slice(0,from)];
+  for(let i=0;i<order.length;i+=5){
+   const found=await Promise.all(order.slice(i,i+5).map(async user=>{
+    try{const voice=await this.api('/guilds/'+this.guild+'/voice-states/'+user);return Boolean(voice?.channel_id)&&voice.channel_id!==rest.afk;}
+    catch(error){return !(error instanceof Error&&error.message==='discord_http_404')&&Date.now()>=this.apiAfter;}
+   }));
+   if(found.some(Boolean))return true;
+   if(Date.now()<this.apiAfter)return false;
+  }
+  return false;
+ }
  private async connect(){
-  if(this.socket||!this.token||this.stopped||Date.now()<this.nextConnect)return;
+  if(this.rest||this.socket||!this.token||this.stopped||Date.now()<this.nextConnect)return;
   try{
    let url=this.resumeUrl;
    let shards=1;
@@ -131,7 +186,9 @@ export class VoiceGateway {
    for(const user of [...this.voices.keys()].filter(u=>!this.bots.has(u)).slice(0,5)){
     try{const member=await this.api('/guilds/'+this.guild+'/members/'+user);if(member.user?.id===user)this.bots.set(user,Boolean(member.user.bot));}catch{break;}
    }
+   if(this.rest&&!this.stopped&&await this.someoneInVoice())await this.wake();
    await this.connect();
+   await this.restIfEmpty();
    if(Date.now()>=this.recruitSweepAfter){
      this.recruitSweepAfter=Date.now()+3600_000;
      try{const values=await this.ctx.storage.list<number>({prefix:'gc:recruit:'});
@@ -145,7 +202,7 @@ export class VoiceGateway {
     }catch{this.commandsError='registration_pending';this.commandsAfter=Date.now()+300000;console.warn('kp_commands_pending');}
    }
   }catch{console.warn('voice_checkpoint_pending');}
-  finally{if(this.token)await this.ctx.storage.setAlarm(Date.now()+30000);}
+  finally{if(this.token)await this.ctx.storage.setAlarm(Date.now()+(this.rest?REST_POLL_MS:30000));}
  });}
  async fetch(request:Request){await this.init;return this.serial(async()=>{
   const url=new URL(request.url);
@@ -159,7 +216,7 @@ export class VoiceGateway {
     try{bot=await this.api('/users/@me',token);}catch(error){this.error=error instanceof Error&&/^discord_http_\d{3}$/.test(error.message)?'bot_'+error.message:'bot_check_pending';return new Response('Bot unavailable',{status:503});}
     try{guild=await this.api('/guilds/'+this.guild,token);}catch(error){this.error=error instanceof Error&&/^discord_http_\d{3}$/.test(error.message)?'guild_'+error.message:'guild_check_pending';return new Response('Guild unavailable',{status:503});}
     if(bot.bot!==true||guild.id!==this.guild){this.error='bot_or_guild_mismatch';return new Response('Bot unavailable',{status:400});}
-    await this.checkpoint();this.disconnect('reconfiguring');this.session='';this.seq=null;this.resumeUrl='';this.voices.clear();
+    await this.wake();await this.checkpoint();this.disconnect('reconfiguring');this.session='';this.seq=null;this.resumeUrl='';this.voices.clear();
     this.token=token;this.stopped=false;this.nextConnect=0;
    }
    this.encrypted=body.encryptedToken;
@@ -183,6 +240,7 @@ export class VoiceGateway {
       .bind(this.guild,body.channel,body.message,Date.now()).first<{expires_at:number}>();
     if(!row)return new Response('Recruitment not found',{status:404});
     await this.ctx.storage.put('gc:recruit:'+body.message,row.expires_at);
+    await this.wake();await this.connect(); // its ✅ reactions arrive over the socket
     try{
       const endpoint='https://discord.com/api/v10/channels/'+body.channel+'/messages/'+body.message
         +'/reactions/'+encodeURIComponent('✅')+'/@me';
@@ -198,5 +256,5 @@ export class VoiceGateway {
   }
   return Response.json(this.status());
  });}
- private status(){return {enabled:Boolean(this.token)&&!this.stopped,connected:this.confirmed(),tracked:this.active().length,lastConfirmedAt:this.lastAck,error:this.error,commandsRegistered:this.commandsRegistered,commandsVersion:this.commandsRegistered?KP_COMMAND_VERSION:null,commandsError:this.commandsError};}
+ private status(){return {enabled:Boolean(this.token)&&!this.stopped,connected:this.confirmed()||Boolean(this.rest),resting:Boolean(this.rest),tracked:this.active().length,lastConfirmedAt:this.lastAck,error:this.error,commandsRegistered:this.commandsRegistered,commandsVersion:this.commandsRegistered?KP_COMMAND_VERSION:null,commandsError:this.commandsError};}
 }

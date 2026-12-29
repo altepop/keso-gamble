@@ -69,8 +69,9 @@ test('the pair message promises only what is already certain',()=>{
  assert.match(say('diamond'),/黄金神殿ボーナス確定/);assert.match(say('cherry'),/1\.5倍確定/);
  assert.doesNotMatch(slotView({slots:[]},{busy:true,stage:{reels:['seven','lemon','seven'],stopped:2}}),/リーチ/);
 });
-test('the quick stop button appears only once the settled result is being shown',()=>{
- assert.match(slotView({slots:[]},{busy:true}),/data-action="slot" disabled/);
+test('the quick stop button works from the start of the spin, and the next spin can be ordered once the reels rest',()=>{
+ assert.match(slotView({slots:[]},{busy:true}),/data-action="casino-skip" >すぐ止める/);
+ assert.match(slotView({slots:[]},{busy:true,stage:{reels:['bell','star','seven'],stopped:3}}),/data-action="slot" >続けてもう1回/);
  assert.match(slotView({slots:[]},{busy:true,stage:{reels:['bell','star','seven'],stopped:1}}),/data-action="casino-skip" >すぐ止める/);
  assert.match(slotView({slots:[]},{}),/data-action="slot" >/);
 });

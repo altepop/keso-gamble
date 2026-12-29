@@ -69,6 +69,19 @@ const port=18769,server=spawn('python3',['-m','http.server',String(port),'--bind
  await page.locator('[data-action=mines-start]').click();await count('button.mines-cell',25);
  await rig([0,0,0]);await page.locator('[data-cell="12"]').click();
  await page.locator('.casino-verdict').filter({hasText:'地雷を踏んだ'}).waitFor();await cashIs(start-1000+1250-1000);
+ // Taps made while a pick is being answered are kept in order; 降りる drops the ones not sent yet.
+ const tap=(...cells)=>page.evaluate(cells=>{for(const c of cells)document.querySelector(c==='out'?'[data-action=mines-cashout]:not([disabled])':`button[data-cell="${c}"]:not([disabled])`)?.click();},cells);
+ const queued=await cash();
+ await page.locator('[data-action=mines-start]').click();await count('button.mines-cell',25);
+ await rig([24,23,22]);await tap(0,6,6,12);await count('.mines-cell.safe',3);
+ await rig([21,0,0,0]);await tap(18,24,'out');
+ await page.locator('.casino-verdict').filter({hasText:'倍で降りた'}).waitFor();
+ assert.equal(await page.locator('.mines-cell.safe').count(),4,'24 was never opened');assert.ok(await cash()>queued);
+ // A mine ends the round: the cells behind it stay closed.
+ await page.locator('[data-action=mines-start]').click();await count('button.mines-cell',25);
+ await rig([0,0,0]);await tap(3,4,5);await page.locator('.casino-verdict').filter({hasText:'地雷を踏んだ'}).waitFor();
+ assert.equal(await page.locator('.mines-cell.safe').count(),0);
+ await page.evaluate(()=>new Promise(r=>setTimeout(r,200)));await rig([]);
  await noOverflow('mines');
 
  await slotPlayback();

@@ -20,7 +20,9 @@ export async function ensureJackpot(env:KpEnv){
 }
 export async function jackpotOf(env:KpEnv,guild:string){
  await ensureJackpot(env);
- await env.DB.prepare('INSERT OR IGNORE INTO casino_jackpots(guild,amount) VALUES(?,?)').bind(guild,JACKPOT_SEED).run();
- const row=await env.DB.prepare('SELECT amount,version,last_won AS lastWon,last_at AS lastAt FROM casino_jackpots WHERE guild=?').bind(guild).first<{amount:number;version:number;lastWon:number|null;lastAt:number|null}>();
+ const read=()=>env.DB.prepare('SELECT amount,version,last_won AS lastWon,last_at AS lastAt FROM casino_jackpots WHERE guild=?').bind(guild).first<{amount:number;version:number;lastWon:number|null;lastAt:number|null}>();
+ let row=await read();
+ // The pool's row is missing only once per server: do not send a write before every read.
+ if(!row){await env.DB.prepare('INSERT OR IGNORE INTO casino_jackpots(guild,amount) VALUES(?,?)').bind(guild,JACKPOT_SEED).run();row=await read();}
  return {amount:Number(row?.amount??JACKPOT_SEED),version:Number(row?.version??0),lastWon:row?.lastWon??null,lastAt:row?.lastAt??null};
 }

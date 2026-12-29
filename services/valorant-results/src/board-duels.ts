@@ -234,9 +234,15 @@ export async function boardDuelList(env:KpEnv,m:KpMapping,user:string,cursor:str
    // Only first page needs a roster. Subsequent pages reuse already loaded members.
    members:cursor===null?await kpTargetMembers(env,m):[],matches,hasMore:matches.length===20};
 }
+const duelSecret=async(env:KpEnv,guild:string,id:string)=>env.DB.prepare('SELECT data FROM kp_board_duel_secrets WHERE guild=? AND id=?')
+ .bind(guild,id).first<{data:string}>();
 export async function boardDuelAction(env:KpEnv,m:KpMapping,user:string,body:Record<string,unknown>){
  await ensureBoardDuels(env);
  const id=validateActionId(body.id),kind=String(body.action??'');
+ // A move asks its three independent questions at once. The commit below still checks the version it was drawn from.
+ const moving=kind==='move'&&typeof body.duel==='string'?body.duel:null;
+ const roomRead=moving===null?null:room(env,m.guildId,moving,user);roomRead?.catch(()=>{});
+ const secretRead=moving===null?null:duelSecret(env,m.guildId,moving);secretRead?.catch(()=>{});
  const existing=await env.DB.prepare('SELECT guild,duel_id,actor,kind FROM kp_board_duel_actions WHERE id=?')
   .bind(id).first<Pick<DuelAction,'guild'|'duel_id'|'actor'|'kind'>>();
  if(existing){
@@ -267,7 +273,7 @@ export async function boardDuelAction(env:KpEnv,m:KpMapping,user:string,body:Rec
    .bind(id,m.guildId,user,target,game,stake,game==='trio'?startTrustedTrio().board:MINIS.has(game)?'.':initialDuelBoard(game),now,now,now+DUEL_INVITE_MS).run();
   return present(env,m,user,id);
  }
- const match=await room(env,m.guildId,String(body.duel??''),user);
+ const match=await(roomRead??room(env,m.guildId,String(body.duel??''),user));
  if(!['accept','move','cancel','resign','timeout'].includes(kind))throw Error('操作が不正です。');
  if(!Number.isSafeInteger(body.version)||body.version!==match.version)throw Error('対戦盤が更新されました。再読み込みしてください。');
  const now=Date.now();let board:string|null=null,next_turn:string|null=null,winner:string|null=null,first_user:string|null=null;
@@ -288,8 +294,7 @@ export async function boardDuelAction(env:KpEnv,m:KpMapping,user:string,body:Rec
   if(MINIS.has(match.game)){
    let secret:string|null=null;
    if(match.game!=='connect4'){
-    const row=await env.DB.prepare('SELECT data FROM kp_board_duel_secrets WHERE guild=? AND id=?')
-     .bind(m.guildId,match.id).first<{data:string}>();
+    const row=await(secretRead??duelSecret(env,m.guildId,match.id));
     if(!row)throw Error('非公開ゲーム情報を確認できません。');secret=row.data;
    }
    const side=match.black_user===user?'a':'b';

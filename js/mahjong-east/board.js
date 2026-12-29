@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-f27c90b5cddf301d';
-import {boardStyle} from './board-style.js?v=web-f27c90b5cddf301d';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-d67779122dece793';
+import {boardStyle} from './board-style.js?v=web-d67779122dece793';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-f27c90b5cddf301d';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-f27c90b5cddf301d';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-f27c90b5cddf301d';
+import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-d67779122dece793';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-d67779122dece793';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-d67779122dece793';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -101,8 +101,8 @@ function waitsHtml(list, { v, cut = null, furiten = null, title = '待ち' } = {
 
 // ---------- 卓の描画（対局と牌譜で共通） ----------
 // 画面は手番ごとに描き直すので、演出は経過時間ぶん先から再生する（同じ演出が2回出ないように）
-function riverHtml(rel, discards, last) {
-  const tiles = discards.map((d) => tileHtml(d.id, { cls: `${d.riichi ? 'sideways' : ''}${d.called ? ' called' : ''}${d.id === last && !d.called ? ' last' : ''}${d.tsumogiri ? ' tsumogiri' : ''}`, }));
+function riverHtml(rel, discards, last, taken = null) {
+  const tiles = discards.map((d) => tileHtml(d.id, { cls: `${d.riichi ? 'sideways' : ''}${d.id === taken ? ' taken' : d.called ? ' called' : ''}${d.id === last && !d.called ? ' last' : ''}${d.tsumogiri ? ' tsumogiri' : ''}`, }));
   // Always three rows, six tiles wide. A row that needs more room (a sideways riichi tile, a 19th discard) overlaps its tiles a
   // little, so nothing is ever hidden under the hand, a name plate or the edge of the screen.
   const rows = [[0, 6], [6, 12], [12]].filter(([from]) => from < tiles.length).map(([from, to]) => {
@@ -111,7 +111,24 @@ function riverHtml(rel, discards, last) {
   }).join('');
   return `<div class="mb-river pos-${POS[rel]}" style="--rot:${RIVER_ROT[rel]}deg">${rows}</div>`;
 }
-const meldsHtml = (melds) => melds.map((m) => `<span class="meld">${m.tiles.map((id) => tileHtml(id)).join('')}</span>`).join('');
+// 鳴いた牌は、もらった相手の方向に合わせて横向きに置く（上家＝左、対面＝中、下家＝右）。加槓は横向きの牌に重ね、暗槓は両端を伏せる。
+export function meldHtml(m, seat, discards) {
+  const back = '<span class="tile back"></span>';
+  if (m.type === 'ankan') {
+    const ids = m.tiles.slice().sort((a, b) => Number(isRed(b)) - Number(isRed(a)));
+    return `<span class="meld" aria-label="暗槓">${back}${tileHtml(ids[0])}${tileHtml(ids[1])}${back}</span>`;
+  }
+  const taken = m.tiles.find((id) => discards?.[m.from]?.some((d) => d.id === id && d.called));
+  if (taken == null) return `<span class="meld">${m.tiles.map((id) => tileHtml(id)).join('')}</span>`;
+  // 加槓はポンの3枚（鳴いた牌が3枚目）の後ろに1枚足される
+  const added = m.tiles.length === 4 && m.tiles.indexOf(taken) === 2 ? m.tiles[3] : null;
+  const rest = m.tiles.filter((id) => id !== taken && id !== added).sort((a, b) => a - b).map((id) => tileHtml(id));
+  const side = added == null ? tileHtml(taken, { cls: 'sideways' }) : `<span class="mb-stack">${tileHtml(added, { cls: 'sideways' })}${tileHtml(taken, { cls: 'sideways' })}</span>`;
+  const at = [, rest.length, 1, 0][(m.from - seat + 4) % 4];
+  rest.splice(at, 0, side);
+  return `<span class="meld">${rest.join('')}</span>`;
+}
+const meldsHtml = (melds, seat, discards) => melds.map((m) => meldHtml(m, seat, discards)).join('');
 
 function backsHtml(n, { drawn = false, gapAt = null, tag = null } = {}) {
   const tiles = Array.from({ length: n }, (_, i) => `${i === gapAt ? '<span class="mb-gap"></span>' : ''}<span class="tile back"></span>`).join('');
@@ -177,7 +194,7 @@ function myHandHtml(v, req,S) {
     if (w.length) now = waitsHtml(w, { v, furiten: v.furiten || discardFuriten(v,w), title: 'テンパイ' });
   }
   return `<div class="mb-hand-wrap"><div class="mb-hand">${sorted.map(one).join('')}${drawn}</div></div>
-    <div class="mb-my-melds">${meldsHtml(v.melds[v.seat])}</div>
+    <div class="mb-my-melds">${meldsHtml(v.melds[v.seat],v.seat,v.discards)}</div>
     <div class="mb-waits-slot">${now}${waitPanels}</div>`;
 }
 
@@ -207,9 +224,16 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  const number=q.number??state.number;
  const wallCode=state.codes[number];
  if(!locked)announce(state,q,number);
+ // The voice starts with the call itself and runs on into the result.
+ if(!locked&&q.end&&state.announced!==q.end.number){state.announced=q.end.number;void announceResult(q.end);}
+ const act=q.act??(event?.riichi?'リーチ':null);
+ // 手出しは一拍、ツモ切りは早め、リーチと和了は間を取る
+ const beat=!watching?0:q.end?Math.max(1500,state.delay*1.3):act==='リーチ'?state.delay*1.3:q.act?Math.max(900,state.delay*.9):!event?state.delay*.65:event.tsumogiri?state.delay*.8:state.delay;
+ const spent=state.onstage===q&&watching?performance.now()-state.stagedAt:0;
+ const pace=Math.round(spent>50?Math.max(50,beat-spent):beat);
  const clock=watching||locked?null:startClock(state,number);
  const countdown=clock?`<div class="decision" data-start="${clock.start}" data-bank="${clock.bank}" data-fallback="${timeoutIndex(q,choices)}" aria-label="持ち時間"><b>5</b><span>＋</span><em>${Math.ceil(clock.bank/1000)}</em></div>`:'';
- const hint=locked&&(watching||state.retrying)?`<span class="throw-label waiting" role="status">${state.retrying?'AIの応答を待っています。自動で再確認中…':'相手が考えています…'}</span>`:watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップ（か上へスワイプ）で切る':choices.some(a=>a.type==='discard')?'あなたの番。切る牌をタップ':'あなたの番';
+ const hint=q.act?`<span class="throw-label">${q.act==='流局'?'流局':names[actor]+'　'+q.act+(q.target!=null?tileHtml(q.target,{cls:'mini'})+'（'+names[q.source]+'から）':'')}</span>`:locked&&(watching||state.retrying)?`<span class="throw-label waiting" role="status">${state.retrying?'AIの応答を待っています。自動で再確認中…':'相手が考えています…'}</span>`:watching?`<span class="throw-label">${names[actor]}　${event?(event.riichi?'リーチ・':'')+(event.tsumogiri?'ツモ切り':'手出し')+tileHtml(event.id,{cls:'mini'}):'思考中…'}</span>`:locked?'確認中…':state.riichiMode?'リーチする牌を選択':q.type==='call'?tileHtml(q.tile,{cls:'mini'}):state.selected!=null?'もう一度タップ（か上へスワイプ）で切る':choices.some(a=>a.type==='discard')?'あなたの番。切る牌をタップ':'あなたの番';
  const toggles=Object.entries({win:'自動和了',noCall:'鳴きなし',tsumogiri:'ツモ切り'}).map(([key,name])=>
   `<button class="mb-auto ${state.auto[key]?'on':''}" data-cmd="board-auto" data-n="${key}" aria-pressed="${state.auto[key]}"><i></i>${name}</button>`).join('');
  const roundName=WIND[Math.floor(v.round/4)] + NUM[v.round%4]+'局';
@@ -218,13 +242,14 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   if(i<0)return 'aria-disabled="true"';
   return `data-tile="${id}" data-cmd="${formal?'formal-tile':'board-tile'}" data-n="${i}" aria-pressed="${state.selected===Number(id)}"`;
  });
- return `<east-board data-pace="${watching?(event?state.delay:Math.round(state.delay*.65)):0}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
+ return `<east-board data-pace="${locked?0:pace}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
  <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
  <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
  <div class="mb-exit"><button type="button" data-tile-sound aria-pressed="${tileSoundOn()}">牌音 ${tileSoundOn()?'ON':'OFF'}</button><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
- ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:locked&&watching?(actor+1)%4:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
- ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:null)).join('')}
- ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds">${meldsHtml(v.melds[i])}</div></div>`).join('')}
+ ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:locked&&watching&&!q.act?(actor+1)%4:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
+ ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:q.end&&q.source===i?q.target:null,q.act&&!q.end&&q.source===i?q.target:null)).join('')}
+ ${act&&!(locked&&q.act)?`<div class="mb-shout pos-${POS[act==='流局'?0:actor]}${q.end?' end':''}" aria-hidden="true">${act}</div>`:''}
+ ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds${v.melds[i].length>2?' many':''}">${meldsHtml(v.melds[i],i,v.discards)}</div></div>`).join('')}
  <div class="mb-my-rank r${ranks[0]}">${ranks[0]}位</div><div class="mb-autos">${toggles}</div>
  ${countdown}<small class="table-name">${title}</small><div class="mb-me ${watching?'':'active'}">${hands}</div>
  <div class="mb-actions">${hint?`<div class="mb-hint">${hint}</div>`:''}<div class="mb-btns">${options}${reach}</div></div>
@@ -314,7 +339,7 @@ export function resultBoard(r,names,done,escape,state={}){
  }
  const spoken=scoreText(r);
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
- const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${meldsHtml(r.melds)}</div>`;
+ const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${r.melds.map((m)=>`<span class="meld">${m.tiles.map((id)=>tileHtml(id)).join('')}</span>`).join('')}</div>`;
  const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
  return `<east-board data-auto="-1"><div class="frame" style="visibility:hidden"><section class="mb-stage"><div class="mb-felt"></div>
  <div class="mb-result-bg"><div class="mb-result" role="dialog" aria-label="局の結果">

@@ -1803,3 +1803,4 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .unite-marks{flex:none;max-width:56%;text-align:right;font-variant-numeric:tabular-nums}
 .unite-marks small{font-size:12px}
 .unite-panel .asset-line>strong{white-space:nowrap}
+.mines-grid:not(.closed) button.mines-cell.queued{border:2px dashed #fff;background:#12362a;box-shadow:none}

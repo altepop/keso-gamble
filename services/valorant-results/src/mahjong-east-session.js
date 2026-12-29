@@ -1,4 +1,4 @@
-import {capture,receipt} from '../../../js/mahjong-east/table-events.js';
+import {capture,mark,follow,receipt} from '../../../js/mahjong-east/table-events.js';
 // Server-side domain only. Transport must bind ownership, serialize commands, and persist journal/escrow.
 // Do not expose the seed, game, iterator, or raw journal to a player.
 import {newEast,playEast,createBossAgent,lastRound} from '../../../js/mahjong-east/east.js';
@@ -19,7 +19,7 @@ export function legalActions(q){
  if(!a.length)throw Error('missing legal action');
  return a;
 }
-export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
+export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,onFrame=()=>{}}){
  entry=entryKP(entry);
  if(typeof chooseCpu!=='function')throw Error('configured CPU required');
  // Unversioned checkpoints must reconstruct the original, unadjusted deal.
@@ -37,7 +37,9 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
  const record=(seat,action)=>{if(++count>20000)throw Error('action limit');if(!seat)frames=[];
   else capture(frames,game,step.value,action);
-  journal.push({seat,action:structuredClone(action)});step=iterator.next(action);};
+  const q=step.value,was=mark(game,q);
+  journal.push({seat,action:structuredClone(action)});step=iterator.next(action);
+  follow(frames,game,q,action,was,step.value);};
  const advance=async()=>{
   while(!step.done&&step.value.seat!==0){
    const req=step.value;
@@ -47,7 +49,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
    // AI output must match a legal engine action (property order irrelevant).
    const legal=legalActions(req).find(a=>same(a,decision));
    if(!legal)throw Error('illegal CPU decision');
-   record(req.seat,legal);
+   record(req.seat,legal);onFrame();
   }
  };
  const snapshot=()=>{
@@ -87,6 +89,8 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
   }
  }else{await advance();proof=await receipt(game,step.done);}
  const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,ruleVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
- return {snapshot,move,exportCheckpoint};
+ // What has already happened on the table while the others are still deciding, up to the end of the hand.
+ const progress=()=>{const i=frames.findIndex(f=>f.end);return i<0?frames:frames.slice(0,i+1);};
+ return {snapshot,move,exportCheckpoint,progress};
 }
 export const baselineEastCpu=()=>{const agent=createBossAgent();return req=>agent(req);};

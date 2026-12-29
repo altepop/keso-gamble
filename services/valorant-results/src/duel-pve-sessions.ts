@@ -173,15 +173,17 @@ export async function serverPveOperation(env:KpEnv,guild:string,user:string,body
  await ensureVerifiedPveProgression(env);
  const session=String(body.session??''),requestId=String(body.requestId??'');
  if(!uuid.test(requestId)||!uuid.test(session))throw Error('操作IDまたはCPU戦IDが不正です。');
- const earlier=await env.DB.prepare('SELECT guild,user,session_id FROM kp_duel_pve_actions WHERE id=?')
-  .bind(requestId).first<{guild:string;user:string;session_id:string}>();
+ const [earlier,old]=await Promise.all([
+  env.DB.prepare('SELECT guild,user,session_id FROM kp_duel_pve_actions WHERE id=?')
+   .bind(requestId).first<{guild:string;user:string;session_id:string}>(),
+  find(env,guild,user,session),
+ ]);
  if(earlier){
   if(earlier.guild!==guild||earlier.user!==user||earlier.session_id!==session)throw Error('操作IDの再利用はできません。');
   const prior=await find(env,guild,user,session);
   if(!prior)throw Error('CPU戦が見つかりません。');
   return finishedMatch(env,guild,user,prior);
  }
- const old=await find(env,guild,user,session);
  if(!old)throw Error('CPU戦が見つかりません。');
  if(!Number.isSafeInteger(body.version)||body.version!==old.version)throw Error('盤面が更新されました。再取得してください。');
  if(old.turn!=='human')throw Error('CPU戦は既に終了しています。');
