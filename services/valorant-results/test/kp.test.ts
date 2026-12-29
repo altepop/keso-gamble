@@ -739,6 +739,20 @@ test('private casino is server-authorized by guild and exact Discord ID; normal 
  await assert.rejects(operateKp(f.env,mapping,one,'private-debt-test-01','private-casino',{game:'roulette',amount:100,number:3}),/借KP/);
  f.env.KP_PRIVATE_CASINO_CONFIG='invalid';assert.equal(await privateCasinoAllowed(f.env,guild,one),false);assert.equal(Object.hasOwn(await readKpState(f.env,mapping,one),'privateCasino'),false);
 });
+test('the operator alone can read how a member plays, and only through finished matches',async()=>{
+ const f=await fixture();configurePrivateCasino(f.env);const asked:any[]=[];
+ for(const t of ['mahjong_east_matches','mahjong_hanchan_matches'])f.sql.exec(`CREATE TABLE ${t}(id TEXT,guild TEXT,user TEXT,status TEXT,closed_at INTEGER)`);
+ Object.assign(f.env,{KP_MAHJONG_EAST_MODE:'durable-live',MAHJONG_C3_ORIGIN:'https://keso-ai-miai.onrender.com',MAHJONG_C3_SERVICE_TOKEN:'x'.repeat(40),MAHJONG_EAST_MATCH:{idFromName:(name:string)=>name,get:(id:string)=>({fetch:async(_:string,init:RequestInit)=>{asked.push([id,JSON.parse(String(init.body)).cmd]);return Response.json({stats:{since:1},record:'KISHIN1:abc'});}})}});
+ const token=async(user:string)=>exchangeKpCode(f.env,(await issueKpCode(f.env,mapping,user))!);
+ const get=async(t:string,q='')=>kpApi(new Request('https://worker/api/kp/private/mahjong'+q,{headers:{Authorization:'Bearer '+t}}),f.env,mapping);
+ const ownerToken=await token(one),other=await token(two);
+ assert.equal((await get(other)).status,403);assert.equal((await get(other,'?member='+two)).status,403);
+ assert.deepEqual(await (await get(ownerToken)).json(),{members:[]});assert.equal((await get(ownerToken,'?member='+two)).status,404);
+ assert.equal(asked.length,0,'nobody without a match is ever looked up');
+ f.sql.prepare('INSERT INTO mahjong_hanchan_matches VALUES(?,?,?,?,?)').run('m',guild,two,'settled',5);f.sql.prepare('INSERT INTO mahjong_east_matches VALUES(?,?,?,?,?)').run('n',guild,two,'open',null);
+ const list=await (await get(ownerToken)).json() as any;assert.deepEqual(list.members.map((m:any)=>[m.user,m.matches,m.at]),[[two,1,5]]);
+ const seen=await (await get(ownerToken,'?member='+two)).json() as any;assert.equal(seen.record,'KISHIN1:abc');assert.deepEqual(asked,[[guild+':'+two,{action:'review'}]]);
+});
 test('private race preview returns the committed order only to the authorized owner, without exposing the seed',async()=>{
  const f=await fixture();configurePrivateCasino(f.env);
  const tokenFor=async(user:string)=>exchangeKpCode(f.env,(await issueKpCode(f.env,mapping,user))!);

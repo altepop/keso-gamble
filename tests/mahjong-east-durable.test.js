@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {gunzipSync} from 'node:zlib';
 import {createDurableEast} from '../services/valorant-results/src/mahjong-east-durable.js';
-import {baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
+import {baselineEastCpu,createEastSession} from '../services/valorant-results/src/mahjong-east-session.js';
 const owner={guild:'100000000000000100',user:'100000000000000101'};
 const start={operationId:'start-op-0000000001',entry:5000,terms:'east-miai-v3'};
 function fixture(){
@@ -37,7 +38,19 @@ test('complete match persists through recreation with no escrow IO per ordinary 
  assert.equal(s.status,'finished');assert.deepEqual(f.counts(),{starts:1,settles:1});
  assert.equal(s.scores.reduce((a,b)=>a+b,0),100000);
  assert.deepEqual(await service.start(owner,start),s);
- console.log('MAHJONG_DURABLE_ESCROW_IO',JSON.stringify({moves,...f.counts()}));
+ const text=await service.record(owner);assert.match(text,/^KISHIN1:[A-Za-z0-9+\/=]+$/);assert.ok(text.length<6000);
+ const copied=JSON.parse(gunzipSync(Buffer.from(text.slice(8),'base64')));assert.equal(copied.journal.length>100,true);assert.equal(copied.last,undefined);
+ // The next match replaces the live record, so the finished one is kept and can be played back to the same result.
+ assert.equal(await f.storage.get('game:'+s.matchId),undefined);
+ await service.start(owner,{...start,operationId:'start-op-0000000002'});
+ assert.equal(await service.record(owner),text,'an open match never gives its walls away: this is still the one before');
+ const kept=await f.storage.get('game:'+s.matchId);assert.equal(kept.entry,5000);
+ const again=await createEastSession({seed:kept.checkpoint.seed,entry:kept.entry,checkpoint:kept.checkpoint,chooseCpu:()=>assert.fail('nothing is decided again')});
+ assert.deepEqual(again.snapshot().scores,s.scores);
+ console.log('MAHJONG_DURABLE_ESCROW_IO',JSON.stringify({moves,starts:1,settles:1}));
+});
+test('without a finished match there is no record',async()=>{
+ const service=fixture().open();await assert.rejects(service.record(owner),/no finished match/);await service.start(owner,start);await assert.rejects(service.record(owner),/no finished match/);
 });
 test('failed move checkpoint write does not publish a new view or debit',async()=>{
  const f=fixture(),service=f.open(),s=await service.start(owner,start);

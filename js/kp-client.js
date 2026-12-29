@@ -113,7 +113,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   funds:()=>api('funds'),startFund:({title,goal,days})=>api('funds',{id:randomId(),title,goal,days}),
   trend:days=>api('trend?days='+days),
   relics:()=>api('relics'),
-  privateRace:()=>api('private/race'),
+  privateRace:()=>api('private/race'),privateMahjong:member=>api('private/mahjong'+(member?'?member='+encodeURIComponent(member):'')),
   duels:cursor=>api('duels'+(cursor?'?cursor='+encodeURIComponent(cursor):'')),duelAction:body=>api('duels',body),
   duelParticipantPreview:(id,version=null)=>api('duels/spectator-preview?id='+encodeURIComponent(id)+(version===null?'':'&version='+encodeURIComponent(version))),
   duelPvePreview:()=>api('duels/pve',{action:'daily-preview'}),

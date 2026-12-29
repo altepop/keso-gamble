@@ -29,6 +29,9 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
  // A match already under way keeps the rules it started with, or its journal could no longer be replayed.
  const ruleVersion=checkpoint?(checkpoint.ruleVersion??0):1;
  if(![0,1].includes(ruleVersion))throw Error('invalid rule version');
+ // The three opponents play in their own ways from version 1.
+ const castVersion=checkpoint?(checkpoint.castVersion??0):1;
+ if(![0,1].includes(castVersion))throw Error('invalid cast version');
  const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed);
  if(!ruleVersion)game.legacyRules=true;
  const iterator=playEast(game,isHanchan(entry));
@@ -49,7 +52,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
    const req=step.value;
    const input=structuredClone(req);
    if(isHanchan(entry))input.view.lastRound=7;
-   const decision=await chooseCpu(input,game.current);
+   const decision=await chooseCpu(input,game.current,castVersion);
    // AI output must match a legal engine action (property order irrelevant).
    const legal=legalActions(req).find(a=>same(a,decision));
    if(!legal)throw Error('illegal CPU decision');
@@ -93,7 +96,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
    last={sequence:previous.sequence,choice:previous.choice,response:snapshot()};
   }
  }else{await advance();proof=await receipt(game,step.done);}
- const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,ruleVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
+ const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,ruleVersion,castVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
  // What has already happened on the table while the others are still deciding, up to the end of the hand.
  const progress=()=>{const i=frames.findIndex(f=>f.end);return i<0?frames:frames.slice(0,i+1);};
  return {snapshot,move,exportCheckpoint,progress};

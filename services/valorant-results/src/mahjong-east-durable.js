@@ -75,8 +75,20 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
    const matchId=await matchKey(owner,operationId);
    if(typeof escrow.read==='function'&&await escrow.read(owner,matchId))throw Error('operation conflict');
    const session=await createEastSession({seed:newEastSecret(),entry,chooseCpu,onFrame:tell});
+   // The match about to be replaced stays as its journal (seed and moves), enough to replay it later.
+   if(s?.phase==='closed'&&s.checkpoint){await storage.put('game:'+s.matchId,{entry:s.entry,at:s.closedAt??null,checkpoint:s.checkpoint});await storage.put('game-last',s.matchId);}
    s=await save({owner:ownerKey(owner),matchId,startId:operationId,entry,phase:'starting',createdAt:clock(),checkpoint:session.exportCheckpoint(),snapshot:session.snapshot(),last:null});
    return result(await recover(owner,s));
+  });},
+  // The latest finished match as one line of text: enough to replay every hand. Never the open one, since it holds the walls.
+  record(owner){return serial(async()=>{
+   let s=await read(owner);
+   if(s&&(s.phase!=='closed'||!s.checkpoint)){const id=await storage.get('game-last');s=id?await storage.get('game:'+id):null;}
+   if(!s)throw Error('no finished match');
+   const {last:_,...game}=s.checkpoint;
+   const packed=new Response(new Blob([JSON.stringify(game)]).stream().pipeThrough(new CompressionStream('gzip')));
+   const bytes=new Uint8Array(await packed.arrayBuffer());let text='';for(const b of bytes)text+=String.fromCharCode(b);
+   return 'KISHIN1:'+btoa(text);
   });},
   // Waits outside the queue until something new happened in this move, it is over, or the time is up.
   async watch(owner,{matchId,sequence,have}={},limit=6000){

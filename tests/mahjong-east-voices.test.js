@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import {payments,resultKeys,scoreLines,scoreText} from '../js/mahjong-east/voices.js';
 import {clips} from '../js/mahjong-east/voice-index.js';
 const ron={winner:1,round:0,loser:0,tsumo:false,delta:[-3900,5900,0,0]};
-test('Ron excludes deposits and only taunts the payer when human',()=>{
- assert.deepEqual(resultKeys(ron),['ron','pause','3900','pause','hit']);
+test('Ron excludes deposits; without a line on screen nothing is added',()=>{
+ assert.deepEqual(resultKeys(ron),['ron','pause','3900']);
  assert.deepEqual(resultKeys({...ron,loser:2,delta:[0,5900,-3900,0]}),['ron','pause','3900']);
  assert.deepEqual(resultKeys({...ron,winner:0,loser:1,delta:[5900,-3900,0,0]}),['ron','pause','3900']);
  assert.deepEqual(resultKeys({tenpai:[false,true,true,false]}),['draw']);
@@ -26,12 +26,12 @@ test('Every hundred from 100 to 99900 is represented exactly',()=>{
   assert.equal(keys.reduce((s,k)=>s+Number(k),0),n);
  }
 });
-test('Audio sprite covers the four seats and all nine opponent quips without overlap',()=>{
+test('Audio sprite covers the four seats and the twenty lines of 元ダイヤVDK without overlap',()=>{
  const keys=['ron','tsumo','reach','pon','chi','kan'];
  for(let i=0;i<4;i++){
   const bank=clips[i];
   for(const k of [...keys,'3900','all'])assert.ok(bank[k],i+k);
-  for(const k of ['hit','win','threat'])assert.equal(!!bank[k],i!==0);
+  assert.equal(Object.keys(bank).filter(k=>k.includes('-')).length,i===2?20:0);
   let end=0;
   for(const [start,len] of Object.values(bank).sort((a,b)=>a[0]-b[0])){
    assert.ok(start>=end&&len>0);
@@ -48,7 +48,6 @@ test('Every active seat can read the complete result without crossing banks',()=
    const keys=resultKeys({winner,tsumo:true,round,delta});
    assert.ok(keys.every(k=>k==='pause'||clips[winner][k]));
    assert.equal(keys.includes('all2100'),winner===round);
-   assert.equal(keys.includes('win'),!!winner);
   }
  }
 });
@@ -66,10 +65,10 @@ test('Both payer pairs for child tsumo and both amounts for ron',()=>{
  const child={winner:1,round:0,tsumo:true,honba:2,delta:[-2200,6600,-1200,-1200]};
  assert.equal(scoreText(child),'1000・2000は、1200・2200');
  assert.deepEqual(payments(child),['1000','pause','base2000','pause','1200','pause','2200']);
- assert.deepEqual(resultKeys(child),['child2','pause','win']);
+ assert.deepEqual(resultKeys(child),['child2']);
  const hit={...ron,honba:2,delta:[-4500,6500,0,0]};
  assert.equal(scoreText(hit),'3900は、4500');
- assert.deepEqual(resultKeys(hit),['ron2','pause','hit']);
+ assert.deepEqual(resultKeys(hit),['ron2']);
  assert.deepEqual(payments({...hit,honba:1,delta:[-8300,8300,0,0]}),['base8000','pause','8300']);
 });
 test('All four winners, all dealers and counters 0-10 have complete announcements',()=>{

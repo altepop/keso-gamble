@@ -17,6 +17,10 @@ const server=spawn('python3',['-m','http.server','8794','--bind','127.0.0.1'],{c
   else if(path.endsWith('/feed'))result={entries:[]};
   else if(path.endsWith('/private/race')){
    result={id:Date.now()+600000,name:'確認用レース',closeAt:Date.now()+500000,hash:'fixture',order:[{number:3,name:'<img src=x onerror=alert(1)>',win:34,place:15},{number:1,name:'馬1',win:25,place:13}]};
+  }else if(path.endsWith('/private/mahjong')){
+   const member=new URL(route.request().url()).searchParams.get('member'),one={user:'100000000000000002',name:'<b>確認用</b>',matches:3,at:Date.now()};
+   const kind={ranks:[1,1,1,0],net:5000,hands:12,wins:4,dealt:1,riichi:3,called:5,wonPoints:20000,dealtPoints:3900};
+   result=member?{member:one,stats:{since:1,last:'',east:kind,hanchan:{...kind,ranks:[0,0,0,0],hands:0},best:null,streak:0,bestStreak:1,habit:{since:1,sums:{hands:12,wins:4,points:20000,dealt:1,riichi:3,canRiichi:4,ready:6,readyTurn:54,turns:100,advance:88,threat:12,push:3,chances:20,calls:6,called:5,honor:8,honorCut:4,dora:9,doraCut:2},yaku:{立直:3}}},record:'KISHIN1:'+'A'.repeat(3000)}:{members:[one]};
   }else if(path.endsWith('/operation')){
    const body=route.request().postDataJSON();
    if(body.action==='stock-shock'){
@@ -39,6 +43,10 @@ const server=spawn('python3',['-m','http.server','8794','--bind','127.0.0.1'],{c
  await page.locator('.private-casino summary').click();await page.locator('#private-amount').fill('500');await page.locator('#private-number').fill('7');
  const button=page.locator('[data-action=private-round]');await button.evaluate(el=>{el.click();el.click();});await page.waitForFunction(()=>document.querySelector('.networth').textContent.includes('27,500'));assert.equal(ops,1);
  assert.equal(await page.locator('#private-amount').inputValue(),'500');assert.equal(await page.locator('#private-number').inputValue(),'7');
+ await page.locator('.private-mahjong summary').first().click();await page.locator('[data-action="private-mahjong"]').click();await page.locator('[data-action="private-mahjong-member"]').click();
+ const table=page.locator('.private-mahjong');await table.locator('.habit-board').waitFor();assert.equal(await table.locator('b b').count(),0);assert.equal(await table.locator('[data-action="mahjong-habit-share"]').count(),0,"another member's style is not posted from here");
+ assert.match(await table.locator('textarea').inputValue(),/^KISHIN1:A{3000}\n傾向:\{/);await table.locator('[data-action="private-mahjong-copy"]').click();await table.locator('[role=status]').waitFor();
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);if(process.env.SHOT)await table.screenshot({path:process.env.SHOT});
  await page.locator('[data-action=private-race]').click();await page.locator('.private-casino').filter({hasText:'確認用レース'}).waitFor();assert.match(await page.locator('.private-casino').innerText(),/3番 <img/);assert.equal(await page.locator('.private-casino img').count(),0);
  // A hand from the table: the game switch shows that game's hands and sends only the chosen one.
  await page.locator('#private-game').selectOption('poker');await page.locator('#private-hand').waitFor();

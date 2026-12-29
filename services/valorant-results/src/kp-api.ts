@@ -83,7 +83,7 @@ import { racingView, raceSeed } from './racing-kp.ts';
 import { defaultRoastLevel, validRoastLevel } from './racing-crowns.ts';
 import { buyHorse, sellHorse, ownedHorses, raceEntries } from './racing-horses.ts';
 import {allowedKpOperation} from './kp-operation-limit.ts';
-import {mahjongEastApi,mahjongEastAvailable} from './mahjong-east-api.js';
+import {mahjongEastApi,mahjongEastAvailable,reviewTable} from './mahjong-east-api.js';
 import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
@@ -759,6 +759,15 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    return response({id:card.id,name:card.name,closeAt:card.closeAt,hash:seed.hash,order:result.order.map((n:number)=>({number:n,name:card.horses.find((h:{number:number})=>h.number===n)?.name,win:odds.win[n],place:odds.place[n]}))});
   }
   const names=()=>memberNames(env,mapping.guildId,new Map(mapping.accounts.map(a=>[a.discordUserId,configuredPlayers.find(p=>p.riotId.toLowerCase()===a.riotId.toLowerCase())?.name??a.riotId.split('#')[0]])));
+  if(request.method==='GET'&&path==='/api/kp/private/mahjong'){
+   if(!await privateCasinoAllowed(env,mapping.guildId,owner.user))return response({error:'この操作は利用できません。'},403);
+   if(!mahjongEastAvailable(env)||!env.MAHJONG_EAST_MATCH)return response({error:'麻雀の正式卓は準備中です。'},404);
+   const rows=(await env.DB.prepare("SELECT user,COUNT(*) AS n,MAX(closed_at) AS at FROM (SELECT user,closed_at FROM mahjong_east_matches WHERE guild=?1 AND status='settled' UNION ALL SELECT user,closed_at FROM mahjong_hanchan_matches WHERE guild=?1 AND status='settled') GROUP BY user ORDER BY at DESC LIMIT 60").bind(mapping.guildId).all<{user:string;n:number;at:number}>()).results;
+   const known=await names(),members=rows.map(r=>({user:r.user,name:known.get(r.user)??'メンバー',matches:Number(r.n),at:Number(r.at)})),asked=new URL(request.url).searchParams.get('member');
+   if(asked===null)return response({members});
+   const member=members.find(m=>m.user===asked);if(!member)return response({error:'このメンバーの対局は見つかりません。'},404);
+   return response({member,...await reviewTable(env,mapping.guildId,member.user)});
+  }
   if(request.method==='GET'&&path==='/api/kp/feed'){
    // Soft D1 safety mode skips OPTIONAL community histories only.
    // Wallets, bets, cron settlements and public /kp ranking remain live.
