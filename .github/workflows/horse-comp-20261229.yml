@@ -11,11 +11,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          sparse-checkout: services/valorant-results/wrangler.jsonc
-          sparse-checkout-cone-mode: false
       - name: Check both rosters, grant once and verify
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -25,8 +20,6 @@ jobs:
           node <<'NODE'
           const fs=require('node:fs'), assert=require('node:assert/strict')
           const env=process.env
-          const db=JSON.parse(fs.readFileSync('services/valorant-results/wrangler.jsonc','utf8')).d1_databases.find(x=>x.binding==='DB').database_id
-          assert.match(db,/^[a-f0-9-]{36}$/i)
           async function api(url,key,body){
             assert(key)
             const res=await fetch(url,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+key,'Content-Type':'application/json'},body:body&&JSON.stringify(body),redirect:'error'})
@@ -44,6 +37,9 @@ jobs:
             }
             const owner=owners[0]
             assert(typeof owner==='string'&&/^\d{15,22}$/.test(owner)&&owner===owners[1])
+            const settings=await api('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/workers/scripts/valorant-results/settings',env.CLOUDFLARE_API_TOKEN)
+            const db=settings.result.bindings.find(b=>b.name==='DB'&&b.type==='d1').id
+            assert.match(db,/^[a-f0-9-]{36}$/i)
             const query=async(sql,params)=>{
               const data=await api('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/d1/database/'+db+'/query',env.CLOUDFLARE_API_TOKEN,{sql,params})
               assert(data.success&&data.result[0].success)
