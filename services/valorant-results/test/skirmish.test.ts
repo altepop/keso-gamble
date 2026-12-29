@@ -22,25 +22,25 @@ test('five wins require four explicit continues and pay exactly once; duplicate 
  for(let n=1;n<=5;n++){
   const t=n*1000;await Promise.all([f.game('m'+n,t),f.game('m'+n,t)]);
   const s=(await f.state())!;
-  if(n<5){assert.equal(s.pot,[0,50,250,750,2000][n]);assert.equal(s.phase,'choice');assert.equal(f.balance(),500);await f.choose('continue',t+300);}
+  if(n<5){assert.equal(s.pot,[0,100,300,1000,3000][n]);assert.equal(s.phase,'choice');assert.equal(f.balance(),500);await f.choose('continue',t+300);}
  }
- assert.equal(f.balance(),5500);assert.equal((await f.state())!.pot,0);
- await f.game('m5',5000);assert.equal(f.balance(),5500);
+ assert.equal(f.balance(),8500);assert.equal((await f.state())!.pot,0);
+ await f.game('m5',5000);assert.equal(f.balance(),8500);
 });
 test('cashout and continue race cannot both win; stale and foreign buttons do not change another wallet',async()=>{
  const f=await fixture();await f.game('first',1000);const s=(await f.state())!,cash=`sk:${user}:${s.version}:cash`,go=`sk:${user}:${s.version}:continue`;
  assert.match((await decideSkirmish(f.env,guild,other,cash,1500)).content,/本人/);
  await Promise.all([decideSkirmish(f.env,guild,user,cash,1500),decideSkirmish(f.env,guild,user,go,1500)]);
- assert.equal(f.balance(),550);assert.equal((await f.state())!.phase,'ready');
- await decideSkirmish(f.env,guild,user,cash,1500);assert.equal(f.balance(),550);
+ assert.equal(f.balance(),600);assert.equal((await f.state())!.phase,'ready');
+ await decideSkirmish(f.env,guild,user,cash,1500);assert.equal(f.balance(),600);
  assert.equal(f.sql.prepare("SELECT COUNT(*) n FROM skirmish_receipts WHERE kind='cash'").get()!.n,1);
 });
 test('an unchosen or already-started next game cannot be selected retrospectively',async()=>{
  const f=await fixture();await f.game('win1',1000);await f.game('ignored',2000);
- assert.equal((await f.state())!.pot,50);assert.equal((await f.state())!.wins,1);
+ assert.equal((await f.state())!.pot,100);assert.equal((await f.state())!.wins,1);
  await f.choose('continue',3000);await f.game('started-before-choice',2900);
- assert.equal((await f.state())!.phase,'armed');assert.equal((await f.state())!.pot,50);
- await f.game('after-choice',4000);assert.equal((await f.state())!.pot,250);
+ assert.equal((await f.state())!.phase,'armed');assert.equal((await f.state())!.pot,100);
+ await f.game('after-choice',4000);assert.equal((await f.state())!.pot,300);
 });
 test('losing a continued game clears only pending winnings; no wallet loss or luck draw',async()=>{
  const f=await fixture();await f.game('win',1000);await f.choose('continue',1500);await f.game('loss',2000,false);
@@ -51,16 +51,16 @@ test('cashout ledger failure rolls state and receipt back so the same choice can
  const f=await fixture();await f.game('win',1000);const before=await f.state();
  f.sql.exec("CREATE TRIGGER fail_sk BEFORE INSERT ON kp_ledger WHEN NEW.kind='skirmish' BEGIN SELECT RAISE(ABORT,'fixture'); END");
  await assert.rejects(f.choose('cash',1500),/fixture/);assert.deepEqual(await f.state(),before);assert.equal(f.balance(),500);
- f.sql.exec('DROP TRIGGER fail_sk');await f.choose('cash',1600);assert.equal(f.balance(),550);
+ f.sql.exec('DROP TRIGGER fail_sk');await f.choose('cash',1600);assert.equal(f.balance(),600);
 });
 test('fifth win ledger failure rolls back the match receipt and streak, retry pays once',async()=>{
  const f=await fixture();for(let n=1;n<=4;n++){await f.game('m'+n,n*1000);await f.choose('continue',n*1000+300);}
  const before=await f.state();f.sql.exec("CREATE TRIGGER fail_auto BEFORE INSERT ON kp_ledger WHEN NEW.kind='match' AND NEW.delta>0 BEGIN SELECT RAISE(ABORT,'fixture'); END");
  await assert.rejects(f.game('m5',5000),/fixture/);assert.deepEqual(await f.state(),before);assert.equal(f.balance(),500);
- f.sql.exec('DROP TRIGGER fail_auto');await f.game('m5',5000);assert.equal(f.balance(),5500);
+ f.sql.exec('DROP TRIGGER fail_auto');await f.game('m5',5000);assert.equal(f.balance(),8500);
 });
 test('prompt contains owner-bound buttons and shows pending money separately from wallet money',async()=>{
- const f=await fixture();await f.game('first',1000);const prompt=skirmishPrompt(await f.state());assert.match(prompt.content,/50 KP保留/);
+ const f=await fixture();await f.game('first',1000);const prompt=skirmishPrompt(await f.state());assert.match(prompt.content,/100 KP保留/);
  assert.equal(prompt.components[0].components.length,2);assert.match(prompt.components[0].components[1].custom_id,new RegExp('^sk:'+user+':'));
  await f.choose('continue',1500);assert.equal(skirmishPrompt(await f.state()).components.length,0);
 });
@@ -98,7 +98,7 @@ test('the result of a win that opened a choice carries the buttons until the mem
  let rows=await skirmishResultButtons(f.env,'w1',notice,names) as {components:{label:string;custom_id:string}[]}[];
  assert.equal(rows.length,1,'only the member with an open choice');
  const v=(await f.state())!.version;
- assert.deepEqual(rows[0].components.map(c=>[c.label,c.custom_id]),[['ワン：50 KPで降りる',`sk:${user}:${v}:cash`],['ワン：続行（次勝てば250 KP）',`sk:${user}:${v}:continue`]]);
+ assert.deepEqual(rows[0].components.map(c=>[c.label,c.custom_id]),[['ワン：100 KPで降りる',`sk:${user}:${v}:cash`],['ワン：続行（次勝てば300 KP）',`sk:${user}:${v}:continue`]]);
  assert.deepEqual(withoutSkirmishButtons([...rows,{type:1,components:[{type:2,custom_id:`sk:${other}:1:cash`}]}],user),[{type:1,components:[{type:2,custom_id:`sk:${other}:1:cash`}]}],'a press removes only the presser\'s buttons');
  await f.choose('continue',1300);
  assert.deepEqual(await skirmishResultButtons(f.env,'w1',notice,names),[],'chosen: no buttons on later edits');
@@ -106,18 +106,18 @@ test('the result of a win that opened a choice carries the buttons until the mem
  await f.game('w3',3000);await f.choose('continue',3300);await f.game('l4',4000,false);
  const posts=(f.sql.prepare('SELECT body FROM kp_posts ORDER BY at,id').all() as {body:string}[]).map(r=>JSON.parse(r.body));
  assert.deepEqual(posts.map(p=>p.content),[
-  `🔥 <@${user}> スカーミッシュ1勝、**50 KP** を蹴って続行や！ 次勝ったら 250 KP、負けたら全部パー。`,
-  `💰 <@${user}> スカーミッシュ2勝で降りた。**250 KP**、手堅く回収や。`,
-  `🔥 <@${user}> スカーミッシュ1勝、**50 KP** を蹴って続行や！ 次勝ったら 250 KP、負けたら全部パー。`,
-  `💥 <@${user}> スカーミッシュ2勝目ならず…保留してた **50 KP** は全部パーや。`,
+  `🔥 <@${user}> スカーミッシュ1勝、**100 KP** を蹴って続行や！ 次勝ったら 300 KP、負けたら全部パー。`,
+  `💰 <@${user}> スカーミッシュ2勝で降りた。**300 KP**、手堅く回収や。`,
+  `🔥 <@${user}> スカーミッシュ1勝、**100 KP** を蹴って続行や！ 次勝ったら 300 KP、負けたら全部パー。`,
+  `💥 <@${user}> スカーミッシュ2勝目ならず…保留してた **100 KP** は全部パーや。`,
  ]);
  assert.ok(posts.every(p=>p.allowed_mentions.parse.length===0),'mentions never ping');
 });
-test('a five-win run is announced once; the fourth win is held at 2,000',async()=>{
+test('a five-win run is announced once; the fourth win is held at 3,000',async()=>{
  const f=await fixture();
- for(let n=1;n<=5;n++){await f.game('m'+n,n*1000);if(n===4)assert.equal((await f.state())!.pot,2000);if(n<5)await f.choose('continue',n*1000+300);}
+ for(let n=1;n<=5;n++){await f.game('m'+n,n*1000);if(n===4)assert.equal((await f.state())!.pot,3000);if(n<5)await f.choose('continue',n*1000+300);}
  await f.game('m5',5000);
- assert.deepEqual((f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'sk-post:match%'").all() as {body:string}[]).map(r=>JSON.parse(r.body).content),[`👑 <@${user}> スカーミッシュ5連勝！ **5,000 KP** 持っていきよった！`]);
+ assert.deepEqual((f.sql.prepare("SELECT body FROM kp_posts WHERE id LIKE 'sk-post:match%'").all() as {body:string}[]).map(r=>JSON.parse(r.body).content),[`👑 <@${user}> スカーミッシュ5連勝！ **8,000 KP** 持っていきよった！`]);
 });
 
 
@@ -127,5 +127,10 @@ test('already held pre-increase money is preserved on cashout; a later win uses 
  await f.choose('cash',1500);assert.equal(f.balance(),1100);
  const g=await fixture();await g.game('old-pot',1000);
  g.sql.prepare("UPDATE skirmish_state SET wins=3,pot=600 WHERE guild=? AND user=?").run(guild,user);
- await g.choose('continue',1500);await g.game('new-fourth',2000);assert.equal((await g.state())!.pot,2000);
+ await g.choose('continue',1500);await g.game('new-fourth',2000);assert.equal((await g.state())!.pot,3000);
+});
+test('a match started before the change keeps the old step, and a pot already held is not rewritten',async()=>{
+ const f=await fixture();const old=(id:string,start:number)=>settleSkirmishMatch(f.env,{guild,user,puuid:'p1',match:id,start,end:start+100,win:true,now:start+200,swing:false});
+ await old('m1',1000);assert.equal((await f.state())!.pot,50);await f.choose('continue',1300);
+ await old('m2',2000);assert.equal((await f.state())!.pot,250);await f.choose('cash',2300);assert.equal(f.balance(),750);
 });

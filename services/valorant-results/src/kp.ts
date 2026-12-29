@@ -1,12 +1,12 @@
 import {V8,unratedV8} from './unrated-v8.ts';
 import {ensureDirectiveLifecycle,completeDirectiveMatch} from './kp-directive-lifecycle.ts';
 import type {EscalationPowerProof} from './escalation-rating.ts';
-import {ensureEscalationRating,escalationPowerProof,escalationPowerStatement,syncEscalationPower,invalidateEscalationBoard,ESCALATION_RATING_POLICY} from './escalation-rating.ts';
+import {ensureEscalationRating,payEscalationRankMove,escalationPowerProof,escalationPowerStatement,syncEscalationPower,invalidateEscalationBoard,ESCALATION_RATING_POLICY} from './escalation-rating.ts';
 import {feedIndex} from './community-feed.ts';
 import {creditVerifiedRelicBonus,creditVerifiedRelicLoss} from './relics.ts';
 import {settleSkirmishMatch} from './skirmish.ts';
 import {settleDmMatch,ensureDmChallenge} from './dm-challenge.ts';
-import {valoKp,ensureModeRewards,MODE_REWARD_VERSION,UNRATED_REWARD_VERSION,TEAM_SWIFT_REWARD_VERSION,UNRATED_JACKPOT,jackpotPost} from './mode-rewards.ts';
+import {valoKp,ensureModeRewards,MODE_SWING_VERSION,MODE_REWARD_VERSION,UNRATED_REWARD_VERSION,TEAM_SWIFT_REWARD_VERSION,UNRATED_JACKPOT,jackpotPost} from './mode-rewards.ts';
 import type {EscalationSpin} from './mode-rewards.ts';
 import {escalationBigPost} from './escalation-messages.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
@@ -219,7 +219,10 @@ export async function drainKpInbox(env:KpEnv){
     await ensurePosts(env);await enqueue(env,'esc-notice:'+e.id,notice,Date.now());
    }
   }
-  const net=await kpMatchNet(env,e.id),owed=e.penalty?await borrowedBy(env,'penalty:'+e.id):0;
+  // KESO's own rank is what Escalation is about: moving up a step pays, falling one costs.
+  const moved=ranked?await payEscalationRankMove(env,e.id):null;
+  if(moved)e.note=(e.note??'')+moved.note;
+  const net=await kpMatchNet(env,e.id),owed=(e.penalty?await borrowedBy(env,'penalty:'+e.id):0)+(moved?.owed??0);
   if(e.kind==='spikerush-growth'&&net!==null)await queueSpikeMilestoneNotices(env,e);
   // Only rare IV/V events get a second equal-bot post: I-III already have a
   // witty description in the existing VALORANT result. Stable post IDs prevent
@@ -328,14 +331,15 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const spike=status.mode==='spikerush'?spikeMatch(raw,puuid):null;
  if(status.mode==='spikerush'&&!spike)return null;
  const modeStart=await env.DB.prepare(['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)
-  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at,(SELECT value FROM kp_settings WHERE key='unrated_v8_started_at') AS v8,(SELECT value FROM kp_settings WHERE key='unrated_skill_started_at') AS skill FROM kp_settings WHERE key='mode_rewards_started_at'"
-  :"SELECT value FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string;v8?:string;skill?:string|null}>();
+  ?"SELECT value,(SELECT value FROM kp_settings WHERE key='valo_v7_started_at') AS valo_v7_started_at,(SELECT value FROM kp_settings WHERE key='unrated_v8_started_at') AS v8,(SELECT value FROM kp_settings WHERE key='unrated_skill_started_at') AS skill,(SELECT value FROM kp_settings WHERE key='mode_swing_started_at') AS swing FROM kp_settings WHERE key='mode_rewards_started_at'"
+  :"SELECT value,(SELECT value FROM kp_settings WHERE key='mode_swing_started_at') AS swing FROM kp_settings WHERE key='mode_rewards_started_at'").first<{value:string;valo_v7_started_at?:string;v8?:string;skill?:string|null;swing?:string|null}>();
  const modern=start>=Number(modeStart?.value??Infinity);
  const modeV7=modern&&['unrated','swiftplay','teamdeathmatch','escalation'].includes(status.mode)&&start>=Number(modeStart?.valo_v7_started_at??Infinity);
+ const swing=modern&&start>=Number(modeStart?.swing??Infinity);
  const unratedV7=status.mode==='unrated'&&modeV7;
  if(status.mode==='skirmish'){
   if(!modern||!['win','loss'].includes(status.outcome??''))return null;
-  return (await settleSkirmishMatch(env,{guild:mapping.guildId,puuid,user:link.user,match:raw.metadata.match_id,start,end:start+duration,win:status.outcome==='win',now:Date.now()})).delta;
+  return (await settleSkirmishMatch(env,{guild:mapping.guildId,puuid,user:link.user,match:raw.metadata.match_id,start,end:start+duration,win:status.outcome==='win',swing,now:Date.now()})).delta;
  }
  // Older pending results keep the old 3%/±1,000 escalation rules; the new draw
  // may only apply to games started after the first v5 schema initialization.
@@ -345,12 +349,12 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
  const escalationV5=status.mode!=='escalation'||start>=cutoff('escalation_v5_started_at');
  const escalationV6=status.mode!=='escalation'||start>=cutoff('escalation_v6_started_at');
  const v8=unratedV7&&start>=Number(modeStart?.v8??Infinity)?unratedV8(raw,puuid,status.outcome,start>=Number(modeStart?.skill??Infinity)):null;
- const {net,note:rewardNote,lottery,escalation}=v8?{...v8,lottery:undefined,escalation:undefined}:modern?valoKp(raw,puuid,status.mode,status.outcome,escalationV5,escalationV6,unratedV7,modeV7):{...legacyValoKp(raw,puuid,status.mode,status.outcome),lottery:undefined,escalation:undefined};
+ const {net,note:rewardNote,lottery,escalation}=v8?{...v8,lottery:undefined,escalation:undefined}:modern?valoKp(raw,puuid,status.mode,status.outcome,escalationV5,escalationV6,unratedV7,modeV7,swing):{...legacyValoKp(raw,puuid,status.mode,status.outcome),lottery:undefined,escalation:undefined};
  const rankedEsc=modeV7&&status.mode==='escalation'&&['win','loss'].includes(status.outcome??'');
  const rating=rankedEsc?escalationPowerProof(raw,puuid):null;
  const note=rewardNote+(rankedEsc?(rating?`（エスカランク：${status.outcome==='win'?'勝利':'敗北'}・毎試合評価・成績補正${(rating.rrPerformance??0)>=0?'+':''}${rating.rrPerformance??0}）`:'（エスカランク：ACT・エピソード情報取得待ち）'):'');
  // Events hold the earned part (never negative); a cost is a separate debit capped at the balance.
- const e:KpEvent={id,guild:mapping.guildId,user:link.user,puuid,match:raw.metadata.match_id,mode:status.mode,outcome:status.outcome,amount:Math.max(0,net),policy:v8?V8:unratedV7?UNRATED_REWARD_VERSION:modeV7&&status.mode==='escalation'?ESCALATION_RATING_POLICY:modeV7?TEAM_SWIFT_REWARD_VERSION:modern?(status.mode==='escalation'&&!escalationV5?'mode-rewards-v4':status.mode==='escalation'&&!escalationV6?'mode-rewards-v5':MODE_REWARD_VERSION):policy.version,at:Date.now(),...net<0?{penalty:-net}:{},...note?{note}:{},...(unratedV7&&(v8?.picked??net)>=UNRATED_JACKPOT)?{jackpot:v8?.picked??net}:lottery!==undefined&&lottery>=UNRATED_JACKPOT?{jackpot:lottery}:{},...lottery!==undefined?{lottery}:{},...(spike?{kind:'spikerush-growth' as const,spike,policy:SPIKE_POLICY}:{}),...(escalation?{escalation}:{}),...(rating?{rating}:{})};
+ const e:KpEvent={id,guild:mapping.guildId,user:link.user,puuid,match:raw.metadata.match_id,mode:status.mode,outcome:status.outcome,amount:Math.max(0,net),policy:v8?V8:unratedV7?UNRATED_REWARD_VERSION:modeV7&&status.mode==='escalation'?ESCALATION_RATING_POLICY:swing&&['competitive','swiftplay','teamdeathmatch'].includes(status.mode)?MODE_SWING_VERSION:modeV7?TEAM_SWIFT_REWARD_VERSION:modern?(status.mode==='escalation'&&!escalationV5?'mode-rewards-v4':status.mode==='escalation'&&!escalationV6?'mode-rewards-v5':MODE_REWARD_VERSION):policy.version,at:Date.now(),...net<0?{penalty:-net}:{},...note?{note}:{},...(unratedV7&&(v8?.picked??net)>=UNRATED_JACKPOT)?{jackpot:v8?.picked??net}:lottery!==undefined&&lottery>=UNRATED_JACKPOT?{jackpot:lottery}:{},...lottery!==undefined?{lottery}:{},...(spike?{kind:'spikerush-growth' as const,spike,policy:SPIKE_POLICY}:{}),...(escalation?{escalation}:{}),...(rating?{rating}:{})};
  await env.DB.prepare('INSERT OR IGNORE INTO kp_inbox VALUES(?,?,?)').bind(id,JSON.stringify(e),Date.now()).run();
  await drainKpInbox(env);
  return kpMatchNet(env,id);

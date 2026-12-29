@@ -50,7 +50,9 @@ export function spikeMatch(raw:Match,puuid:string):SpikeMatch|null {
 function checkMatch(m:SpikeMatch){
  if(!m||!roster.agents.some(a=>a.id===m.agent)||typeof m.win!=='boolean'||![m.kills,m.assists,m.deaths].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000)||m.kills+m.assists<2||!Number.isSafeInteger(m.startedAt)||!Number.isSafeInteger(m.endedAt)||m.endedAt<=m.startedAt||m.endedAt-m.startedAt>3600_000||m.endedAt>Date.now()+60_000)throw Error('Invalid spike match');
 }
-export function quoteSpike(p:SpikeProfile,m:SpikeMatch,dayGame:number){
+/** Matches from 2026-12-29's change on: what was grown counts one and a half times. The base and 領域制圧 stay as they are. */
+export const SPIKE_GROWTH_MULTIPLE=1.5;
+export function quoteSpike(p:SpikeProfile,m:SpikeMatch,dayGame:number,multiple=1){
  checkProfile(p);checkMatch(m);if(!Number.isSafeInteger(dayGame)||dayGame<1)throw Error('Invalid spike daily count');
  const progress=spikeProgress(p),c=progress.map(r=>fraction(r.used,r.required)),u=progress.map(r=>r.unlocked?1:0);
  const controllerAwakened=progress[2].awakened;
@@ -70,18 +72,18 @@ export function quoteSpike(p:SpikeProfile,m:SpikeMatch,dayGame:number){
  const awakenings=progress.filter(r=>r.awakened).length,overdrive=awakenings===4;
  // Full OVERDRIVE or the exclusive Controller awakening bypasses daily and repeated-agent attenuation.
  // Fully awakened players average ~910 KP/game at 6K/2A/6D, not counting the 7-game dominion burst.
- const enhanced=add(add(grown,fraction(awakenings*SPIKE_AWAKENING_REWARD_TOTAL,SPIKE_ROLES.length)),fraction((controllerAwakened?60:0)+dominionBonus));
+ const enhanced=add(add(grown,fraction(awakenings*SPIKE_AWAKENING_REWARD_TOTAL,SPIKE_ROLES.length)),fraction(controllerAwakened?60:0));
  // From match 16 onward, grant 30% of the growth component (base KP remains intact).
  const fatigue=controllerAwakened||overdrive?fraction(1):dayGame<=10?fraction(1):dayGame<=15?fraction(1,2):fraction(3,10);
  const same=1+p.recent.filter(a=>a===m.agent).length,repeat=controllerAwakened||overdrive?fraction(1):fraction(same<=2?10:same===3?8:same===4?6:4,10);
- const exact=add(fraction(base),mul(mul(fatigue,repeat),sub(enhanced,fraction(base))));
+ const exact=add(fraction(base),add(mul(mul(mul(fatigue,repeat),sub(enhanced,fraction(base))),fraction(multiple*2,2)),fraction(dominionBonus)));
  const total=add(exact,fraction(BigInt(p.carryN),BigInt(p.carryD))),whole=total.n/total.d;
- if(whole<0n||whole>BigInt(awakenings?SPIKE_MAX_REWARD:425))throw Error('Spike reward exceeds bound');
+ if(whole<0n||whole>BigInt(awakenings?SPIKE_MAX_REWARD:Math.floor(425*multiple)))throw Error('Spike reward exceeds bound');
  const remainder=fraction(total.n%total.d,total.d),next:SpikeProfile={games:p.games+1,counts:{...p.counts,[m.agent]:Math.min(2,(p.counts[m.agent]??0)+1)},unlocked:progress.filter(r=>r.unlocked).map(r=>r.role),recent:[m.agent,...p.recent].slice(0,4),carryN:String(remainder.n),carryD:String(remainder.d),trials:nextSpikeTrials(p,m),controllerDominionCharge:dominionChargeAfter};
  next.unlocked=spikeProgress(next).filter(r=>r.unlocked).map(r=>r.role);
  const amount=Number(whole),growth=Number(display(sub(exact,fraction(base))).toFixed(4));
  const breakdown={base,growth,dayGame,dailyFactor:display(fatigue),repeatFactor:display(repeat),overdrive,awakenings,controllerDominion:controllerAwakened,dominionChargeBefore,dominionChargeAfter,dominionBonus,carryBefore:p.carryN+'/'+p.carryD,carryAfter:next.carryN+'/'+next.carryD,gamesBefore:p.games,agentUsesBefore:p.counts[m.agent]??0,rolesBefore:progress,unlockedNow:next.unlocked.filter(r=>!progress.find(v=>v.role===r)?.unlocked),awakenedNow:spikeProgress(next).filter(r=>r.awakened&&!progress.find(x=>x.role===r.role)?.awakened).map(r=>r.role)};
- const note=`（${overdrive?'👑 OVERDRIVE・':''}${controllerAwakened?'🌌 完全掌握・':''}${dominionBonus?`領域制圧+${dominionBonus}KP・`:''}基礎${base}・補正${Number(growth.toFixed(2))}・端数精算 ${amount} KP）`;
+ const note=`（${overdrive?'👑 OVERDRIVE・':''}${controllerAwakened?'🌌 完全掌握・':''}${dominionBonus?`領域制圧+${dominionBonus}KP・`:''}${multiple>1&&growth>0?'育てた分×'+multiple+'・':''}基礎${base}・補正${Number(growth.toFixed(2))}・端数精算 ${amount} KP）`;
  return {amount,next,note,breakdown};
 }
 export interface SpikeEvent {id:string;guild:string;user:string;puuid:string;match:string;spike:SpikeMatch}
@@ -114,7 +116,7 @@ export async function settleSpike(env:KpEnv,e:SpikeEvent){
  for(let attempt=0;attempt<5;attempt++){
   const existing=await env.DB.prepare('SELECT e.amount,e.user,COALESCE(s.note,v.note,d.note) AS note FROM kp_events e LEFT JOIN spike_rewards s ON s.id=e.id LEFT JOIN spike_overdrive_rewards v ON v.id=e.id LEFT JOIN spike_dominion_rewards d ON d.id=e.id WHERE e.id=?').bind(e.id).first<{amount:number;user:string;note:string|null}>();
   if(existing){if(existing.user!==e.user)throw Error('Spike owner mismatch');return {amount:existing.amount,note:existing.note??''};}
-  const link=await env.DB.prepare("SELECT a.user,a.linked_at,s.value AS starts FROM kp_accounts a JOIN kp_settings s ON s.key='spikerush_growth_started_at' WHERE a.guild=? AND a.puuid=?").bind(e.guild,e.puuid).first<{user:string;linked_at:number;starts:string}>();
+  const link=await env.DB.prepare("SELECT a.user,a.linked_at,s.value AS starts,(SELECT value FROM kp_settings WHERE key='mode_swing_started_at') AS swing FROM kp_accounts a JOIN kp_settings s ON s.key='spikerush_growth_started_at' WHERE a.guild=? AND a.puuid=?").bind(e.guild,e.puuid).first<{user:string;linked_at:number;starts:string;swing:string|null}>();
   if(!link||link.user!==e.user||e.spike.startedAt<Math.max(Number(link.starts),link.linked_at))return null;
   await env.DB.prepare('INSERT OR IGNORE INTO spike_profiles(guild,puuid,user,data) VALUES(?,?,?,?)').bind(e.guild,e.puuid,e.user,JSON.stringify(initialSpikeProfile())).run();
   const profile=await env.DB.prepare('SELECT data,version,user FROM spike_profiles WHERE guild=? AND puuid=?').bind(e.guild,e.puuid).first<{data:string;version:number;user:string}>();
@@ -123,7 +125,7 @@ export async function settleSpike(env:KpEnv,e:SpikeEvent){
   const day=new Date(e.spike.endedAt).toISOString().slice(0,10);
   const count=await env.DB.prepare('SELECT (SELECT COUNT(*) FROM spike_rewards WHERE guild=? AND puuid=? AND day=?)+(SELECT COUNT(*) FROM spike_overdrive_rewards WHERE guild=? AND puuid=? AND day=?)+(SELECT COUNT(*) FROM spike_dominion_rewards WHERE guild=? AND puuid=? AND day=?) AS n').bind(e.guild,e.puuid,day,e.guild,e.puuid,day,e.guild,e.puuid,day).first<{n:number}>();
   const previous=await hydrateSpikeControllerHistory(env,e.guild,e.puuid,JSON.parse(profile.data) as SpikeProfile);
-  const quote=quoteSpike(previous,e.spike,Number(count?.n??0)+1);
+  const quote=quoteSpike(previous,e.spike,Number(count?.n??0)+1,e.spike.startedAt>=Number(link.swing??Infinity)?SPIKE_GROWTH_MULTIPLE:1);
   const detail={...quote.breakdown,outcome:e.spike.win?'win':'loss',policy:SPIKE_POLICY,roster:roster.version,matchEndedAt:e.spike.endedAt};
   const destination=quote.amount>1000?'spike_dominion_rewards':quote.amount>425?'spike_overdrive_rewards':'spike_rewards';
   const written=await env.DB.prepare(`INSERT INTO ${destination}(id,guild,puuid,user,match,day,agent,amount,note,detail,next_profile,expected_version,at)

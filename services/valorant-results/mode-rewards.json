@@ -143,5 +143,12 @@
       -400,
       -500
     ]
+  },
+  "swing": {
+    "version": "mode-swing-v1",
+    "competitive": {"win": 1200, "loss": 200, "bottom": -2000},
+    "swiftplay": {"cleanSweepBonus": 5000, "bigChanceDenominator": 8},
+    "teamdeathmatch": {"upperBonus": 6000, "partyUpperBonus": 5000},
+    "escalation": {"rankStep": 10000}
   }
 }

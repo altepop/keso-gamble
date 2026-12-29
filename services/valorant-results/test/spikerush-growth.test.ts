@@ -230,3 +230,15 @@ test('an archived match without a pending inbox is never backpaid when relics ar
  assert.equal(f.balance(),40);
  assert.equal((f.sql.prepare("SELECT COUNT(*) AS n FROM kp_ledger WHERE kind='relic'").get() as {n:number}).n,0);
 });
+
+test('after the change only the grown part counts one and a half times: beginners stay at 40, a full roster climbs, old matches do not',async()=>{
+ const {SPIKE_GROWTH_MULTIPLE}=await import('../src/spikerush-growth.ts');
+ for(const win of [true,false])assert.equal(quoteSpike(initialSpikeProfile(),m({win}),1,SPIKE_GROWTH_MULTIPLE).amount,win?40:20);
+ assert.equal(quoteSpike(full(),m(),1).amount,258);assert.equal(quoteSpike(full(),m(),1,1.5).amount,367);// 40+1.5×(258⅓−40)
+ for(let n=0;n<=60;n++){const a=quoteSpike({...full(),games:n},m(),1),b=quoteSpike({...full(),games:n},m(),1,1.5);assert.ok(b.amount>=a.amount&&b.amount<=a.amount*1.5+1);}
+ const f=await fixture();f.enable();f.seed(full());
+ assert.equal(await collectKpMatch(f.env,mapping,raw('old'),'p-one'),258);
+ f.sql.exec("UPDATE kp_settings SET value='0' WHERE key='mode_swing_started_at'");f.seed({...full(),recent:[]});
+ const paid=await collectKpMatch(f.env,mapping,raw('new'),'p-one');assert.ok(paid!>350);assert.equal(f.balance(),258+paid!);
+ assert.equal(await collectKpMatch(f.env,mapping,raw('new'),'p-one'),paid);assert.equal(f.balance(),258+paid!);
+});

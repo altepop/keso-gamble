@@ -1,3 +1,6 @@
+import rules from '../mode-rewards.json' with {type:'json'};
+import {ensureModeRewards} from './mode-rewards.ts';
+import {borrowShortfall,borrowedBy,ensureDebt} from './kp-debt.ts';
 import type {KpEnv} from './kp.ts';
 import type {Match} from './results.ts';
 import {assessRewardReadiness} from './reward-readiness.ts';
@@ -97,11 +100,13 @@ const nextRating=`CASE WHEN ${finishMeasure} THEN (${placementRating}) WHEN ${fi
 const nextEligible=`(${nextRating})>=300 AND (${nextRating})<2400 AND (${nextRating})%300<100`;
 const nextShields=`CASE WHEN ${finishMeasure} THEN CASE WHEN ${nextEligible} THEN CASE WHEN placement_kind='act' AND CAST((${nextRating})/100 AS INTEGER)=CAST(seed_rating/100 AS INTEGER) THEN rank_shields ELSE 2 END ELSE 0 END
  WHEN ${finishMatch} THEN CASE WHEN ${useShield} THEN rank_shields-1 WHEN ${nextEligible} THEN CASE WHEN CAST((${nextRating})/100 AS INTEGER)!=CAST(rating/100 AS INTEGER) THEN 2 ELSE rank_shields END ELSE 0 END ELSE rank_shields END`;
+/** One step of the rank is 100 RR; レディアント has no steps inside it. */
+const RANK_STEPS=24,RANK_KP=rules.swing.escalation.rankStep;
 /** ACTs are observed from verified match times, never from the receipt time or the phone clock. */
 export async function ensureEscalationRating(env:KpEnv){
  const previous=ready.get(env.DB);if(previous)return previous;
  const job=(async()=>{
- const marker=await env.DB.prepare('SELECT value FROM kp_settings WHERE key=?').bind(PLACEMENT_SCHEMA_KEY).first<{value:string}>();
+ const marker=await env.DB.prepare("SELECT value FROM kp_settings WHERE key=? AND EXISTS(SELECT 1 FROM sqlite_master WHERE name='kp_escalation_rank_move')").bind(PLACEMENT_SCHEMA_KEY).first<{value:string}>();
  if(marker?.value===ESCALATION_PLACEMENT_VERSION)return;
  await env.DB.batch([
   env.DB.prepare('CREATE TABLE IF NOT EXISTS kp_escalation_current_acts(guild TEXT PRIMARY KEY,act TEXT NOT NULL,name TEXT,episode TEXT,started_at INTEGER NOT NULL)'),
@@ -166,6 +171,14 @@ export async function ensureEscalationRating(env:KpEnv){
    WHERE guild=NEW.guild AND user=NEW.user AND act=NEW.act;
    UPDATE kp_state SET version=version+1 WHERE guild=NEW.guild AND user=NEW.user;
   END`),
+  env.DB.prepare('CREATE TABLE IF NOT EXISTS kp_escalation_rank_moves(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,steps INTEGER NOT NULL,rating INTEGER NOT NULL,started_at INTEGER NOT NULL)'),
+  // The match being counted is always the newest row. Placement results set a rank; they do not move one.
+  env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS kp_escalation_rank_move AFTER UPDATE OF rating ON kp_escalation_ratings
+   WHEN OLD.measured=1 AND NEW.measured=1 AND NEW.played=OLD.played+1 AND MIN(${RANK_STEPS},OLD.rating/100)!=MIN(${RANK_STEPS},NEW.rating/100) BEGIN
+   INSERT INTO kp_escalation_rank_moves(id,guild,user,steps,rating,started_at)
+    SELECT id,NEW.guild,NEW.user,MIN(${RANK_STEPS},NEW.rating/100)-MIN(${RANK_STEPS},OLD.rating/100),NEW.rating,started_at
+    FROM kp_escalation_power_matches WHERE rowid=(SELECT MAX(rowid) FROM kp_escalation_power_matches);
+  END`),
   env.DB.prepare('INSERT OR REPLACE INTO kp_settings(key,value) VALUES(?,?)').bind('escalation_rr_schema',ESCALATION_RR_VERSION),
   env.DB.prepare('INSERT OR REPLACE INTO kp_settings(key,value) VALUES(?,?)').bind(SHIELD_SCHEMA_KEY,ESCALATION_SHIELD_VERSION),
   env.DB.prepare('INSERT OR REPLACE INTO kp_settings(key,value) VALUES(?,?)').bind(PLACEMENT_SCHEMA_KEY,ESCALATION_PLACEMENT_VERSION),
@@ -189,6 +202,19 @@ export async function observeEscalationAct(env:KpEnv,guild:string,act:Escalation
  ON CONFLICT(guild) DO UPDATE SET act=excluded.act,name=excluded.name,episode=excluded.episode,started_at=CASE WHEN excluded.act=act THEN started_at ELSE excluded.started_at END WHERE (excluded.act!=act AND excluded.started_at>started_at) OR (excluded.act=act AND ((name IS NULL AND excluded.name IS NOT NULL) OR (episode IS NULL AND excluded.episode IS NOT NULL)))`).bind(guild,act.id,act.name,act.episode??null,act.startedAt).run();
  if(result.meta.changes)invalidateEscalationBoard(env,guild);return result.meta.changes>0;
 }
+/** Pays or takes the KP of a match that moved the rank, once per match. What the wallet cannot cover becomes 借KP. */
+export async function payEscalationRankMove(env:KpEnv,id:string):Promise<{note:string;owed:number}|null>{
+ await ensureModeRewards(env);
+ const m=await env.DB.prepare("SELECT guild,user,steps,rating FROM kp_escalation_rank_moves WHERE id=? AND started_at>=(SELECT CAST(value AS INTEGER) FROM kp_settings WHERE key='mode_swing_started_at')").bind(id).first<{guild:string;user:string;steps:number;rating:number}>();
+ if(!m)return null;
+ // 'esc-extra:' already belongs to the match everywhere (history, results, 一撃札); ranked Escalation has no other extra.
+ const amount=m.steps*RANK_KP,ledger='esc-extra:'+id;let owed=0;
+ await env.DB.prepare("INSERT OR IGNORE INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,guild,user,MAX(?,-balance),'match',? FROM kp_wallets WHERE guild=? AND user=?").bind(ledger,amount,Date.now(),m.guild,m.user).run();
+ if(amount<0){await ensureDebt(env);await borrowShortfall(env,ledger,-amount).run();owed=await borrowedBy(env,ledger);}
+ const note=`（エスカランク${amount>0?'昇格':'降格'}：${escalationGrade(m.rating)} ${amount>0?'+':'−'}${Math.abs(amount).toLocaleString('ja-JP')} KP）`;
+ await env.DB.prepare('UPDATE kp_reward_notes SET note=note||? WHERE id=? AND instr(note,?)=0').bind(note,id,note).run();
+ return {note,owed};
+}
 export async function syncEscalationPower(env:KpEnv,guild:string,user:string,id:string,raw:Match,puuid:string){
  const expected=['match',guild,raw.metadata?.match_id,puuid].map(v=>encodeURIComponent(String(v))).join(':');
  if(id!==expected)return false;
@@ -197,6 +223,7 @@ export async function syncEscalationPower(env:KpEnv,guild:string,user:string,id:
  const rows=await env.DB.batch([escalationPowerStatement(env,{id,guild,user,outcome:outcome.outcome},proof),
   env.DB.prepare("UPDATE kp_reward_notes SET note=REPLACE(note,'（エスカランク：ACT・エピソード情報取得待ち）','（エスカランク：ACT情報を反映）') WHERE id=? AND EXISTS(SELECT 1 FROM kp_escalation_power_matches WHERE id=?)").bind(id,id),
  ]);
+ await payEscalationRankMove(env,id);
  if(rows[0].meta.changes)invalidateEscalationBoard(env,guild);return rows[0].meta.changes>0;
 }
 interface ActHistory {act:string;name:string|null;episode:string;rating:number;peakRating:number;measured:number;played:number;wins:number;losses:number;seriesWins:number;seriesLosses:number}

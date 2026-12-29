@@ -151,7 +151,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  // Every wallet movement, for the 入出金履歴 (claims stay for the older views).
  state.ledger=ledger;
  if(await privateCasinoAllowed(env,mapping.guildId,user)){state.privateCasino=true;state.marketEvents=await guerrillaSettings(env,mapping.guildId);}else{delete state.privateCasino;delete state.marketEvents;}
- state.selfUserId=user;state.rewardRates={...policy.modes,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:null};return state;
+ state.selfUserId=user;state.rewardRates={...policy.modes,competitive:modeRewards.swing.competitive,unrated:{...policy.modes.unrated,win:1000,loss:-500,bottom:-6000}};state.modeRewards={...modeRewards,unrated:{version:V8,win:1000,lottery:bands.map(([weight,amount])=>({weight,amount}))}};state.debt={amount:await debtOf(env,mapping.guildId,user),interestPercent:DEBT_INTEREST_PERCENT,intervalMinutes:DEBT_INTERVAL_MINUTES,interestText:DEBT_INTEREST_TEXT,max:null};return state;
 }
 // Big casino moments go to the earnings channel so others can watch (a ピンゾロ either way, a natural, or ±5,000 KP).
 const yen=(n:number)=>Math.abs(n).toLocaleString('ja-JP')+' KP';

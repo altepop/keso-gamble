@@ -35,8 +35,8 @@ test('a share that cannot be bought is never the mover, and made-up wins never l
 });
 test('1回でいくら uses the live rates only',()=>{
  assert.equal(earnGuide(state()),'');
- const html=earnGuide({rewardRates:{competitive:{win:900},unrated:{win:1000},swiftplay:{win:600}},voiceRewards:{enabled:true,amount:15}});
- assert.match(html,/コンペに勝つ<\/span><strong>\+900 KP/);assert.ok(html.indexOf('アンレ')<html.indexOf('コンペ'));
+ const html=earnGuide({rewardRates:{competitive:{win:900,bottom:-4000},unrated:{win:1000},swiftplay:{win:600}},voiceRewards:{enabled:true,amount:15}});
+ assert.match(html,/コンペに勝つ（最下位で負けると −4,000 KP）<\/span><strong>\+900 KP/);assert.ok(html.indexOf('アンレ')<html.indexOf('コンペ'));
 });
 
 test('#1108 second look: letters and coats do not depend on masks or filters', async () => {

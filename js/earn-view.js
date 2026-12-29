@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-195b1b8b7a986ed0';
-import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-195b1b8b7a986ed0';
+import {pageBoard} from './page-board.js?v=web-76c5c065da77d34a';
+import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-76c5c065da77d34a';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -41,7 +41,7 @@ const go=(screen,label)=>`<button type="button" class="action-btn" data-screen="
 /** 1回でいくら: the plain amounts, largest first, so the page answers "what do I do for how much" at the top. */
 export function earnGuide(state){
  const r=state.rewardRates??{},v=state.voiceRewards,quiz=Object.values(state.quizRates??{});
- const rows=[r.unrated&&['アンレに勝つ','1,000〜100,000 KP',1000],r.competitive&&['コンペに勝つ','+'+kp(r.competitive.win),r.competitive.win],r.swiftplay&&['スイフトに勝つ','+'+kp(r.swiftplay.win),r.swiftplay.win],r.teamdeathmatch&&['チーデスに勝つ','+'+kp(r.teamdeathmatch.win),r.teamdeathmatch.win],
+ const rows=[r.unrated&&['アンレに勝つ','1,000〜100,000 KP',1000],r.competitive&&['コンペに勝つ（最下位で負けると −'+kp(-r.competitive.bottom)+'）','+'+kp(r.competitive.win),r.competitive.win],r.swiftplay&&['スイフトに勝つ（5対0なら +'+kp(5000+r.swiftplay.win)+'）','+'+kp(r.swiftplay.win),r.swiftplay.win],r.escalation&&['エスカのランクが1段動く','±10,000 KP',10000],r.unrated&&['スカーミッシュで5連勝','+8,000 KP',8000],state.serverWallet&&['デスマの一発勝負に成功','+5,000 KP',5000],r.teamdeathmatch&&['チーデスに勝つ（40キル・KD2なら +'+kp(6000+r.teamdeathmatch.win)+'）','+'+kp(r.teamdeathmatch.win),r.teamdeathmatch.win],
   state.unite&&['ユナイトのランクマに勝つ','5,000〜13,000 KP',5000],
   state.serverWallet&&['CPU戦に勝つ',kp(DUEL_CPU_TRIO_KP.easy).replace(' KP','')+'〜'+kp(DUEL_CPU_KP.strong*DUEL_CPU_TODAY_MULTIPLE),DUEL_CPU_KP.strong],
   quiz.length&&['VCT QUIZを最後まで','最大 +'+kp(Math.max(...quiz)),Math.max(...quiz)],v?.enabled&&['通話に5分いる','+'+kp(v.amount??15),v.amount??15]].filter(Boolean).sort((a,b)=>b[2]-a[2]);

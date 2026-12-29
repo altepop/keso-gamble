@@ -31,32 +31,32 @@ test('voice riddles hint at the missing fourth note without spoiling the exact l
  // Lore must never change ability IDs or grant an early two/three-piece bonus.
  assert.ok(evaluateRelicBonus(make([three.id,five.id]),'voice',{amount:15,win:true}).bonus<100);
  assert.ok(evaluateRelicBonus(make([three.id,five.id,fifteen.id]),'voice',{amount:15,win:true}).bonus<100);
- assert.ok(evaluateRelicBonus(make([three.id,five.id,fifteen.id,alarm.id]),'voice',{amount:15,win:true}).bonus>=4800);
+ assert.ok(evaluateRelicBonus(make([three.id,five.id,fifteen.id,alarm.id]),'voice',{amount:15,win:true}).bonus>=9000);
 });
 test('secret voice build: each gear looks unimpressive, full four-slot resonance is immense',()=>{
  const single=gears.map(id=>evaluateRelicBonus(make([id]),'voice',{amount:15,win:true}).bonus);
  assert.deepEqual(single,[1,3,9,0]);
  const all=evaluateRelicBonus(make(gears),'voice',{amount:15,win:true});
- assert.equal(all.lines.find(x=>x.id===gears[3])?.exotic,5400);
- assert.ok(all.bonus>=5400);
+ assert.equal(all.lines.find(x=>x.id===gears[3])?.exotic,9500);
+ assert.ok(all.bonus>=9500);
  assert.ok(all.bonus>Math.max(...single)*50);
  assert.equal(evaluateRelicBonus(make(gears.slice(1)),'voice',{amount:15,win:true}).lines.find(x=>x.id===gears[3])?.exotic,0);
  assert.equal(evaluateRelicBonus(make(gears),'quiz',{amount:15,win:true}).bonus,0);
  assert.equal(evaluateRelicBonus(make(gears),'casino',{amount:15,win:true}).bonus,0);
  assert.equal(evaluateRelicBonus(make(gears),'voice',{amount:14,win:true}).lines.find(x=>x.id===gears[3])?.exotic,0);
 });
-test('four normal voice relics, with no transcendent, settle 10k–20k KP per verified hour',()=>{
+test('four normal voice relics, with no transcendent, settle about 30k KP per verified hour',()=>{
  const ids=[...gears.slice(0,3),'normal.voice.alarm'];
  assert.ok(ids.every(id=>NORMAL_RELIC_BY_ID.get(id)?.rarity!=='transcendent'));
  const loadout=make(ids),settled=evaluateRelicBonus(loadout,'voice',{amount:15,win:true});
- assert.equal(settled.lines.find(x=>x.id==='normal.voice.riddle.fifteen')?.exotic,4800);
+ assert.equal(settled.lines.find(x=>x.id==='normal.voice.riddle.fifteen')?.exotic,9000);
  // Base 15 KP for all twelve five-minute slots; three 20-minute relic receipts.
- const hourly=12*15+3*Math.min(settled.bonus,15*400);
- assert.ok(hourly>=10000&&hourly<=20000,`unexpected voice hourly yield: ${hourly}`);
+ const hourly=12*15+3*Math.min(settled.bonus,15*700);
+ assert.ok(hourly>=29000&&hourly<=31000,`unexpected voice hourly yield: ${hourly}`);
  const transcendent=make(gears);
  const advanced=evaluateRelicBonus(transcendent,'voice',{amount:15,win:true});
- const advancedHourly=12*15+3*Math.min(advanced.bonus,15*400);
- assert.ok(advancedHourly>hourly&&advancedHourly<=20000,'the transcendent quartet should be slightly stronger');
+ const advancedHourly=12*15+3*Math.min(advanced.bonus,15*700);
+ assert.ok(advancedHourly>hourly&&advancedHourly<=32000,'the transcendent quartet should be slightly stronger');
  assert.ok(evaluateRelicBonus(make(ids.slice(1)),'voice',{amount:15,win:true}).bonus<1000);
  assert.equal(evaluateRelicBonus(loadout,'quiz',{amount:15,win:true}).bonus,0);
  // Anti-swap protection applies until 20 verified minutes pass, not to other modes.
@@ -83,7 +83,7 @@ test('live relic effect logs are initialized only once without changing reward r
   const table=sqlite.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='relic_effect_logs'").get();
   assert.equal(table?.name,'relic_effect_logs');
   sqlite.prepare("INSERT INTO relic_effect_logs(id,guild,user,mode,base,bonus,details,at) VALUES(?,?,?,?,?,?,?,?)")
-   .run('receipt-1','guild','user','voice',15,5305,'{}',0);
-  assert.equal(sqlite.prepare("SELECT bonus FROM relic_effect_logs WHERE id=?").get('receipt-1')?.bonus,5305);
+   .run('receipt-1','guild','user','voice',15,9925,'{}',0);
+  assert.equal(sqlite.prepare("SELECT bonus FROM relic_effect_logs WHERE id=?").get('receipt-1')?.bonus,9925);
  }finally{sqlite.close();}
 });
