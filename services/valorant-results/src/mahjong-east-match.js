@@ -4,6 +4,7 @@ import {createDurableEast} from './mahjong-east-durable.js';
 import {createEastEscrow} from './mahjong-east-escrow.js';
 import {boundCpu,requireReadyC3} from './mahjong-east-api.js';
 import {creditTableRelic} from './table-relic.ts';
+import {postTableNews} from './mahjong-news.ts';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export class MahjongEastMatch{
  constructor(ctx,env){
@@ -25,6 +26,16 @@ export class MahjongEastMatch{
   }catch{console.warn('mahjong_east_relic_pending');}
   return saved.bonus===null?session:{...session,relic:saved.bonus};
  }
+ // Told once per move, and never in the way of the game: a lost announcement is not worth a second charge of patience.
+ async news(owner,session,cmd){
+  if(!session?.frames?.some(f=>f.end))return;
+  try{
+   const key=session.matchId+':'+cmd.sequence;
+   if(await this.ctx.storage.get('news')===key)return;
+   await this.ctx.storage.put('news',key);
+   await postTableNews(this.env,owner,session);
+  }catch{console.warn('mahjong_east_news_pending');}
+ }
  async fetch(request){
   const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
   if(!['durable-isolated','durable-live','durable-drain'].includes(this.env.KP_MAHJONG_EAST_MODE)||request.method!=='POST'||new URL(request.url).pathname!=='/command')return reply({error:'not found'},404);
@@ -39,6 +50,7 @@ export class MahjongEastMatch{
    if(action==='watch')return reply(await this.match.watch(owner,cmd));
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
    const session=await this.relic(owner,await this.match[action](owner,cmd),action==='move');
+   if(action==='move')await this.news(owner,session,cmd);
    return reply({session});
   }catch(error){
    const message=String(error?.message??error);

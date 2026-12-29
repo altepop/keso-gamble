@@ -1,0 +1,45 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {latestTableNews,postTableNews,tableHeadlines,LATEST_TABLE_NEWS,type TableSession} from '../src/mahjong-news.ts';
+const user='200000000000000001',guild='100000000000000001';
+const end=(x:object={})=>({number:3,round:2,honba:1,winner:0,loser:2,tsumo:false,han:5,yakuman:0,yaku:['立直'],delta:[8000,0,-8000,0],...x});
+const frame=(x:object={},scores=[25000,25000,25000,25000])=>({end:end(x),view:{scores}});
+const playing=(...frames:object[])=>({matchId:'m',status:'playing',entry:100,frames} as TableSession);
+const finished=(entry:number,rank:number,scores:number[],before:number[])=>({matchId:'m',status:'finished',entry,scores,frames:[frame({},before)],settlement:{rank,net:rank===1?entry*2:-entry}} as TableSession);
+test('only rare moments of the member become news',()=>{
+ assert.deepEqual(tableHeadlines(playing(frame()),user),[]);
+ assert.deepEqual(tableHeadlines(playing(frame({tenpai:[true],winner:undefined})),user),[]);
+ const won=tableHeadlines(playing(frame({yakuman:1,yaku:['国士無双'],delta:[32000,0,-32000,0]})),user);
+ assert.equal(won[0].text,'役満 国士無双を和了');assert.match(won[0].post,/東三局1本場.*\+32,000点/);
+ assert.equal(tableHeadlines(playing(frame({winner:3,loser:0,yakuman:2,yaku:['字一色','大三元'],delta:[-64000,0,0,64000]})),user)[0].text,'ゆうやギーに2倍役満 字一色・大三元を放銃');
+ assert.equal(tableHeadlines(playing(frame({han:11})),user)[0].text,'三倍満を和了');
+ assert.deepEqual(tableHeadlines(playing(frame({winner:3,loser:null,tsumo:true,yakuman:1})),user),[],'a CPU tsumo is not about the member');
+ assert.deepEqual(tableHeadlines(playing(frame({winner:3,loser:1,yakuman:1})),user),[]);
+ assert.deepEqual(tableHeadlines(playing(frame({yakuman:1})),'@everyone'),[]);
+});
+test('the end of a match is told for a comeback, a negative score and high tables only',()=>{
+ assert.deepEqual(tableHeadlines(finished(10000,1,[40000,20000,20000,20000],[32000,20000,28000,20000]),user),[]);
+ assert.equal(tableHeadlines(finished(10000,1,[40000,20000,20000,20000],[24000,36000,20000,20000]),user)[0].text,'最終局で2位から逆転1位');
+ assert.equal(tableHeadlines(finished(100,4,[-1200,40000,30000,31200],[2000,37000,30000,31000]),user)[0].text,'持ち点がマイナスで終局');
+ const high=tableHeadlines(finished(500000,4,[9000,40000,30000,21000],[9000,40000,30000,21000]),user);
+ assert.equal(high[0].text,'');assert.match(high[0].post,/4位.*\n.*500,000 KP の卓・4位 −500,000 KP/);
+ assert.deepEqual(tableHeadlines(finished(500000,2,[30000,40000,20000,10000],[30000,40000,20000,10000]),user),[]);
+});
+test('news is queued once without pinging anyone, and the ticker reads the newest by primary key',async()=>{
+ const sql=new DatabaseSync(':memory:');let reads=0;
+ const DB={prepare:(q:string)=>({bind:(...v:unknown[])=>({run:async()=>sql.prepare(q).run(...v as never[]),all:async()=>{reads++;return {results:sql.prepare(q).all(...v as never[])};}}),run:async()=>sql.prepare(q).run()})} as unknown as D1Database;
+ const s=playing(frame({yakuman:1,yaku:['大三元']})),now=1_800_000_000_000,names=new Map([[user,'甲']]);
+ assert.equal(await postTableNews({DB} as never,{guild,user},s,now),0,'without the channel nothing piles up');
+ const env={DB,KP_EARNINGS_WEBHOOK_URL:'https://discord.com/api/webhooks/1/x'} as never;
+ for(let i=0;i<2;i++)assert.equal(await postTableNews(env,{guild,user},s,now),1);
+ await postTableNews(env,{guild,user},finished(500000,1,[50000,20000,20000,10000],[50000,20000,20000,10000]),now+1);
+ const rows=sql.prepare('SELECT body FROM kp_posts').all();assert.equal(rows.length,2);
+ for(const r of rows)assert.deepEqual(JSON.parse(String(r.body)).allowed_mentions,{parse:[]});
+ const read=()=>latestTableNews(env,guild,names,now+1000);
+ assert.deepEqual((await read()).map(x=>x.name+'、'+x.text),['甲、鬼神卓で役満 大三元を和了'],'a high table is already in the KP line');
+ await read();assert.equal(reads,1);
+ assert.deepEqual(await latestTableNews(env,guild,names,now+25*3600_000),[]);
+ assert.match(String(sql.prepare('EXPLAIN QUERY PLAN '+LATEST_TABLE_NEWS).all('a','b')[0].detail),/SEARCH .*PRIMARY KEY|autoindex/);
+ sql.close();
+});
