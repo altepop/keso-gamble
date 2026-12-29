@@ -43,7 +43,7 @@ test('the boards only state what the records say',()=>{
 test('the orders are listed with their prices, cheapest first, and one is chosen',()=>{
  const html=directivesView({...createInitialState(),serverWallet:true,selfUserId:'a',members:[]},{'directive-task':'unrated'},'');
  assert.deepEqual([...html.matchAll(/name="directive-task" value="(\w+)"/g)].map(m=>m[1]),['unrated','competitive','solo_competitive','solo_death_unrated']);
- assert.match(html,/value="unrated" checked[\s\S]*?20,000 KP/);assert.equal((html.match(/ checked/g)||[]).length,1);
+ assert.match(html,/value="unrated" checked[\s\S]*?25,000 KP/);assert.equal((html.match(/ checked/g)||[]).length,1);
 });
 test('指名 leads with what is due: an order for the member, then the ones they gave, with the real deadlines',()=>{
  const H=3600000,members=[{id:'a',name:'甲'},{id:'b',name:'乙<b>'}],d=(target,issuer,hours,more={})=>({id:target+hours,target,issuer,task:'unrated',cost:20000,status:'active',time:now-hours*H,...more}),board=(...directives)=>directiveBoard({selfUserId:'a',directives},members,now);
@@ -69,7 +69,7 @@ test('the samples are marked, and the rewards among them are the real ones at th
  assert.match(gamePicker('roulette',demoJackpot,true),/見本/);assert.doesNotMatch(gamePicker('roulette',5000),/見本/);
 });
 test('an order the member cannot pay for says how much is missing, and the shop leads with its feature',()=>{
- const poor={...createInitialState(),cash:9550,members:[]};assert.match(directivesView(poor,{},''),/value="unrated" checked[\s\S]*disabled>あと10,450 KPで指名できる/);
+ const poor={...createInitialState(),cash:9550,members:[]};assert.match(directivesView(poor,{},''),/value="unrated" checked[\s\S]*disabled>あと15,450 KPで指名できる/);
  assert.match(luxuryPanel(poor,{now:Date.parse('2026-12-25T20:00:00+09:00')}),/page-board[\s\S]*まもなく発売[\s\S]*業火の一撃札[\s\S]*25,000 KP[\s\S]*hero-cta/);assert.equal((luxuryPanel(poor).match(/data-item="ichigeki-goka"/g)??[]).length,1,'the feature is not listed again');
  const owned={...poor,luxury:{ichigeki:{'ichigeki-goka':{blocked:'もう持っています',held:'1枚'}}}};assert.match(luxuryPanel(owned),/page-board[\s\S]*丁半の回数札[\s\S]*hero-cta[\s\S]*業火の一撃札[\s\S]*もう持っています/,'one that cannot be bought gives up the lead');assert.doesNotMatch(luxuryPanel(poor,{now:Date.parse('2026-12-26T00:00:01+09:00')}),/まもなく発売/);
 });

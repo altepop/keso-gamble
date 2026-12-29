@@ -1,3 +1,4 @@
+import {countHand} from './mahjong-habits.js';
 import {capture,mark,follow,receipt} from '../../../js/mahjong-east/table-events.js';
 // Server-side domain only. Transport must bind ownership, serialize commands, and persist journal/escrow.
 // Do not expose the seed, game, iterator, or raw journal to a player.
@@ -34,12 +35,15 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
  let frames=[],proof=null;
+ // The member's own decisions of the hand in progress; counted only when a hand ends in the move just played.
+ let decisions=[],closed=[];
+ const settleHand=rounds=>{if(game.log.length>rounds){closed.push(decisions);decisions=[];}};
  const same=(a,b)=>a.type===b?.type&&a.id===b.id&&Boolean(a.riichi)===Boolean(b.riichi)&&a.kind===b.kind&&JSON.stringify(a.use)===JSON.stringify(b.use);
- const record=(seat,action)=>{if(++count>20000)throw Error('action limit');if(!seat)frames=[];
+ const record=(seat,action)=>{if(++count>20000)throw Error('action limit');if(!seat){frames=[];closed=[];decisions.push({q:step.value,a:action});}
   else capture(frames,game,step.value,action);
-  const q=step.value,was=mark(game,q);
+  const q=step.value,was=mark(game,q),rounds=game.log.length;
   journal.push({seat,action:structuredClone(action)});step=iterator.next(action);
-  follow(frames,game,q,action,was,step.value);};
+  follow(frames,game,q,action,was,step.value);settleHand(rounds);};
  const advance=async()=>{
   while(!step.done&&step.value.seat!==0){
    const req=step.value;
@@ -52,10 +56,11 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
    record(req.seat,legal);onFrame();
   }
  };
+ const habits=()=>closed.length?{habits:closed.map(countHand)}:{};
  const snapshot=()=>{
   if(failed)return {status:'failed',seq,entry,version:TERMS_VERSION};
-  if(step.done)return {status:'finished',lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
-  return {status:'playing',lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
+  if(step.done)return {status:'finished',...habits(),lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,scores:game.scores.slice(),settlement:payoutFor(entry,game.scores)};
+  return {status:'playing',...habits(),lastRound:lastRound(game),frames,proof,seq,entry,version:TERMS_VERSION,request:structuredClone(step.value),choices:legalActions(step.value)};
  };
  const move=async({sequence,choice}={})=>{
   if(busy)throw Error('move in progress');

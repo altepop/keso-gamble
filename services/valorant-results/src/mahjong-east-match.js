@@ -4,7 +4,8 @@ import {createDurableEast} from './mahjong-east-durable.js';
 import {createEastEscrow} from './mahjong-east-escrow.js';
 import {boundCpu,requireReadyC3} from './mahjong-east-api.js';
 import {creditTableRelic} from './table-relic.ts';
-import {postTableNews,recordHeadline} from './mahjong-news.ts';
+import {readHabit,habitPost,HABIT_SHARE_MS} from '../../../js/mahjong-east/habit.js';
+import {postHabit,postTableNews,recordHeadline} from './mahjong-news.ts';
 import {addMove,newStats,pastMatches,takeRecord} from './mahjong-stats.ts';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export class MahjongEastMatch{
@@ -63,6 +64,15 @@ export class MahjongEastMatch{
     // Seeded between matches only: an open one is counted when it ends.
     if(!stats&&session&&session.status!=='playing')try{stats=await this.stats(owner);stats.last=session.matchId+':'+(session.seq-1);await this.ctx.storage.put('stats',stats);}catch{console.warn('mahjong_east_stats_pending');}
     return reply({session,...(stats?{stats}:{}),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
+   }
+   if(action==='share'){
+    const habit=readHabit((await this.ctx.storage.get('stats'))?.habit),now=Date.now(),before=Number(await this.ctx.storage.get('shared')??0);
+    if(!habit?.ready)return reply({error:'型が出るまで、もう少し打ってください。'},409);
+    if(now-before<HABIT_SHARE_MS)return reply({error:'さっき投稿しました。10分あけてください。'},409);
+    await this.ctx.storage.put('shared',now);
+    const posted=await postHabit(this.env,owner,habitPost(habit),now).catch(()=>false);
+    if(!posted){await this.ctx.storage.put('shared',before);return reply({error:'投稿できませんでした。少し待って押してください。'},503);}
+    return reply({shared:true});
    }
    if(action==='watch')return reply(await this.match.watch(owner,cmd));
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);

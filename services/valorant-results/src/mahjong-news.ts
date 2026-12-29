@@ -3,7 +3,7 @@ import {enqueue,ensurePosts,earningsWebhook} from './racing-posts.ts';
 // 鬼神卓の速報: rare moments only. A line for every hand would never be read.
 interface End {number:number;round:number;honba:number;winner?:number;loser?:number|null;tsumo?:boolean;han?:number;yakuman?:number;yaku?:string[];total?:number;delta:number[]}
 interface Frame {end?:End;view:{scores:number[];riichi?:unknown[];melds?:Array<Array<{type:string}>>}}
-export interface TableSession {matchId:string;status:string;entry:number;scores?:number[];frames?:Frame[];settlement?:{rank:number;net:number}}
+export interface TableSession {matchId:string;status:string;entry:number;scores?:number[];frames?:Frame[];habits?:Record<string,number>[];settlement?:{rank:number;net:number}}
 export interface Headline {code:string;text:string;post:string}
 const CPU=['','松本等しい','元ダイヤVDK','ゆうやギー'],HIGH_ENTRY=100_000;
 const kp=(n:number)=>(n<0?'−':'+')+Math.abs(n).toLocaleString('ja-JP')+' KP';
@@ -36,6 +36,12 @@ export const recordHeadline=(name:'points'|'streak',value:number,user:string):He
  const text=name==='points'?'身内の最高打点を更新する'+value.toLocaleString('ja-JP')+'点':'身内の最高記録を更新する'+value+'連続1位';
  return {code:'record-'+name,text,post:'🀄 **【鬼神卓・記録更新】**\n<@'+user+'> が **'+text+'**'};
 };
+/** The member's own style, posted when they press the button. */
+export async function postHabit(env:KpEnv,owner:{guild:string;user:string},text:string,now=Date.now()):Promise<boolean>{
+ if(!earningsWebhook(env as Parameters<typeof earningsWebhook>[0]))return false;
+ await ensurePosts(env);await enqueue(env,'mj-habit:'+owner.guild+':'+owner.user+':'+now,'🀄 <@'+owner.user+'> の'+text,now);
+ return true;
+}
 const PREFIX='mj-news:',KEEP=24*3600_000;
 const stamp=(at:number)=>String(at).padStart(14,'0');
 // The post's own id carries time and member, so the home's ticker finds the latest ones by primary key alone.
