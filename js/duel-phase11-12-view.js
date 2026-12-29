@@ -1,10 +1,10 @@
-import {skillUp} from './duel-skill-view.js?v=web-6c67ded51aac88e8';
-import {duelLegalMoves} from './duel-rules.js?v=web-6c67ded51aac88e8';
-import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-6c67ded51aac88e8';
-import {bluffDie} from './duel-bluff-view.js?v=web-6c67ded51aac88e8';
-import {pokerCardMarkup} from './duel-poker-view.js?v=web-6c67ded51aac88e8';
-import {pageBoard} from './page-board.js?v=web-6c67ded51aac88e8';
-import {duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-6c67ded51aac88e8';
+import {skillUp} from './duel-skill-view.js?v=web-92717c7f68426034';
+import {duelLegalMoves} from './duel-rules.js?v=web-92717c7f68426034';
+import {hitBlowRemaining} from './duel-hitblow-view.js?v=web-92717c7f68426034';
+import {bluffDie} from './duel-bluff-view.js?v=web-92717c7f68426034';
+import {pokerCardMarkup} from './duel-poker-view.js?v=web-92717c7f68426034';
+import {pageBoard} from './page-board.js?v=web-92717c7f68426034';
+import {duelBrainScore,duelCpuDrawWins,duelCpuKp,duelCpuLeft,duelCpuNext,duelCpuTodayGame,DUEL_CPU_EXTRA,DUEL_CPU_EXTRA_DAILY,DUEL_CPU_KP,DUEL_CPU_LEVELS,DUEL_CPU_SWEEP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP} from './duel-bonus.js?v=web-92717c7f68426034';
 /** UI-only rendering for authenticated, server-authoritative six-mode CPU duels.
  * The browser cannot choose the daily game/level or award KP: amounts shown here are paid by the Worker.
  */
@@ -224,11 +224,29 @@ export function duelBrainReport(left,now,compact=false){
   '<small>決闘の成績をもとにした遊びの評価だ。実際のIQや脳年齢は測定できない。</small></div></section>';
 }
 
+function brainPanel(status,left,now){
+ const day=Math.floor((now+32400000)/86400000),stats=status?.brain;
+ if(!stats)return '';
+ if(stats==='loading'||stats.day!==day)return '<p class="helper">'+(stats==='loading'?'脳診断を集計中…':'ランキングを取得できなかった。次回の更新時に再試行する。')+'</p>';
+ const today=duelBrainScore(day,left.best),mine=stats.ranking.find(r=>r.mine);
+ const pts=n=>n==null?'—':n+' / 100点';
+ const labels=['論理的思考力','空間認識力','先読み能力','確率判断力','学習能力'];
+ const items=labels.map((label,i)=>'<tr><th scope="row">'+label+'</th><td>'+pts(i===4?stats.learning:today?.scores[i])+'</td><td>'+pts(stats.scores[i])+'</td></tr>').join('');
+ const members=new Map((status.members??[]).map(m=>[m.id,m.name]));
+ const ranks=stats.ranking.map(r=>'<tr><th scope="row">'+r.rank+'位</th><td>'+safe(members.get(r.id)??('メンバー '+r.id.slice(-4)))+(r.mine?'（あなた）':'')+'</td><td>IQ '+r.iq+'</td></tr>').join('');
+ return '<section class="panel"><div class="card-body"><h3 class="panel-title">デイリーランキング ・ '+(mine?mine.rank+'位 / '+stats.ranking.length+'人':'未ランク')+'</h3>'+
+ '<p>今週の平均　'+(stats.days?'IQ '+stats.iq+' ・ 脳年齢 '+stats.age+'歳（'+stats.days+'日分）':'制覇日なし')+'</p>'+
+ '<table><thead><tr><th>能力</th><th>今日</th><th>週平均</th></tr></thead><tbody>'+items+'</tbody></table>'+
+ '<p class="helper">学習能力は今日、初戦で負けた種目・難易度のうち、その後クリアした割合（'+(stats.trials?stats.wins+' / '+stats.trials+'件':'対象なし')+'）。</p>'+
+ '<details><summary>採点と集計のルール</summary><p>上から順にヒット＆ブロー、オセロと四目、三目と五目、ブラフダイスとポーカーの最高難易度で推定。かんたん30点、ふつう65点、つよい100点の種目平均。学習能力の週平均は対象なしの日を除外。能力点はIQへの加算なし。</p><p>日本時間で月曜から今日までの7種目制覇日の平均。順位は同じサーバーで今日制覇した人のIQ順。同点は同順位。</p></details>'+
+ (ranks?'<table><caption>今日のIQ順位</caption><tbody>'+ranks+'</tbody></table>':'<p>今日はまだ制覇者なし</p>')+'</div></section>';
+}
+
 export function duelCpuBoard({status=null,debt=0,now=Date.now()}={}){
  const left=duelCpuLeft(status,now),today=duelCpuTodayGame(now);
  return pageBoard({icon:'duels',label:'今日のCPU戦',aside:'0時に更新',title:left.total?'あと最大':'今日の分は全部取った',value:left.total?kp(left.total):'',
   note:left.sweep?'7種目すべてに勝つと、さらに +'+kp(left.sweep)+'（いま '+left.cleared+'/'+left.count+'）':'7種目制覇 達成！'+(left.extra?' 2勝目からは +'+kp(DUEL_CPU_EXTRA)+'（あと'+left.extra+'回）':'')})+
- duelBrainReport(left,now)+
+ duelBrainReport(left,now)+brainPanel(status,left,now)+
  (debt>0?'<p class="duel-cpu-debt"><b>借KP '+kp(debt)+' がある間も遊べる。</b>参加費はなく、勝って入ったKPは1分ほどで自動的に返済に回る。</p>':'')+
  '<details class="panel duel-cpu-rules"><summary>CPU戦の報酬</summary><div class="card-body"><table><caption class="helper">その日、その種目で最初に勝った時</caption><tbody>'+
  Object.entries(DUEL_CPU_KP).map(([level,amount])=>'<tr><th scope="row">'+DUEL_CPU_LEVELS[level]+'</th><td>+'+kp(amount)+'</td></tr>').join('')+'</tbody></table>'+

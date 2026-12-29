@@ -91,7 +91,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   get connected(){return !!token;},get remembered(){return remembered;},get pending(){return !!pending;},
   async connect(code){const result=await api('auth',{code:code.trim()});return acceptSession(result.token);},
   activityConfig:()=>api('activity/config'),activityChallenge:codeChallenge=>api('activity/challenge',{codeChallenge}),exchangeActivity:input=>api('activity/auth',input),acceptActivitySession:acceptSession,
-  state:readState,casinoState:()=>api('state?view=casino'),resume,
+  state:readState,duelBrain:()=>api('state?view=brain'),casinoState:()=>api('state?view=casino'),resume,
   async restoreStoredSession(){
    if(!token)throw Error('保存済みの接続がありません。Discordから再接続してください。');
    const state=await api('state');
