@@ -204,9 +204,12 @@ async function readCasinoState(env:KpEnv,guild:string,user:string,action:string)
  // roulette needs actual prices for its safe-integer portfolio ceiling.
  await ensureStocks(env);
  const market=action==='spin'?await prepareStocks(env,guild,user):null;
- const row=await env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
-  FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
-  WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>();
+ const [row,jackpot]=await Promise.all([
+  env.DB.prepare(`SELECT s.data,s.version AS stateVersion,w.balance,w.version AS walletVersion
+   FROM kp_state s JOIN kp_wallets w ON w.guild=s.guild AND w.user=s.user
+   WHERE s.guild=? AND s.user=?`).bind(guild,user).first<{data:string;stateVersion:number;balance:number;walletVersion:number}>(),
+  action==='slot'?jackpotOf(env,guild):undefined
+ ]);
  if(!row)throw Error('口座が見つかりません。');
  const state=JSON.parse(row.data);
  if(state.relics)relicCollection(state);
@@ -219,8 +222,17 @@ async function readCasinoState(env:KpEnv,guild:string,user:string,action:string)
  }
  else if(action==='chinchiro'||action.startsWith('bj-'))Object.assign(state,hydrateCasino(state));
  else Object.assign(state,hydrateMoreCasino(state));
- if(action==='slot')state.jackpot=await jackpotOf(env,guild);
+ if(jackpot)state.jackpot=jackpot;
  return Object.assign(state,{cash:row.balance,serverWallet:true,stateVersion:row.stateVersion,walletVersion:row.walletVersion});
+}
+
+const priorOperation=(env:KpEnv,guild:string,user:string,id:string)=>
+ env.DB.prepare('SELECT request_hash,response FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(guild,user,id).first<{request_hash:string;response:string}>();
+/** Everything a casino round needs, read side by side. The commit is still guarded by the wallet and state versions, so a
+ * change between these reads makes it retry; it can never settle on a stale balance. */
+type CasinoReads=[Awaited<ReturnType<typeof priorOperation>>,Awaited<ReturnType<typeof readCasinoState>>,number];
+function casinoReads(env:KpEnv,guild:string,user:string,id:string,action:string):Promise<CasinoReads>{
+ return Promise.all([priorOperation(env,guild,user,id),readCasinoState(env,guild,user,action),debtOf(env,guild,user)]);
 }
 
 // Post-commit view, never persisted in the idempotency receipt. Only return
@@ -245,7 +257,7 @@ async function casinoView(env:KpEnv,guild:string,user:string,action=''){
   games:Object.fromEntries(keys.map(key=>[key,games[key as keyof typeof games]]))};
 }
 
-export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void){
+export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:string,action:string,args:Record<string,unknown>,deferPostCommit?:(job:Promise<void>)=>void,firstReads?:Promise<CasinoReads>){
  if(!/^[a-zA-Z0-9-]{16,80}$/.test(id))throw Error('操作IDが不正です。');
  // Owner-only stock manipulation is a market event, not a wallet transaction.
  // Keep the ordinary operation ID, allowing retry after lost responses without doubling the shock.
@@ -264,16 +276,17 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
  const sourceArgs=args;
  for(let attempt=0;attempt<4;attempt++){
   action=sourceAction;args=sourceArgs;
-  const existing=await env.DB.prepare('SELECT request_hash,response FROM kp_operations WHERE guild=? AND user=? AND id=?').bind(mapping.guildId,user,id).first<{request_hash:string;response:string}>();
+  const casinoOnly=walletCasinoActions.has(action);
+  const reads=casinoOnly?await(attempt===0&&firstReads||casinoReads(env,mapping.guildId,user,id,action)):null;
+  const existing=reads?reads[0]:await priorOperation(env,mapping.guildId,user,id);
   if(existing){if(existing.request_hash!==requestHash)throw Error('同じ操作IDを別の操作には使えません。');return JSON.parse(existing.response);}
   const knownGiftTarget=action==='gift'&&/^\d{15,22}$/.test(String(args.to??''))&&await isKpParticipant(env,mapping,String(args.to))&&Boolean(await env.DB.prepare('SELECT 1 FROM kp_wallets WHERE guild=? AND user=?').bind(mapping.guildId,String(args.to)).first());
-  const casinoOnly=walletCasinoActions.has(action);
-  const state=casinoOnly?await readCasinoState(env,mapping.guildId,user,action):await readKpState(env,mapping,user),before=state.cash;let result:unknown;
+  const state=reads?reads[1]:await readKpState(env,mapping,user),before=state.cash;let result:unknown;
   const loadoutBefore=snapshotLoadout((state as {relics?:RelicCollection}).relics);let directive:Record<string,unknown>|null=null;let stockTrade:Record<string,unknown>|undefined;
   // 借KP: no bet or purchase at all while any is owed, decided before any draw. Checking the result instead would let a
   // winning roll through and refuse only the losing one. Selling, finishing a blackjack hand and settings stay open.
   const settles=['directive-transfer','horse-sell','roast-level','bj-hit','bj-stand','mines-pick','mines-cashout','vp-draw','relic-equip','relic-auto-equip','relic-claim-steam','relic-claim-unite','relic-save-preset','relic-overwrite-preset','relic-load-preset','relic-remove-preset','relic-rename-preset','relic-recycle','relic-shop','relic-voucher','relic-consumable-use','relic-market-list','relic-market-cancel','fund-claim'].includes(action)||(action==='trade'&&args.side==='sell');
-  if(!settles&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
+  if(!settles&&(reads?reads[2]:await debtOf(env,mapping.guildId,user))>0)throw Error(DEBT_BLOCKED);
   if(ownerRound){const round=privateCasinoRound(state,args);action=round.action;args=round.args;result=round.result;}
   else if(action==='trade'){const order=applyStockOrder(state,args);result=order.result;stockTrade=order.stockTrade;}
   else if(action==='spin')result=args.type==='numbers'?spinNumbers(state,args.bets,cryptoRouletteNumber()):spin(state,args.type,args.amount,args.choice??0,cryptoRouletteNumber());
@@ -407,7 +420,7 @@ export async function operateKp(env:KpEnv,mapping:KpMapping,user:string,id:strin
   if(relicBonus&&result&&typeof result==='object')result={...result,relicBonus};
   if(relicPenalty&&result&&typeof result==='object')result={...result,relicPenalty};
   // 借KP: nothing that costs KP while any is owed (the database refuses it too).
-  if(state.cash<before&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
+  if(state.cash<before&&!(reads&&!settles)&&await debtOf(env,mapping.guildId,user)>0)throw Error(DEBT_BLOCKED);
   if(casinoOnly&&result&&typeof result==='object'&&'done' in result&&result.done===null){
    result={...result,cashAfter:state.cash};
   }
@@ -470,7 +483,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
  const origin=request.headers.get('Origin');const origins=['https://altepop.github.io','https://'+discord.applicationId+'.discordsays.com'];
  if(origin&&!origins.includes(origin))return new Response('Forbidden origin',{status:403});
  const headers:Record<string,string>={'Cache-Control':'no-store','Vary':'Origin'};
- if(origin)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS'});
+ if(origin)Object.assign(headers,{'Access-Control-Allow-Origin':origin,'Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Max-Age':'7200'});
  const response=(body:unknown,status=200)=>Response.json(publicFestivalResponse(body),{status,headers});
  const coachStep=async<T>(step:'IDENTITY'|'GOALS'|'PRACTICE'|'COVERAGE'|'REPORT',load:()=>Promise<T>):Promise<T>=>{
   try{return await load();}catch(e){throw Object.assign(new Error('Coaching read failed'),{cause:e,coachReadStep:step});}
@@ -840,6 +853,9 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    const text=await request.text();if(text.length>4096)return response({error:'入力が長すぎます。'},400);
    const body=JSON.parse(text);if(typeof body.id!=='string'||typeof body.action!=='string'||!body.args||typeof body.args!=='object'||Array.isArray(body.args))return response({error:'操作内容が不正です。'},400);
    if(body.owner!=null&&body.owner!==owner.user)return response({error:'操作の口座が一致しません。'},409);
+   // A casino round reads its account while the budget is being counted; nothing is drawn or settled until it is allowed.
+   const reads=walletCasinoActions.has(body.action)&&/^[a-zA-Z0-9-]{16,80}$/.test(body.id)?casinoReads(env,mapping.guildId,owner.user,body.id,body.action):undefined;
+   reads?.catch(()=>{});
    if(!await allowedKpOperation(env,mapping.guildId,owner.user)){
     // Return the exact persisted receipt during a quota burst. This is a
     // read-only lookup; never reroll or charge a second time.
@@ -851,7 +867,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
     // phantom "payment pending" that locks all subsequent play.
     return response({error:'操作回数が多すぎます。1分後に再試行してください。',retryable:false},429);
    }
-   const result=await operateKp(env,mapping,owner.user,body.id,body.action,body.args,deferPostCommit);
+   const result=await operateKp(env,mapping,owner.user,body.id,body.action,body.args,deferPostCommit,reads);
    if(body.casinoView===true&&walletCasinoActions.has(body.action)&&
       (result as {result?:{done?:unknown}}).result?.done!==null){
     try{return response({...result,casinoView:await casinoView(env,mapping.guildId,owner.user,body.action)});}

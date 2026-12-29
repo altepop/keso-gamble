@@ -120,20 +120,19 @@ export async function initializeKp(env:KpEnv,override?:KpMapping):Promise<KpMapp
     env.DB.prepare("INSERT OR REPLACE INTO kp_settings VALUES('schema_version','1')"),
    ]);
   }
-  await ensureDirectiveLifecycle(env);
-  await env.DB.prepare(feedIndex).run();
-  // The personal wallet ledger previously scanned ~1,137 rows per request
-  // (D1 Insights, 2026-10-31). Optimize the exact WHERE and ORDER BY of
-  // ledgerHistory without limiting or changing any historical transactions.
-  // Existing schema_version=1 databases must receive this index too.
-  await env.DB.prepare('CREATE INDEX IF NOT EXISTS kp_ledger_member_latest ON kp_ledger(guild,user,at DESC,id DESC)').run();
-  await ensureDebt(env);
-  await ensureSpikeGrowth(env);
-  await ensureModeRewards(env);
-  await ensureEscalationRating(env);
-  await ensureDmChallenge(env);
+  // Each step is idempotent and needs only the base schema above, so a fresh Worker waits for the slowest one
+  // instead of for all of them in turn.
+  // kp_ledger_member_latest: the personal wallet ledger previously scanned ~1,137 rows per request (D1 Insights,
+  // 2026-10-31). Existing schema_version=1 databases must receive this index too.
+  const [wallets]=await Promise.all([
+   env.DB.prepare('SELECT user FROM kp_wallets WHERE guild=?').bind(mapping.guildId).all<{user:string}>(),
+   ensureDirectiveLifecycle(env),
+   env.DB.prepare(feedIndex).run(),
+   env.DB.prepare('CREATE INDEX IF NOT EXISTS kp_ledger_member_latest ON kp_ledger(guild,user,at DESC,id DESC)').run(),
+   ensureDebt(env),ensureSpikeGrowth(env),ensureModeRewards(env),ensureEscalationRating(env),ensureDmChallenge(env),
+  ]);
   const state=newKpState();
-  const known=new Set((await env.DB.prepare('SELECT user FROM kp_wallets WHERE guild=?').bind(mapping.guildId).all<{user:string}>()).results.map(a=>a.user));
+  const known=new Set(wallets.results.map(a=>a.user));
   const missing=mapping.accounts.filter(a=>!known.has(a.discordUserId));
   if(missing.length)await env.DB.batch(missing.flatMap(a=>[
    env.DB.prepare('INSERT OR IGNORE INTO kp_wallets(guild,user) VALUES(?,?)').bind(mapping.guildId,a.discordUserId),
