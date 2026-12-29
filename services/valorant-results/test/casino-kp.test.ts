@@ -189,3 +189,29 @@ test('casino reads only the wallet snapshot before drawing and returns committed
  assert.equal(state.blackjack.player.length,3);
  assert.equal(state.mines.bet,1000);
 });
+
+test('casino view is optional, owner-scoped, and never replays stale wallet cash',async()=>{
+ const f=await fixture();f.credit('casino-view-credit',5000);
+ const token=await createKpSession(f.env,guild,one);
+ const headers={Authorization:'Bearer '+token,'Content-Type':'application/json'};
+ const body={id:'casino-view-round-001',action:'chinchiro',args:{amount:100},casinoView:true};
+ const send=async()=>{
+  const r=await kpApi(new Request('https://worker.example/api/kp/operation',{method:'POST',headers,body:JSON.stringify(body)}),f.env,mapping);
+  assert.equal(r.status,200);
+  return await r.json() as {result:unknown;casinoView:{owner:string;cash:number;games:object}};
+ };
+ const a=await send();
+ assert.equal(a.casinoView.owner,one);
+ assert.equal(a.casinoView.cash,f.balance());
+ assert.deepEqual(Object.keys(a.casinoView.games),['chinchiro']);
+ f.credit('other-event',100);
+ const b=await send();
+ assert.equal(b.casinoView.cash,a.casinoView.cash+100);
+ assert.deepEqual(b.result,a.result);
+ const r=await kpApi(new Request('https://worker.example/api/kp/state?view=casino',{headers}),f.env,mapping);
+ assert.equal(r.status,200);
+ const data=await r.json() as {casinoView:{games:object;cash:number}};
+ assert.equal(data.casinoView.cash,f.balance());
+ assert.ok('mines' in data.casinoView.games);
+ for(const key of ['ledger','members','claims','stockMarket','racing','directives','relics'])assert.ok(!(key in data.casinoView));
+});

@@ -176,3 +176,22 @@ for(const [entry,label] of [[100,'東風 ・ 参加費 100 KP'],[1000000,'半荘
   assert.ok(ui.display().includes('class="table-name">'+label+'<'));
  });
 }
+
+test('auto win and the pace can be switched while a reply is awaited and while the others play',async()=>{
+ const s=await createEastSession({seed:17,entry:100,chooseCpu:baselineEastCpu()});
+ const session={...s.snapshot(),matchId:'sample'};
+ let answer;
+ const wallet={mahjongEastState:async()=>({session}),mahjongEastOperation:()=>new Promise(resolve=>{answer=resolve;})};
+ const ui=createMahjongPanel({wallet,context:()=>({live:true,owner:'a'}),render:()=>{}});
+ const on=()=>/data-n="win" aria-pressed="true"/.test(ui.display());
+ await ui.action('formal-refresh');
+ const move=ui.action('formal-move','0');
+ assert.match(ui.display(),/data-locked/);
+ await ui.action('board-auto','win');assert.equal(on(),true);
+ await ui.action('board-speed');assert.match(ui.display(),/ゆっくり 1.8秒/);
+ while(!answer)await new Promise(r=>setTimeout(r,0));
+ answer({session:{matchId:'sample',...await s.move({sequence:0,choice:0})}});await move;
+ assert.match(ui.display(),/data-pace="[1-9]/);assert.equal(on(),true);
+ await ui.action('board-auto','win');assert.equal(on(),false);
+ await ui.action('board-auto','constructor');assert.equal(on(),false);
+});

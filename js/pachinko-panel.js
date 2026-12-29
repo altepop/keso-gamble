@@ -1,5 +1,5 @@
-import {pageBoard} from './page-board.js?v=web-6b65dd9e247321fa';
-import {escapeHTML} from './progression-views.js?v=web-6b65dd9e247321fa';
+import {pageBoard} from './page-board.js?v=web-f27c90b5cddf301d';
+import {escapeHTML} from './progression-views.js?v=web-f27c90b5cddf301d';
 
 const kp = value => Number(value).toLocaleString('ja-JP') + ' KP';
 const signed = value => (value > 0 ? '+' : '') + kp(value);
@@ -82,14 +82,15 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
         ui.session = active.session;
         ui.items = history.items;
       } else {
+        const action = ui.pending.action;
         const result = await wallet.pachinkoOperation(ui.pending);
         if (current() !== ui) return;
         ui.pending = null;
         ui.session = result.session;
-        if (name === 'start' || name === 'settle' || name === 'retry') {
-          await refreshWallet();
+        if (action === 'start' || action === 'settle' || result.session.status === 'settled') {
+          const [, history] = await Promise.all([refreshWallet(), result.session.status === 'settled' ? wallet.pachinkoHistory() : null]);
           if (current() !== ui) return;
-          if (result.session.status === 'settled') ui.items = (await wallet.pachinkoHistory()).items;
+          if (history) ui.items = history.items;
         }
       }
     } catch (error) {

@@ -25,7 +25,12 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
  // Unversioned checkpoints must reconstruct the original, unadjusted deal.
  const dealVersion=checkpoint?(checkpoint.dealVersion??0):1;
  if(![0,1].includes(dealVersion))throw Error('invalid deal version');
- const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed),iterator=playEast(game,isHanchan(entry));
+ // A match already under way keeps the rules it started with, or its journal could no longer be replayed.
+ const ruleVersion=checkpoint?(checkpoint.ruleVersion??0):1;
+ if(![0,1].includes(ruleVersion))throw Error('invalid rule version');
+ const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed);
+ if(!ruleVersion)game.legacyRules=true;
+ const iterator=playEast(game,isHanchan(entry));
  let step=iterator.next(),seq=0,last=null,busy=false,failed=false,count=0;
  const journal=[];
  let frames=[],proof=null;
@@ -81,7 +86,7 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null}){
    last={sequence:previous.sequence,choice:previous.choice,response:snapshot()};
   }
  }else{await advance();proof=await receipt(game,step.done);}
- const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
+ const exportCheckpoint=()=>{if(busy||failed)throw Error('checkpoint unavailable');return {version:TERMS_VERSION,dealVersion,ruleVersion,seed,entry,seq,journal:structuredClone(journal),last:last?{sequence:last.sequence,choice:last.choice,action:structuredClone(journal.filter(x=>x.seat===0).at(-1).action)}:null};};
  return {snapshot,move,exportCheckpoint};
 }
 export const baselineEastCpu=()=>{const agent=createBossAgent();return req=>agent(req);};

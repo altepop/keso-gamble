@@ -1,52 +1,52 @@
-import {createPveSender,transientPveError} from './duel-pve-send.js?v=web-6b65dd9e247321fa';
-import {pageBoard} from './page-board.js?v=web-6b65dd9e247321fa';
-import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-6b65dd9e247321fa';
-import {trioPlayTurn} from './duel-trio.js?v=web-6b65dd9e247321fa';
-import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-6b65dd9e247321fa';
-import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-6b65dd9e247321fa';
-import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-6b65dd9e247321fa';
-import {steamConnectionMessage} from './steam-view.js?v=web-6b65dd9e247321fa';
-import {relicsPanel} from './relics-view.js?v=web-6b65dd9e247321fa';
-import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-6b65dd9e247321fa';
-import {relicDefaultView} from './relics-v4.js?v=web-6b65dd9e247321fa';
-import {privateCasinoPanel} from './private-casino-view.js?v=web-6b65dd9e247321fa';
-import {communityPanel,communityRows} from './community-feed.js?v=web-6b65dd9e247321fa';
-import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-6b65dd9e247321fa';
-import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-6b65dd9e247321fa';
-import {ballView,rollBall,wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-6b65dd9e247321fa';
-import {makeEscalationWheel} from './escalation-roulette.js?v=web-6b65dd9e247321fa';
-import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-6b65dd9e247321fa';
-import { createKpClient } from './kp-client.js?v=web-6b65dd9e247321fa';
-import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-6b65dd9e247321fa';
-import { fmt, fmt0 } from './format.js?v=web-6b65dd9e247321fa';
-import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-6b65dd9e247321fa';
-import { titleView, homeView, playView, ledgerRows,directivesView, escapeHTML } from './progression-views.js?v=web-6b65dd9e247321fa';
-import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-6b65dd9e247321fa';
-import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-6b65dd9e247321fa';
-import { KEY, LEGACY_KEY } from './storage.js?v=web-6b65dd9e247321fa';
-import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-6b65dd9e247321fa';
-import { LUXURY } from './luxury.js?v=web-6b65dd9e247321fa';
-import { raceScreen,RACE_DEFAULT_AMOUNT, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-6b65dd9e247321fa';
-import { createStore } from './store.js?v=web-6b65dd9e247321fa';
-import { healthPanel } from './health-view.js?v=web-6b65dd9e247321fa';
-import {heroExtras,heroesOf,holdHot,hotOf,leadScreen,lossesOf,winsOf} from './home-view.js?v=web-6b65dd9e247321fa';
-import {alignHero,alignTicker,clearFloat,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-6b65dd9e247321fa';
-import {demoMoves} from './demo-ledger.js?v=web-6b65dd9e247321fa';
-import {demoFunds,demoGifts,demoRelics,demoHorses,demoJackpot,demoLosses,demoWins} from './home-demo.js?v=web-6b65dd9e247321fa';
-import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-6b65dd9e247321fa';
-import { trendPanel } from './trend-view.js?v=web-6b65dd9e247321fa';
-import {duelScreen} from './duel-view.js?v=web-6b65dd9e247321fa';
-import {createMahjongPanel} from './mahjong-east-panel.js?v=web-6b65dd9e247321fa';
-import {createPachinkoPanel} from './pachinko-panel.js?v=web-6b65dd9e247321fa';
-import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-6b65dd9e247321fa';
-import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-6b65dd9e247321fa';
-import { continuedCasinoState, playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-6b65dd9e247321fa';
-import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-6b65dd9e247321fa';
-import { showBigWin } from './bigwin.js?v=web-6b65dd9e247321fa';
-import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-6b65dd9e247321fa';
-import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-6b65dd9e247321fa';
-import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat } from './casino-more.js?v=web-6b65dd9e247321fa';
-import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView, bacDeal } from './casino-more-view.js?v=web-6b65dd9e247321fa';
+import {createPveSender,transientPveError} from './duel-pve-send.js?v=web-f27c90b5cddf301d';
+import {pageBoard} from './page-board.js?v=web-f27c90b5cddf301d';
+import {classifyPveConnect4Transition} from './duel-phase11-12-view.js?v=web-f27c90b5cddf301d';
+import {trioPlayTurn} from './duel-trio.js?v=web-f27c90b5cddf301d';
+import {festivalRace,FESTIVAL_PRICE,festivalFactor} from './racing.js?v=web-f27c90b5cddf301d';
+import {stockOrderQuote,STOCK_ORDER_VERSION,STOCK_PRICE_SCALE} from './stock-order.js?v=web-f27c90b5cddf301d';
+import {VDK_CRASH_START,VDK_IPO_AT,stockIsListed,stockTradeRestriction} from './vdk-bankruptcy.js?v=web-f27c90b5cddf301d';
+import {steamConnectionMessage} from './steam-view.js?v=web-f27c90b5cddf301d';
+import {relicsPanel} from './relics-view.js?v=web-f27c90b5cddf301d';
+import {primeRelicAudio,playRelicSound,previewRelicSound,stopRelicSound,setRelicSoundVolume,toggleRelicSound} from './relics-audio.js?v=web-f27c90b5cddf301d';
+import {relicDefaultView} from './relics-v4.js?v=web-f27c90b5cddf301d';
+import {privateCasinoPanel} from './private-casino-view.js?v=web-f27c90b5cddf301d';
+import {communityPanel,communityRows} from './community-feed.js?v=web-f27c90b5cddf301d';
+import {stockPanel,stockCandles,stockPrice,privateStockOperator} from './stock-view.js?v=web-f27c90b5cddf301d';
+import {stockStoryChoices,validateCustomStory} from './stock-stories.js?v=web-f27c90b5cddf301d';
+import {ballView,rollBall,wheelView,covered,redNumbers,outcomeAngle} from './roulette-view.js?v=web-f27c90b5cddf301d';
+import {makeEscalationWheel} from './escalation-roulette.js?v=web-f27c90b5cddf301d';
+import {connectDiscordActivity,isDiscordActivity,openSteamLogin,openCompanionGame}from './discord-activity-auth.js?v=web-f27c90b5cddf301d';
+import { createKpClient } from './kp-client.js?v=web-f27c90b5cddf301d';
+import { fullRefreshInterval, communityRefreshEnabled, COMMUNITY_REFRESH_INTERVAL } from './live-refresh-policy.js?v=web-f27c90b5cddf301d';
+import { fmt, fmt0 } from './format.js?v=web-f27c90b5cddf301d';
+import { submitClaim, approveClaim, issueDirective, completeDirective } from './progression.js?v=web-f27c90b5cddf301d';
+import { titleView, homeView, playView, ledgerRows,directivesView, escapeHTML } from './progression-views.js?v=web-f27c90b5cddf301d';
+import { genCandles, movingAverage, svgCandles } from './charts.js?v=web-f27c90b5cddf301d';
+import { MARKET, createInitialState, portfolioValue, assets, advanceMarket, trade, spin, spinNumbers, validateNumberBets, grantDemoSalary, cryptoRouletteNumber } from './engine.js?v=web-f27c90b5cddf301d';
+import { KEY, LEGACY_KEY } from './storage.js?v=web-f27c90b5cddf301d';
+import { PUBLIC_SALT, RUN_MS, WEEKLY_LIMIT, openRaceStart, latestRaceStart, raceCard, raceOdds, raceResult, raceTimeline, raceCommentary, raceRuns, placeRaceBet, settleRaceBets, weeklySpent } from './racing.js?v=web-f27c90b5cddf301d';
+import { LUXURY } from './luxury.js?v=web-f27c90b5cddf301d';
+import { raceScreen,RACE_DEFAULT_AMOUNT, racePreview, drawRace, raceElapsed, ownerPanel, luxuryPanel, roastPanel } from './racing-view.js?v=web-f27c90b5cddf301d';
+import { createStore } from './store.js?v=web-f27c90b5cddf301d';
+import { healthPanel } from './health-view.js?v=web-f27c90b5cddf301d';
+import {heroExtras,heroesOf,holdHot,hotOf,leadScreen,lossesOf,winsOf} from './home-view.js?v=web-f27c90b5cddf301d';
+import {alignHero,alignTicker,clearFloat,countBalance,holdHero,paintHome,pressMusic,setTicker,showHero,turnHero} from './home-motion.js?v=web-f27c90b5cddf301d';
+import {demoMoves} from './demo-ledger.js?v=web-f27c90b5cddf301d';
+import {demoFunds,demoGifts,demoRelics,demoHorses,demoJackpot,demoLosses,demoWins} from './home-demo.js?v=web-f27c90b5cddf301d';
+import {netWorthCard,flowCard,holdingsCard,itemsCard} from './earn-view.js?v=web-f27c90b5cddf301d';
+import { trendPanel } from './trend-view.js?v=web-f27c90b5cddf301d';
+import {duelScreen} from './duel-view.js?v=web-f27c90b5cddf301d';
+import {createMahjongPanel} from './mahjong-east-panel.js?v=web-f27c90b5cddf301d';
+import {createPachinkoPanel} from './pachinko-panel.js?v=web-f27c90b5cddf301d';
+import { gamePicker, chinchiroView, blackjackView } from './casino-view.js?v=web-f27c90b5cddf301d';
+import {casinoFrames,createRelicRevealGate} from './casino-animation.js?v=web-f27c90b5cddf301d';
+import { mergeCasinoView, continuedCasinoState, playChinchiro, bjStart, bjHit, bjStand, bjDouble, cryptoDie, cryptoCard, cryptoInt } from './casino.js?v=web-f27c90b5cddf301d';
+import {CHEER_MAX,CHEER_MIN,fundPanel,kpNumber} from './fund-view.js?v=web-f27c90b5cddf301d';
+import { showBigWin } from './bigwin.js?v=web-f27c90b5cddf301d';
+import { audioMixEnabled, audioMixSupported, setAudioMix } from './audio-mix.js?v=web-f27c90b5cddf301d';
+import { sfxEnabled, toggleSfx, unlockSfx, preloadSfx, play as playSfx, playResult, announce, sfxVolume, setSfxVolume, bgmEnabled, setBgmScene, toggleBgm, BGM_TRACKS } from './sfx.js?v=web-f27c90b5cddf301d';
+import { minesStart, minesPick, minesCashout, playSlot, slotWinTier, vpDeal, vpDraw, playBaccarat } from './casino-more.js?v=web-f27c90b5cddf301d';
+import { minesView, slotView, slotPair, slotLastGap, SLOT_FIRST_STOP, SLOT_STOP_GAP, videoPokerView, baccaratView, bacDeal } from './casino-more-view.js?v=web-f27c90b5cddf301d';
 const $=(s,el=document)=>el.querySelector(s);
 const wallet=createKpClient();
 const embedded=isDiscordActivity();
@@ -536,8 +536,8 @@ function runTempleReplay(){
  },step===0?1450:step>=bonus.steps.length?1550:950);
 }
 let minesCount=3,vpHold=[false,false,false,false,false];
-const pachinkoPanel = createPachinkoPanel({wallet, context:()=>({live,owner:state.selfUserId}), render, refreshWallet:()=>refreshWallet(false)});
-const mahjongPanel=createMahjongPanel({render,wallet,context:()=>({live,owner:state.selfUserId}),refreshWallet:()=>refreshWallet(false)});
+const pachinkoPanel = createPachinkoPanel({wallet, context:()=>({live,owner:state.selfUserId}), render, refreshWallet:()=>refreshWallet(false,true)});
+const mahjongPanel=createMahjongPanel({render,wallet,context:()=>({live,owner:state.selfUserId}),refreshWallet:()=>refreshWallet(false,true)});
 const BET_NAMES={red:'赤',black:'黒',even:'偶数',odd:'奇数',low:'1〜18',high:'19〜36',dozen1:'1〜12',dozen2:'13〜24',dozen3:'25〜36',column1:'1列目',column2:'2列目',column3:'3列目'};
 /** What the next spin bets on: the bets may be off the screen. The result is said once, under the wheel. */
 const rouletteLine=bet=>`<p class="bar-line"><span>${bet}に賭ける</span></p>`;
@@ -655,6 +655,10 @@ function detailSheet(){
 }
 
 function render(){
+  if(casinoDirty&&screen!=='casino'){
+   casinoDirty=false;
+   if(live&&wallet.connected)void refreshWallet(false);
+  }
   const activeDuel=duelData?.matches?.find(r=>r.id===duelActiveId)||duelData?.matches?.find(r=>r.status==='active'||r.status==='pending')||duelData?.matches?.[0];
   const gomokuPreviewCell=duelGomokuPreview&&activeDuel&&duelGomokuPreview.id===activeDuel.id&&duelGomokuPreview.version===activeDuel.version&&activeDuel.turn_user===state.selfUserId?duelGomokuPreview.cell:null;
   let html = screen==='title'?titleView(state,wallet.remembered,autoState,autoMessage,wallet.connected):screen==='home'?homeView(state,bottomNav(),homeData()):screen==='play'?playView(state,drafts,bottomNav(),steamView,hoyoView,uniteBusy):screen==='directives'?directivesView(state,drafts,bottomNav(),tabsFor('directives')):screen==='stable'?screenStable():screen==='shop'?screenShop():screen==='fund'?screenFund():screen==='relics'?screenRelics():screen==='market'?screenMarket():screen==='casino'?screenCasino():screen==='duels'?duelScreen({info:duelData,user:state.selfUserId,live,cash:state.cash,selectedId:duelActiveId,game:duelGame,stake:duelStake,target:duelTarget,busy:duelBusy,error:duelError,confirmResign:duelResignConfirm,pokerPicks:duelPokerPicks,fallbackMembers:state.members??[],opponentPickerOpen:duelOpponentPickerOpen,loading:duelLoading,gomokuPreviewCell,recentMoves:duelRecentMoves,localMoveHistory:duelMoveHistory,guessDraft:duelGuessDraft,
@@ -761,7 +765,8 @@ function observeRelicLedger(){
 }
 
 const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
-let signingIn=false;
+let signingIn=false,casinoDirty=false;
+let walletReadSeq=0;
 /** The server no longer knows this session. Ask it once more, then sign in through Discord and stay on the same page. */
 async function signInAgain(){
  if(signingIn||mutationPending)return true; // the sign-in or operation under way decides; the next poll checks again
@@ -776,12 +781,23 @@ async function signInAgain(){
   return true;
  }finally{signingIn=false;}
 }
-async function refreshWallet(resume=false){
- const prior=state;
- try{if(resume&&wallet.pending)await wallet.resume();const fresh=await wallet.state();
-  if(!resume&&prior!==state&&(state.mines!==prior.mines||state.blackjack!==prior.blackjack||state.vp!==prior.vp))return;
-  state=fresh;observeRelicLedger();connectionError='';if(!detail)render();}
- catch(error){if(error.status===401&&!error.relayed){
+async function refreshWallet(resume=false,casino=false){
+ const prior=state,seq=++walletReadSeq;
+ const stale=()=>seq!==walletReadSeq||!live||prior.selfUserId!==state.selfUserId||(!resume&&prior!==state);
+ try{
+  if(resume&&wallet.pending)await wallet.resume();
+  if(casino&&!resume&&screen==='casino'){
+   const data=await wallet.casinoState();
+   if(stale())return;
+   const next=mergeCasinoView(state,data.casinoView);
+   if(next){
+    state=next;casinoDirty=true;connectionError='';if(!detail)render();return;
+   }
+  }
+  const fresh=await wallet.state();
+  if(stale())return;
+  state=fresh;casinoDirty=false;observeRelicLedger();connectionError='';if(!detail)render();}
+ catch(error){if(stale()&&!resume)return;if(error.status===401&&!error.relayed){
    if(!resume&&await signInAgain())return;
    live=false;state=store.state;autoState='error';autoMessage='接続が切れました。同じDiscordアカウントで再接続してください。未確認の操作は保存されています。';connectionError='';screen='title';detail=null;render();}else{connectionError=error.message;if(!detail)render();}if(resume)throw error;}
 }
@@ -903,12 +919,17 @@ const relicPenaltyText=result=>Number(result?.relicPenalty)>0?`🩸 遺物の反
 async function liveOperation(action,args){
  if(connectionError)throw Error('残高を更新してから操作してください。');
  const prior=state;
- const result=await wallet.operate(action,args);
- if(prior===state&&live&&!connectionError){
+ let view=null;
+ const result=await wallet.operate(action,args,screen==='casino'?value=>{view=value;}:undefined);
+ ++walletReadSeq;
+ if(!live||prior.selfUserId!==state.selfUserId)return result;
+ if(prior===state&&!connectionError){
   const next=continuedCasinoState(prior,action,args,result);
-  if(next){state=next;return result;}
+  if(next){state=next;casinoDirty=true;return result;}
  }
- try{state=await wallet.state();observeRelicLedger();connectionError='';}catch{connectionError='決済済みです。残高を更新してください。';}
+ const synced=prior===state&&screen==='casino'&&mergeCasinoView(prior,view);
+ if(synced){state=synced;casinoDirty=true;connectionError='';}
+ else try{state=await wallet.state();casinoDirty=false;observeRelicLedger();connectionError='';}catch{connectionError='決済済みです。残高を更新してください。';}
  if(Number(result?.relicBonus)>0){
   const actual=state?.relics?.lastNativeEffect;
   relicRewardGate.notify(Number(result.relicBonus),Number(actual?.amount??0),actual?.names??[]);
@@ -1942,13 +1963,20 @@ addEventListener('click',e=>{if(e.target.closest?.('.community-feed > summary'))
 addEventListener('click',e=>{const note=e.target.closest?.('.market-disclaimer');if(!note)return;noteOpen=!noteOpen;note.classList.toggle('open',noteOpen);});
 addEventListener('visibilitychange',()=>{if(!document.hidden)refreshCommunity();});
 let lastPulse=null,lastFull=0;
+let pollingWallet=false;
 async function refreshLive(){
-  if(document.hidden||(screen==='duels'&&duelEntryMode==='pve'&&duelPveUi.busy))return;
+  if(pollingWallet||document.hidden||(screen==='duels'&&duelEntryMode==='pve'&&duelPveUi.busy))return;
+  pollingWallet=true;
+  try{
+  const owner=state.selfUserId;
   let pulse=null;
   try{pulse=await wallet.pulse();}catch{/* an older server or a network blip: fall back to the full state */}
+  if(!live||owner!==state.selfUserId||mutationPending||casinoBusy||spinLock||document.hidden)return;
   if(pulse!==null&&pulse===lastPulse&&Date.now()-lastFull<fullRefreshInterval(screen)&&!connectionError)return;
-  await refreshWallet(false);
+  const casino=screen==='casino'&&!connectionError;
+  await refreshWallet(false,casino);
   if(!connectionError){lastPulse=pulse;lastFull=Date.now();}
+  }finally{pollingWallet=false;}
 }
 async function refreshMarket() {
   if(spinLock||mutationPending||autoState==='loading') return;
