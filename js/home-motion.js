@@ -1,5 +1,5 @@
 // Movement on the home and the balance count-up. Presentation only: every amount shown was already settled.
-import {countdownText} from './home-view.js?v=web-c8d345301bfd54aa';
+import {countdownText} from './home-view.js?v=web-e70804f191788a4f';
 let player=null,played=false;
 const calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Fills countdowns, the song name and the ticker's place. Runs after each redraw and once a second; asks the server nothing. */

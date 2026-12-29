@@ -1,10 +1,11 @@
-import {pageBoard} from './page-board.js?v=web-c8d345301bfd54aa';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-c8d345301bfd54aa';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-c8d345301bfd54aa';
-import {statsView} from './mahjong-east/stats-view.js?v=web-c8d345301bfd54aa';
-import {habitView} from './mahjong-east/habit-view.js?v=web-c8d345301bfd54aa';
-import {savePref} from './mahjong-east/prefs.js?v=web-c8d345301bfd54aa';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-c8d345301bfd54aa';
+import {pageBoard} from './page-board.js?v=web-e70804f191788a4f';
+import {topTaunt} from './mahjong-east/taunts.js?v=web-e70804f191788a4f';
+import {tileClack,present,finishClock,stopVoices,sayLine} from './mahjong-east/table-controls.js?v=web-e70804f191788a4f';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-e70804f191788a4f';
+import {statsView} from './mahjong-east/stats-view.js?v=web-e70804f191788a4f';
+import {habitView} from './mahjong-east/habit-view.js?v=web-e70804f191788a4f';
+import {savePref} from './mahjong-east/prefs.js?v=web-e70804f191788a4f';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-e70804f191788a4f';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -52,12 +53,28 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-c8d345301bfd54aa');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-e70804f191788a4f');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
+ }
+ // The text stays selectable: inside Discord a page may not be allowed to write to the clipboard.
+ function recordCopy(id){
+  const ui=current(),got=ui.record?.id===id?ui.record:null;
+  return '<button type="button" class="action-btn" data-action="mahjong-record-copy"'+(ui.copying?' disabled':'')+'>牌譜をコピー</button>'+(got?'<p class="helper" role="status">'+escape(got.note)+'</p>'+(got.text?'<textarea class="mahjong-record" readonly rows="3" aria-label="この対局の牌譜">'+escape(got.text)+'</textarea>':''):'');
+ }
+ async function copyRecord(){
+  const ui=current(),id=ui.session?.matchId;if(!ui.owner||!wallet||ui.busy||ui.copying||ui.pending||ui.session?.status!=='finished')return;
+  ui.copying=true;render();
+  try{
+   const text=ui.record?.id===id&&ui.record.text||(await wallet.mahjongEastOperation({action:'record',operationId:crypto.randomUUID()})).record;
+   let copied=false;try{await navigator.clipboard.writeText(text);copied=true;}catch{}
+   ui.record={id,text,note:copied?'コピーしました。':'下の文字を長押しして、全部コピーしてください。'};
+  }catch(e){ui.record={id,text:'',note:e?.status===409&&e.message?e.message:'牌譜を読めませんでした。少し待って押してください。'};}
+  ui.copying=false;if(current()===ui)render();
  }
  // The result of the match that just ended, above the tables for the next one.
  function finalCard(s){
-  return '<section class="asset-card mahjong-final" aria-label="対局の結果">'+'<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('')+'</section>';
+  const said=topTaunt(current().board,s.scores);
+  return '<section class="asset-card mahjong-final" aria-label="対局の結果">'+'<h3>終局・'+escape(s.settlement.rank)+'位</h3><p>確定純収支 '+(s.settlement.net===0?'±':s.settlement.net>0?'+':'')+format(s.settlement.net)+' KP</p>'+(s.relic?'<p><strong>🔮 遺物 '+(s.relic>0?'+':'−')+format(Math.abs(s.relic))+' KP</strong></p>':'')+s.scores.map((score,i)=>'<div class="asset-line"><span>'+names[i]+'</span><strong>'+format(score)+'</strong></div>').join('')+(said?'<p>'+names[said.seat]+'「'+said.line+'」</p>':'')+recordCopy(s.matchId)+'</section>';
  }
  function formalDisplay(){
   const ui=current(),s=ui.session;
@@ -169,6 +186,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  async function action(type,index){
   if(type==='habit-share'){await shareHabit();return;}
+  if(type==='record-copy'){await copyRecord();return;}
   // Settings of the player's own table: they work at any moment, also while the others play or a reply is on its way.
   if(type==='board-speed'||type==='board-auto'){
    const ui=current(),st=ui.board;
@@ -190,7 +208,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
    const ui=current(),r=ui.session?.lastRound;
    if(r&&ui.board.seen!==r.number)ui.board.seen=r.number;
    render();
-   if(ui.session?.status==='finished')globalThis.document?.querySelector('.mahjong-final')?.scrollIntoView({block:'center'});
+   if(ui.session?.status==='finished'){sayLine(topTaunt(ui.board,ui.session.scores));globalThis.document?.querySelector('.mahjong-final')?.scrollIntoView({block:'center'});}
    return;
   }
   if(type.startsWith('board-')||type==='formal-tile'){

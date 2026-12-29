@@ -112,6 +112,7 @@ export const boardStyle = String.raw`
 /* 鳴き・リーチ・和了の声：声を出した人の側に出す */
 .mb-shout { position: absolute; z-index: 4; left: 50%; bottom: 200px; transform: translateX(-50%); padding: 4px 26px; border-radius: 10px; background: #0b1626ee; border: 3px solid #fff; font-size: 52px; font-weight: 900; line-height: 1.25; white-space: nowrap; pointer-events: none; }
 .mb-shout.pos-top { bottom: auto; top: 96px; } .mb-shout.pos-left { left: 22%; bottom: 50%; } .mb-shout.pos-right { left: 78%; bottom: 50%; }
+.mb-shout { text-align: center; } .mb-shout small { display: block; width: max-content; max-width: 14em; margin: 0 auto; white-space: normal; word-break: keep-all; text-wrap: balance; font-size: 24px; font-weight: 700; text-align: center; color: #ffd36b; } .mb-res-foot { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin-top: 8px; } .mb-taunt { margin: 0; font-size: 26px; font-weight: 800; color: #ffd36b; line-height: 1.35; } .mb-taunt b { display: block; font-size: 17px; color: #c8d3df; } .mb-portrait .mb-taunt { font-size: 32px; } .mb-portrait .mb-taunt b { font-size: 22px; }
 .mb-shout.end { font-size: 84px; padding: 6px 40px; background: #a3261dee; }
 .mb-portrait .mb-shout.pos-self { bottom: 430px; } .mb-portrait .mb-shout.pos-top { top: 250px; }
 .mb-me.active .mb-hand { filter: drop-shadow(0 0 10px rgba(127, 227, 196, .55)); }

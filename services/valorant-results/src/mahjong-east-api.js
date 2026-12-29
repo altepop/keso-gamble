@@ -26,7 +26,7 @@ async function command(request,durable=false){
   if(!ENTRY_OPTIONS.includes(x.entry)||x.terms!==TERMS_VERSION)throw bad();
   return {action:x.action,operationId:x.operationId,entry:x.entry,terms:x.terms};
  }
- if(x.action==='share'&&durable){exact(x,['action','operationId']);return {action:x.action,operationId:x.operationId};}
+ if(['share','record'].includes(x.action)&&durable){exact(x,['action','operationId']);return {action:x.action,operationId:x.operationId};}
  if(x.action!=='move')throw bad();
  exact(x,['action','operationId','matchId','sequence','choice']);
  if(!(durable?typeof x.matchId==='string'&&/^[a-f0-9]{64}$/.test(x.matchId):uuid(x.matchId))||!Number.isSafeInteger(x.sequence)||x.sequence<0||!Number.isSafeInteger(x.choice)||x.choice<0||x.choice>200)throw bad();
@@ -73,6 +73,13 @@ export function boundCpu(env){
   if(result.version!==version(env))throw Error('AI version mismatch');
   return result.result;
  },{budget:MIAI_MOVE_BUDGET_MS});
+}
+/** The operator's look at a member's table: numbers and the latest finished match, never an open one. */
+export async function reviewTable(env,guild,user){
+ const stub=env.MAHJONG_EAST_MATCH.get(env.MAHJONG_EAST_MATCH.idFromName(guild+':'+user));
+ const r=await stub.fetch('https://mahjong-east-match.internal/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:{guild,user},cmd:{action:'review'}})});
+ if(!r.ok)throw Error('review unavailable');
+ return await r.json();
 }
 export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date.now()}={}){
  try{

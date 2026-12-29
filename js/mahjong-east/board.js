@@ -1,11 +1,12 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-c8d345301bfd54aa';
-import {goalText} from './goal.js?v=web-c8d345301bfd54aa';
-import {prefs} from './prefs.js?v=web-c8d345301bfd54aa';
-import {boardStyle} from './board-style.js?v=web-c8d345301bfd54aa';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-e70804f191788a4f';
+import {taunt,endTaunt,clipOf} from './taunts.js?v=web-e70804f191788a4f';
+import {goalText} from './goal.js?v=web-e70804f191788a4f';
+import {prefs} from './prefs.js?v=web-e70804f191788a4f';
+import {boardStyle} from './board-style.js?v=web-e70804f191788a4f';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-c8d345301bfd54aa';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-c8d345301bfd54aa';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-c8d345301bfd54aa';
+import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-e70804f191788a4f';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-e70804f191788a4f';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-e70804f191788a4f';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -227,10 +228,11 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  const event=watching&&q.tile!=null?v.discards[actor].at(-1):null;
  const number=q.number??state.number;
  const wallCode=state.codes[number];
- if(!locked)announce(state,q,number);
- // The voice starts with the call itself and runs on into the result.
- if(!locked&&q.end&&state.announced!==q.end.number){state.announced=q.end.number;void announceResult(q.end);}
  const act=q.act??(event?.riichi?'リーチ':null);
+ const said=act==='リーチ'&&event?.riichi&&actor?taunt(state,actor,'riichi',number*7+event.id):'';
+ if(!locked)announce(state,q,number,clipOf(actor,said));
+ // The voice starts with the call itself and runs on into the result.
+ if(!locked&&q.end&&state.announced!==q.end.number){state.announced=q.end.number;void announceResult(q.end,endTaunt(state,q.end));}
  // 手出しは一拍、ツモ切りは早め、リーチと和了は間を取る
  const beat=!watching?0:q.end?Math.max(1500,state.delay*1.3):act==='リーチ'?state.delay*1.3:q.act?Math.max(900,state.delay*.9):!event?state.delay*.65:event.tsumogiri?state.delay*.8:state.delay;
  const spent=state.onstage===q&&watching?performance.now()-state.stagedAt:0;
@@ -254,7 +256,7 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
  <div class="mb-exit"><button type="button" data-tile-sound aria-pressed="${tileSoundOn()}">牌音 ${tileSoundOn()?'ON':'OFF'}</button><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
  ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:locked&&watching&&!q.act?(actor+1)%4:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
  ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:q.end&&q.source===i?q.target:null,q.act&&!q.end&&q.source===i?q.target:null)).join('')}
- ${act&&!(locked&&q.act)?`<div class="mb-shout pos-${POS[act==='流局'?0:actor]}${q.end?' end':''}" aria-hidden="true">${act}</div>`:''}
+ ${act&&!(locked&&q.act)?`<div class="mb-shout pos-${POS[act==='流局'?0:actor]}${q.end?' end':''}" aria-hidden="true">${act}${said?`<small>${said}</small>`:''}</div>`:''}
  ${[1,2,3].map(i=>`<div class="mb-opp pos-${POS[i]}"><div class="mb-plate"><span class="mb-plate-name"><b>${names[i]}</b>${v.discards[i].length?`<small class="origin ${v.discards[i].at(-1).tsumogiri?'drawn':''}">${v.discards[i].at(-1).tsumogiri?'ツモ切り':'手出し'}</small>`:''}</span><span class="mb-plate-rank r${ranks[i]}">${ranks[i]}位</span>${v.riichi[i]?'<i class="mb-plate-riichi">リーチ</i>':''}</div>${backsHtml(13-3*v.melds[i].length)}<div class="mb-opp-melds${v.melds[i].length>2?' many':''}">${meldsHtml(v.melds[i],i,v.discards)}</div></div>`).join('')}
  <div class="mb-my-rank r${ranks[0]}">${ranks[0]}位</div><div class="mb-autos">${toggles}</div>
  ${state.finalRound!=null&&v.round===state.finalRound?`<div class="mb-goal"><b>オーラス</b>${goalText(v).split('　').map(x=>`<span>${x}</span>`).join('')}</div>`:''}
@@ -351,10 +353,10 @@ function drawnHands(r,names,melds){
  }).join('')}</div>`;
 }
 export function resultBoard(r,names,done,escape,state={}){
- const review=state.review;
+ const review=state.review,said=endTaunt(state,r);
  if(state.announced!==r.number){
   state.announced=r.number;
-  void announceResult(r);
+  void announceResult(r,said);
  }
  const spoken=scoreText(r);
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
@@ -373,7 +375,7 @@ export function resultBoard(r,names,done,escape,state={}){
  ${body}
  <div class="mb-deltas">${r.delta.map((d,i)=>`<div class="mb-delta me"><span>${names[i]}</span><b class="${d>0?'plus':'minus'}">${d>0?'+':''}${Number(d).toLocaleString()}</b></div>`).join('')}</div>
  ${review?`<button class="mb-btn proof-result" data-wall>牌山を確認　${proofStatus(review)}</button>`:''}
- <button type="button" class="mb-btn ron mb-next" data-cmd="board-next">${done?'最終結果へ':'次の局へ'}</button>
+ <div class="mb-res-foot">${said?`<p class="mb-taunt"><b>${names[said.seat]}</b><span>「${said.line}」</span></p>`:''}<button type="button" class="mb-btn ron mb-next" data-cmd="board-next">${done?'最終結果へ':'次の局へ'}</button></div>
  </div></div></section></div>${wallDialog(review?.code,state.alerts?.[r.number],review)}</east-board>`;
 }
 
@@ -398,7 +400,7 @@ function wallDialog(code,changed,review){
  <p>一致は事前のコードと公開した並びが対応することを示します。抽選の偏りや配牌処理の正しさまでは判定できません。</p>
  <h3>鬼神卓ボイス試聴</h3>
  ${voiceOn()?`<p>2本場の発声を聴き比べる</p><select data-phrase aria-label="試聴する発声"><option value="tsumo1000to1200">親ツモ　1000オールは、1200オール</option><option value="child2">子ツモ　1000・2000は、1200・2200</option><option value="ron2">ロン　3900は、4500</option><option value="iro">Irodori 試作　1000オールは、1200オール</option></select><p>試聴中は対局が一時停止します。</p>
- <div class="voice-compare">${['あなた','松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<b>${name}</b><button type="button" aria-label="${name}の点数を試聴" data-sample="${i}">▶ 点数</button>${i?`<button type="button" aria-label="${name}の煽りを試聴" data-sample="${i}" data-kind="hit">▶ 煽り</button>`:'<span></span>'}`).join('')}</div>`:'卓で声をONにしてください'}
- <p>合成音声　VOICEVOX Nemo（男声2・男声3・男声1・女声2）<br>比較用の親ツモ　Irodori-TTS v5 Small</p>
+ <div class="voice-compare">${['あなた','松本等しい','元ダイヤVDK','ゆうやギー'].map((name,i)=>`<b>${name}</b><button type="button" aria-label="${name}の点数を試聴" data-sample="${i}">▶ 点数</button>${i===2?`<button type="button" aria-label="${name}の煽りを試聴" data-sample="${i}" data-kind="line">▶ 煽り</button>`:'<span></span>'}`).join('')}</div>`:'卓で声をONにしてください'}
+ <p>合成音声　VOICEVOX Nemo（あなた 男声2・松本等しい 男声3・ゆうやギー 女声2）<br>元ダイヤVDKと比較用の親ツモ　Irodori-TTS v5 Small</p>
  </dialog>`;
 }

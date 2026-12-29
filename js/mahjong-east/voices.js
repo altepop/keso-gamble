@@ -1,5 +1,5 @@
-import {prefs,savePref} from './prefs.js?v=web-c8d345301bfd54aa';
-import {clips,packs} from './voice-index.js?v=web-c8d345301bfd54aa';
+import {prefs,savePref} from './prefs.js?v=web-e70804f191788a4f';
+import {clips,packs} from './voice-index.js?v=web-e70804f191788a4f';
 
 let sound=prefs().voice!==false,ctx,buffers=[],epoch=0,playing=[];
 export const voiceOn=()=>sound;
@@ -25,29 +25,33 @@ export function toggleVoice(){
  if(sound)warm();else stopVoices();
  return sound;
 }
+// A step is a clip of the seat, or [seat,clip] when somebody else speaks.
 async function play(seat,keys,preview=false){
  stopVoices();
  if(!sound||!keys.length||globalThis.document?.hidden)return;
  warm();
- const token=epoch,start=performance.now(),audio=await buffers[seat];
- if(!audio||epoch!==token||ctx.state!=='running'||(!preview&&performance.now()-start>1200)||globalThis.document?.hidden)return;
+ const token=epoch,start=performance.now(),steps=keys.map(k=>Array.isArray(k)?k:[seat,k]),audio={};
+ for(const [s] of steps)audio[s]??=await buffers[s];
+ if(steps.some(([s])=>!audio[s])||epoch!==token||ctx.state!=='running'||(!preview&&performance.now()-start>1200)||globalThis.document?.hidden)return;
  // Never substitute another speaker or play an incomplete amount.
- const bank=clips[seat];
- if(!bank||keys.some(k=>k!=='pause'&&!bank[k]))return;
+ if(steps.some(([s,k])=>k!=='pause'&&!clips[s]?.[k]))return;
  let at=ctx.currentTime;
- for(const key of keys){
+ for(const [s,key] of steps){
   if(key==='pause'){at+=.13;continue;}
-  const [offset,duration]=bank[key];
+  const [offset,duration]=clips[s][key];
   const source=ctx.createBufferSource();
-  source.buffer=audio;source.connect(ctx.destination);
+  source.buffer=audio[s];source.connect(ctx.destination);
   source.start(at,offset,duration);
   playing.push(source);
   at+=duration+.012;
  }
 }
-export function callVoice(label,seat){
+/** The spoken line is the one on screen; an opponent without recordings only shows it. */
+const lineKeys=said=>said&&clips[said.seat]?.[said.clip]?['pause',[said.seat,said.clip]]:[];
+export function sayLine(said){const keys=lineKeys(said).slice(1);if(keys.length)void play(said.seat,keys);}
+export function callVoice(label,seat,clip=''){
  const id={ポン:'pon',チー:'chi',カン:'kan',リーチ:'reach'}[label];
- if(id)void play(seat,[id,...(seat&&id==='reach'?['pause','threat']:[])]);
+ if(id)void play(seat,[id,...(id==='reach'?lineKeys({seat,clip}):[])]);
 }
 function amount(n){
  if(clips.every(bank=>bank[n]))return [String(n)];
@@ -107,22 +111,24 @@ function sentence(r){
  if(r.tsumo&&base.length===1&&base[0]===1000&&paid[0]===1200)return 'tsumo1000to1200';
  if(r.tsumo&&base[0]===1000&&base[1]===2000&&paid[0]===1200&&paid[1]===2200)return 'child2';
 }
-export function resultKeys(r){
+export function resultKeys(r,said=null){
  if(Array.isArray(r.tenpai))return ['draw'];
  const w=r.winner;
  if(![0,1,2,3].includes(w)||typeof r.tsumo!=='boolean'||
    (r.tsumo?r.loser!=null:(![0,1,2,3].includes(r.loser)||r.loser===w)))return [];
  const points=payments(r);
- const taunt=w&&!r.pao&&(r.tsumo||r.loser===0);
  const whole=sentence(r);
  const call=whole?[whole]:[r.tsumo?'tsumo':'ron',...(points.length?['pause',...points]:[])];
  return [...call,
-  ...(taunt?['pause',r.tsumo?'win':'hit']:[])];
+  ...lineKeys(said)];
 }
-export const announceResult=r=>play(r.tenpai?0:r.winner,resultKeys(r));
+export const announceResult=(r,said)=>play(r.tenpai?0:r.winner,resultKeys(r,said));
+let heard=0;
 export function previewVoice(seat,kind){
- if(![0,1,2,3].includes(seat)||kind==='hit'&&!seat)return;
- if(['tsumo1000to1200','child2','ron2','iro','hit'].includes(kind))void play(seat,[kind],true);
+ if(![0,1,2,3].includes(seat))return;
+ // One recorded line after another.
+ if(kind==='line'){const all=Object.keys(clips[seat]).filter(k=>k.includes('-'));if(all.length)void play(seat,[all[heard++%all.length]],true);return;}
+ if(['tsumo1000to1200','child2','ron2','iro'].includes(kind))void play(seat,[kind],true);
 }
 
 // Short felt impact followed by a smaller edge contact. Keep separate from speech.

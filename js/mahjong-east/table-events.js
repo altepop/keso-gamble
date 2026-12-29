@@ -1,7 +1,7 @@
-import {furitenKind} from './vendor/src/modeb/game.js?v=web-c8d345301bfd54aa';
+import {furitenKind} from './vendor/src/modeb/game.js?v=web-e70804f191788a4f';
 // AES-256-CTR stream keyed by a unique server-only seed. No external dependencies.
-import {newEast,lastRound} from './east.js?v=web-c8d345301bfd54aa';
-import {kishinDeal} from './kishin-deal.js?v=web-c8d345301bfd54aa';
+import {newEast,lastRound} from './east.js?v=web-e70804f191788a4f';
+import {kishinDeal} from './kishin-deal.js?v=web-e70804f191788a4f';
 const ROUNDS=64,WORDS=256;
 export const newEastSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export async function secureEastGame(secret,boost=false){

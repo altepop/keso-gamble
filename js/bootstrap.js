@@ -1,7 +1,7 @@
 // Complete Discord's initial handshake before the full app's module graph is loaded.
 // A broken/old game module must not leave Discord's native loading cover on screen.
-import {prepareDiscordActivity} from './discord-activity-auth.js?v=web-c8d345301bfd54aa';
-import {applyAudioMix} from './audio-mix.js?v=web-c8d345301bfd54aa';
+import {prepareDiscordActivity} from './discord-activity-auth.js?v=web-e70804f191788a4f';
+import {applyAudioMix} from './audio-mix.js?v=web-e70804f191788a4f';
 // Before anything else: the iPhone mix-with-other-audio experiment, only if this device turned it on.
 applyAudioMix();
 const root=document.getElementById('app');
@@ -14,7 +14,7 @@ try{
   console.warn('Discord SDK unavailable during startup');
  }
  stage='画面の読み込み';
- await import('./app.js?v=web-c8d345301bfd54aa');
+ await import('./app.js?v=web-e70804f191788a4f');
 }catch(error){
  console.error('KESO startup failed at '+stage,error);
  root.replaceChildren();

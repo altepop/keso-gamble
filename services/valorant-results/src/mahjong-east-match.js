@@ -74,6 +74,12 @@ export class MahjongEastMatch{
     if(!posted){await this.ctx.storage.put('shared',before);return reply({error:'投稿できませんでした。少し待って押してください。'},503);}
     return reply({shared:true});
    }
+   // For the operator's page only; the public API never forwards this action.
+   if(action==='review'){
+    const record=await this.match.record(owner).catch(()=>''),s=await this.ctx.storage.get('stats');
+    return reply({stats:s??null,record});
+   }
+   if(action==='record')return reply({record:await this.match.record(owner)});
    if(action==='watch')return reply(await this.match.watch(owner,cmd));
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
    const session=await this.relic(owner,await this.match[action](owner,cmd),action==='move');
@@ -83,6 +89,7 @@ export class MahjongEastMatch{
    const message=String(error?.message??error);
    if(message==='new matches paused')return reply({error:'新規参加は停止中です。進行中の対局は再開できます。'},423);
    if(/operation conflict|active match|stale or invalid move/.test(message))return reply({error:'対局の状態を更新してください。'},409);
+   if(message==='no finished match')return reply({error:'対局が終わると、その牌譜をコピーできます。'},409);
    if(/invalid start|invalid move/.test(message))return reply({error:'操作を確認してください。'},400);
    if(/owner mismatch|match unavailable/.test(message))return reply({error:'対局が見つかりません。'},404);
    return reply({error:'対局を処理できませんでした。同じ操作で再試行してください。'},503);
