@@ -1,8 +1,8 @@
 import type {KpEnv} from './kp.ts';
 import {enqueue,ensurePosts,earningsWebhook} from './racing-posts.ts';
 // 鬼神卓の速報: rare moments only. A line for every hand would never be read.
-interface End {number:number;round:number;honba:number;winner?:number;loser?:number|null;tsumo?:boolean;han?:number;yakuman?:number;yaku?:string[];delta:number[]}
-interface Frame {end?:End;view:{scores:number[]}}
+interface End {number:number;round:number;honba:number;winner?:number;loser?:number|null;tsumo?:boolean;han?:number;yakuman?:number;yaku?:string[];total?:number;delta:number[]}
+interface Frame {end?:End;view:{scores:number[];riichi?:unknown[];melds?:Array<Array<{type:string}>>}}
 export interface TableSession {matchId:string;status:string;entry:number;scores?:number[];frames?:Frame[];settlement?:{rank:number;net:number}}
 export interface Headline {code:string;text:string;post:string}
 const CPU=['','松本等しい','元ダイヤVDK','ゆうやギー'],HIGH_ENTRY=100_000;
@@ -31,11 +31,16 @@ export function tableHeadlines(s:TableSession,user:string):Headline[]{
   '参加費 '+s.entry.toLocaleString('ja-JP')+' KP の卓・'+rank+'位 '+kp(net)].join('\n')});
  return out;
 }
+/** 身内の最高記録. A first record has nobody to beat and stays quiet. */
+export const recordHeadline=(name:'points'|'streak',value:number,user:string):Headline=>{
+ const text=name==='points'?'身内の最高打点を更新する'+value.toLocaleString('ja-JP')+'点':'身内の最高記録を更新する'+value+'連続1位';
+ return {code:'record-'+name,text,post:'🀄 **【鬼神卓・記録更新】**\n<@'+user+'> が **'+text+'**'};
+};
 const PREFIX='mj-news:',KEEP=24*3600_000;
 const stamp=(at:number)=>String(at).padStart(14,'0');
 // The post's own id carries time and member, so the home's ticker finds the latest ones by primary key alone.
-export async function postTableNews(env:KpEnv,owner:{guild:string;user:string},s:TableSession,now=Date.now()):Promise<number>{
- const news=tableHeadlines(s,owner.user);
+export async function postTableNews(env:KpEnv,owner:{guild:string;user:string},s:TableSession,now=Date.now(),records:Headline[]=[]):Promise<number>{
+ const news=[...tableHeadlines(s,owner.user),...records];
  if(!news.length||!earningsWebhook(env as Parameters<typeof earningsWebhook>[0]))return 0;
  await ensurePosts(env);
  for(const n of news)await enqueue(env,PREFIX+owner.guild+':'+stamp(now)+':'+owner.user+':'+n.code+(n.text?':'+n.text:''),n.post,now);

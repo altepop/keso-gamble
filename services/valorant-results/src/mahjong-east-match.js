@@ -4,7 +4,8 @@ import {createDurableEast} from './mahjong-east-durable.js';
 import {createEastEscrow} from './mahjong-east-escrow.js';
 import {boundCpu,requireReadyC3} from './mahjong-east-api.js';
 import {creditTableRelic} from './table-relic.ts';
-import {postTableNews} from './mahjong-news.ts';
+import {postTableNews,recordHeadline} from './mahjong-news.ts';
+import {addMove,newStats,pastMatches,takeRecord} from './mahjong-stats.ts';
 import {ENTRY_OPTIONS,TERMS_VERSION} from '../../../js/mahjong-east/terms.js';
 export class MahjongEastMatch{
  constructor(ctx,env){
@@ -26,15 +27,25 @@ export class MahjongEastMatch{
   }catch{console.warn('mahjong_east_relic_pending');}
   return saved.bonus===null?session:{...session,relic:saved.bonus};
  }
- // Told once per move, and never in the way of the game: a lost announcement is not worth a second charge of patience.
- async news(owner,session,cmd){
-  if(!session?.frames?.some(f=>f.end))return;
+ async stats(owner,except=''){
+  return await this.ctx.storage.get('stats')??await pastMatches(this.env.DB,owner,except,newStats(Date.now()));
+ }
+ // Counted and told once per move, and never in the way of the game: the match is already saved when this runs.
+ async record(owner,session,cmd){
+  if(!session?.frames?.some(f=>f.end))return null;
+  let saved=null;
   try{
-   const key=session.matchId+':'+cmd.sequence;
-   if(await this.ctx.storage.get('news')===key)return;
-   await this.ctx.storage.put('news',key);
-   await postTableNews(this.env,owner,session);
-  }catch{console.warn('mahjong_east_news_pending');}
+   const key=session.matchId+':'+cmd.sequence,old=await this.stats(owner,session.matchId);
+   if(old.last===key)return old;
+   const {stats,bests}=addMove(old,session,key);
+   await this.ctx.storage.put('stats',stats);saved=stats;
+   const records=[];
+   // Only a haneman or more, or three wins in a row, is worth comparing with the others.
+   if(bests.points>=12000&&await takeRecord(this.env.DB,owner.guild,'points',bests.points,owner.user))records.push(recordHeadline('points',bests.points,owner.user));
+   if(bests.streak>=3&&await takeRecord(this.env.DB,owner.guild,'streak',bests.streak,owner.user))records.push(recordHeadline('streak',bests.streak,owner.user));
+   await postTableNews(this.env,owner,session,Date.now(),records);
+  }catch{console.warn('mahjong_east_record_pending');}
+  return saved;
  }
  async fetch(request){
   const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'no-store'}});
@@ -46,12 +57,18 @@ export class MahjongEastMatch{
    const expected=this.env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user);
    if(String(expected)!==String(this.ctx.id))return reply({error:'not found'},404);
    const action=cmd.action;
-   if(action==='get')return reply({session:await this.relic(owner,await this.match.get(owner),false),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
+   if(action==='get'){
+    const session=await this.relic(owner,await this.match.get(owner),false);
+    let stats=await this.ctx.storage.get('stats');
+    // Seeded between matches only: an open one is counted when it ends.
+    if(!stats&&session&&session.status!=='playing')try{stats=await this.stats(owner);stats.last=session.matchId+':'+(session.seq-1);await this.ctx.storage.put('stats',stats);}catch{console.warn('mahjong_east_stats_pending');}
+    return reply({session,...(stats?{stats}:{}),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
+   }
    if(action==='watch')return reply(await this.match.watch(owner,cmd));
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
    const session=await this.relic(owner,await this.match[action](owner,cmd),action==='move');
-   if(action==='move')await this.news(owner,session,cmd);
-   return reply({session});
+   const stats=action==='move'?await this.record(owner,session,cmd):null;
+   return reply({session,...(stats?{stats}:{})});
   }catch(error){
    const message=String(error?.message??error);
    if(message==='new matches paused')return reply({error:'新規参加は停止中です。進行中の対局は再開できます。'},423);

@@ -1,6 +1,7 @@
-import {clips,packs} from './voice-index.js?v=web-92717c7f68426034';
+import {prefs,savePref} from './prefs.js?v=web-195b1b8b7a986ed0';
+import {clips,packs} from './voice-index.js?v=web-195b1b8b7a986ed0';
 
-let sound=true,ctx,buffers=[],epoch=0,playing=[];
+let sound=prefs().voice!==false,ctx,buffers=[],epoch=0,playing=[];
 export const voiceOn=()=>sound;
 export function stopVoices(){
  epoch++;
@@ -20,7 +21,7 @@ export function warm(){
  }catch{}
 }
 export function toggleVoice(){
- sound=!sound;
+ sound=!sound;savePref('voice',sound);
  if(sound)warm();else stopVoices();
  return sound;
 }
@@ -125,10 +126,10 @@ export function previewVoice(seat,kind){
 }
 
 // Short felt impact followed by a smaller edge contact. Keep separate from speech.
-let clicks=true,impacts=[];
+let clicks=prefs().tiles!==false,impacts=[];
 export const tileSoundOn=()=>clicks;
 export function toggleTiles(){
- clicks=!clicks;
+ clicks=!clicks;savePref('tiles',clicks);
  if(clicks)warm();
  return clicks;
 }
