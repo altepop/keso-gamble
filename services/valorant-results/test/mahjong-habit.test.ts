@@ -53,7 +53,7 @@ test('the same numbers always name the same style, and opposite players get oppo
  assert.match(read({called:36,calls:60}).name,/鳴き|仕掛け/);assert.equal(read({hands:HABIT_HANDS-1}).ready,false);assert.equal(readHabit(undefined),null);
  for(const v of Object.values(read({points:0,wins:0,ready:0,readyTurn:0,threat:0,push:0}).axes) as number[])assert.ok(v>=0&&v<=100&&Number.isInteger(v));
  const html=habitView({habit:{since:0,sums:sums(),yaku:{'<b>':1}}},(x:string)=>x.replaceAll('<','&lt;'));assert.match(html,/Discordに貼る/);assert.ok(!html.includes('<b><b>')&&html.includes('&lt;b>'));
- assert.doesNotMatch(habitView({habit:{since:0,sums:{hands:3},yaku:{}}},String),/Discordに貼る/);assert.match(habitView({},String),/あと30局[\s\S]*次の局から/);assert.match(habitView({habit:{since:0,sums:{hands:12},yaku:{}}},String),/あと18局/);assert.equal(habitView(null,String),'');
+ assert.doesNotMatch(habitView({habit:{since:0,sums:{hands:3},yaku:{}}},String),/Discordに貼る/);assert.match(habitView({},String),/あと10局[\s\S]*次の局から/);assert.match(habitView({habit:{since:0,sums:{hands:4},yaku:{}}},String),/あと6局/);const early=habitView({habit:{since:0,sums:{hands:12},yaku:{}}},String);assert.match(early,/仮の型[\s\S]*あと18局[\s\S]*Discordに貼る/);assert.doesNotMatch(early,/打牌のくせ|NaN/);assert.doesNotMatch(html,/仮/);assert.match(habitPost(read({hands:29})),/仮の型/);assert.doesNotMatch(habitPost(read({hands:30})),/仮/);assert.equal(habitView(null,String),'');
  assert.doesNotMatch(html+habitPost(read()),/NaN|undefined|KP/);
 });
 test('posting needs a named style, waits ten minutes, and gives the turn back when Discord is not set up',async()=>{

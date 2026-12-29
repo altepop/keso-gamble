@@ -1,5 +1,6 @@
 // 打ち方の傾向. The numbers describe a style; none of them says a move was good or bad. Shared by the screen (habit-view.js) and the Discord post.
-export const HABIT_HANDS=30,HABIT_SHARE_MS=600_000;
+// Ten hands (about two 東風) give a first name, marked 仮; it settles at thirty.
+export const HABIT_HANDS=10,HABIT_SETTLED=30,HABIT_SHARE_MS=600_000;
 const scale=(x,low,high)=>Math.max(0,Math.min(100,Math.round((x-low)/(high-low)*100)));
 const mix=(...parts)=>{const known=parts.filter(([x])=>Number.isFinite(x)),w=known.reduce((n,[,k])=>n+k,0);return w?Math.round(known.reduce((n,[x,k])=>n+x*k,0)/w):50;};
 const part=(a,b)=>b?a/b:NaN,pct=x=>Math.round(x*100)+'%';
@@ -43,8 +44,8 @@ export function readHabit(habit){
  const points=Math.round(part(g('points'),g('wins')));
  say(g('wins')>=5,'上がった時の点数',points.toLocaleString('ja-JP')+'点',g('wins')+'回上がった平均','上がった時は平均'+points.toLocaleString('ja-JP')+'点');
  const yaku=Object.entries(habit.yaku??{}).sort((a,b)=>b[1]-a[1]);
- return {hands,ready:hands>=HABIT_HANDS,axes,name,line,notes,yaku};
+ return {hands,ready:hands>=HABIT_HANDS,settled:hands>=HABIT_SETTLED,axes,name,line,notes,yaku};
 }
 export const AXES=[['attack','攻め'],['speed','速さ'],['value','打点'],['call','鳴き'],['guard','守り']];
 export const habitPost=h=>['打ち方は **'+h.name+'**','_'+h.line+'_',AXES.map(([k,n])=>n+' '+h.axes[k]).join('／'),...h.notes.slice(0,3).map(x=>'・'+x.text),
- ...(h.yaku.length?['得意な役：'+h.yaku.slice(0,3).map(([n,c])=>n+' '+c+'回').join('、')]:[]),'（鬼神卓 '+h.hands+'局の記録）'].join('\n');
+ ...(h.yaku.length?['得意な役：'+h.yaku.slice(0,3).map(([n,c])=>n+' '+c+'回').join('、')]:[]),'（鬼神卓 '+h.hands+'局の記録'+(h.settled?'':'・仮の型')+'）'].join('\n');
