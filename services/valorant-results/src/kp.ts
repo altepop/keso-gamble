@@ -325,8 +325,8 @@ export async function collectKpMatch(env:KpEnv,mapping:KpMapping,raw:Match,puuid
   return kpMatchNet(env,id);
  }
  if(status.mode==='deathmatch'){
-  const policy=await env.DB.prepare("SELECT value,(SELECT value FROM kp_settings WHERE key='mode_swing_started_at') AS swing FROM kp_settings WHERE key='dm_challenge_started_at'").first<{value:string;swing:string|null}>();
-  if(start>=Number(policy?.value??Infinity))return settleDmMatch(env,{guild:mapping.guildId,user:link.user,puuid,raw,start,swing:start>=Number(policy?.swing??Infinity),now:Date.now()});
+  const policy=await env.DB.prepare("SELECT value FROM kp_settings WHERE key='dm_challenge_started_at'").first<{value:string}>();
+  if(start>=Number(policy?.value??Infinity))return settleDmMatch(env,{guild:mapping.guildId,user:link.user,puuid,raw,start,now:Date.now()});
  }
  const spike=status.mode==='spikerush'?spikeMatch(raw,puuid):null;
  if(status.mode==='spikerush'&&!spike)return null;

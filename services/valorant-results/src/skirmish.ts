@@ -3,7 +3,7 @@ import {kpEventId} from './kp.ts';
 import {creditVerifiedRelicBonus} from './relics.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 export const SKIRMISH_POLICY='skirmish-risk-v1';
-export const SKIRMISH_PRIZES=[0,500,1500,5000,15000,50000] as const;
+export const SKIRMISH_PRIZES=[0,100,300,1000,3000,8000] as const;
 /** Matches started before 2026-12-29's change. A pot already held keeps its amount. */
 const OLD_PRIZES=[0,50,250,750,2000,5000] as const;
 // The last step is paid at once; every step before it is held for 受取／続行.

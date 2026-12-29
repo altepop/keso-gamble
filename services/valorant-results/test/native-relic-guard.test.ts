@@ -141,7 +141,7 @@ async function db(relics:RelicCollection,balance=1000){
   CREATE TRIGGER apply AFTER INSERT ON kp_ledger BEGIN UPDATE kp_wallets SET balance=balance+NEW.delta WHERE guild=NEW.guild AND user=NEW.user; END;
   CREATE TABLE kp_debt_events(id TEXT PRIMARY KEY,guild TEXT,user TEXT,amount INTEGER,kind TEXT,at INTEGER);
   CREATE TABLE kp_steam_events(id TEXT PRIMARY KEY);
-  CREATE TABLE spike_rewards(id TEXT,guild TEXT,user TEXT,detail TEXT);CREATE TABLE spike_overdrive_rewards(id TEXT,guild TEXT,user TEXT,detail TEXT);`);
+  CREATE TABLE spike_rewards(id TEXT,guild TEXT,user TEXT,detail TEXT);CREATE TABLE spike_overdrive_rewards(id TEXT,guild TEXT,user TEXT,detail TEXT);CREATE TABLE spike_dominion_rewards(id TEXT,guild TEXT,user TEXT,detail TEXT);`);
  sql.prepare('INSERT INTO kp_state VALUES(?,?,?)').run('g','u',JSON.stringify({relics}));
  sql.prepare('INSERT INTO kp_wallets VALUES(?,?,?)').run('g','u',balance);
  class Q{t:string;v:unknown[];constructor(t:string,v:unknown[]=[]){this.t=t;this.v=v;}bind(...v:unknown[]){return new Q(this.t,v);}
@@ -256,7 +256,7 @@ test('Spike Rush: silver and chain use the unchanged 40/20 base, not the growth 
 });
 
 test('Spike Rush: final bonus caps at 400/200 including opening blessing; missing proof pays nothing',async()=>{
- for(const win of [true,false])for(const gamesBefore of [0,40])for(const table of ['spike_rewards','spike_overdrive_rewards']){
+ for(const win of [true,false])for(const gamesBefore of [0,40])for(const table of ['spike_rewards','spike_overdrive_rewards','spike_dominion_rewards']){
   const id='steam.strong',base=win?40:20;
   const relics:RelicCollection={totalSummons:0,equipped:[id],items:{[id]:{id,name:'Strong trophy',origin:'steam',rarity:'exclusive',power:0,ability:'test',count:1,mode:'universal',skill:'spark',percent:5000,cap:0}}};
   const f=await db(relics);

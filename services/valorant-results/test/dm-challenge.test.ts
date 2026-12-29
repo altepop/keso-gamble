@@ -34,9 +34,9 @@ async function fixture(){
  const balance=()=>Number((db.prepare('SELECT balance FROM kp_wallets').get() as {balance:number}).balance);
  return {env,db,settle,balance};
 }
-test('one-shot 40-kill clear pays 10,000 once, never repeatable; unrelated DM pays 0',async()=>{
+test('one-shot 40-kill clear pays 5000 once, never repeatable; unrelated DM pays 0',async()=>{
  const f=await fixture();
- assert.match(await startDmChallenge(f.env,guild,user,start),/10,000 KP/);
+ assert.match(await startDmChallenge(f.env,guild,user,start),/5,000 KP/);
  const g=game('winner');assert.equal(dmChallengeWon(g,puuid),true);
  assert.equal(await f.settle(g,start+60000),DM_CHALLENGE_PRIZE);
  assert.equal(await f.settle(g,start+60000),DM_CHALLENGE_PRIZE);
@@ -44,7 +44,7 @@ test('one-shot 40-kill clear pays 10,000 once, never repeatable; unrelated DM pa
  assert.equal(f.balance(),DM_CHALLENGE_PRIZE);
  assert.match(await dmChallengeStatus(f.env,guild,user,start+700000),/成功/);
  assert.match(await startDmChallenge(f.env,guild,user,start+800000),/挑戦済み/);
- assert.equal(Number((f.db.prepare('SELECT COUNT(*) AS n FROM dm_challenge_wins').get() as {n:number}).n),1);
+ assert.equal(Number((f.db.prepare('SELECT COUNT(*) AS n FROM dm_challenge_claims').get() as {n:number}).n),1);
  assert.equal(Number((f.db.prepare('SELECT COUNT(*) AS n FROM kp_events WHERE mode=\'deathmatch\' AND amount>0').get() as {n:number}).n),1);
 });
 test('15-39 kills, losing to 40, and departing early never grant the prize; the attempt is consumed',async()=>{
@@ -65,8 +65,8 @@ test('only games started after the arm count, and a later registration never pay
  assert.equal(await f.settle(pre,start+2000),0);
  await startDmChallenge(f.env,guild,user,start+5000);
  assert.equal(await f.settle(pre,start+2000),0);
- assert.equal(await f.settle(game('after'),start+60000),DM_CHALLENGE_PRIZE);
- assert.equal(f.balance(),DM_CHALLENGE_PRIZE);
+ assert.equal(await f.settle(game('after'),start+60000),5000);
+ assert.equal(f.balance(),5000);
  assert.equal(await kpMatchNet(f.env,kpEventId(guild,'before',puuid)),0);
 });
 test('missing match stats do not consume the only daily attempt',async()=>{
@@ -74,8 +74,8 @@ test('missing match stats do not consume the only daily attempt',async()=>{
  const partial=game('partial',40,true);delete partial.players[1].stats;
  assert.equal(await f.settle(partial,start+60000),null);
  assert.match(await dmChallengeStatus(f.env,guild,user,start+60001),/待機中/);
- assert.equal(await f.settle(game('partial'),start+60000),DM_CHALLENGE_PRIZE);
- assert.equal(f.balance(),DM_CHALLENGE_PRIZE);
+ assert.equal(await f.settle(game('partial'),start+60000),5000);
+ assert.equal(f.balance(),5000);
 });
 test('Japan midnight resets the daily slot without letting yesterday\'s reservation span midnight',async()=>{
  const f=await fixture();
@@ -86,22 +86,16 @@ test('Japan midnight resets the daily slot without letting yesterday\'s reservat
  assert.equal(await f.settle(game('tomorrow-unarmed',40,true,tomorrow),tomorrow),0);
  assert.equal(f.balance(),0);
  await startDmChallenge(f.env,guild,user,tomorrow+1000);
- assert.equal(await f.settle(game('tomorrow-armed',40,true,tomorrow+2000),tomorrow+2000),DM_CHALLENGE_PRIZE);
- assert.equal(f.balance(),DM_CHALLENGE_PRIZE);
+ assert.equal(await f.settle(game('tomorrow-armed',40,true,tomorrow+2000),tomorrow+2000),5000);
+ assert.equal(f.balance(),5000);
 });
 test('duplicate concurrent settlement and failed wallet writes remain atomic',async()=>{
  const f=await fixture();await startDmChallenge(f.env,guild,user,start);
- f.db.exec("CREATE TRIGGER dm_credit_fail BEFORE INSERT ON kp_ledger WHEN NEW.delta=10000 BEGIN SELECT RAISE(ABORT,'simulated write failure'); END");
+ f.db.exec("CREATE TRIGGER dm_credit_fail BEFORE INSERT ON kp_ledger WHEN NEW.delta=5000 BEGIN SELECT RAISE(ABORT,'simulated write failure'); END");
  await assert.rejects(f.settle(game('will-retry'),start+60000),/simulated write failure/);
  assert.equal(f.balance(),0);
  assert.equal((f.db.prepare('SELECT match FROM dm_challenges').get() as {match:string|null}).match,null);
  f.db.exec('DROP TRIGGER dm_credit_fail');
- assert.deepEqual(await Promise.all([f.settle(game('will-retry'),start+60000),f.settle(game('will-retry'),start+60000)]),[10000,10000]);
- assert.equal(f.balance(),DM_CHALLENGE_PRIZE);
-});
-test('a match started before the change still pays 5,000 from the first table',async()=>{
- const f=await fixture();await startDmChallenge(f.env,guild,user,start);
- assert.equal(await settleDmMatch(f.env,{guild,user,puuid,raw:game('old'),start:start+60000,now:start+540000,swing:false}),5000);
- assert.equal(f.balance(),5000);assert.match(await dmChallengeStatus(f.env,guild,user,start+700000),/\+5,000 KP/);
- assert.equal(await f.settle(game('new'),start+650000),0);assert.equal(f.balance(),5000);
+ assert.deepEqual(await Promise.all([f.settle(game('will-retry'),start+60000),f.settle(game('will-retry'),start+60000)]),[5000,5000]);
+ assert.equal(f.balance(),5000);
 });

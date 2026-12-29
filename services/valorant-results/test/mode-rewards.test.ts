@@ -163,9 +163,9 @@ test('unrated skill bonuses: the best step of kills, KD and assists add up, for 
 const swung=(raw:Match,mode:string,outcome:string|null)=>valoKp(raw,'me',mode,outcome,true,true,true,true,true);
 test('the 2026-12-29 change moves only each mode’s high point; every other amount and mode stays',()=>{
  for(let n=0;n<60;n++){
-  const win=swung(game('sw'+n,'competitive'),'competitive','win');assert.equal(win.base,3000);assert.equal(win.net,applyLuck(3000,luckFor('valo:sw'+n+':me')));
+  const win=swung(game('sw'+n,'competitive'),'competitive','win');assert.equal(win.base,1200);assert.equal(win.net,applyLuck(1200,luckFor('valo:sw'+n+':me')));
   assert.equal(swung(game('sl'+n,'competitive',false),'competitive','loss').base,200);
-  const last=game('sb'+n,'competitive',false);last.players[0].stats!.score=0;assert.equal(swung(last,'competitive','loss').base,-4000);
+  const last=game('sb'+n,'competitive',false);last.players[0].stats!.score=0;assert.equal(swung(last,'competitive','loss').base,-2000);
   for(const mode of ['deathmatch','replication','escalation','unrated'])assert.deepEqual(swung(game('same'+n,mode),mode,'win'),valoKp(game('same'+n,mode),'me',mode,'win'));
  }
  const tdm=(kills:number)=>swung(game('t'+kills,'hurm',true,kills,10),'teamdeathmatch','win').base;

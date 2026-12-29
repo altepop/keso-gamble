@@ -245,17 +245,17 @@ test('a second initializer with a stale marker cannot refill a shield spent befo
  await ensureEscalationRating(env);assert(consumed);assert.equal((await f.view()).rankShields!.remaining,1);
 });
 
-test('moving one rank up pays 3,000 and one down costs 3,000, once per match; placements and older matches never do',async()=>{
+test('moving one rank up pays 10,000 and one down costs 10,000, once per match; placements and older matches never do',async()=>{
  const {payEscalationRankMove}=await import('../src/escalation-rating.ts');const {ensureModeRewards}=await import('../src/mode-rewards.ts');
  const f=await fixture();await ensureModeRewards(f.env);f.sql.exec("UPDATE kp_settings SET value='0' WHERE key='mode_swing_started_at'");
  const cash=()=>Number(f.sql.prepare('SELECT balance FROM kp_wallets').get()!.balance),pay=(id:string)=>payEscalationRankMove(f.env,id);
  for(const w of [true,false,true])assert.equal(await pay(await f.play('u',w)),null);
  const at=(points:number,shields=0)=>f.sql.prepare('UPDATE kp_escalation_ratings SET rating=?,rank_shields=?').run(points,shields);
  at(1050);assert.equal(await pay(await f.play('u',true)),null,'inside a rank');
- at(1090);const up=await f.play('u',true);const [a,b]=await Promise.all([pay(up),pay(up)]);assert.match(a!.note,/昇格.*\+3,000 KP/);assert.equal(a!.owed,0);assert.deepEqual(a,b);assert.equal(cash(),3000);
- at(1100);const down=await f.play('u',false);assert.match((await pay(down))!.note,/降格.*−3,000 KP/);await pay(down);assert.equal(cash(),0);
- at(1100);const short=await f.play('u',false);assert.equal((await pay(short))!.owed,3000);assert.equal((await pay(short))!.owed,3000);assert.equal(cash(),0);
- assert.equal(f.sql.prepare('SELECT amount n FROM kp_debts').get()!.n,3000);
+ at(1090);const up=await f.play('u',true);const [a,b]=await Promise.all([pay(up),pay(up)]);assert.match(a!.note,/昇格.*\+10,000 KP/);assert.equal(a!.owed,0);assert.deepEqual(a,b);assert.equal(cash(),10000);
+ at(1100);const down=await f.play('u',false);assert.match((await pay(down))!.note,/降格.*−10,000 KP/);await pay(down);assert.equal(cash(),0);
+ at(1100);const short=await f.play('u',false);assert.equal((await pay(short))!.owed,10000);assert.equal((await pay(short))!.owed,10000);assert.equal(cash(),0);
+ assert.equal(f.sql.prepare('SELECT amount n FROM kp_debts').get()!.n,10000);
  at(1200,2);assert.equal(await pay(await f.play('u',false)),null,'a rank shield keeps the rank and the KP');
  at(2400);assert.equal(await pay(await f.play('u',true)),null);at(2495);assert.equal(await pay(await f.play('u',true)),null,'レディアント has no steps');
  f.sql.exec("UPDATE kp_settings SET value='9007199254740991' WHERE key='mode_swing_started_at'");

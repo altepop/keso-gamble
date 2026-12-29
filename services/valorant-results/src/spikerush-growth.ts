@@ -50,8 +50,8 @@ export function spikeMatch(raw:Match,puuid:string):SpikeMatch|null {
 function checkMatch(m:SpikeMatch){
  if(!m||!roster.agents.some(a=>a.id===m.agent)||typeof m.win!=='boolean'||![m.kills,m.assists,m.deaths].every(n=>Number.isSafeInteger(n)&&n>=0&&n<=1000)||m.kills+m.assists<2||!Number.isSafeInteger(m.startedAt)||!Number.isSafeInteger(m.endedAt)||m.endedAt<=m.startedAt||m.endedAt-m.startedAt>3600_000||m.endedAt>Date.now()+60_000)throw Error('Invalid spike match');
 }
-/** Matches from 2026-12-29's change on: what was grown counts three times. The base and 領域制圧 stay as they are. */
-export const SPIKE_GROWTH_MULTIPLE=3;
+/** Matches from 2026-12-29's change on: what was grown counts one and a half times. The base and 領域制圧 stay as they are. */
+export const SPIKE_GROWTH_MULTIPLE=1.5;
 export function quoteSpike(p:SpikeProfile,m:SpikeMatch,dayGame:number,multiple=1){
  checkProfile(p);checkMatch(m);if(!Number.isSafeInteger(dayGame)||dayGame<1)throw Error('Invalid spike daily count');
  const progress=spikeProgress(p),c=progress.map(r=>fraction(r.used,r.required)),u=progress.map(r=>r.unlocked?1:0);
@@ -76,9 +76,9 @@ export function quoteSpike(p:SpikeProfile,m:SpikeMatch,dayGame:number,multiple=1
  // From match 16 onward, grant 30% of the growth component (base KP remains intact).
  const fatigue=controllerAwakened||overdrive?fraction(1):dayGame<=10?fraction(1):dayGame<=15?fraction(1,2):fraction(3,10);
  const same=1+p.recent.filter(a=>a===m.agent).length,repeat=controllerAwakened||overdrive?fraction(1):fraction(same<=2?10:same===3?8:same===4?6:4,10);
- const exact=add(fraction(base),add(mul(mul(mul(fatigue,repeat),sub(enhanced,fraction(base))),fraction(multiple)),fraction(dominionBonus)));
+ const exact=add(fraction(base),add(mul(mul(mul(fatigue,repeat),sub(enhanced,fraction(base))),fraction(multiple*2,2)),fraction(dominionBonus)));
  const total=add(exact,fraction(BigInt(p.carryN),BigInt(p.carryD))),whole=total.n/total.d;
- if(whole<0n||whole>BigInt(awakenings?SPIKE_MAX_REWARD:425*multiple))throw Error('Spike reward exceeds bound');
+ if(whole<0n||whole>BigInt(awakenings?SPIKE_MAX_REWARD:Math.floor(425*multiple)))throw Error('Spike reward exceeds bound');
  const remainder=fraction(total.n%total.d,total.d),next:SpikeProfile={games:p.games+1,counts:{...p.counts,[m.agent]:Math.min(2,(p.counts[m.agent]??0)+1)},unlocked:progress.filter(r=>r.unlocked).map(r=>r.role),recent:[m.agent,...p.recent].slice(0,4),carryN:String(remainder.n),carryD:String(remainder.d),trials:nextSpikeTrials(p,m),controllerDominionCharge:dominionChargeAfter};
  next.unlocked=spikeProgress(next).filter(r=>r.unlocked).map(r=>r.role);
  const amount=Number(whole),growth=Number(display(sub(exact,fraction(base))).toFixed(4));

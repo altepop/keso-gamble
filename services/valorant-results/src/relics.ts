@@ -235,7 +235,7 @@ const HIDDEN_VOICE_GEARS=['normal.voice.riddle.three','normal.voice.riddle.five'
 // Alternate four-piece resonance. Unlike the existing fourth gear, this one
 // can be assembled without a transcendent rarity item. No public announcements.
 const VOICE_RESONANCE_FOURTH='normal.voice.alarm';
-const VOICE_RESONANCE_KP=4800;
+const VOICE_RESONANCE_KP=9000;
 function voiceResonanceReady(c:RelicCollection,equipped:Set<string>):boolean {
  return [...HIDDEN_VOICE_GEARS,VOICE_RESONANCE_FOURTH].every(id=>
    equipped.has(id)&&c.items[id]?.origin==='normal'&&c.items[id]?.rarity!=='transcendent'
@@ -338,7 +338,7 @@ export function evaluateRelicBonus(
      if(mode==='voice'&&id==='normal.voice.riddle.fifteen'&&amount===15
        &&voiceResonanceReady(collection,equipped))exotic=VOICE_RESONANCE_KP;
     }
-   else if(special==='voice_ritual')exotic=5400;
+   else if(special==='voice_ritual')exotic=9500;
   }
   lines.push({id,name:def?.name??item.name,mode:sourceMode,
    short:def?.short??item.ability,percent:basePercent,effectivePercent:percent,
@@ -733,7 +733,7 @@ export async function creditVerifiedRelicBonus(
  if(!detail.bonus)return 0;
  let bonus=Math.floor(detail.bonus*relicWinFactor(relicFlags(loadout),kind==='thrill'));
  // Spike Rush keeps its 40/20 calculation base; only its final payout ceiling is raised.
- if(kind==='safe'&&mode!=='unite')bonus=Math.min(bonus,amount*(mode==='voice'?400:mode==='spikerush'?10:1));
+ if(kind==='safe'&&mode!=='unite')bonus=Math.min(bonus,amount*(mode==='voice'?700:mode==='spikerush'?10:1));
  if(mode==='mleague')bonus=Math.min(bonus,amount*TABLE_RELIC_MULTIPLE);
  if(kind==='oneoff'){
   const cap=ONE_OFF_CAPS[mode]!;
