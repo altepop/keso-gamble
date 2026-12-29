@@ -1,6 +1,9 @@
 // Live wallet state is never written to the local demo save.
 const browserStorage=name=>{try{return globalThis[name]??null;}catch{return null;}};
-export function createKpClient({storage,temporaryStorage,request=globalThis.fetch,host=globalThis.location?.hostname??'',randomId=()=>crypto.randomUUID()}={}){
+// A request is given up after 15 seconds and the server commits within seconds of it. Once this much time has passed with
+// no receipt under the operation's own ID, it never arrived: nothing was paid, and play may go on.
+const SETTLED_AFTER=120000;
+export function createKpClient({storage,temporaryStorage,request=globalThis.fetch,host=globalThis.location?.hostname??'',randomId=()=>crypto.randomUUID(),clock=Date.now}={}){
  const persistent=storage??browserStorage('localStorage');
  const temporary=temporaryStorage??storage??browserStorage('sessionStorage');
  // Login survives closing the Activity. An in-flight payment belongs to its own tab.
@@ -22,6 +25,8 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
  let token=read(persistent,tokenKey),pending;remembered=!!token;
  if(!token){token=read(temporary,tokenKey);if(token){try{saveToken(token);}catch{}}}
  try{pending=JSON.parse(read(pendingStorage,pendingKey)||'null');}catch{pending=null;}
+ // Kept by an older version, or by a clock that has since been set back: start waiting from now.
+ if(pending&&!(pending.at<=clock())){pending={...pending,at:clock()};try{write(pendingKey,JSON.stringify(pending));}catch{ /* Still waits in memory. */ }}
  async function api(path,body,session=token){
   let response;try{response=await request(root+'/api/kp/'+path,{method:body?'POST':'GET',headers:{...(session?{Authorization:'Bearer '+session}:{}),...(body?{'Content-Type':'application/json'}:{})},...(body?{body:JSON.stringify(body)}:{}),cache:'no-store',signal:AbortSignal.timeout(15000)});}catch{throw Object.assign(Error('通信を確認できません。送信済みの操作は「通信結果を確認」で確認できます。'),{network:true});}
   let data=null;try{data=await response.json();}catch{}
@@ -47,10 +52,12 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   saveToken(candidate);token=candidate;ownerUserId=state.selfUserId;return state;
  }
  let checking=false;
- const retryablePending=()=>Boolean(pending?.owner&&pending.owner===ownerUserId&&!pending.retryAttempted&&!['stock-shock','stock-guerrilla-toggle'].includes(pending.action));
+ // Owner market tools leave no receipt, so a missing one says nothing about them.
+ const receipted=()=>!['stock-shock','stock-guerrilla-toggle'].includes(pending.action);
+ const retryablePending=()=>Boolean(pending?.owner&&pending.owner===ownerUserId&&!pending.retryAttempted&&receipted());
  function clearPending(){write(pendingKey,null);pending=null;}
  async function submitPending(retry=false,onCasinoView){
-  let result;try{result=await api('operation',{...(onCasinoView?{casinoView:true}:{}),id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if(!retry&&error.definitive&&[400,403,429].includes(error.status))clearPending();throw error;}
+  let result;try{result=await api('operation',{...(onCasinoView?{casinoView:true}:{}),id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});}catch(error){if((!retry||receipted())&&error.definitive&&[400,403,429].includes(error.status))clearPending();throw error;}
   if(!result||!Object.hasOwn(result,'result'))throw Error('応答を確認できません。通信結果を確認してください。');
   clearPending();
   if(onCasinoView&&result.casinoView)onCasinoView(result.casinoView);
@@ -65,9 +72,13 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
     const state=await readState();
     if(pending.owner&&pending.owner!==state.selfUserId)throw Error('別の口座に未確認の操作があります。');
    }
-   const receipt=await api('operation/receipt',pending);
+   const receipt=await api('operation/receipt',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});
    if(receipt?.status==='committed'){clearPending();return {status:'committed'};}
-   if(receipt?.status==='unknown')throw Error('取引の確定記録がまだ確認できません。未成立とは限りません。操作は保存されています。');
+   if(receipt?.status==='unknown'){
+    const wait=pending.owner&&receipted()?SETTLED_AFTER-(clock()-pending.at):NaN;
+    if(wait<=0){clearPending();return {status:'not-arrived'};}
+    throw Error('取引の確定記録がまだ確認できません。未成立とは限りません。操作は保存されています。'+(wait>0?`あと${Math.ceil(wait/1000)}秒待って「通信結果を確認」を押すと、続きから遊べます。`:''));
+   }
    throw Error('通信結果を確定できません。操作は保存されています。');
   }finally{checking=false;}
  }
@@ -80,7 +91,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
    const receipt=await api('operation/receipt',{id:pending.id,action:pending.action,args:pending.args,owner:pending.owner});
    if(receipt?.status==='committed'){clearPending();return {status:'committed'};}
    if(receipt?.status!=='unknown')throw Error('通信結果を確定できません。');
-   const next={...pending,retryAttempted:true};
+   const next={...pending,retryAttempted:true,at:clock()};
    write(pendingKey,JSON.stringify(next));pending=next;
    return await submitPending(true);
   }finally{checking=false;}
@@ -176,7 +187,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   hoyoLink:(game,uid)=>api('hoyo/link',{game,uid}),
   hoyoRefresh:game=>api('hoyo/refresh',{game}),
   hoyoUnlink:game=>api('hoyo/unlink',{game}),
-  async operate(action,args,onCasinoView){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:(action==='fund-pledge'?'fund-pledge-':'')+randomId(),action,args,owner:ownerUserId};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending(false,onCasinoView);}finally{checking=false;}},
+  async operate(action,args,onCasinoView){if(pending||checking)throw Error('前の通信結果を確認してから操作してください。');if(!ownerUserId)throw Error('口座の本人確認を行ってから操作してください。');const next={id:(action==='fund-pledge'?'fund-pledge-':'')+randomId(),action,args,owner:ownerUserId,at:clock()};write(pendingKey,JSON.stringify(next));pending=next;checking=true;try{return await submitPending(false,onCasinoView);}finally{checking=false;}},
   discardRejected(){if(pending)throw Error('未確認の操作は破棄できません。');},
   async disconnect(){if(pending)throw Error('先に通信結果を確認してください。');if(token){try{await api('logout',{});}catch(error){if(error.status!==401)throw error;}}saveToken(null);token=null;clearSteamLink();},
  };
