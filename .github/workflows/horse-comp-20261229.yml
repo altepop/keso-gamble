@@ -11,11 +11,10 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 3
     steps:
-      - name: Check both rosters, grant once and verify
+      - name: Check linked Riot account, grant once and verify
         env:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          KESO_SMOKE_WALLET_TOKEN: ${{ secrets.KESO_SMOKE_WALLET_TOKEN }}
         run: |
           node <<'NODE'
           const fs=require('node:fs'), assert=require('node:assert/strict')
@@ -28,15 +27,6 @@ jobs:
           }
           async function run(){
             const guild='606131625084059674', id='horse-comp-20261229-ishihara-01', name='不労所得'
-            const owners=[]
-            for(const path of ['state','duels']){
-              const data=await api('https://valorant-results.tealeaforest.workers.dev/api/kp/'+path,env.KESO_SMOKE_WALLET_TOKEN)
-              const matches=data.members.filter(m=>m.name==='石原')
-              assert(matches.length===1,'ambiguous roster')
-              owners.push(matches[0].id)
-            }
-            const owner=owners[0]
-            assert(typeof owner==='string'&&/^\d{15,22}$/.test(owner)&&owner===owners[1])
             const settings=await api('https://api.cloudflare.com/client/v4/accounts/'+env.CLOUDFLARE_ACCOUNT_ID+'/workers/scripts/valorant-results/settings',env.CLOUDFLARE_API_TOKEN)
             const db=settings.result.bindings.find(b=>b.name==='DB'&&b.type==='d1').id
             assert.match(db,/^[a-f0-9-]{36}$/i)
@@ -45,11 +35,15 @@ jobs:
               assert(data.success&&data.result[0].success)
               return data.result[0]
             }
+            const matches=(await query("SELECT DISTINCT a.user FROM kp_accounts a JOIN tracked_players t ON a.puuid=t.puuid AND lower(a.riot)=lower(t.riot_id) WHERE a.guild=? AND lower(a.riot) LIKE 'h1d3g1g4s#%'",[guild])).results
+            assert(matches.length===1,'ambiguous account')
+            const owner=matches[0].user
+            assert(/^\d{15,22}$/.test(owner))
             const ability=Math.round((.6+.25*Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random()))*1000)/1000
             const result=await query(`INSERT INTO kp_horses(id,guild,owner,name,grade,ability,style,box,price,created_at)
               SELECT ?,w.guild,w.user,?,3,?,?,'platinum',0,?
               FROM kp_wallets w JOIN kp_state s ON s.guild=w.guild AND s.user=w.user
-              WHERE w.guild=? AND w.user=? AND NOT EXISTS(SELECT 1 FROM kp_horses WHERE id=?)
+              WHERE w.guild=? AND w.user=? AND EXISTS(SELECT 1 FROM kp_accounts WHERE guild=w.guild AND user=w.user AND lower(riot) LIKE 'h1d3g1g4s#%') AND NOT EXISTS(SELECT 1 FROM kp_horses WHERE id=?)
               AND NOT EXISTS(SELECT 1 FROM kp_horses WHERE guild=w.guild AND owner=w.user AND name=?)
               AND (SELECT count(*) FROM kp_horses WHERE guild=w.guild AND owner=w.user AND sold_at IS NULL AND retired_at IS NULL)<3 LIMIT 1`,
               [id,name,ability,Math.floor(Math.random()*4),Date.now(),guild,owner,id,name])
