@@ -322,3 +322,19 @@ test('the second use of each agent posts once, never revealing hidden trials',as
  assert.equal(rows().length,2,'each agent has its own independent milestone');
  f.close();
 });
+test('three times the grown part still fits the stored bound, even at the best possible 領域制圧 match',()=>{
+ const p={...complete(),controllerDominionCharge:6},best=m(duelist.id,{kills:1000,assists:1000,deaths:0});
+ const before=quoteSpike(p,best,1),after=quoteSpike(p,best,1,3);
+ assert.equal(before.amount,6125);assert.equal(after.breakdown.dominionBonus,5000);assert.equal(after.amount,40+3*1085+5000);// 領域制圧 itself is not tripled
+ assert.equal(quoteSpike(complete(),m(),1,3).amount,40+Math.floor(3*(quoteSpike(complete(),m(),1).breakdown.growth)));
+});
+test('a match paid above 1,000 KP still gets the relic bonus on its base, once',async()=>{
+ const {creditVerifiedRelicBonus}=await import('../src/relics.ts');const f=await fixture();
+ f.sql.prepare('INSERT INTO spike_profiles(guild,puuid,user,data) VALUES(?,?,?,?) ON CONFLICT(guild,puuid) DO UPDATE SET data=excluded.data').run(guild,'p-one',one,JSON.stringify(complete()));
+ f.sql.exec("UPDATE kp_settings SET value='0' WHERE key='mode_swing_started_at'");
+ const paid=await collectKpMatch(f.env,mapping,raw('tripled'),'p-one');assert.ok(paid!>1000);
+ const id=kpEventId(guild,'tripled','p-one');assert.equal(f.sql.prepare('SELECT COUNT(*) n FROM spike_dominion_rewards').get()!.n,1);
+ f.sql.prepare('UPDATE kp_state SET data=json_set(data,\'$.relics\',json(?)) WHERE user=?').run(JSON.stringify({totalSummons:1,equipped:['normal.pact.void'],items:{'normal.pact.void':{id:'normal.pact.void',origin:'normal',name:'x',rarity:'ancient',power:290,ability:'',count:1}}}),one);
+ const bonus=await creditVerifiedRelicBonus(f.env,guild,one,id,'spikerush',paid!,true);assert.ok(bonus>=120&&bonus<=400,String(bonus));
+ assert.equal(await creditVerifiedRelicBonus(f.env,guild,one,id,'spikerush',paid!,true),0);
+});

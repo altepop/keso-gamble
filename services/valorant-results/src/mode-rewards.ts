@@ -5,6 +5,8 @@ import type {Match} from './results.ts';
 import type {KpEnv} from './kp.ts';
 export const MODE_REWARD_VERSION=rules.version;
 export const UNRATED_REWARD_VERSION=rules.unrated.version;
+/** 2026-12-29: each mode keeps its own theme and only its high point grows. Matches started before the cutoff keep their rules. */
+export const MODE_SWING_VERSION=rules.swing.version;
 export const TEAM_SWIFT_REWARD_VERSION='team-swift-rewards-v7';
 const LEGACY_UNRATED_LOTTERY=[{weight:2000,amount:-500},{weight:3000,amount:-100},{weight:3797,amount:0},{weight:800,amount:500},{weight:300,amount:2000},{weight:100,amount:10000},{weight:3,amount:100000}] as const;
 const rates:Record<string,{win:number;loss:number;bottom:number}>={competitive:{win:900,loss:200,bottom:-400},unrated:{win:450,loss:-50,bottom:-200},swiftplay:{win:180,loss:-20,bottom:-60},teamdeathmatch:{win:70,loss:0,bottom:-30},escalation:{win:70,loss:0,bottom:-30},replication:{win:180,loss:-20,bottom:-60}};
@@ -29,7 +31,7 @@ function weightedTier(roll:number,tiers:readonly {weight:number;amount:number}[]
  throw Error('Invalid escalation tier weights');
 }
 /** Stable, mutually exclusive draw for each completed match and player. */
-export function escalationFor(id:string,outcome:string|null,oddsV6=true):EscalationSpin|null{
+export function escalationFor(id:string,outcome:string|null,oddsV6=true,denominator:number=rules.escalation.bigChanceDenominator):EscalationSpin|null{
  if(outcome!=='win'&&outcome!=='loss')return null;
  // Preserve the v5 event roll (and both 0.1% super outcomes). A second
  // deterministic draw increases resolution to 1/100,000,000 for 1-in-24 odds.
@@ -39,7 +41,7 @@ export function escalationFor(id:string,outcome:string|null,oddsV6=true):Escalat
  const roll=oddsV6?oldRoll*scale+draw('escalation-event-fraction:'+id):oldRoll;
  if(roll<each*scale){const prize=weightedTier(draw('escalation-lucky:'+id),rules.escalation.luckyTiers);return {kind:'super-lucky',tier:prize.tier,award:prize.amount};}
  if(roll<2*each*scale)return {kind:'super-unlucky',tier:0,award:0};
- const bigRange=oddsV6?100000000/rules.escalation.bigChanceDenominator:rules.escalation.bigChancePercent*100;
+ const bigRange=oddsV6?100000000/denominator:rules.escalation.bigChancePercent*100;
  if(roll<2*each*scale+bigRange){
   const prize=weightedTier(draw('escalation-big:'+id),oddsV6?rules.escalation.bigTiers:V5_BIG_TIERS);
   return {kind:'big',tier:prize.tier,award:outcome==='win'?prize.amount:-prize.amount};
@@ -58,8 +60,8 @@ function swiftBigSide(id:string):1|-1{
  for(let attempt=0;attempt<16;attempt++){const roll=draw('swift-big-sign:'+id+':'+attempt);if(roll<limit)return swiftBigSideAt(roll);}
  throw Error('Swift sign draw exhausted');
 }
-export function swiftSpecialFor(id:string,outcome:string|null):EscalationSpin|null{
- const spin=escalationFor('swift:'+id,outcome,true);
+export function swiftSpecialFor(id:string,outcome:string|null,swing=false):EscalationSpin|null{
+ const spin=escalationFor('swift:'+id,outcome,true,swing?rules.swing.swiftplay.bigChanceDenominator:undefined);
  return spin?.kind==='big'?{...spin,award:Math.abs(spin.award)*swiftBigSide(id)}:spin;
 }
 const stat=(n:unknown):n is number=>Number.isSafeInteger(n)&&Number(n)>=0;
@@ -70,7 +72,7 @@ export function jackpotPost(user:string,amount:number,v8=false){
   :`🎰💥 <@${user}> アンレ勝利の抽選で **+${amount.toLocaleString('ja-JP')} KP** の大当たりや！`;
 }
 /** Party proof must be complete on the own team; a missing party ID is not a solo ID. */
-export function teamDeathmatchPartyBonus(raw:Match,puuid:string):number{
+export function teamDeathmatchPartyBonus(raw:Match,puuid:string,swing=false):number{
  const subject=raw.players.find(p=>p.puuid===puuid),rule=rules.teamdeathmatch.party;
  if(typeof subject?.party_id!=='string'||!subject.party_id.trim())return 0;
  const own=raw.teams.filter(t=>t.team_id===subject.team_id),enemy=raw.teams.filter(t=>t.team_id!==subject.team_id);
@@ -82,9 +84,9 @@ export function teamDeathmatchPartyBonus(raw:Match,puuid:string):number{
  if(party.length<rule.minimumMembers||opponents.some(p=>p.party_id===subject.party_id)||party.some(p=>!stat(p.stats?.assists)))return 0;
  const gap=team.reduce((n,p)=>n+p.stats!.kills!,0)-opponents.reduce((n,p)=>n+p.stats!.kills!,0);
  const contributes=(at:number)=>party.every(p=>p.stats!.kills!+p.stats!.assists!>=at);
- return gap>=rule.upperGap&&contributes(rule.upperContribution)?rule.upperBonus:gap>=rule.lowerGap&&contributes(rule.lowerContribution)?rule.lowerBonus:0;
+ return gap>=rule.upperGap&&contributes(rule.upperContribution)?(swing?rules.swing.teamdeathmatch.partyUpperBonus:rule.upperBonus):gap>=rule.lowerGap&&contributes(rule.lowerContribution)?rule.lowerBonus:0;
 }
-export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,escalationV5=true,escalationV6=true,unratedV7=true,teamSwiftV7=true):{base:number;net:number;note:string;lottery?:number;escalation?:EscalationSpin}{
+export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,escalationV5=true,escalationV6=true,unratedV7=true,teamSwiftV7=true,swing=false):{base:number;net:number;note:string;lottery?:number;escalation?:EscalationSpin}{
  if(mode==='spikerush'||!['win','loss','draw',null].includes(outcome))return {base:0,net:0,note:''};
  const p=raw.players.find(p=>p.puuid===puuid),s=p?.stats,id=raw.metadata.match_id+':'+puuid;
  let base=0,bonus=0,note='';
@@ -95,7 +97,7 @@ export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,es
   const first=s&&stat(s.kills)&&s.kills>=rules.deathmatch.requiredKills&&kills.every(stat)&&s.kills===Math.max(...kills as number[]);
   if(s&&stat(s.kills)&&stat(s.deaths))base=first&&chance('deathmatch-first:'+id,30)?1000:s.kills<s.deaths?-50:0;
  }else{
-  const rate=rates[mode];if(!rate)return {base:0,net:0,note:''};
+  const rate=swing&&mode==='competitive'?rules.swing.competitive:rates[mode];if(!rate)return {base:0,net:0,note:''};
   const team=raw.players.filter(t=>t.team_id===p?.team_id),scores=team.map(p=>p.stats?.score);
   const bottom=outcome==='loss'&&team.length===5&&scores.every(stat)&&stat(s?.score)&&s.score===Math.min(...scores as number[]);
   base=outcome==='win'?rate.win:outcome==='loss'?(bottom?rate.bottom:rate.loss):0;
@@ -108,7 +110,7 @@ export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,es
   if(mode==='swiftplay'&&outcome==='win'){
    const own=raw.teams?.find(t=>t.team_id===p?.team_id),enemy=raw.teams?.find(t=>t.team_id!==p?.team_id);
    if(raw.teams?.length===2&&own?.won===true&&enemy?.won===false&&own.rounds?.won===5&&enemy.rounds?.won===0){
-    const sweep=teamSwiftV7?rules.swiftplay.cleanSweepBonus:400;base+=sweep;note=`（5対0 +${sweep} KP）`;
+    const sweep=swing?rules.swing.swiftplay.cleanSweepBonus:teamSwiftV7?rules.swiftplay.cleanSweepBonus:400;base+=sweep;note=`（5対0 +${sweep} KP）`;
     if(teamSwiftV7&&stat(s?.kills)&&stat(s?.assists)&&s.kills+s.assists>=rules.swiftplay.contributionThreshold){base+=rules.swiftplay.contributionBonus;note+=`（圧勝貢献 +${rules.swiftplay.contributionBonus} KP）`;}
    }
   }
@@ -122,7 +124,7 @@ export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,es
    if(escalation?.kind==='super-unlucky')note='（📩 超アンラッキー：手持ちKP半額）';
   }
   if(mode==='swiftplay'&&teamSwiftV7){
-   const spin=swiftSpecialFor(id,outcome);
+   const spin=swiftSpecialFor(id,outcome,swing);
    if(spin&&(rules.swiftplay.specialScope==='all'||spin.kind==='big')){
     escalation=spin;
     if(spin.kind==='big'){
@@ -135,9 +137,9 @@ export function valoKp(raw:Match,puuid:string,mode:string,outcome:string|null,es
   if((mode==='teamdeathmatch'||mode==='escalation')&&outcome==='win'&&s&&stat(s.kills)&&stat(s.deaths)){
    const rule=rules[mode],kd=(threshold:number)=>s.kills!>0&&(s.deaths===0||s.kills!>=threshold*s.deaths!);
    const onlyTop=mode!=='escalation'||(team.length===5&&team.every(t=>stat(t.stats?.kills))&&team.filter(t=>t.puuid!==puuid).every(t=>t.stats!.kills!<s.kills!));
-   if(onlyTop){bonus=s.kills>=rule.upperKills&&kd(rule.upperKd)?rule.upperBonus:s.kills>=rule.lowerKills&&kd(rule.lowerKd)?rule.lowerBonus:0;}
+   if(onlyTop){bonus=s.kills>=rule.upperKills&&kd(rule.upperKd)?(swing&&mode==='teamdeathmatch'?rules.swing.teamdeathmatch.upperBonus:rule.upperBonus):s.kills>=rule.lowerKills&&kd(rule.lowerKd)?rule.lowerBonus:0;}
    if(bonus&&mode==='escalation'&&chance('escalation-performance:'+id,rules.escalation.tripleChancePercent)){bonus*=3;note+='（成績ボーナス3倍）';}
-   if(mode==='teamdeathmatch'&&teamSwiftV7){const joint=teamDeathmatchPartyBonus(raw,puuid);if(joint>0&&joint>=bonus){bonus=joint;note+='（パーティ共同達成）';}}
+   if(mode==='teamdeathmatch'&&teamSwiftV7){const joint=teamDeathmatchPartyBonus(raw,puuid,swing);if(joint>0&&joint>=bonus){bonus=joint;note+='（パーティ共同達成）';}}
    if(bonus)note+=`（成績ボーナス +${bonus} KP）`;
   }
  }
@@ -161,7 +163,7 @@ export async function ensureModeRewards(env:KpEnv){
     VALUES('esc-extra:'||NEW.id,NEW.guild,NEW.user,NEW.balance_after-NEW.balance_before,'match',NEW.at);
     END`),
   ]);
-  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?),('unrated_v8_started_at',?),('unrated_skill_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now())).run();
+  await env.DB.prepare("INSERT OR IGNORE INTO kp_settings(key,value) VALUES('escalation_v5_started_at',?),('escalation_v6_started_at',?),('valo_v7_started_at',?),('unrated_v8_started_at',?),('unrated_skill_started_at',?),('mode_swing_started_at',?)").bind(String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now()),String(Date.now())).run();
   if(active)return;
   await env.DB.batch([
    env.DB.prepare('CREATE TABLE IF NOT EXISTS kp_reward_notes(id TEXT PRIMARY KEY,note TEXT NOT NULL)'),

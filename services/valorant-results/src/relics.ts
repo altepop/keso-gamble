@@ -714,8 +714,10 @@ export async function creditVerifiedRelicBonus(
   const spike=await env.DB.prepare(`SELECT json_extract(detail,'$.gamesBefore') AS gamesBefore,json_extract(detail,'$.base') AS base
    FROM spike_rewards WHERE id=? AND guild=? AND user=?
    UNION ALL SELECT json_extract(detail,'$.gamesBefore') AS gamesBefore,json_extract(detail,'$.base') AS base
-   FROM spike_overdrive_rewards WHERE id=? AND guild=? AND user=?`)
-   .bind(receipt,guild,user,receipt,guild,user).first<{gamesBefore:number;base:number}>();
+   FROM spike_overdrive_rewards WHERE id=? AND guild=? AND user=?
+   UNION ALL SELECT json_extract(detail,'$.gamesBefore') AS gamesBefore,json_extract(detail,'$.base') AS base
+   FROM spike_dominion_rewards WHERE id=? AND guild=? AND user=?`)
+   .bind(receipt,guild,user,receipt,guild,user,receipt,guild,user).first<{gamesBefore:number;base:number}>();
   if(!spike||!Number.isSafeInteger(spike.gamesBefore)||spike.gamesBefore<0)return 0;
   spikeGamesBefore=spike.gamesBefore;
   // Owner decision 2026-11-05: relics apply to the Spike Rush BASE only (win 40 / loss 20), not to the

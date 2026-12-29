@@ -159,3 +159,23 @@ test('unrated skill bonuses: the best step of kills, KD and assists add up, for 
  assert.equal(bonus(30,10,15,false),0,'a loss is unchanged');assert.equal(bonus(29,10,15,true,false),0,'an earlier match is unchanged');
  const raw=game('skill','unrated',true,25,12);assert.match(unratedV8(raw,'me','win',true).note,/25キル以上\+2000・KD2\.0以上\+2000/);
 });
+
+const swung=(raw:Match,mode:string,outcome:string|null)=>valoKp(raw,'me',mode,outcome,true,true,true,true,true);
+test('the 2026-12-29 change moves only each mode’s high point; every other amount and mode stays',()=>{
+ for(let n=0;n<60;n++){
+  const win=swung(game('sw'+n,'competitive'),'competitive','win');assert.equal(win.base,3000);assert.equal(win.net,applyLuck(3000,luckFor('valo:sw'+n+':me')));
+  assert.equal(swung(game('sl'+n,'competitive',false),'competitive','loss').base,200);
+  const last=game('sb'+n,'competitive',false);last.players[0].stats!.score=0;assert.equal(swung(last,'competitive','loss').base,-4000);
+  for(const mode of ['deathmatch','replication','escalation','unrated'])assert.deepEqual(swung(game('same'+n,mode),mode,'win'),valoKp(game('same'+n,mode),'me',mode,'win'));
+ }
+ const tdm=(kills:number)=>swung(game('t'+kills,'hurm',true,kills,10),'teamdeathmatch','win').base;
+ assert.equal(tdm(10),70);assert.equal(tdm(30),270);assert.equal(tdm(40),6070);
+ assert.equal(swung(game('tl','hurm',false,40,10),'teamdeathmatch','loss').base,0);
+ assert.equal(swung(partyMatch(25,25),'teamdeathmatch','win').base,5070);assert.equal(swung(partyMatch(20,20),'teamdeathmatch','win').base,270);
+});
+test('swift after the change: 5-0 pays 5,000 more and one game in eight is a big one, never redrawn',async()=>{
+ const {swiftSpecialFor}=await import('../src/mode-rewards.ts');
+ let big=0;for(let i=0;i<40000;i++){const spin=swiftSpecialFor('n'+i,'win',true);if(spin?.kind==='big')big++;assert.deepEqual(swiftSpecialFor('n'+i,'loss',true),spin);}
+ assert(big>4700&&big<5300,String(big));
+ for(let i=0;i<200;i++){const r=game('sweep'+i,'swiftplay');r.teams[1].rounds!.won=0;const q=swung(r,'swiftplay','win');if(!q.escalation)assert.equal(q.base,5180);}
+});

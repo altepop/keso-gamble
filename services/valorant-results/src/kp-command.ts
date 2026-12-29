@@ -3,7 +3,7 @@ import {predictionCommand} from './discord-command.ts';
 import {GAME_CENTER_COMMANDS} from './game-center.ts';
 import {MUSIC_COMMAND} from './music-command.ts';
 // Register these guild commands individually; never replace /death, /valo or the Activity entry point.
-export const KP_COMMAND_VERSION='kp-slash-v38-se';
+export const KP_COMMAND_VERSION='kp-slash-v39-swing';
 export const kpCommands=[
  {type:1,name:'kp',description:'KESO PLAY｜KP残高・ランキング',options:[
   {type:1,name:'balance',description:'自分の残高と最近の入出金（本人だけに表示）'},
@@ -19,7 +19,7 @@ export const kpCommands=[
     choices:[{name:'デュエリスト',value:'Duelist'},{name:'イニシエーター',value:'Initiator'},{name:'コントローラー',value:'Controller'},{name:'センチネル',value:'Sentinel'}]},
   ]},
  ]},
- {type:1,name:'dm',description:'KESO PLAY｜デスマッチ1日1回の40キル・5,000KPチャレンジ',options:[
+ {type:1,name:'dm',description:'KESO PLAY｜デスマッチ1日1回の40キル・10,000KPチャレンジ',options:[
   {type:1,name:'start',description:'次に始めるデスマッチ1試合に挑戦（成功5,000KP／失敗0KP）'},
   {type:1,name:'status',description:'今日の挑戦権・結果を確認'},
  ]},

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { titleView, playView } from '../js/progression-views.js';
 import { ORDERS } from '../js/progression.js';
 
-const live=claims=>({serverWallet:true,cash:0,claims,directives:[],rewardRates:{competitive:{win:900,loss:-200,bottom:-400}}});
+const live=claims=>({serverWallet:true,cash:0,claims,directives:[],rewardRates:{competitive:{win:3000,loss:200,bottom:-4000}}});
 test('入出金履歴：減額は「減額」と −、入金は「入金」と +、0は ±0（「+-」や「支給済み」の減額は出さない）',()=>{
  const html=playView(live([{id:'a',activity:'competitive',reference:'m1',reward:-200,status:'approved',time:1},{id:'b',activity:'competitive',reference:'m2',reward:900,status:'approved',time:2},{id:'c',activity:'teamdeathmatch',reference:'m3',reward:0,status:'approved',time:3}]),{},'');
  assert.doesNotMatch(html,/\+-|\+−/);assert.doesNotMatch(html,/支給済み/);
@@ -11,10 +11,10 @@ test('入出金履歴：減額は「減額」と −、入金は「入金」と 
  assert.match(html,/<span class="badge">入金<\/span><h3>コンペ<\/h3>.*?<strong>\+900 KP<\/strong>/s);
  assert.match(html,/<span class="badge">±0<\/span>.*?<strong>±0 KP<\/strong>/s);
 });
-test('指名の説明は今の価格（コンペ40,000 KP＝45勝ぶん）とタイトル・本番画面で一致する',()=>{
+test('指名の説明は今の価格（コンペ40,000 KP＝14勝ぶん）とタイトル・本番画面で一致する',()=>{
  const cost=ORDERS.find(o=>o.id==='competitive').cost;assert.equal(cost,40000);
  const title=titleView({}),play=playView(live([]),{},'');
- for(const html of [title,play]){assert.match(html,/仲間をコンペに指名するのは 40,000 KP（45勝ぶん）/);assert.doesNotMatch(html,/3勝ぶん/);}
+ for(const html of [title,play]){assert.match(html,/仲間をコンペに指名するのは 40,000 KP（14勝ぶん）/);assert.doesNotMatch(html,/3勝ぶん/);}
 });
 test('入出金履歴は台帳の全種類（雀魂・ユナイト・手動調整・返済など）を、ラベルと符号つきで出す',()=>{
  const html=playView({...live([]),ledger:[{id:'a',kind:'mahjong',label:'雀魂',detail:'',delta:-600,time:3},{id:'b',kind:'unite',label:'ポケモンユナイト',detail:'',delta:200,time:2},{id:'c',kind:'grant',label:'手動調整',detail:'',delta:0,time:1},{id:'d',kind:'match',label:'VALORANT <コンペ>',detail:'m1',delta:-200,time:0}]},{},'');
@@ -33,12 +33,12 @@ test('スパクラの表向き説明は短く、旧固定額と共通倍率を�
 
 test('モード別の例外を説明し、旧35キル一律ボーナスを案内しない',()=>{
  const html=playView(live([]),{},'');
- for(const text of ['40キルでトップ','5対0','味方単独キルトップ','0.1%','連敗で −100','共通倍率の対象外'])assert.ok(html.includes(text));
+ for(const text of ['40キルで1位なら +10,000 KP','下がると −3,000 KP','5対0','味方単独キルトップ','0.1%','連敗で −100','共通倍率の対象外'])assert.ok(html.includes(text));
  assert.doesNotMatch(html,/勝ち負けに関係なく|勝てばプラス|35キル以上で.*150/);
 });
 test('報酬の表：コンペの負けがプラスなら「負け +200 KP」と出す（最下位はマイナスのまま）',()=>{
- const html=playView({...live([]),rewardRates:{competitive:{win:900,loss:200,bottom:-400}}});
- assert.match(html,/勝ち \+900 KP<br>負け \+200 KP／最下位 −400 KP/);
+ const html=playView({...live([]),rewardRates:{competitive:{win:3000,loss:200,bottom:-4000}}});
+ assert.match(html,/勝ち \+3,000 KP<br>負け \+200 KP／最下位 −4,000 KP/);
 });
 
 test('LOOP chapter clear rewards show the 10x first-clear amounts',()=>{
@@ -51,7 +51,7 @@ test('LOOP chapter clear rewards show the 10x first-clear amounts',()=>{
 
 test('approved unrated and Skirmish amounts are shown alongside corrected existing Escalation odds',()=>{
  const html=playView({...live([]),rewardRates:{unrated:{win:70,loss:-50,bottom:-200}}});
- for(const text of ['勝利 1,000〜100,000 KP','45%で1,000','当選額全体に遺物補正','3勝750→4勝2,000','5勝なら5,000','1/24','Ⅰ 500 KP：35%','Ⅴ 15,000 KP：4%'])assert(html.includes(text),text);
+ for(const text of ['勝利 1,000〜100,000 KP','45%で1,000','当選額全体に遺物補正','3勝5,000→4勝15,000','5勝なら50,000','1/8','Ⅰ 500 KP：35%','Ⅴ 15,000 KP：4%'])assert(html.includes(text),text);
  assert.doesNotMatch(html,/勝ち \+370 KP|勝っても抽選でマイナス|3勝600|5勝なら1,500|全試合の15%|等級別40／30／20／8／2%/);
 });
 

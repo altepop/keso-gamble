@@ -3,10 +3,13 @@ import {kpEventId} from './kp.ts';
 import {creditVerifiedRelicBonus} from './relics.ts';
 import {enqueue,ensurePosts} from './racing-posts.ts';
 export const SKIRMISH_POLICY='skirmish-risk-v1';
-export const SKIRMISH_PRIZES=[0,50,250,750,2000,5000] as const;
+export const SKIRMISH_PRIZES=[0,500,1500,5000,15000,50000] as const;
+/** Matches started before 2026-12-29's change. A pot already held keeps its amount. */
+const OLD_PRIZES=[0,50,250,750,2000,5000] as const;
 // The last step is paid at once; every step before it is held for 受取／続行.
 const SKIRMISH_TOP=SKIRMISH_PRIZES.length-1;
 export interface SkirmishState {guild:string;puuid:string;user:string;wins:number;pot:number;phase:'ready'|'choice'|'armed';eligible_after:number;last_end:number;version:number}
+const kp=(n:number)=>n.toLocaleString('ja-JP');
 const ready=new WeakMap<object,Promise<void>>();
 export async function ensureSkirmish(env:KpEnv){
  if(ready.has(env.DB))return ready.get(env.DB)!;
@@ -29,7 +32,7 @@ async function insert(env:KpEnv,s:SkirmishState,next:Omit<SkirmishState,'version
  .bind(r.id,r.kind,s.guild,s.puuid,s.user,r.match??'',r.outcome??null,next.wins,next.pot,next.phase,next.eligible_after,next.last_end,s.version,r.delta,r.note,r.now,s.guild,s.puuid,s.user,s.version).run();
 }
 /** Called only for server-fetched, completed matches in a verified public queue, after account/cutoff checks. */
-export async function settleSkirmishMatch(env:KpEnv,input:{guild:string;puuid:string;user:string;match:string;start:number;end:number;win:boolean;now:number}){
+export async function settleSkirmishMatch(env:KpEnv,input:{guild:string;puuid:string;user:string;match:string;start:number;end:number;win:boolean;now:number;swing?:boolean}){
  if(!input.match||!input.puuid||![input.start,input.end,input.now].every(n=>Number.isSafeInteger(n)&&n>=0)||input.start>=input.end||input.end>input.now+60000)throw Error('Invalid Skirmish match');
  await ensureSkirmish(env);const id=kpEventId(input.guild,input.match,input.puuid);
  await env.DB.prepare('INSERT OR IGNORE INTO skirmish_state(guild,puuid,user) VALUES(?,?,?)').bind(input.guild,input.puuid,input.user).run();
@@ -37,13 +40,13 @@ export async function settleSkirmishMatch(env:KpEnv,input:{guild:string;puuid:st
   const old=await env.DB.prepare('SELECT delta,note FROM skirmish_receipts WHERE id=? AND user=?').bind(id,input.user).first<{delta:number;note:string}>();if(old)return old;
   const s=await skirmishState(env,input.guild,input.user);if(!s||s.puuid!==input.puuid)throw Error('Skirmish owner mismatch');
   const next={...s,last_end:Math.max(s.last_end,input.end)};let delta=0,note='';
-  if(s.phase==='choice')note=`（保留 ${s.pot} KP。/kp balance で受取か続行を選択。未選択中の試合は対象外）`;
+  if(s.phase==='choice')note=`（保留 ${kp(s.pot)} KP。/kp balance で受取か続行を選択。未選択中の試合は対象外）`;
   else if(input.start<s.last_end||input.start<s.eligible_after)note='（続行の選択前に開始した試合・古い試合は対象外）';
-  else if(!input.win){next.wins=0;next.pot=0;next.phase='ready';note=s.pot?`（保留 ${s.pot} KPを失いました。口座のKPは減りません）`:'（次の勝利から挑戦開始）';}
+  else if(!input.win){next.wins=0;next.pot=0;next.phase='ready';note=s.pot?`（保留 ${kp(s.pot)} KPを失いました。口座のKPは減りません）`:'（次の勝利から挑戦開始）';}
   else {
-   const wins=s.wins+1;
-   if(wins===SKIRMISH_TOP){delta=SKIRMISH_PRIZES[SKIRMISH_TOP];next.wins=0;next.pot=0;next.phase='ready';next.eligible_after=input.end;note=`（${SKIRMISH_TOP}連勝！${delta.toLocaleString('ja-JP')} KPを自動受取）`;}
-   else{next.wins=wins;next.pot=SKIRMISH_PRIZES[wins];next.phase='choice';note=`（${wins}勝・${next.pot} KP保留。次の試合を始める前に受取か続行を選択：/kp balance）`;}
+   const wins=s.wins+1,prizes=input.swing===false?OLD_PRIZES:SKIRMISH_PRIZES;
+   if(wins===SKIRMISH_TOP){delta=prizes[SKIRMISH_TOP];next.wins=0;next.pot=0;next.phase='ready';next.eligible_after=input.end;note=`（${SKIRMISH_TOP}連勝！${delta.toLocaleString('ja-JP')} KPを自動受取）`;}
+   else{next.wins=wins;next.pot=prizes[wins];next.phase='choice';note=`（${wins}勝・${kp(next.pot)} KP保留。次の試合を始める前に受取か続行を選択：/kp balance）`;}
   }
   const result=await insert(env,s,next,{id,kind:'match',match:input.match,outcome:input.win?'win':'loss',delta,note,now:input.now});
   if(result.meta.changes){
@@ -58,9 +61,9 @@ export async function settleSkirmishMatch(env:KpEnv,input:{guild:string;puuid:st
 }
 export function skirmishPrompt(s:SkirmishState|null){
  if(!s)return {content:'スカーミッシュの最初の勝利から挑戦が始まります。',components:[]};
- const content=s.phase==='choice'?`🔥 スカーミッシュ ${s.wins}勝：**${s.pot} KP保留**\nここで受け取る？ 続行すると次の勝利で${SKIRMISH_PRIZES[s.wins+1]} KP。負けると保留分は0。\n続行は次の試合を始める前に選んでください。`:
- s.phase==='armed'?`🔥 次のスカーミッシュで勝てば${SKIRMISH_PRIZES[s.wins+1]} KP。${s.pot} KPを賭けて続行中。口座残高は賭けていません。`:'スカーミッシュの次の勝利から挑戦開始。';
- const components=s.phase==='choice'?[{type:1,components:[{type:2,style:3,label:`${s.pot} KPを受け取る`,custom_id:`sk:${s.user}:${s.version}:cash`},{type:2,style:4,label:'続行する',custom_id:`sk:${s.user}:${s.version}:continue`}]}]:[];
+ const content=s.phase==='choice'?`🔥 スカーミッシュ ${s.wins}勝：**${kp(s.pot)} KP保留**\nここで受け取る？ 続行すると次の勝利で${kp(SKIRMISH_PRIZES[s.wins+1])} KP。負けると保留分は0。\n続行は次の試合を始める前に選んでください。`:
+ s.phase==='armed'?`🔥 次のスカーミッシュで勝てば${kp(SKIRMISH_PRIZES[s.wins+1])} KP。${kp(s.pot)} KPを賭けて続行中。口座残高は賭けていません。`:'スカーミッシュの次の勝利から挑戦開始。';
+ const components=s.phase==='choice'?[{type:1,components:[{type:2,style:3,label:`${kp(s.pot)} KPを受け取る`,custom_id:`sk:${s.user}:${s.version}:cash`},{type:2,style:4,label:'続行する',custom_id:`sk:${s.user}:${s.version}:continue`}]}]:[];
  return {content,components};
 }
 export const SKIRMISH_BUTTON=/^sk:(\d{15,22}):(\d{1,10}):(cash|continue)$/;
@@ -74,7 +77,7 @@ export async function decideSkirmish(env:KpEnv,guild:string,user:string,custom:s
  if(cash&&s.pot>0)try{await creditVerifiedRelicBonus(env,guild,user,id,'skirmish',s.pot,true,now);}catch{console.warn('relic_skirmish_bonus_pending');}
  const pot=s.pot.toLocaleString('ja-JP'),prize=SKIRMISH_PRIZES[s.wins+1].toLocaleString('ja-JP');
  try{await ensurePosts(env);await enqueue(env,'sk-post:'+id,cash?`💰 <@${user}> スカーミッシュ${s.wins}勝で降りた。**${pot} KP**、手堅く回収や。`:`🔥 <@${user}> スカーミッシュ${s.wins}勝、**${pot} KP** を蹴って続行や！ 次勝ったら ${prize} KP、負けたら全部パー。`,now);}catch{console.warn('skirmish_post_pending');}
- return {content:cash?`${s.pot} KPを受け取りました。次の試合から新しく挑戦できます。`:`続行しました。今から始まる次の試合が対象です。勝てば${SKIRMISH_PRIZES[s.wins+1]} KP、負けると保留分は0。`,components:[]};
+ return {content:cash?`${kp(s.pot)} KPを受け取りました。次の試合から新しく挑戦できます。`:`続行しました。今から始まる次の試合が対象です。勝てば${kp(SKIRMISH_PRIZES[s.wins+1])} KP、負けると保留分は0。`,components:[]};
 }
 const plain=(s:string)=>s.replace(/[\r\n`*_~|<>@]/g,'').slice(0,24);
 /** The あかんbot result of the win that opened a choice carries that member's 受取／続行 buttons, while the choice is
