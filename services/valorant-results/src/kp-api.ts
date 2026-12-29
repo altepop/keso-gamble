@@ -87,7 +87,7 @@ import {mahjongEastApi,mahjongEastAvailable} from './mahjong-east-api.js';
 import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
-import {duelCpuDay} from './duel-cpu-kp.ts';
+import {duelCpuDay,readBrainStats} from './duel-cpu-kp.ts';
 import {linkOwnUnite,uniteStatus} from './unite.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
 import { buyLuxury, luxuryPosts, luxuryView } from './luxury.ts';
@@ -829,6 +829,8 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
     rates:rarityRatesForLevel(level),maxRates:rarityRatesForLevel(10),ratesByLevel:Array.from({length:10},(_,i)=>rarityRatesForLevel(i+1)),
     modeNames:RELIC_MODE_NAMES,catalog:ALL_NORMAL_RELICS,consumableCatalog:NORMAL_CONSUMABLES,relicMarket,exchange:{yields:SHARD_YIELDS,prices:SHARD_PRICES,horseVoucherPrice:MY_HORSE_VOUCHER_PRICE},milestones:SUMMON_MILESTONES,previews,spikeGamesBefore,diagnosis,externalLogs:logs,presets:listRelicPresets(ownedState.relics),economy:personalEconomy,lastNativeEffect:ownedState.relics?.lastNativeEffect??null,nativeRemaining:null});
   }
+  if(request.method==='GET'&&path==='/api/kp/state'&&new URL(request.url).searchParams.get('view')==='brain')
+   return response(await readBrainStats(env,mapping.guildId,owner.user));
   if(request.method==='GET'&&path==='/api/kp/state'&&new URL(request.url).searchParams.get('view')==='casino')
    return response({casinoView:await casinoView(env,mapping.guildId,owner.user)});
   if(request.method==='GET'&&path==='/api/kp/state')return response(await readKpState(env,mapping,owner.user));

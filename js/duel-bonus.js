@@ -39,3 +39,43 @@ export function duelCpuNext(status,game,level,now=Date.now()){
  const left=duelCpuLeft(status,now),gain=duelCpuKp(game,level,now)-left.best[game];
  return gain>0?gain:left.extra&&game!=='trio'?DUEL_CPU_EXTRA:0;
 }
+
+/** Daily difficulty proxies only. Decode each day's double-game prices before scoring. */
+export function duelBrainScore(day,best){
+ const now=day*86400000;
+ const tiers=Object.fromEntries(cpuGames.map(g=>[g,Object.keys(DUEL_CPU_LEVELS).find(l=>duelCpuKp(g,l,now)===best[g])]));
+ if(cpuGames.some(g=>!tiers[g]))return null;
+ const count=t=>cpuGames.filter(g=>tiers[g]===t).length;
+ const points=(...games)=>Math.round(games.reduce((sum,g)=>sum+({easy:30,normal:65,strong:100})[tiers[g]],0)/games.length);
+ return {iq:107-7*count('easy')+5*count('strong'),age:39+3*count('easy')-3*count('strong'),
+ scores:[points('hitblow'),points('othello','connect4'),points('trio','gomoku'),points('bluffdice','poker')]};
+}
+
+export function duelBrainStats(day,user,rows,attempts){
+ const daily=new Map(),week=new Map();
+ for(const r of rows){
+  const bucket=r.day===day?daily:week,key=r.day===day?r.user:r.day;
+  if(!bucket.has(key))bucket.set(key,{});
+  bucket.get(key)[r.game]=r.best;
+ }
+ if(daily.has(user))week.set(day,daily.get(user));
+ const ranked=Array.from(daily,([id,best])=>({id,iq:duelBrainScore(day,best)?.iq})).filter(r=>r.iq!=null).sort((a,b)=>b.iq-a.iq);
+ let rank=0;
+ const ranking=ranked.map((r,i)=>{if(!i||ranked[i-1].iq!==r.iq)rank=i+1;return {...r,rank,mine:r.id===user};});
+ const history=Array.from(week,([d,best])=>{const result=duelBrainScore(d,best);return result&&{...result,day:d};}).filter(Boolean);
+ const average=fn=>history.length?Number((history.reduce((n,h)=>n+fn(h),0)/history.length).toFixed(1)):null;
+ const learning=d=>{
+ const retries=new Map();
+ for(const r of attempts){
+  if(Math.floor((r.occurred_at+32400000)/86400000)!==d)continue;
+  const key=r.game+':'+r.difficulty;
+  if(!retries.has(key))retries.set(key,r.outcome==='loss'?'lost':'skip');
+  else if(retries.get(key)==='lost'&&(r.outcome==='win'||(r.outcome==='draw'&&duelCpuDrawWins(r.game,r.difficulty))))retries.set(key,'won');
+ }
+ const trials=[...retries.values()].filter(s=>s!=='skip'),wins=trials.filter(s=>s==='won').length;
+ return {wins,trials:trials.length,learning:trials.length?Math.round(100*wins/trials.length):null};
+ };
+ const learned=history.map(h=>learning(h.day).learning).filter(n=>n!=null);
+ return {day,ranking,days:history.length,iq:average(h=>h.iq),age:average(h=>h.age),scores:[...[0,1,2,3].map(i=>average(h=>h.scores[i])),learned.length?Number((learned.reduce((n,x)=>n+x,0)/learned.length).toFixed(1)):null],
+ ...learning(day)};
+}

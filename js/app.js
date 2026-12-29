@@ -69,6 +69,23 @@ const sendPveMove=createPveSender();
 const duelPveUi={busy:false,preview:null,match:null,error:'',message:'',sessionInput:'',pending:null,open:false,game:'othello',level:'normal',rewardsOpen:false,rewards:null,rewardsError:'',abandonConfirm:'',skillSummary:null,selectedCell:null,pokerPicks:[],animationSlots:[],animationAt:0};
 const duelHistoryUi={open:false,busy:false,data:null,error:'',mode:'all',game:'all'};
 let duelEntryMode='home';
+let brainCache=null;
+function cpuWithBrain(){
+ const cpu=state.duelCpu;
+ if(!live||duelEntryMode!=='pve'||!wallet.duelBrain)return cpu;
+ const day=Math.floor((Date.now()+32400000)/86400000),owner=state.selfUserId;
+ if(!owner)return cpu;
+ if(!brainCache||brainCache.day!==day||brainCache.owner!==owner||(!brainCache.pending&&Date.now()-brainCache.at>60000&&!duelPveUi.busy&&duelPveUi.match?.turn!=='human')){
+  const request=brainCache={owner,day,pending:true};
+  wallet.duelBrain().then(data=>{
+   if(data.day===day)request.data=data;
+  }).catch(()=>{}).finally(()=>{
+   request.at=Date.now();request.pending=false;
+   if(brainCache===request&&screen==='duels'&&duelEntryMode==='pve'&&!duelPveUi.busy)render();
+  });
+ }
+ return {...cpu,brain:brainCache.data??(brainCache.pending?'loading':'error'),members:state.members};
+}
 const duelEntryProgressUi={busy:false,data:null,error:'',delta:null,owner:null,loadedAt:0};
 async function refreshDuelEntryProgress(force=false){
  if(!live||!wallet.connected||screen!=='duels'||duelEntryProgressUi.busy)return;
@@ -667,7 +684,7 @@ lastSynced:duelLastGoodFetch,pendingRetry:!!duelPendingAction,historyHasMore:due
    watching:duelSpectatorWatching,message:duelSpectatorMessage,error:duelSpectatorError,
    matches:duelSpectatorMatches,loaded:duelSpectatorLobbyLoaded,loading:duelSpectatorLobbyLoading,
    sound:duelSpectatorSound,snapshot:duelSpectatorSnapshot},
- pveUi:{...duelPveUi,animationSlots:Date.now()-duelPveUi.animationAt<1100?duelPveUi.animationSlots:[],historyUi:duelHistoryUi},cpu:state.duelCpu??null,debt:state.debt?.amount??0,mode:duelEntryMode,entryProgress:duelEntryProgressUi.data,entryProgressBusy:duelEntryProgressUi.busy,entryProgressError:duelEntryProgressUi.error,entryProgressDelta:duelEntryProgressUi.delta,operationsUi:duelOperationsUi,trioUi:duelTrioUi,eventUi:duelWeeklyEvent,
+ pveUi:{...duelPveUi,animationSlots:Date.now()-duelPveUi.animationAt<1100?duelPveUi.animationSlots:[],historyUi:duelHistoryUi},cpu:cpuWithBrain(),debt:state.debt?.amount??0,mode:duelEntryMode,entryProgress:duelEntryProgressUi.data,entryProgressBusy:duelEntryProgressUi.busy,entryProgressError:duelEntryProgressUi.error,entryProgressDelta:duelEntryProgressUi.delta,operationsUi:duelOperationsUi,trioUi:duelTrioUi,eventUi:duelWeeklyEvent,
  riskConfirm:duelRiskConfirm===`create:${duelGame}:${duelTarget}:${duelStake}`?'create':activeDuel&&duelRiskConfirm===`accept:${activeDuel.id}:${activeDuel.version}:${activeDuel.stake}`?'accept':'',tabs:subTabs(),nav:bottomNav()}):screen==='race'?screenRace():screenAssets();
   // 効果音 switch for the casino and racing screens (off unless the player turns it on).
   setBgmScene(screen==='casino'||screen==='race'?screen:'');
@@ -1295,7 +1312,7 @@ addEventListener('click',async e=>{
      duelPveUi.message=result.match.turn==='finished'?'対局が終わりました。':'サーバー確定の盤面へ更新しました。';
      if(result.match.turn==='finished'){
       // The KP is already in the wallet: show the new balance and what is left today.
-      if(result.match.reward){state.duelCpu=result.match.reward.today;if(result.match.reward.amount||result.match.reward.sweep)try{state=await wallet.state();}catch{connectionError='対局は保存済みです。残高を更新してください。';}}
+      if(result.match.reward){brainCache=null;state.duelCpu=result.match.reward.today;if(result.match.reward.amount||result.match.reward.sweep)try{state=await wallet.state();}catch{connectionError='対局は保存済みです。残高を更新してください。';}}
       try{
        const verified=await wallet.duelHistory({mode:'pve',game:result.match.game});
        const row=(verified.skills??[]).find(x=>x.mode==='pve'&&x.game===result.match.game);
