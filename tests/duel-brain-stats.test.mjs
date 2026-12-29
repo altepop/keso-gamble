@@ -15,3 +15,12 @@ test('daily ties, partial clears, weekly averages and same-tier retries',()=>{
  assert.equal(stats.learning,100);
  assert.equal(duelBrainStats(day,'a',[],[]).iq,null);
 });
+import {duelCpuBoard} from '../js/duel-phase11-12-view.js';
+test('CPU board presents point denominators and escapes ranking labels',()=>{
+ const now=20000*86400000,day=20000;
+ const best=Object.fromEntries(Object.keys(DUEL_GAME_NAMES).map(g=>[g,duelCpuKp(g,'strong',now)]));
+ const brain=duelBrainStats(day,'a',Object.entries(best).map(([game,best])=>({game,best,user:'a',day})),[]);
+ const html=duelCpuBoard({now,status:{day,best,brain,members:[{id:'a',name:'<a>'}]}});
+ assert.match(html,/100 \/ 100点/);assert.match(html,/1位 \/ 1人/);assert.match(html,/&lt;a&gt;（あなた）/);
+ assert.match(html,/IQ 142 ・ 脳年齢 18歳/);
+});
