@@ -75,9 +75,10 @@ export function createPachinkoPanel({wallet, context, render, refreshWallet}) {
     render();
     try {
       if (name === 'refresh') {
-        const [spec, active, history] = await Promise.all([wallet.pachinkoSpec(), wallet.pachinkoState(), wallet.pachinkoHistory()]);
+        ui.spec = await wallet.pachinkoSpec();
         if (current() !== ui) return;
-        ui.spec = spec;
+        const [active, history] = await Promise.all([wallet.pachinkoState(), wallet.pachinkoHistory()]);
+        if (current() !== ui) return;
         ui.session = active.session;
         ui.items = history.items;
       } else {
