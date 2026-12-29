@@ -87,6 +87,7 @@ import {mahjongEastApi,mahjongEastAvailable} from './mahjong-east-api.js';
 import {pachinkoApi, pachinkoSpecApi} from './pachinko-api.ts';
 import {pachinkoRecordsApi} from './pachinko-records.ts';
 import { masteryOf, riotIdOf } from './mastery.ts';
+import {latestTableNews} from './mahjong-news.ts';
 import {duelCpuDay,readBrainStats} from './duel-cpu-kp.ts';
 import {linkOwnUnite,uniteStatus} from './unite.ts';
 import {DEBT_BLOCKED,DEBT_INTEREST_PERCENT,DEBT_INTEREST_TEXT,DEBT_INTERVAL_MINUTES,debtOf} from './kp-debt.ts';
@@ -770,7 +771,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    if(since!==null&&/^\d{1,16}$/.test(since)&&Number(since)===revision)
     return response({unchanged:true,revision});
    const known=await names();
-   return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),funds:await fundBoard(env,mapping.guildId,known,owner.user).catch(()=>[]),revision});
+   return response({...await communityFeed(env,mapping.guildId,known),...await recentWins(env,mapping.guildId,known).catch(()=>({wins:[],losses:[]})),news:await latestTableNews(env,mapping.guildId,known).catch(()=>[]),funds:await fundBoard(env,mapping.guildId,known,owner.user).catch(()=>[]),revision});
   }
   if(request.method==='POST'&&path==='/api/kp/unite'){
    const text=await request.text();if(text.length>200)return response({error:'入力が長すぎます。'},400);

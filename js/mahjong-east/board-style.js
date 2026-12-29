@@ -99,6 +99,13 @@ export const boardStyle = String.raw`
 .mb-my-melds .tile.sideways { width: 56px; height: 40px; } .mb-my-melds .tile.sideways > img { flex: none; width: 37px; height: 50px; transform: rotate(90deg); }
 .mb-opp-melds .tile.sideways { width: 36px; height: 26px; } .mb-opp-melds .tile.sideways > img { flex: none; width: 24px; height: 33px; transform: rotate(90deg); }
 .mb-opp-melds.many .tile { width: 22px; height: 30px; } .mb-opp-melds.many .tile.sideways { width: 30px; height: 22px; } .mb-opp-melds.many .tile.sideways > img { width: 20px; height: 28px; }
+.tile.dora::before { content: ""; position: absolute; right: 0; top: 0; border: 9px solid; border-color: #ff7a1a #ff7a1a transparent transparent; border-radius: 0 5px 0 0; z-index: 1; }
+.mb-limit { font-size: 34px; font-weight: 900; color: #ffd36b; }
+.mb-noten { font-size: 25px; }
+.mb-drawn-hands { display: grid; gap: 10px; margin: 6px 0; } .mb-drawn-row { display: flex; align-items: center; gap: 14px; min-height: 40px; font-size: 20px; } .mb-drawn-row > b { width: 150px; flex: none; }
+.mb-drawn-tiles { display: flex; align-items: flex-end; gap: 1px; } .mb-drawn-tiles .tile { width: 36px; height: 50px; } .mb-drawn-tiles .meld { margin-left: 8px; }
+.mb-drawn-waits { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.mb-portrait .mb-drawn-row { flex-wrap: wrap; font-size: 26px; gap: 6px 14px; } .mb-portrait .mb-drawn-row > b { width: 210px; } .mb-portrait .mb-drawn-tiles { order: 3; width: 100%; } .mb-portrait .mb-drawn-tiles .tile { width: 44px; height: 61px; } .mb-portrait .mb-drawn-waits .tile { width: 33px; height: 45px; }
 .mb-river .tile.taken { outline: 4px solid #ffd54a; outline-offset: 1px; }
 /* 鳴き・リーチ・和了の声：声を出した人の側に出す */
 .mb-shout { position: absolute; z-index: 4; left: 50%; bottom: 200px; transform: translateX(-50%); padding: 4px 26px; border-radius: 10px; background: #0b1626ee; border: 3px solid #fff; font-size: 52px; font-weight: 900; line-height: 1.25; white-space: nowrap; pointer-events: none; }
@@ -277,4 +284,6 @@ button{cursor:pointer;font:inherit;color:inherit;border:0}
 .mb-portrait:not(.mb-tall) .mb-waits-slot{bottom:112px}
 .mb-portrait:not(.mb-tall) .mb-actions{bottom:290px}
 .mb-portrait:not(.mb-tall) .mb-stage .mb-opp.pos-left{top:calc(var(--mb-center-top) + 298px)}
+.mb-portrait .mb-yaku{grid-template-columns:1fr}.mb-portrait .mb-yaku li{font-size:28px}.mb-portrait .mb-res-dora{font-size:24px}.mb-portrait .mb-res-dora .tile{width:36px;height:50px}.mb-portrait .mb-res-han{font-size:28px}
+.mb-res-title b{paint-order:stroke fill}.mb-portrait .mb-delta{padding:8px 8px}.mb-portrait .mb-delta span{font-size:22px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mb-portrait .mb-delta b{font-size:28px}.mb-portrait .mb-res-sub{font-size:24px}
 `;

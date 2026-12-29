@@ -1,9 +1,9 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-dd630bcf70e81a21';
-import {boardStyle} from './board-style.js?v=web-dd630bcf70e81a21';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-6c67ded51aac88e8';
+import {boardStyle} from './board-style.js?v=web-6c67ded51aac88e8';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts } from './vendor/src/modeb/tiles.js?v=web-dd630bcf70e81a21';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-dd630bcf70e81a21';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-dd630bcf70e81a21';
+import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-6c67ded51aac88e8';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-6c67ded51aac88e8';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-6c67ded51aac88e8';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];
@@ -170,11 +170,12 @@ function myHandHtml(v, req,S) {
     }
   }
   const lastDrawn = turn?.drawn ?? null;
+  const doras = new Set(v.doraIndicators.map((id) => doraFromIndicator(kindOf(id))));
   const one = (id) => {
     const k = kindOf(id);
     const can = allowed.has(id);
     // ツモ和了できる場面ではほぼ全ての牌に印が付いて見づらいので、印は出さない
-    return tileHtml(id, { cls: `${can ? 'pick' : turn ? 'off' : ''}${can && candWaits[k] && !turn.options.tsumo ? ' tenpai-cand' : ''}${S.selected === id ? ' selected' : ''}`, attrs: can ? `role="button" tabindex="0" data-tile="${id}"` : '' });
+    return tileHtml(id, { cls: `${can ? 'pick' : turn ? 'off' : ''}${can && candWaits[k] && !turn.options.tsumo ? ' tenpai-cand' : ''}${doras.has(k) || isRed(id) ? ' dora' : ''}${S.selected === id ? ' selected' : ''}`, attrs: can ? `role="button" tabindex="0" data-tile="${id}"` : '' });
   };
   const sorted = v.hand.filter((id) => id !== lastDrawn).sort((a, b) => a - b);
   const drawn = lastDrawn != null && v.hand.includes(lastDrawn) ? `<span class="mb-drawn">${one(lastDrawn)}</span>` : '';
@@ -242,9 +243,11 @@ export function boardHtml(q,choices,state,names,title,formal,locked){
   if(i<0)return 'aria-disabled="true"';
   return `data-tile="${id}" data-cmd="${formal?'formal-tile':'board-tile'}" data-n="${i}" aria-pressed="${state.selected===Number(id)}"`;
  });
+ // 選んだ牌と同じ牌を、河・副露・ドラ表示で示す
+ const same=state.selected!=null&&!watching?`<style>${['.mb-river','.mb-opp-melds','.mb-my-melds','.mb-dora'].map(x=>x+' .tile[data-k="'+kindOf(state.selected)+'"]').join(',')}{opacity:1;box-shadow:0 0 0 4px #4fd1ff}</style>`:'';
  return `<east-board data-pace="${locked?0:pace}" data-move="${command}" data-auto="${locked?-1:auto}" ${locked?'data-locked':''}>
  <div class="frame" style="visibility:hidden"><section class="mb-stage" aria-label="鬼神卓">
- <div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
+ ${same}<div class="mb-felt"></div>${infoHtml(roundName,+v.honba,+v.kyotaku,v.doraIndicators)}
  <div class="mb-exit"><button type="button" data-tile-sound aria-pressed="${tileSoundOn()}">牌音 ${tileSoundOn()?'ON':'OFF'}</button><button type="button" data-voice aria-pressed="${voiceOn()}">声 ${voiceOn()?'ON':'OFF'}</button><button data-cmd="board-speed" aria-label="打牌速度を変更">${state.delay===1800?'ゆっくり':state.delay===700?'速め':'標準'} ${state.delay/1000}秒</button><button data-cmd="board-close">中断</button></div>
  ${centerHtml({meSeat:0,dealer:v.dealer,scores:v.scores.map(Number),riichi:v.riichi,acting:locked&&watching&&!q.act?(actor+1)%4:actor,roundName,wallLeft:+v.wallLeft,showDiff:state.diff})}
  ${v.discards.map((ds,i)=>riverHtml(i,ds,(watching||q.type==='call')&&q.from===i?q.tile:q.end&&q.source===i?q.target:null,q.act&&!q.end&&q.source===i?q.target:null)).join('')}
@@ -331,6 +334,18 @@ if(globalThis.customElements&&!customElements.get('east-board')){
  });
 }
 
+const limitName=r=>r.yakuman?(r.yakuman>1?Number(r.yakuman)+'倍役満':'役満'):r.han>=11?'三倍満':r.han>=8?'倍満':r.han>=6?'跳満':r.han>=5||r.fu*2**(r.han+2)>=1920?'満貫':'';
+// 流局：テンパイの手だけ開く。待ちは、自分で4枚使い切った牌を除く
+function drawnHands(r,names,melds){
+ if(!r.tenpai.some(Boolean))return '<p class="mb-noten">全員ノーテン</p>';
+ return `<div class="mb-drawn-hands">${r.tenpai.map((t,i)=>{
+  if(!t)return `<div class="mb-drawn-row"><b>${names[i]}</b><span>ノーテン</span></div>`;
+  if(!r.hands?.[i])return `<div class="mb-drawn-row"><b>${names[i]}</b><span>テンパイ</span></div>`;
+  const hand=toCounts(r.hands[i].map(kindOf)),open=toCounts(r.handMelds[i].flatMap(m=>m.tiles.map(kindOf)));
+  const waits=waitsOf(hand,r.handMelds[i].length).filter(k=>hand[k]+open[k]<4);
+  return `<div class="mb-drawn-row"><b>${names[i]}</b><div class="mb-drawn-tiles">${r.hands[i].map(id=>tileHtml(id)).join('')}${melds(r.handMelds[i])}</div><span class="mb-drawn-waits">待ち${waits.map(k=>kindTile(k,'mini')).join('')}</span></div>`;
+ }).join('')}</div>`;
+}
 export function resultBoard(r,names,done,escape,state={}){
  const review=state.review;
  if(state.announced!==r.number){
@@ -339,12 +354,19 @@ export function resultBoard(r,names,done,escape,state={}){
  }
  const spoken=scoreText(r);
  const title=r.tenpai?'流局':(r.tsumo?'ツモ':'ロン')+'　'+names[r.winner]+(r.tsumo?'':'　放銃 '+names[r.loser]);
- const tiles=r.tenpai?'':`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${r.melds.map((m)=>`<span class="meld">${m.tiles.map((id)=>tileHtml(id)).join('')}</span>`).join('')}</div>`;
- const details=r.tenpai?r.tenpai.map((t,i)=>t?names[i]:'').filter(Boolean).join('・')||'全員ノーテン':r.yaku.map(escape).join('・')+'　'+(r.yakuman?'役満':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':''));
+ const plainMelds=ms=>ms.map((m)=>`<span class="meld">${m.tiles.map((id)=>tileHtml(id)).join('')}</span>`).join('');
+ if(state.resultOf!==r.number){state.resultOf=r.number;state.resultAt=performance.now();}
+ // A redraw goes on where the list was instead of counting the yaku again.
+ const ago=((performance.now()-state.resultAt)/1000).toFixed(2);
+ const row=(label,ids)=>ids?.length?`<span>${label}</span>${ids.map(id=>tileHtml(id,{cls:'mini'})).join('')}`:'';
+ const body=r.tenpai?drawnHands(r,names,plainMelds):`<div class="mb-res-hand">${r.tiles.map(id=>tileHtml(id)).join('')}<span class="mb-drawn">${tileHtml(r.winTile,{cls:'focus'})}</span>${plainMelds(r.melds)}</div>
+ ${r.dora?`<div class="mb-res-dora">${row('ドラ表示',r.dora)}${row('裏ドラ表示',r.ura)}</div>`:''}
+ <div class="mb-res-body" style="--n:${r.yaku.length}"><ul class="mb-yaku">${r.yaku.map((y,i)=>`<li style="--i:${i}"><span>${escape(y)}</span>${r.worth?`<b>${r.yakuman?'役満':Number(r.worth[i])+'翻'}</b>`:''}</li>`).join('')}</ul>
+ <div class="mb-res-score"><span class="mb-res-han">${r.yakuman?'':Number(r.han)+'翻 '+(r.fu?Number(r.fu)+'符':'')}</span>${limitName(r)?`<b class="mb-limit">${limitName(r)}</b>`:''}${r.total?`<span class="mb-res-pts">${Number(r.total).toLocaleString()}<small>点</small></span>`:''}</div></div>`;
  return `<east-board data-auto="-1"><div class="frame" style="visibility:hidden"><section class="mb-stage"><div class="mb-felt"></div>
- <div class="mb-result-bg"><div class="mb-result" role="dialog" aria-label="局の結果">
+ <div class="mb-result-bg"><div class="mb-result" style="--ago:${ago}s" role="dialog" aria-label="局の結果">
  <div class="mb-res-title me"><b>${title}</b></div><p class="mb-res-sub">${WIND[Math.floor(r.round/4)]}${NUM[r.round%4]}局　${+r.honba}本場${spoken?'　'+spoken:''}</p>
- ${tiles}<p style="font-size:25px">${r.tenpai&&r.tenpai.some(Boolean)?'テンパイ　':''}${details}</p>
+ ${body}
  <div class="mb-deltas">${r.delta.map((d,i)=>`<div class="mb-delta me"><span>${names[i]}</span><b class="${d>0?'plus':'minus'}">${d>0?'+':''}${Number(d).toLocaleString()}</b></div>`).join('')}</div>
  ${review?`<button class="mb-btn proof-result" data-wall>牌山を確認　${proofStatus(review)}</button>`:''}
  <button type="button" class="mb-btn ron mb-next" data-cmd="board-next">${done?'最終結果へ':'次の局へ'}</button>
