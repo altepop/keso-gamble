@@ -1,5 +1,5 @@
-import {pageBoard} from './page-board.js?v=web-0b1becae51feebb4';
-import {escapeHTML} from './progression-views.js?v=web-0b1becae51feebb4';
+import {pageBoard} from './page-board.js?v=web-d67779122dece793';
+import {escapeHTML} from './progression-views.js?v=web-d67779122dece793';
 
 const kp = value => Number(value).toLocaleString('ja-JP') + ' KP';
 const signed = value => (value > 0 ? '+' : '') + kp(value);

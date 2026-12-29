@@ -13,6 +13,9 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
  let tail=Promise.resolve();
  // The live game of the last durable move. Only an in-memory shortcut for replaying the journal: storage stays the authority.
  let hot=null;
+ // The move being played right now, so the table can be followed while the others think. Never stored, never authoritative.
+ let live=null;const watchers=new Set();
+ const tell=()=>{for(const wake of [...watchers])wake();};
  const serial=fn=>{const next=tail.then(fn);tail=next.catch(()=>{});return next;};
  const save=async s=>{await storage.put('match',structuredClone(s));return s;};
  const read=async owner=>{
@@ -21,7 +24,7 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
   return s;
  };
  const result=s=>({matchId:s.matchId,...structuredClone(s.snapshot)});
- const restore=s=>createEastSession({seed:s.checkpoint.seed,entry:s.entry,checkpoint:s.checkpoint,chooseCpu});
+ const restore=s=>createEastSession({seed:s.checkpoint.seed,entry:s.entry,checkpoint:s.checkpoint,chooseCpu,onFrame:tell});
  // Store intent BEFORE calling D1. Never acknowledge a settled result until its D1 receipt is durable.
  async function recover(owner,s){
   if(s.phase==='starting'){
@@ -71,10 +74,27 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
    if(!canStart())throw Error('new matches paused');
    const matchId=await matchKey(owner,operationId);
    if(typeof escrow.read==='function'&&await escrow.read(owner,matchId))throw Error('operation conflict');
-   const session=await createEastSession({seed:newEastSecret(),entry,chooseCpu});
+   const session=await createEastSession({seed:newEastSecret(),entry,chooseCpu,onFrame:tell});
    s=await save({owner:ownerKey(owner),matchId,startId:operationId,entry,phase:'starting',createdAt:clock(),checkpoint:session.exportCheckpoint(),snapshot:session.snapshot(),last:null});
    return result(await recover(owner,s));
   });},
+  // Waits outside the queue until something new happened in this move, it is over, or the time is up.
+  async watch(owner,{matchId,sequence,have}={},limit=6000){
+   const key=ownerKey(owner);
+   const look=()=>{
+    if(live?.owner!==key||live.matchId!==matchId||live.sequence<sequence)return null;
+    if(live.sequence>sequence)return {frames:[],done:true};
+    const frames=live.session.progress(),over=live.done||!!frames.at(-1)?.end;
+    return frames.length>have||over?{frames:structuredClone(frames.slice(have)),done:over}:null;
+   };
+   const found=look();if(found)return found;
+   return new Promise(resolve=>{
+    const finish=value=>{clearTimeout(timer);watchers.delete(wake);resolve(value);};
+    const wake=()=>{const value=look();if(value)finish(value);};
+    const timer=setTimeout(()=>finish({frames:[],done:false}),limit);
+    watchers.add(wake);
+   });
+  },
   move(owner,{operationId,matchId,sequence,choice}={}){return serial(async()=>{
    if(!validId(operationId)||typeof matchId!=='string'||!/^[a-f0-9]{64}$/.test(matchId)||!Number.isSafeInteger(sequence)||sequence<0||!Number.isSafeInteger(choice)||choice<0)throw Error('invalid move');
    let s=await read(owner);
@@ -90,7 +110,10 @@ export function createDurableEast({storage,escrow,chooseCpu,ready=async()=>{},ca
    // A failed inference or write leaves this game ahead of storage, so forget it until the save succeeds.
    hot=null;
    chooseCpu.begin?.();
-   const snapshot=await session.move({sequence,choice});
+   const playing=session.move({sequence,choice});
+   live={owner:ownerKey(owner),matchId,sequence,session,done:false};tell();
+   let snapshot;
+   try{snapshot=await playing;}finally{live.done=true;tell();}
    const finished=snapshot.status==='finished';
    s=await save({...s,checkpoint:session.exportCheckpoint(),snapshot,last:{id:operationId,command:[sequence,choice]},phase:finished?'settling':'playing',...(finished?{closedAt:clock()}: {})});
    if(finished)s=await recover(owner,s);

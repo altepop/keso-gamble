@@ -106,7 +106,7 @@ export function createKpClient({storage,temporaryStorage,request=globalThis.fetc
   pulse:async()=>(await api('pulse')).pulse,
   health:()=>api('health'),
   items:()=>api('items'),
-  mahjongEastState:()=>api('mahjong-east'),mahjongEastOperation:body=>api('mahjong-east',body),
+  mahjongEastState:()=>api('mahjong-east'),mahjongEastWatch:(id,seq,have)=>api('mahjong-east?watch='+encodeURIComponent(id)+'&seq='+seq+'&have='+have),mahjongEastOperation:body=>api('mahjong-east',body),
   pachinkoSpec:()=>api('pachinko/spec'),pachinkoState:()=>api('pachinko'),
   pachinkoHistory:()=>api('pachinko/history?limit=5'),pachinkoOperation:body=>api('pachinko',body),
   feed:revision=>api('feed'+(Number.isSafeInteger(revision)&&revision>=0?'?revision='+revision:'')),

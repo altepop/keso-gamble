@@ -40,12 +40,16 @@ async function fixture(){
       return {meta:{changes:total()-before}};
     }
   }
+  // Like D1: one transaction at a time, the others wait their turn.
+  let turn:Promise<unknown>=Promise.resolve();
+  const transact=async(queries:Query[])=>{
+    sqlite.exec('BEGIN');
+    try{const rows=[];for(const q of queries)rows.push(await q.run());sqlite.exec('COMMIT');return rows;}
+    catch(e){sqlite.exec('ROLLBACK');throw e;}
+  };
   const env:KpEnv={KP_BOOTSTRAP_PRIVATE_KEY:'fixture',DB:{
-    prepare:(sql:string)=>new Query(sql),batch:async(queries:Query[])=>{
-      sqlite.exec('BEGIN');
-      try{const rows=[];for(const q of queries)rows.push(await q.run());sqlite.exec('COMMIT');return rows;}
-      catch(e){sqlite.exec('ROLLBACK');throw e;}
-    },
+    prepare:(sql:string)=>new Query(sql),
+    batch:(queries:Query[])=>{const run=turn.then(()=>transact(queries));turn=run.catch(()=>{});return run;},
   } as unknown as D1Database};
   sqlite.prepare('INSERT INTO tracked_players VALUES(?,?,?,?)').run('One#JP1','p-one','ap',0);
   sqlite.prepare('INSERT INTO tracked_players VALUES(?,?,?,?)').run('Two#JP1','p-two','ap',0);

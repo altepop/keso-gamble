@@ -36,8 +36,8 @@ let browser;
  async function rig(numbers){await page.evaluate(numbers=>{const original=crypto.getRandomValues.bind(crypto);crypto.getRandomValues=array=>{if(numbers.length&&array.length===1){array[0]=numbers.shift();return array;}return original(array);};},numbers);}
  await rig(diceSequence);await page.locator('[data-action=chinchiro]').click();
  await page.locator('.die.tumbling').first().waitFor();assert.equal(await page.locator('.casino-verdict').count(),0);
- assert.equal(await page.locator('[data-action=chinchiro]').isDisabled(),true);
- await page.locator('[data-action=chinchiro]').dispatchEvent('click');
+ // No second throw can be started; the same button now shows the result at once.
+ assert.equal(await page.locator('[data-action=chinchiro]').count(),0);assert.equal(await page.locator('.casino-play[data-action=casino-skip]').innerText(),'すぐ結果を見る');
  if(process.env.CASINO_SCREENSHOTS){mkdirSync(process.env.CASINO_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.CASINO_SCREENSHOTS,'dice-rolling.png'),fullPage:true});}
  await page.locator('.dice-side.active .dice-bowl[data-stopped="1"]').waitFor();
  assert.equal(await page.locator('.dice-side.active .die[role=img]').count(),1);
@@ -52,11 +52,11 @@ let browser;
  if(process.env.CASINO_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CASINO_SCREENSHOTS,'dice-last.png'),fullPage:false});
  await page.locator('.casino-verdict.fresh').waitFor();assert.match(await page.locator('.casino-net').innerText(),/2,500/);
  if(process.env.CASINO_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CASINO_SCREENSHOTS,'dice-win.png'),fullPage:true});
- await page.waitForFunction(()=>!document.querySelector('[data-action=chinchiro]').disabled);
+ await page.waitForFunction(()=>document.querySelector('[data-action=chinchiro]')?.disabled===false);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).chinchiro.length,key),1);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).cash,key),12500);
- await rig([1,1,3,0,0,0]);await page.locator('[data-action=chinchiro]').click();await page.locator('[data-action=casino-skip]').click();
- await page.waitForFunction(()=>!document.querySelector('[data-action=chinchiro]').disabled);
+ await rig([1,1,3,0,0,0]);await page.locator('[data-action=chinchiro]').click();await page.locator('.casino-play[data-action=casino-skip]').click();
+ await page.waitForFunction(()=>document.querySelector('[data-action=chinchiro]')?.disabled===false);
  assert.equal(await page.evaluate(k=>JSON.parse(localStorage.getItem(k)).chinchiro.length,key),2);
  await page.locator('#chinchiro-amount').fill('20000');await page.locator('[data-action=chinchiro]').click();await page.locator('.toast').filter({hasText:'所持KP'}).waitFor();assert.equal(await page.locator('[data-action=chinchiro]').isDisabled(),false);assert.equal(await page.locator('[data-action=casino-skip]').count(),0);
  await page.locator('[data-casino-game=blackjack]').click();assert.equal(await page.locator('#bj-amount').inputValue(),'20000','one stake for every game');await page.locator('#bj-amount').fill('500');await rig([9,5,6]);await page.locator('[data-action=bj-start]').click();

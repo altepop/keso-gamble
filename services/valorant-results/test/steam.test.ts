@@ -14,7 +14,10 @@ const guild='100000000000000001',user='200000000000000001',steam='76561198000000
 async function fixture(){
  const sql=new DatabaseSync(':memory:');for(const s of kpSchema)sql.exec(s);
  class Q {text:string;values:unknown[];constructor(text:string,values:unknown[]=[]){this.text=text;this.values=values;}bind(...v:unknown[]){return new Q(this.text,v);}async first(){return sql.prepare(this.text).get(...this.values as never[])??null;}async all(){return {results:sql.prepare(this.text).all(...this.values as never[])};}async run(){return {meta:{changes:Number(sql.prepare(this.text).run(...this.values as never[]).changes)}};}}
- const DB={prepare:(s:string)=>new Q(s),batch:async(qs:Q[])=>{sql.exec('BEGIN');try{const rows=[];for(const q of qs)rows.push(await q.run());sql.exec('COMMIT');return rows;}catch(e){sql.exec('ROLLBACK');throw e;}}} as unknown as D1Database;
+ // Like D1: one transaction at a time, the others wait their turn.
+ let turn:Promise<unknown>=Promise.resolve();
+ const transact=async(qs:Q[])=>{sql.exec('BEGIN');try{const rows=[];for(const q of qs)rows.push(await q.run());sql.exec('COMMIT');return rows;}catch(e){sql.exec('ROLLBACK');throw e;}};
+ const DB={prepare:(s:string)=>new Q(s),batch:(qs:Q[])=>{const run=turn.then(()=>transact(qs));turn=run.catch(()=>{});return run;}} as unknown as D1Database;
  const now=Date.now();const c={...steamConfig({DB}),enabled:true,startsAt:now-300000};
  const env:SteamEnv={DB,KP_STEAM_CONFIG:JSON.stringify(c),STEAM_WEB_API_KEY:'test-key-never-public'};await ensureSteam(env);
  sql.prepare('INSERT INTO kp_wallets(guild,user) VALUES(?,?)').run(guild,user);sql.prepare('INSERT INTO kp_state(guild,user,data) VALUES(?,?,?)').run(guild,user,'{}');

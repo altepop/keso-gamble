@@ -31,6 +31,14 @@ async function command(request,durable=false){
  if(!(durable?typeof x.matchId==='string'&&/^[a-f0-9]{64}$/.test(x.matchId):uuid(x.matchId))||!Number.isSafeInteger(x.sequence)||x.sequence<0||!Number.isSafeInteger(x.choice)||x.choice<0||x.choice>200)throw bad();
  return {action:x.action,operationId:x.operationId,matchId:x.matchId,sequence:x.sequence,choice:x.choice};
 }
+// Reading the table, or following the move that is being played.
+function reading(request){
+ const p=new URL(request.url).searchParams,matchId=p.get('watch');
+ if(matchId===null)return {action:'get'};
+ const sequence=Number(p.get('seq')),have=Number(p.get('have'));
+ if(!/^[a-f0-9]{64}$/.test(matchId)||!Number.isSafeInteger(sequence)||sequence<0||!Number.isSafeInteger(have)||have<0||have>400)throw bad();
+ return {action:'watch',matchId,sequence,have};
+}
 async function hash(x){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');}
 export async function requireReadyC3(env){
  const unavailable=()=>new ApiError(503,'AIの準備ができていません。参加費は徴収されません。');
@@ -70,7 +78,7 @@ export async function mahjongEastApi(request,env,owner,reply,{chooseCpu,now=Date
   if(!mahjongEastAvailable(env))return reply({error:'麻雀の正式卓は準備中です。'},404);
   if(['durable-isolated','durable-live','durable-drain'].includes(env.KP_MAHJONG_EAST_MODE)){
    if(request.method!=='GET'&&request.method!=='POST')throw new ApiError(405,'操作できません。');
-   const cmd=request.method==='GET'?{action:'get'}:await command(request,true);
+   const cmd=request.method==='GET'?reading(request):await command(request,true);
    const stub=env.MAHJONG_EAST_MATCH.get(env.MAHJONG_EAST_MATCH.idFromName(owner.guild+':'+owner.user));
    const response=await stub.fetch('https://mahjong-east-match.internal/command',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner,cmd})});
    return reply(await response.json(),response.status);

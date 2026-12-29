@@ -93,7 +93,18 @@ export const boardStyle = String.raw`
 .mb-drawn { margin-left: 16px; display: inline-flex; }
 .mb-my-melds { position: absolute; right: 16px; bottom: 0; display: flex; gap: 8px; align-items: flex-end; }
 .mb-my-melds .tile { width: 40px; height: 56px; }
-.meld { display: inline-flex; gap: 1px; }
+.meld { display: inline-flex; gap: 1px; align-items: flex-end; }
+/* 鳴いた牌：もらった相手の方向に横向き */
+.mb-stack { display: grid; gap: 2px; }
+.mb-my-melds .tile.sideways { width: 56px; height: 40px; } .mb-my-melds .tile.sideways > img { flex: none; width: 37px; height: 50px; transform: rotate(90deg); }
+.mb-opp-melds .tile.sideways { width: 36px; height: 26px; } .mb-opp-melds .tile.sideways > img { flex: none; width: 24px; height: 33px; transform: rotate(90deg); }
+.mb-opp-melds.many .tile { width: 22px; height: 30px; } .mb-opp-melds.many .tile.sideways { width: 30px; height: 22px; } .mb-opp-melds.many .tile.sideways > img { width: 20px; height: 28px; }
+.mb-river .tile.taken { outline: 4px solid #ffd54a; outline-offset: 1px; }
+/* 鳴き・リーチ・和了の声：声を出した人の側に出す */
+.mb-shout { position: absolute; z-index: 4; left: 50%; bottom: 200px; transform: translateX(-50%); padding: 4px 26px; border-radius: 10px; background: #0b1626ee; border: 3px solid #fff; font-size: 52px; font-weight: 900; line-height: 1.25; white-space: nowrap; pointer-events: none; }
+.mb-shout.pos-top { bottom: auto; top: 96px; } .mb-shout.pos-left { left: 22%; bottom: 50%; } .mb-shout.pos-right { left: 78%; bottom: 50%; }
+.mb-shout.end { font-size: 84px; padding: 6px 40px; background: #a3261dee; }
+.mb-portrait .mb-shout.pos-self { bottom: 430px; } .mb-portrait .mb-shout.pos-top { top: 250px; }
 .mb-me.active .mb-hand { filter: drop-shadow(0 0 10px rgba(127, 227, 196, .55)); }
 .mb-my-rank { position: absolute; left: 16px; bottom: 30px; padding: 6px 14px; border-radius: 10px; background: rgba(0, 0, 0, .55); font-size: 22px; font-weight: 900; }
 .mb-my-rank.r1 { color: #ffd36b; } .mb-my-rank.r4 { color: #ff8a80; }

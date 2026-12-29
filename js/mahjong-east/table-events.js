@@ -1,7 +1,7 @@
-import {furitenKind} from './vendor/src/modeb/game.js?v=web-0b1becae51feebb4';
+import {furitenKind} from './vendor/src/modeb/game.js?v=web-d67779122dece793';
 // AES-256-CTR stream keyed by a unique server-only seed. No external dependencies.
-import {newEast} from './east.js?v=web-0b1becae51feebb4';
-import {kishinDeal} from './kishin-deal.js?v=web-0b1becae51feebb4';
+import {newEast,lastRound} from './east.js?v=web-d67779122dece793';
+import {kishinDeal} from './kishin-deal.js?v=web-d67779122dece793';
 const ROUNDS=64,WORDS=256;
 export const newEastSecret=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),b=>b.toString(16).padStart(2,'0')).join('');
 export async function secureEastGame(secret,boost=false){
@@ -40,16 +40,39 @@ export async function receipt(g,done){
  return {number:n+1,code:done?null:await wallCode(g.wallOrder(n)),previous:n?g.wallOrder(n-1):null};
 }
 
-// Capture before advancing the iterator, which may already be in the next hand on return.
 // Only public fields and seat zero's own hand are allowed in playback.
+function openView(r,shown){
+ const {round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards}=shown;
+ return {round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards,
+  seat:0,furiten:furitenKind(r,0),hand:r.hands[0].slice().sort((x,y)=>x-y)};
+}
+const withDiscard=(view,q,a)=>{
+ const discards=view.discards.map(r=>r.slice());
+ discards[q.seat].push({id:a.id,tsumogiri:a.id===q.drawn,riichi:!!a.riichi,called:false});
+ return {...view,discards,...(q.seat?{}:{hand:view.hand.filter(id=>id!==a.id)})};
+};
+// Capture before advancing the iterator, which may already be in the next hand on return.
 export function capture(frames,g,q,a){
  if(!q.seat||a.type!=='discard')return;
- const {round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards}=q.view;
- const view={round,honba,kyotaku,dealer,scores,riichi,wallLeft,doraIndicators,melds,discards,
-  seat:0,furiten:furitenKind(g.current,0),hand:g.current.hands[0].slice().sort((x,y)=>x-y)};
- const number=g.log.length+1;
+ const view=openView(g.current,q.view),number=g.log.length+1;
  if(frames.at(-1)?.number!==number)frames.push({number,from:q.seat,type:'watch',options:{},view});
- const rows=discards.map(r=>r.slice());
- rows[q.seat].push({id:a.id,tsumogiri:a.id===q.drawn,riichi:!!a.riichi,called:false});
- frames.push({number,from:q.seat,type:'watch',options:{},tile:a.id,view:{...view,discards:rows}});
+ frames.push({number,from:q.seat,type:'watch',options:{},tile:a.id,view:withDiscard(view,q,a)});
+}
+// A call and the end of a hand are moments of their own. Take the mark before advancing the iterator, tell the story after it.
+export const mark=(g,q)=>({r:g.current,events:g.current.events.length,rounds:g.log.length,view:openView(g.current,q.view)});
+export function follow(frames,g,q,a,was,next){
+ const number=was.rounds+1;
+ if(g.log.length>was.rounds){
+  const end=lastRound({log:g.log.slice(0,number)}),won=!end.tenpai;
+  const view=frames.at(-1)?.number===number?frames.at(-1).view:a.type==='discard'?withDiscard(was.view,q,a):was.view;
+  frames.push({number,from:won?end.winner:q.seat,type:'watch',options:{},act:won?(end.tsumo?'ツモ':'ロン'):'流局',
+   ...(won&&!end.tsumo?{source:end.loser,target:end.winTile}:{}),end,view});
+  return;
+ }
+ if(g.current!==was.r)return;
+ for(const e of was.r.events.slice(was.events)){
+  if(!e.s||(e.t!=='call'&&e.t!=='kan'))continue;
+  frames.push({number,from:e.s,type:'watch',options:{},act:{pon:'ポン',chi:'チー'}[e.type]??'カン',
+   ...(e.from!==e.s&&e.type!=='kakan'?{source:e.from,target:e.tiles.at(-1)}:{}),view:openView(was.r,next.view)});
+ }
 }

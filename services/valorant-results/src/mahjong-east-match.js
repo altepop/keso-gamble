@@ -36,6 +36,7 @@ export class MahjongEastMatch{
    if(String(expected)!==String(this.ctx.id))return reply({error:'not found'},404);
    const action=cmd.action;
    if(action==='get')return reply({session:await this.relic(owner,await this.match.get(owner),false),entries:ENTRY_OPTIONS,terms:TERMS_VERSION,isolated:this.env.KP_MAHJONG_EAST_MODE==='durable-isolated',canStart:['durable-isolated','durable-live'].includes(this.env.KP_MAHJONG_EAST_MODE)});
+   if(action==='watch')return reply(await this.match.watch(owner,cmd));
    if(action!=='start'&&action!=='move')return reply({error:'invalid action'},400);
    const session=await this.relic(owner,await this.match[action](owner,cmd),action==='move');
    return reply({session});
