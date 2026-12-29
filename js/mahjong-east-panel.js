@@ -1,9 +1,9 @@
-import {pageBoard} from './page-board.js?v=web-b310d356f23a0d3b';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-b310d356f23a0d3b';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-b310d356f23a0d3b';
-import {statsView} from './mahjong-east/stats-view.js?v=web-b310d356f23a0d3b';
-import {savePref} from './mahjong-east/prefs.js?v=web-b310d356f23a0d3b';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-b310d356f23a0d3b';
+import {pageBoard} from './page-board.js?v=web-195b1b8b7a986ed0';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-195b1b8b7a986ed0';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-195b1b8b7a986ed0';
+import {statsView} from './mahjong-east/stats-view.js?v=web-195b1b8b7a986ed0';
+import {savePref} from './mahjong-east/prefs.js?v=web-195b1b8b7a986ed0';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-195b1b8b7a986ed0';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -51,7 +51,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-b310d356f23a0d3b');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-195b1b8b7a986ed0');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  // The result of the match that just ended, above the tables for the next one.

@@ -59,7 +59,10 @@ export async function ensureVerifiedPveProgression(env:Pick<KpEnv,'DB'>){
  const task=(async()=>{
   await ensureDuelRewards(env);
   // Atomic trigger replacement: never leave a gap where a finished match has no skill handler.
-  await env.DB.batch([...DUEL_CPU_KP_DDL,...DUEL_PVE_PROGRESSION_TRIGGERS].map(sql=>env.DB.prepare(sql)));
+  const [createDays,...payment]=DUEL_CPU_KP_DDL;
+  // SQLite resolves the indexed table when preparing CREATE INDEX.
+  await env.DB.prepare(createDays).run();
+  await env.DB.batch([...payment,...DUEL_PVE_PROGRESSION_TRIGGERS].map(sql=>env.DB.prepare(sql)));
  })();
  ready.set(env.DB,task);
  try{await task;}catch(error){ready.delete(env.DB);throw error;}
