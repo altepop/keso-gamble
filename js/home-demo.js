@@ -16,7 +16,7 @@ export const demoGifts={categories:[{id:'horse',name:'馬'},{id:'relic',name:'�
  {id:'horse-silver',cat:'horse',name:'馬ボックス シルバー',base:15000,off:40,detail:'My馬を1頭。名前は受け取る時に付ける（持てるのは3頭まで）',price:9000,limited:false,counts:[1]},
  {id:'horse-gold',cat:'horse',name:'馬ボックス ゴールド',base:60000,off:40,detail:'My馬を1頭。名前は受け取る時に付ける（持てるのは3頭まで）',price:36000,limited:false,counts:[1]},
  {id:'relic-100',cat:'relic',name:'遺物召喚 100回分',base:20000,off:40,detail:'受け取った時にまとめて召喚する',price:12000,limited:false,counts:[1]},
- {id:'order-unrated',cat:'order',name:'アンレ指名券',base:20000,off:30,detail:'相手を選んでアンレを指名。未達成のときの返金は支払額の半分まで',price:14000,limited:false,counts:[1]},
+ {id:'order-unrated',cat:'order',name:'アンレ指名券',base:25000,off:30,detail:'相手を選んでアンレを指名。未達成のときの返金は支払額の半分まで',price:17500,limited:false,counts:[1]},
  {id:'lux-roast-post',cat:'joke',name:'特製煽り投稿',base:30000,off:50,detail:'相手を選んで稼ぎchで煽る',price:15000,limited:false,counts:[1]},
  {id:'ichigeki-goka',cat:'ichigeki',name:'業火の一撃札',base:25000,off:30,detail:'勝つ限り1日何度でも。負けたら燃え尽きる（同時に1枚）',price:17500,limited:false,counts:[1]},
  {id:'ichigeki-book',cat:'ichigeki',name:'丁半の回数札（5回）',base:50000,off:30,detail:'1日1回、5回使える（10回分まで）',price:35000,limited:false,counts:[1]},

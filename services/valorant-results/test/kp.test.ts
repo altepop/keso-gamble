@@ -168,16 +168,16 @@ test('schema version cold check reads one exact key and handles only missing kp_
  const failed={...f.env,DB:{prepare:()=>({first:async()=>{throw Error('D1_ERROR: database unavailable');}})} as unknown as D1Database};
  await assert.rejects(kpSchemaVersion(failed),/database unavailable/,'a transient D1 error must not bootstrap');
 });
-test('activation starts at zero, preserves first linking and cutoff, excludes old matches, and nine wins need extra KP for the 40000 KP directive',async()=>{
+test('activation starts at zero, preserves first linking and cutoff, excludes old matches, and nine wins need extra KP for the 50000 KP directive',async()=>{
  const f=await fixture();assert.equal((await readKpState(f.env,mapping,one)).cash,0);
  assert.equal(await collectKpMatch(f.env,mapping,game('old'),'p-one'),null);
  const linked=f.sql.prepare('SELECT linked_at FROM kp_accounts WHERE user=?').get(one)!.linked_at;
  await initializeKp(f.env,mapping);await syncKpAccounts(f.env,mapping);assert.equal(f.sql.prepare('SELECT linked_at FROM kp_accounts WHERE user=?').get(one)!.linked_at,linked);
  f.enableHistory();for(let n=0;n<9;n++)assert.equal(await collectKpMatch(f.env,mapping,game('win-'+n),'p-one'),900);
  assert.equal((await readKpState(f.env,mapping,one)).cash,8100);
- seed(f.sql,one,31900);
+ seed(f.sql,one,41900);
  await operateKp(f.env,mapping,one,'directive-operation-001','directive',{target:two,task:'competitive'});
- assert.equal((await readKpState(f.env,mapping,one)).cash,0);assert.equal(f.sql.prepare('SELECT cost FROM kp_directives').get()!.cost,40000);
+ assert.equal((await readKpState(f.env,mapping,one)).cash,0);assert.equal(f.sql.prepare('SELECT cost FROM kp_directives').get()!.cost,50000);
  assert.equal((await readKpState(f.env,mapping,two)).cash,0);
 });
 test('repeated and concurrent match collection pays once, aliases normalize, and unknown results earn nothing',async()=>{
@@ -281,7 +281,7 @@ test('monitor credits despite a Discord failure; retry edits the notice without 
  }finally{globalThis.fetch=original;}
 });
 test('funded directives reach the target, complete only on the selected subsequent mode, and notify once per status',async()=>{
- const {flushKpDirectives}=await import('../src/kp.ts');const f=await fixture();f.enableHistory();seed(f.sql,one,40000);
+ const {flushKpDirectives}=await import('../src/kp.ts');const f=await fixture();f.enableHistory();seed(f.sql,one,50000);
  await operateKp(f.env,mapping,one,'directive-notice-001','directive',{target:two,task:'competitive'});
  assert.equal((await readKpState(f.env,mapping,two)).directives.length,1);
  const sent:Array<{content:string;allowed_mentions:{parse:string[];users:string[]}}>=[],original=globalThis.fetch;
@@ -368,10 +368,10 @@ test('Activity login is optional, rejects untrusted origins, and rate limits cha
  const code=await issueKpCode(f.env,mapping,one);assert.ok(code);assert.ok(await exchangeKpCode(f.env,code));
 });
 test('premium solo orders charge once and require verified solo parties and death reservation',async()=>{
- const f=await fixture();f.enableHistory();seed(f.sql,two,600000);
+ const f=await fixture();f.enableHistory();seed(f.sql,two,720000);
  await operateKp(f.env,mapping,two,'premium-solo-order','directive',{target:one,task:'solo_competitive'});
  await operateKp(f.env,mapping,two,'premium-solo-order','directive',{target:one,task:'solo_competitive'});
- assert.equal((await readKpState(f.env,mapping,two)).cash,350000,'solo competitive costs 250,000');
+ assert.equal((await readKpState(f.env,mapping,two)).cash,420000,'solo competitive costs 300,000');
  f.sql.exec('UPDATE kp_directives SET at=0');
  const m=game('solo-check') as ReturnType<typeof game>&{players:Array<{puuid:string;team_id:string;party_id?:string}>};
  await collectKpMatch(f.env,mapping,m,'p-one');assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()!.status,'active');
@@ -379,7 +379,7 @@ test('premium solo orders charge once and require verified solo parties and deat
  await collectKpMatch(f.env,mapping,m,'p-one');assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()!.status,'active');
  m.players.pop();await collectKpMatch(f.env,mapping,m,'p-one');assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()!.status,'completed');
  await operateKp(f.env,mapping,two,'premium-death-order','directive',{target:one,task:'solo_death_unrated'});
- assert.equal((await readKpState(f.env,mapping,two)).cash,300000,'old solo competitive directive was fully refunded before the 300,000 KP death order');f.sql.exec('UPDATE kp_directives SET at=0');
+ assert.equal((await readKpState(f.env,mapping,two)).cash,360000,'old solo competitive directive was fully refunded before the 360,000 KP death order');f.sql.exec('UPDATE kp_directives SET at=0');
  const u={...m,metadata:{...m.metadata,match_id:'death-solo',queue:{id:'unrated'}}};
  await collectKpMatch(f.env,mapping,u,'p-one');assert.equal(f.sql.prepare("SELECT status FROM kp_directives WHERE task='solo_death_unrated'").get()!.status,'active');
  f.sql.prepare('INSERT INTO death_unrated_sessions VALUES(?,?,?,?,?,?)').run('One#JP1','premium',1,Date.now()+10000,'death-solo',null);
@@ -1469,27 +1469,27 @@ test('conditional power receipt EXISTS preserves every legacy projection includi
 });
 
 test('directive refunds are staged, idempotent and never expire active directives',async t=>{
- const {refundDueDirectives,DIRECTIVE_HOUR:H}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,40000);
+ const {refundDueDirectives,DIRECTIVE_HOUR:H}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,50000);
  await operateKp(f.env,mapping,one,'directive-refund-fixture','directive',{target:two,task:'competitive'});
  const at=Date.now();await refundDueDirectives(f.env,mapping,at+24*H-1);
  assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,0);
  await refundDueDirectives(f.env,mapping,at+24*H);await refundDueDirectives(f.env,mapping,at+24*H);
- assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,20000);
+ assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,25000);
  await refundDueDirectives(f.env,mapping,at+48*H);await refundDueDirectives(f.env,mapping,at+72*H);
- assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,40000);
+ assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,50000);
  assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()?.status,'active');
 });
 test('early directive completion uses verified end and credits once; late completion returns only due portion',async()=>{
- const {completeDirectiveMatch,DIRECTIVE_HOUR:H,refundDueDirectives}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,80000);
+ const {completeDirectiveMatch,DIRECTIVE_HOUR:H,refundDueDirectives}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,100000);
  await operateKp(f.env,mapping,one,'directive-early-fixture','directive',{target:two,task:'competitive'});
  const at=Date.now();await completeDirectiveMatch(f.env,mapping,two,'competitive',at,at+6*H,'verified-1');await completeDirectiveMatch(f.env,mapping,two,'competitive',at,at+6*H,'verified-1');
  assert.equal(f.sql.prepare("SELECT SUM(delta) AS n FROM kp_ledger WHERE kind='directive-early'").get()?.n,1000);
  await operateKp(f.env,mapping,one,'directive-late-fixture','directive',{target:two,task:'competitive'});
  await completeDirectiveMatch(f.env,mapping,two,'competitive',at+25*H,at+26*H,'verified-2');await refundDueDirectives(f.env,mapping,at+72*H);
- assert.equal(f.sql.prepare("SELECT SUM(delta) AS n FROM kp_ledger WHERE kind='directive-refund'").get()?.n,20000);
+ assert.equal(f.sql.prepare("SELECT SUM(delta) AS n FROM kp_ledger WHERE kind='directive-refund'").get()?.n,25000);
 });
 test('free directive transfer is issuer-only, one time, preserves original refund clock, excludes old matches',async t=>{
- const {completeDirectiveMatch,DIRECTIVE_HOUR:H,refundDueDirectives}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,40000);
+ const {completeDirectiveMatch,DIRECTIVE_HOUR:H,refundDueDirectives}=await import('../src/kp-directive-lifecycle.ts');const f=await fixture();seed(f.sql,one,50000);
  const third='100000000000000103',m={...mapping,accounts:[...mapping.accounts,{riotId:'Three#JP1',discordUserId:third}]};await initializeKp(f.env,m);
  await operateKp(f.env,m,one,'directive-transfer-fixture','directive',{target:two,task:'competitive'});
  const id=String(f.sql.prepare('SELECT id FROM kp_directives').get()?.id),at=Date.now(),args={directiveId:id,target:third};
@@ -1505,7 +1505,7 @@ test('free directive transfer is issuer-only, one time, preserves original refun
  await refundDueDirectives(f.env,m,at+48*H);
  await completeDirectiveMatch(f.env,m,third,'competitive',at+48*H,at+49*H,'new-match');
  assert.equal(f.sql.prepare('SELECT status FROM kp_directives').get()?.status,'completed');
- assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,40000);
+ assert.equal(f.sql.prepare('SELECT balance FROM kp_wallets WHERE user=?').get(one)?.balance,50000);
 });
 
 

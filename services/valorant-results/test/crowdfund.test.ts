@@ -54,7 +54,7 @@ async function fixture(t:TestContext){
  return {env,sql,give,balance,total,start,pledge,cheer,box,claim,funded,posts,ui,command,at:(n:number)=>t.mock.timers.setTime(n)};
 }
 test('the catalogue shows today\'s real prices, whole KP after the discount, and fits Discord menus',()=>{
- const usual=(key:string):number=>key.startsWith('horse-')?BOXES.find((x:{id:string})=>'horse-'+x.id===key).price:key.startsWith('relic-')?Number(key.slice(6))*RELIC_SUMMON_COST:key.startsWith('stock-')?Number(key.slice(6)):key.startsWith('order-')?({unrated:20000,competitive:40000,solo_competitive:250000,solo_death_unrated:300000} as Record<string,number>)[key.slice(6)]:LUXURY.find((x:{id:string})=>x.id===key.replace(/^lux-/,'')).price;
+ const usual=(key:string):number=>key.startsWith('horse-')?BOXES.find((x:{id:string})=>'horse-'+x.id===key).price:key.startsWith('relic-')?Number(key.slice(6))*RELIC_SUMMON_COST:key.startsWith('stock-')?Number(key.slice(6)):key.startsWith('order-')?({unrated:25000,competitive:50000,solo_competitive:300000,solo_death_unrated:360000} as Record<string,number>)[key.slice(6)]:LUXURY.find((x:{id:string})=>x.id===key.replace(/^lux-/,'')).price;
  assert.equal(new Set(FUND_ITEMS.map(i=>i.id)).size,FUND_ITEMS.length);
  for(const i of FUND_ITEMS){
   assert.ok(Number.isSafeInteger(fundPrice(i))&&fundPrice(i)>0,i.id);assert.ok(i.id.length<=30&&FUND_CATEGORIES.some(x=>x.id===i.cat),i.id);
@@ -166,7 +166,7 @@ test('someone else\'s reward cannot be taken, and a refused hand-over keeps it i
 });
 test('an unfinished order refunds only the part the owner did not get, so nobody gains together',async t=>{
  const f=await fixture(t);await f.funded(a,'order-unrated');await f.claim(a,'order-unrated',b);
- const d=f.sql.prepare('SELECT target,task,cost,status FROM kp_directives').get()!;assert.deepEqual({...d},{target:b,task:'unrated',cost:7_000,status:'active'});
+ const d=f.sql.prepare('SELECT target,task,cost,status FROM kp_directives').get()!;assert.deepEqual({...d},{target:b,task:'unrated',cost:8_750,status:'active'});
 });
 test('avoidance tickets: one held, once a week from Saturday, 30 days, never a solo order',async t=>{
  const f=await fixture(t),p=await f.funded(a,'dodge-both');

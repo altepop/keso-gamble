@@ -3,14 +3,27 @@ import type {TableSession} from './mahjong-news.ts';
 // @ts-expect-error The shared browser module has no TypeScript declarations.
 import {isHanchan} from '../../../js/mahjong-east/terms.js';
 export interface Kind {ranks:number[];net:number;hands:number;wins:number;dealt:number;riichi:number;called:number;wonPoints:number;dealtPoints:number}
-export interface Stats {since:number;last:string;east:Kind;hanchan:Kind;best:{total:number;yaku:string[]}|null;streak:number;bestStreak:number}
+export interface Stats {since:number;last:string;east:Kind;hanchan:Kind;best:{total:number;yaku:string[]}|null;streak:number;bestStreak:number;habit?:Habit}
+/** 打ち方: sums over hands since `since`. `yaku` counts the member's own wins by yaku. */
+export interface Habit {since:number;sums:Record<string,number>;yaku:Record<string,number>}
 export interface Bests {points?:number;streak?:number}
 const kind=():Kind=>({ranks:[0,0,0,0],net:0,hands:0,wins:0,dealt:0,riichi:0,called:0,wonPoints:0,dealtPoints:0});
 export const newStats=(now:number):Stats=>({since:now,last:'',east:kind(),hanchan:kind(),best:null,streak:0,bestStreak:0});
 /** Adds one answered move. The same move never counts twice. */
-export function addMove(old:Stats,s:TableSession,key:string):{stats:Stats;bests:Bests}{
+export function addMove(old:Stats,s:TableSession,key:string,now=Date.now()):{stats:Stats;bests:Bests}{
  if(old.last===key)return {stats:old,bests:{}};
  const stats=structuredClone(old),k=isHanchan(s.entry)?stats.hanchan:stats.east,bests:Bests={};stats.last=key;
+ const counted=s.habits??[],ended=(s.frames??[]).filter(f=>f.end);
+ if(counted.length){
+  const h=stats.habit??={since:now,sums:{},yaku:{}},add=(name:string,n:number)=>{h.sums[name]=(h.sums[name]??0)+n;};
+  counted.forEach((c,i)=>{
+   const e=ended[i]?.end;if(!e)return;
+   for(const [name,n] of Object.entries(c))add(name,n);
+   add('hands',1);
+   if(e.winner===0){add('wins',1);add('points',e.total??0);for(const y of e.yaku??[])if(!y.endsWith('ドラ'))h.yaku[y]=(h.yaku[y]??0)+1;}
+   else if(e.loser===0)add('dealt',1);
+  });
+ }
  for(const f of s.frames??[]){
   const e=f.end;if(!e)continue;
   k.hands++;

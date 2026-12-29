@@ -1,9 +1,10 @@
-import {pageBoard} from './page-board.js?v=web-76c5c065da77d34a';
-import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-76c5c065da77d34a';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-76c5c065da77d34a';
-import {statsView} from './mahjong-east/stats-view.js?v=web-76c5c065da77d34a';
-import {savePref} from './mahjong-east/prefs.js?v=web-76c5c065da77d34a';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-76c5c065da77d34a';
+import {pageBoard} from './page-board.js?v=web-c8d345301bfd54aa';
+import {tileClack,present,finishClock,stopVoices} from './mahjong-east/table-controls.js?v=web-c8d345301bfd54aa';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-c8d345301bfd54aa';
+import {statsView} from './mahjong-east/stats-view.js?v=web-c8d345301bfd54aa';
+import {habitView} from './mahjong-east/habit-view.js?v=web-c8d345301bfd54aa';
+import {savePref} from './mahjong-east/prefs.js?v=web-c8d345301bfd54aa';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-c8d345301bfd54aa';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -51,7 +52,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-76c5c065da77d34a');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-c8d345301bfd54aa');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  // The result of the match that just ended, above the tables for the next one.
@@ -156,9 +157,18 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  function display(){
   const ui=current();
   if(ui.session?.status==='playing'||(ui.session?.lastRound&&ui.board.seen!==ui.session.lastRound.number))return formalDisplay();
-  return (ui.session?.status==='finished'?finalCard(ui.session):'')+pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay()+(ui.owner&&ui.loaded?statsView(ui.stats,escape):'');
+  return (ui.session?.status==='finished'?finalCard(ui.session):'')+pageBoard({icon:'mahjong',label:'鬼神卓',aside:'四人麻雀 ・ 東風／半荘',title:'1位なら参加費の2倍が増える'})+formalDisplay()+(ui.owner&&ui.loaded?habitView(ui.stats,escape,{busy:ui.busy||ui.sharing,note:ui.shareNote})+statsView(ui.stats,escape):'');
+ }
+ // Posting the style never touches the match, so it keeps its own state and message.
+ async function shareHabit(){
+  const ui=current();if(!ui.owner||!wallet||ui.busy||ui.sharing||ui.pending)return;
+  ui.sharing=true;ui.shareNote='投稿しています。';render();
+  try{await wallet.mahjongEastOperation({action:'share',operationId:crypto.randomUUID()});ui.shareNote='稼ぎchに貼りました。';}
+  catch(e){ui.shareNote=e?.status===409&&e.message?e.message:'投稿できませんでした。少し待って押してください。';}
+  ui.sharing=false;if(current()===ui)render();
  }
  async function action(type,index){
+  if(type==='habit-share'){await shareHabit();return;}
   // Settings of the player's own table: they work at any moment, also while the others play or a reply is on its way.
   if(type==='board-speed'||type==='board-auto'){
    const ui=current(),st=ui.board;

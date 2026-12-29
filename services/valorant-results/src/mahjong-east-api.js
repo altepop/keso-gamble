@@ -26,6 +26,7 @@ async function command(request,durable=false){
   if(!ENTRY_OPTIONS.includes(x.entry)||x.terms!==TERMS_VERSION)throw bad();
   return {action:x.action,operationId:x.operationId,entry:x.entry,terms:x.terms};
  }
+ if(x.action==='share'&&durable){exact(x,['action','operationId']);return {action:x.action,operationId:x.operationId};}
  if(x.action!=='move')throw bad();
  exact(x,['action','operationId','matchId','sequence','choice']);
  if(!(durable?typeof x.matchId==='string'&&/^[a-f0-9]{64}$/.test(x.matchId):uuid(x.matchId))||!Number.isSafeInteger(x.sequence)||x.sequence<0||!Number.isSafeInteger(x.choice)||x.choice<0||x.choice>200)throw bad();
