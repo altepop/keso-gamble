@@ -1,6 +1,6 @@
 // クラウドファンディング: the open projects, what backing one gives, and the form that starts one. The same rules as
 // /kurafan; the server checks everything again when KP moves.
-import {homeIcon} from './home-icons.js?v=web-e8cfe02e8bf169c4';
+import {homeIcon} from './home-icons.js?v=web-f21a153b6372d2fe';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const DAY=86400000,HOUR=3600000;

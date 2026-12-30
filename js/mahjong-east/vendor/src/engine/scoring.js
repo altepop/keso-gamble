@@ -1,5 +1,5 @@
 // 点数計算の純粋関数群。ポイントは誤差を避けるため内部では 0.1pt 単位の整数（tenths）で扱う。
-import { RULES_2026_27 } from './rules.js?v=web-e8cfe02e8bf169c4';
+import { RULES_2026_27 } from './rules.js?v=web-f21a153b6372d2fe';
 
 export const RANK_BONUS = RULES_2026_27.game.uma;
 
