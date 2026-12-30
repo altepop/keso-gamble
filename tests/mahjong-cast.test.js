@@ -4,7 +4,8 @@ import {TAUNTS,taunt,endTaunt,topTaunt,clipOf} from '../js/mahjong-east/taunts.j
 import {resultKeys} from '../js/mahjong-east/voices.js';
 import {clips} from '../js/mahjong-east/voice-index.js';
 import {newEast,playEast} from '../js/mahjong-east/east.js';
-import {CAST,decodeCast,createMiaiEastCpu} from '../services/valorant-results/src/mahjong-east-miai.js';
+import {playRound} from '../js/mahjong-east/vendor/src/modeb/game.js';
+import {CAST,decodeCast,createMiaiEastCpu,settlesLow,styleFor} from '../services/valorant-results/src/mahjong-east-miai.js';
 import {createEastSession,baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
 import {tileToMjai} from '../js/mahjong-east/vendor/scripts/lib/modeb-mjai.mjs';
 test('three opponents have twenty different short lines each',()=>{
@@ -36,11 +37,11 @@ test('a match begun before the characters keeps the opponents it started with',a
  const casts=[],base=baselineEastCpu(),cpu=(q,round,cast)=>{casts.push(cast);return base(q);};
  const seed='ab'.repeat(32),s=await createEastSession({seed,entry:100,chooseCpu:cpu});
  for(let i=0;i<3;i++){const x=s.snapshot();await s.move({sequence:x.seq,choice:0});}
- assert.deepEqual([...new Set(casts)],[1]);const now=s.exportCheckpoint();assert.equal(now.castVersion,1);
+ assert.deepEqual([...new Set(casts)],[2]);const now=s.exportCheckpoint();assert.equal(now.castVersion,2);
  const {castVersion:_,...before}=now;casts.length=0;
  const old=await createEastSession({seed,entry:100,checkpoint:before,chooseCpu:cpu});const x=old.snapshot();await old.move({sequence:x.seq,choice:0});
  assert.deepEqual([...new Set(casts)],[0]);assert.equal(old.exportCheckpoint().castVersion,0);
- await assert.rejects(createEastSession({seed,entry:100,checkpoint:{...now,castVersion:2},chooseCpu:cpu}),/cast version/);
+ await assert.rejects(createEastSession({seed,entry:100,checkpoint:{...now,castVersion:3},chooseCpu:cpu}),/cast version/);
 });
 test('the service is asked for the character only in matches that have them',async()=>{
  const g=newEast(17),q=playEast(g).next().value,asked=[];
@@ -56,4 +57,38 @@ test('the voice says the line on the screen, and an opponent without recordings 
  const beaten={...r,winner:0,loser:2,delta:[3900,0,-3900,0]},lost=endTaunt({},beaten);
  assert.deepEqual(resultKeys(beaten,lost),['ron','pause','3900','pause',[2,lost.clip]]);assert.match(lost.clip,/^lost/);
  const other={...r,winner:1,delta:[-3900,3900,0,0]};assert.deepEqual(resultKeys(other,endTaunt({},other)),['ron','pause','3900']);
+});
+
+test('in the last hand nobody behind settles for third, and first place is played for',()=>{
+ const view=(x={})=>({round:7,lastRound:7,dealer:3,scores:[40000,30000,16000,14000],riichi:[false,false,false,false],kyotaku:0,...x});
+ const ron=(total,x,seat=2,from=1)=>({type:'call',seat,from,options:{ron:{total,points:{}}},view:view(x)});
+ assert.equal(settlesLow(ron(1300)),true,'third stays third');assert.equal(settlesLow(ron(8000)),false,'30,000 against 24,000 the other way round is second');
+ assert.equal(settlesLow(ron(1300,{dealer:2})),false,'a dealer goes on');assert.equal(settlesLow(ron(1300,{riichi:[false,false,true,false]})),false,'declared riichi');
+ assert.equal(settlesLow(ron(1300,{round:6})),false);assert.equal(settlesLow(ron(1300,{round:3,lastRound:undefined})),true,'東4局 of a short match');assert.equal(settlesLow(ron(1300,{round:3})),false,'東4局 of a hanchan');
+ assert.equal(settlesLow(ron(1000,{scores:[40000,17000,16500,26500]},2,1)),true,'the sticks and the points together still leave third');
+ assert.equal(settlesLow(ron(1000,{scores:[40000,27000,24500,8500],kyotaku:2},2,1)),false,'riichi sticks count');
+ const tsumo=(points,x)=>({type:'turn',seat:2,options:{tsumo:{total:0,points}},view:view(x)});
+ assert.equal(settlesLow(tsumo({fromDealer:500,fromOthers:300})),true);assert.equal(settlesLow(tsumo({fromDealer:4000,fromOthers:2000},{scores:[40000,22000,20000,18000]})),false);
+ assert.equal(settlesLow({type:'call',seat:2,from:1,options:{pon:[1,2]},view:view()}),false);
+ const q=(seat,x)=>({seat,view:view(x)});
+ assert.deepEqual(styleFor(q(3),2),{bot:'A'});assert.deepEqual(styleFor(q(1),2),{bot:'A'});assert.equal(styleFor(q(3),1),CAST[3],'matches begun earlier');assert.equal(styleFor(q(3,{round:6}),2),CAST[3]);
+ assert.equal(styleFor(q(1,{scores:[20000,40000,20000,20000]}),2),CAST[1],'the leader plays on as before');assert.equal(styleFor(q(0),2),null);
+});
+test('a win that is passed up becomes a pass or a discard, and the model is told how long the match is',async()=>{
+ const g=newEast(17),asked=[];g.round=3;g.scores=[40000,30000,16000,14000];
+ const it=playRound(g);let s=it.next(),call=null,own=null;
+ for(let i=0;i<4000&&!s.done&&!(call&&own);i++){const x=s.value;
+  if(x.seat===2&&x.type==='call'&&!call){call=structuredClone(x);const round=g.current;await check(call,round);}
+  if(x.seat===2&&x.type==='turn'&&!own&&x.drawn!=null){own=structuredClone(x);await check(own,g.current);}
+  s=it.next(x.type==='call'?{type:'pass'}:x.type==='draw'?{type:'noten'}:{type:'discard',id:x.drawn??x.options.discard[0]});}
+ assert.ok(call&&own);
+ async function check(q,round){
+  const turn=q.type==='turn',win={total:1300,points:{fromDealer:700,fromOthers:400}};
+  if(turn)q.options.tsumo=win;else q.options.ron=win;
+  const other=turn?{type:'dahai',actor:2,pai:tileToMjai(q.drawn),tsumogiri:true}:{type:'none'};
+  const cpu=createMiaiEastCpu(async x=>{asked.push(x);return [{mjai:{type:'hora',actor:2,target:turn?2:q.from},p:.99},{mjai:other,p:.01}].map(m=>x.detail?m:m.mjai);});
+  assert.equal((await cpu(q,round,1)).type,turn?'tsumo':'ron');assert.equal('hanchan' in asked.at(-1),false,'matches begun earlier ask as before');
+  assert.equal((await cpu(q,round,2)).type,turn?'discard':'pass');assert.deepEqual([asked.at(-1).hanchan,asked.at(-1).bot],[false,'A']);
+  q.view.lastRound=7;assert.equal((await cpu(q,round,2)).type,turn?'tsumo':'ron','東4局 of a hanchan is not the last');assert.deepEqual([asked.at(-1).hanchan,asked.at(-1).bot],[true,'A']);
+ }
 });
