@@ -15,6 +15,12 @@ export const RECENT_UNITE=`SELECT l.id,l.user,l.delta,l.kind,l.at,NULL AS mode F
 export const RECENT_DUELS=`SELECT l.id,l.user,l.delta,l.kind,l.at,NULL AS mode FROM (SELECT id,user_a,user_b FROM kp_board_duels INDEXED BY kp_board_duels_retention WHERE guild=? AND status='finished' ORDER BY updated_at DESC LIMIT 10) d
    CROSS JOIN kp_ledger l ON l.id IN ('duel:stake:a:'||d.id,'duel:stake:b:'||d.id,'duel:payout:a:'||d.id,'duel:payout:b:'||d.id,
     'duel-bonus:'||d.id||':'||d.user_a,'duel-bonus:'||d.id||':'||d.user_b,'relic:duel-bonus:'||d.id||':'||d.user_a,'relic:duel-bonus:'||d.id||':'||d.user_b)`;
+// 鬼神卓: read from its own tables, because a 4th place pays nothing and so leaves no settling row in the ledger.
+const TABLES=['mahjong_east','mahjong_hanchan'].map(t=>`SELECT * FROM (SELECT id,user,entry,payout,created_at,closed_at FROM ${t}_matches INDEXED BY ${t}_recent WHERE guild=?1 AND status='settled' ORDER BY closed_at DESC LIMIT 10)`).join(' UNION ALL ');
+export const RECENT_TABLES=`WITH m AS (SELECT * FROM (${TABLES}) ORDER BY closed_at DESC LIMIT 10)
+   SELECT 'mahjong-east:'||id||':start' AS id,user,-entry AS delta,'mahjong-east-entry' AS kind,created_at AS at,NULL AS mode FROM m
+   UNION ALL SELECT 'mahjong-east:'||id||':close',user,payout,'mahjong-east-settle',closed_at,NULL FROM m
+   UNION ALL SELECT l.id,l.user,l.delta,l.kind,l.at,NULL FROM m CROSS JOIN kp_ledger l ON l.id='relic:mahjong-east:'||m.id`;
 const KEEP=120_000,cache=new Map<string,{at:number;rows:Row[]}>();
 export async function recentWins(env:KpEnv,guild:string,names:Map<string,string>,now=Date.now()):Promise<{wins:RecentWin[];losses:RecentWin[]}>{
  let hit=cache.get(guild);
@@ -22,7 +28,7 @@ export async function recentWins(env:KpEnv,guild:string,names:Map<string,string>
   const db=env.DB,read=async(sql:string)=>(await db.prepare(sql).bind(guild).all<Row>()).results;
   // Long slot sessions and calls write a ledger row each time, so the newest ledger rows alone can miss every match:
   // the latest matches, ユナイト results and duels come from their own (…, at) indexes and pick up their ledger rows by primary key.
-  const parts=await Promise.allSettled([read(RECENT_LEDGER),read(RECENT_MATCHES),read(RECENT_UNITE),read(RECENT_DUELS)]);
+  const parts=await Promise.allSettled([read(RECENT_LEDGER),read(RECENT_MATCHES),read(RECENT_UNITE),read(RECENT_DUELS),read(RECENT_TABLES)]);
   if(parts.every(p=>p.status==='rejected'))throw (parts[0] as PromiseRejectedResult).reason;
   const rows=[...new Map(parts.flatMap(p=>p.status==='fulfilled'?p.value:[]).map(r=>[r.id,r])).values()];
   hit={at:now,rows};cache.set(guild,hit);
