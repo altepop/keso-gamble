@@ -1,5 +1,5 @@
-import {escapeHTML} from './progression-views.js?v=web-e8cfe02e8bf169c4';
-import {PRIVATE_GAMES,PRIVATE_HANDS} from './private-casino-rules.js?v=web-e8cfe02e8bf169c4';
+import {escapeHTML} from './progression-views.js?v=web-f21a153b6372d2fe';
+import {PRIVATE_GAMES,PRIVATE_HANDS} from './private-casino-rules.js?v=web-f21a153b6372d2fe';
 export function privateCasinoPanel(drafts={},race=null,message=''){
  const games=PRIVATE_GAMES,game=PRIVATE_HANDS[drafts['private-game']]||drafts['private-game']==='roulette'?drafts['private-game']:'roulette';
  const hands=PRIVATE_HANDS[game]??[],choice=hands.some(([id])=>id===drafts['private-hand'])?drafts['private-hand']:hands[0]?.[0];

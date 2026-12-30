@@ -1,3 +1,4 @@
+import {casinoReview} from './casino-review.ts';
 import {V8,bands} from './unrated-v8.ts';
 import {directiveTransferResult} from './kp-directive-lifecycle.ts';
 import {practiceMatches,savePracticeMatch,practiceReview,ownPracticeRow} from './coach-practice-review.ts';
@@ -759,6 +760,10 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
    return response({id:card.id,name:card.name,closeAt:card.closeAt,hash:seed.hash,order:result.order.map((n:number)=>({number:n,name:card.horses.find((h:{number:number})=>h.number===n)?.name,win:odds.win[n],place:odds.place[n]}))});
   }
   const names=()=>memberNames(env,mapping.guildId,new Map(mapping.accounts.map(a=>[a.discordUserId,configuredPlayers.find(p=>p.riotId.toLowerCase()===a.riotId.toLowerCase())?.name??a.riotId.split('#')[0]])));
+  if(request.method==='GET'&&path==='/api/kp/private/casino'){
+   if(!await privateCasinoAllowed(env,mapping.guildId,owner.user))return response({error:'この操作は利用できません。'},403);
+   return response(await casinoReview(env,mapping.guildId,await names(),Number(new URL(request.url).searchParams.get('days')??7)));
+  }
   if(request.method==='GET'&&path==='/api/kp/private/mahjong'){
    if(!await privateCasinoAllowed(env,mapping.guildId,owner.user))return response({error:'この操作は利用できません。'},403);
    if(!mahjongEastAvailable(env)||!env.MAHJONG_EAST_MATCH)return response({error:'麻雀の正式卓は準備中です。'},404);

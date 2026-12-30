@@ -753,6 +753,24 @@ test('the operator alone can read how a member plays, and only through finished 
  const list=await (await get(ownerToken)).json() as any;assert.deepEqual(list.members.map((m:any)=>[m.user,m.matches,m.at]),[[two,1,5]]);
  const seen=await (await get(ownerToken,'?member='+two)).json() as any;assert.equal(seen.record,'KISHIN1:abc');assert.deepEqual(asked,[[guild+':'+two,{action:'review'}]]);
 });
+test('the operator alone reads what the casino really took and paid; forced rounds are kept apart',async()=>{
+ const {minesLuck}=await import('../src/casino-review.ts');
+ const f=await fixture();configurePrivateCasino(f.env);seed(f.sql,one,1_000_000);seed(f.sql,two,1_000_000);
+ const token=async(user:string)=>exchangeKpCode(f.env,(await issueKpCode(f.env,mapping,user))!);
+ const get=async(t:string,q='?days=7')=>kpApi(new Request('https://worker/api/kp/private/casino'+q,{headers:{Authorization:'Bearer '+t}}),f.env,mapping);
+ const owner=await token(one);assert.equal((await get(await token(two))).status,403);assert.equal((await get(owner,'?days=9999')).status,400);
+ let id=0;const op=(user:string,action:string,args:Record<string,unknown>)=>operateKp(f.env,mapping,user,'casino-review-'+String(++id).padStart(6,'0'),action,args) as Promise<any>;
+ const before=(await readKpState(f.env,mapping,two)).cash;let hits=0,wins=0;
+ for(let n=0;n<12;n++){await op(two,'mines-start',{amount:1000,mines:10});const first=(await op(two,'mines-pick',{cell:3})).result.done;if(first)hits++;else{wins++;await op(two,'mines-cashout',{});}}
+ await op(two,'chinchiro',{amount:500});await op(two,'spin',{type:'red',amount:300});await op(two,'slot',{amount:200});await op(two,'baccarat',{amount:400,side:'player'});
+ await op(two,'mines-start',{amount:1000,mines:3}); // still open: not a loss yet
+ await op(one,'private-casino',{game:'mines',amount:100,hand:''});
+ const seen=await (await get(owner)).json() as any,after=(await readKpState(f.env,mapping,two)).cash;
+ assert.equal(seen.members.length,1);assert.equal(seen.members[0].rounds,16);assert.equal(seen.members[0].net,after+1000-before);assert.equal(seen.members[0].bet,13400);
+ assert.equal(seen.games.reduce((n:number,g:any)=>n+g.net,0),seen.members[0].net);assert.equal(seen.forced.rounds,1);
+ assert.deepEqual([seen.mines[0].rounds,seen.mines[0].hits,seen.mines[0].cells,seen.mines[0].expected],[12,hits,12,4.8]);assert.equal(seen.mines[0].net,wins*610-hits*1000);
+ const row={user:two,at:1,bet:1,mines:10,opened:4,net:8};assert.deepEqual(minesLuck([row]),{rounds:1,cells:4,hits:0,expected:1.7,sigma:1.7});assert.ok(minesLuck(Array(6).fill(row)).sigma>3);
+});
 test('private race preview returns the committed order only to the authorized owner, without exposing the seed',async()=>{
  const f=await fixture();configurePrivateCasino(f.env);
  const tokenFor=async(user:string)=>exchangeKpCode(f.env,(await issueKpCode(f.env,mapping,user))!);
