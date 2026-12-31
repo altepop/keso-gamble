@@ -154,12 +154,11 @@ function hud(){
 function events(){
  for(const e of game.events.splice(0)){
   const mine=e.id===game.me,team=e.team===game.team,name=game.info[e.id]?.name;
-  if(e.type==='fire'){if(!mine)sfx.play('far',90);if(CHARS[game.info[e.id]?.char]?.attack.type==='slash'){sfx.play('swing');const q=renderer.shown?.find(p=>p.id===e.id&&p.x!==undefined);if(q)for(let i=-2;i<3;i++)renderer.burst(q.x+Math.cos(q.f+i*.35)*2,q.y+Math.sin(q.f+i*.35)*2,'#fffdf4',2,1);}}
+  if(e.type==='fire'){if(!mine)sfx.play('far',90);}
   else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage)+(e.sweet?'　この距離！':''),mine?'#ff8a70':e.sweet?'#ffd84a':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
   else if(e.type==='gadget'){sfx.play('gadget');renderer.number(e.x,e.y,e.name,'#b8f59a');if(e.r)renderer.burst(e.x,e.y,'#b8f59a',20,5);}
   else if(e.type==='ban'){sfx.play('deny');renderer.number(e.x,e.y,'チート検出！ BAN','#ff8a70');}
-  else if(e.type==='taunt'){sfx.play('block');renderer.number(e.x,e.y,'へいへーい','#ffd84a');renderer.burst(e.x,e.y,'#f07f2e',22,5);}
-  else if(e.type==='feed'){sfx.play('charged',300);renderer.number(e.x,e.y,'弾をもらった','#b8f59a');}
+  else if(e.type==='taunt'){sfx.play('block');renderer.number(e.x,e.y,'弱くない？','#ffd84a');renderer.burst(e.x,e.y,'#f07f2e',22,5);}
   else if(e.type==='heal'){sfx.play('heal',150);if(e.n>=50)renderer.number(e.x,e.y,'＋'+e.n,'#b8f59a');}
   else if(e.type==='share'){renderer.burst(e.x,e.y,'#ffd23f',10,3);}else if(e.type==='back'){sfx.play('charged',200);renderer.number(e.x,e.y,'復帰します','#b8f59a');}
   else if(e.type==='home'){sfx.play('dash');renderer.burst(e.x,e.y,'#ffd84a',10,3);renderer.burst(e.tx,e.ty,'#ffd84a',14,4);renderer.number(e.tx,e.ty,'帰還','#ffd84a');}else if(e.type==='stay'&&mine)banner('持ち物があるので帰れない',.9);

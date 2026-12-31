@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.5';
+export const RULE_VERSION='arena-0.6';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -34,7 +34,7 @@ export const CHARS={
   super:{type:'horse',name:'不労所得',damage:1200,width:1.5,distance:8,push:2,delay:.7,speed:12,range:8,text:'自分は働かず、馬が走る。敵を2マス押し出し、木柵を壊す。'},
   gadget:{type:'batch',name:'一括処理',cool:14,extra:3,arc:.3,text:'次の攻撃で残りの弾を全部まとめて撃つ。弾が多いほど枚数が増えて広がる。'},
 trait:{type:'runner',name:'究極のランナー',full:3,haste:1.3,limit:6,ban:1.2,slow:.55,text:'走り続けるほど加速し、3秒で最大30%増。6秒走り続けるとチート検出でBANされ、少しの間遅くなる。荷物を持つと効かない。'}},
- chiba:{name:'千葉ゆうや',title:'河の支配者',role:'投擲',hp:4200,speed:2.9,reload:1.7,charge:4,range:7,
+ chiba:{name:'千葉ゆうや',title:'河の支配者',role:'投擲',hp:4500,speed:2.9,reload:1.7,charge:4,range:7,
   attack:{type:'lob',name:'打牌',damage:1500,radius:1.2,delay:.8,text:'壁を越える放物線。着弾まで0.8秒。'},
   super:{type:'triangle',name:'聴牌',damage:2000,size:2.4,edge:.25,delay:1,range:7,text:'三角形の「辺」だけが痛い。中心は安全。'},
   gadget:{type:'retire',name:'引退します',cool:16,time:1.2,ammo:1,text:'1.2秒だけ引退する。姿が消えて攻撃も受けないが、何もできない。すぐ復帰して弾が1発戻る。'},
@@ -49,26 +49,26 @@ trait:{type:'runner',name:'究極のランナー',full:3,haste:1.3,limit:6,ban:1
   super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,range:5.5,text:'狙った場所を「囗」の形に囲む。3.5秒閉じ込めて、弾もボールも止める。ゴール前や窓口には壁が立たない。'},
   gadget:{type:'return',name:'3秒後帰還',cool:14,delay:3,text:'押した場所へ、3秒後に帰ってくる。攻めてから一瞬で逃げられる。ボールや伝票を持っていると帰れない。'},
   trait:{type:'party',name:'4人揃ったら逃げ',radius:5,count:4,haste:1.2,text:'5マス以内に自分を入れて4人いると、足が20%速くなる（1対1では2人）。'}},
- kobe:{name:'神戸',title:'魅せプじじい',role:'パスの名手',hp:5600,speed:2.55,reload:1.35,charge:5,range:7,
-  attack:{type:'curve',name:'魅せカーブ',damage:950,open:.55,cross:5,speed:10.5,radius:.15,text:'左右に開く2発が5マス先で交差する。両方当てるのが魅せどころ。'},
-  super:{type:'spin',name:'ルーレット',time:1.6,every:.1,turn:.42,damage:520,speed:9,radius:.14,range:5.5,text:'1.6秒間、回りながら四方へ弾をまき散らす。動きながら使える。'},
-  gadget:{type:'dodge',name:'魅せプ',cool:13,distance:1.9,time:.2,text:'くるっと1.9マスかわす。かわす間は攻撃を受けない。'},
-  trait:{type:'pass',name:'パスはできる',kick:1.3,ammo:.35,radius:7,text:'シュートとパスが30%遠くへ飛ぶ。攻撃を当てると近くの味方へ弾を0.35発パスする。足は遅い。'}},
- mechael:{name:'メカエル',title:'唐突な財力',role:'爆発力',hp:4800,speed:2.75,reload:1.8,charge:5,range:5.5,
+ kobe:{name:'神戸',title:'パワー系アセンダント',role:'重くて上手い',hp:6300,speed:2.4,reload:1.45,charge:5,range:7,
+  attack:{type:'curve',name:'パワー＆テクニック',damage:1000,open:.55,cross:5,speed:10.5,radius:.16,text:'左右に開く重い2発が、5マス先でぴったり交差する。両方当てるのがテクニック。'},
+  super:{type:'spin',name:'ルーレット',time:1.6,every:.1,turn:.42,damage:520,speed:9,radius:.14,range:5.5,text:'1.6秒間、自分が回って四方へ玉をまき散らす。動きながら使える。'},
+  gadget:{type:'meal',name:'大盛り完食',cool:16,time:2,heal:.4,slow:.6,text:'2秒かけて食べ、HPを40%回復する。食べている間は足がさらに遅い。'},
+  trait:{type:'geo',name:'ジオゲッサー',radius:5,kick:1.3,text:'5マス以内なら、草むらに隠れた敵の居場所を当てる。パワー系なのでシュートも30%遠くへ飛ぶ。足は遅い。'}},
+ mechael:{name:'メカエル',title:'急に数十万',role:'爆発力',hp:4800,speed:2.75,reload:1.8,charge:5,range:5.5,
   attack:{type:'blast',name:'札束',damage:1150,blast:1.15,speed:9.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
-  super:{type:'cash',name:'お金をぶっ放す',count:5,gap:.18,delay:.55,spread:1.7,radius:1.1,damage:850,range:6,text:'唐突に札束を5つ投げ込む。壁を越えて次々に破裂する。'},
-  gadget:{type:'pay',name:'課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、必殺ゲージを2回ぶん増やす。'},
-  trait:{type:'calm',name:'比較的まとも',keep:.5,text:'何があっても取り乱さない。減速と押し出しの効き目が半分になる。'}},
- nagoya:{name:'名古屋',title:'ボールを持たない',role:'かく乱',hp:5300,speed:2.95,reload:1.15,charge:4,range:3.7,
-  attack:{type:'spread',name:'煽り文句',damage:670,count:3,arc:.5,speed:12,radius:.13,text:'短い射程に3発。足で近づいて素早く撃つ。'},
-  super:{type:'taunt',name:'馬鹿にしに行く',distance:5,time:.35,range:5,radius:2.4,damage:800,slow:.6,last:2,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵を2秒遅くする。1.5秒後に元の場所へ帰る。'},
-  gadget:{type:'cloak',name:'知らんぷり',cool:15,time:2,text:'2秒間、離れた敵から見えなくなる。撃つか近づくとばれる。'},
-  trait:{type:'empty',name:'ボールいらない',haste:1.12,slow:.85,text:'何も持っていない間は足が12%速い。ボールや伝票を持つと15%遅い。'}},
- sasaki:{name:'佐々木',title:'手が使えないキーパー',role:'守護神',hp:6400,speed:2.55,reload:1.4,charge:5,range:2.5,
-  attack:{type:'slash',name:'ヘディング',damage:1250,arc:1.7,head:9,text:'前方をまとめて頭で打つ。飛んできたボールもはじき返す。'},
-  super:{type:'dive',name:'飛び込みヘッド',distance:4.2,time:.35,range:4.2,width:.75,damage:1100,push:1.8,text:'4マス飛び込み、触れた敵を突き飛ばす。ボールは前へ大きく飛ばす。'},
-  gadget:{type:'guard',name:'手は使ってません',cool:16,time:2,cut:.6,text:'2秒間、受けるダメージを60%減らす。'},
-  trait:{type:'keeper',name:'ゴール前の主',radius:8,cut:.15,text:'自陣の出現地点から8マス以内で、受けるダメージが15%減る。'}},
+  super:{type:'cash',name:'数十万課金',count:5,gap:.18,delay:.55,spread:1.7,radius:1.1,damage:850,range:6,text:'急に札束を5つ投げ込む。壁を越えて次々に破裂する。'},
+  gadget:{type:'pay',name:'急な課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、必殺ゲージを2回ぶん増やす。'},
+  trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
+ nagoya:{name:'名古屋',title:'煽り散らかす人',role:'かく乱',hp:4800,speed:2.95,reload:1.2,charge:4,range:3.7,
+  attack:{type:'spread',name:'煽り連打',damage:600,count:3,arc:.5,speed:12,radius:.13,text:'短い射程に3発。足で近づいて素早く撃つ。'},
+  super:{type:'taunt',name:'煽り散らかす',distance:5,time:.35,range:5,radius:2.4,damage:800,slow:.6,last:2,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵を2秒遅くする。1.5秒後に元の場所へ帰る。'},
+  gadget:{type:'cloak',name:'一人で温泉',cool:16,time:2,heal:.2,text:'2秒間、離れた敵から見えなくなり、マッサージでHPが20%回復する。撃つか近づくとばれる。'},
+  trait:{type:'bully',name:'弱い者いじめ',under:.5,bonus:.15,text:'HPが半分以下の敵へのダメージが15%増える。元気な相手には普通。'}},
+ sasaki:{name:'佐々木',title:'青森に幽閉された男',role:'頑丈だが下手',hp:6600,speed:2.6,reload:1.35,charge:5,range:5,
+  attack:{type:'wild',name:'ガチャ押し',damage:590,count:4,arc:.95,speed:9.5,radius:.19,text:'りんごを4つ投げる。ゲームが下手なので、どこへ飛ぶかは毎回ばらばら。近いほど当たる。'},
+  super:{type:'dive',name:'西府の戦車',distance:5,time:.55,range:5,width:.85,damage:1100,push:1.8,text:'地元の戦車で5マス突き進む。触れた敵を突き飛ばし、ボールも前へ飛ばす。'},
+  gadget:{type:'guard',name:'青森に幽閉',cool:17,time:2,cut:.8,text:'2秒間その場から動けない代わりに、受けるダメージを80%減らす。攻撃はできる。'},
+  trait:{type:'sushi',name:'まるでお寿司を食べる',every:5,heal:.06,text:'戦いの最中でも、5秒ごとに1貫食べてHPを6%回復する。'}},
 };
 export const CHAR_IDS=Object.keys(CHARS);
 export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];

@@ -11,7 +11,7 @@ export function part(kind,size,color,at=[0,0,0],rot=[0,0,0],extra){
 export const TEAM_COLORS=['#d93a24','#1d4fa8'];
 /** 正面は +X。 */
 export function character(char,team){
- const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
+ const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];let tank=null;g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
  const legs=[-1,1].map(s=>{const l=part('box',[.16,.3,.16],'#33241c',[0,.15,s*.13]);body.add(l);return l;});
  if(char==='vdk'){
   add('cap',[.25,.24],'#e9eef2',[0,.55,0]);add('box',[.12,.34,.42],'#5cc3d6',[.17,.55,0]);
@@ -49,6 +49,8 @@ export function character(char,team){
   // 腕を後ろに組んだ、額の大きいキーパー
   add('cap',[.33,.22],'#ffd23f',[0,.57,0]);add('box',[.05,.26,.24],'#1f1a18',[.31,.6,0]);add('box',[.12,.14,.5],'#ffd23f',[-.34,.56,0]);
   add('ball',[.32],'#e8b58c',[0,1.12,0]);add('ball',[.29],'#1f1a18',[-.1,1.16,0]);add('ring',[.3,.04],'#fffdf4',[0,1.24,0],[Math.PI/2,0,0]);
+  // 必殺の間だけ出る戦車
+  tank=new T.Group();tank.add(part('box',[1.3,.34,.95],'#5d6b3a',[0,.34,0]),part('box',[1.4,.26,.22],'#2f3426',[0,.2,.45]),part('box',[1.4,.26,.22],'#2f3426',[0,.2,-.45]),part('tube',[.34,.38,.26],'#6f7f46',[0,.62,0]),part('tube',[.07,.07,.9],'#3f4a2a',[.7,.64,0],[0,0,Math.PI/2]));tank.visible=false;body.add(tank);
  }else{
   add('cap',[.24,.26],'#2f6b57',[0,.56,0]);add('box',[.16,.5,.38],'#fffdf4',[-.3,.66,0]);add('box',[.05,.5,.38],'#2f8f57',[-.4,.66,0]);
   add('ball',[.25],'#f0c49c',[0,1.04,0]);add('ball',[.265],'#1f1a18',[-.05,1.11,0]);
@@ -56,7 +58,7 @@ export function character(char,team){
  }
  for(const z of [-.09,.09])if(char!=='chiba')add('ball',[.035],'#1c1412',[char==='sasaki'?.31:.235,1.05,z]);
  const scarf=add('ring',[.23,.07],c,[0,.84,0],[Math.PI/2,0,0]);scarf.castShadow=false;
- g.userData={body,legs,phase:0};return g;
+ g.userData={body,legs,tank,phase:0};return g;
 }
 export function horse(){
  const g=new T.Group(),a=(...x)=>g.add(part(...x));

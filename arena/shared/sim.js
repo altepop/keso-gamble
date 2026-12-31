@@ -4,7 +4,7 @@ import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToS
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
-const FRESH=()=>({boost:null,diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,run:0,banUntil:0,cloakUntil:0,guardUntil:0,mockUntil:0,mock:1,spin:null,dive:null,taunt:null});
+const FRESH=()=>({boost:null,diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,run:0,banUntil:0,cloakUntil:0,guardUntil:0,mealUntil:0,sushiAt:0,mockUntil:0,mock:1,spin:null,dive:null,taunt:null});
 const HOLD=ticks(WINDOW.hold),BELL_HOLD=ticks(BELL.hold),BELL_OPEN=ticks(BELL.open),CYCLE=ticks(WINDOW.cycle);
 export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
@@ -64,7 +64,7 @@ export function isHidden(s,p){
  if(s.ball?.owner===p.id)return false; // ボールを持つと隠れられない
  if(p.alive&&s.tick<p.cloakUntil&&s.tick>=p.revealUntil)return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=COMBAT.bushReveal);
  if(!p.alive||s.tick<p.revealUntil||!MAPS[s.mapId].bush.some(b=>inRect(p,b)))return false;
- return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=COMBAT.bushReveal);
+ return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=(CHARS[e.char].trait.type==='geo'?CHARS[e.char].trait.radius:COMBAT.bushReveal));
 }
 function autoTarget(s,p,range,walls,arc){
  let best=null,near=range+RADIUS;
@@ -98,16 +98,11 @@ function fire(s,p,input,mode,walls){
  else if(a.type==='blast')bullet(s,p,aim.ang,a,aim.len,volley,{blast:a.blast});
  // 弦の長さが cross になる円弧。左右の2発がちょうどそこで交わる。
  else if(a.type==='curve')for(const k of [-1,1])bullet(s,p,aim.ang+k*a.open,a,c.range,volley,{turn:-k*2*Math.sin(a.open)*a.speed/a.cross});
- else if(a.type==='slash'){
-  const inArc=q=>{const d=Math.hypot(q.x-p.x,q.y-p.y),t=Math.atan2(q.y-p.y,q.x-p.x)-aim.ang;return d<.6||Math.abs(Math.atan2(Math.sin(t),Math.cos(t)))<=a.arc/2;};
-  for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=c.range+RADIUS&&inArc(e)&&lineClear(p,e,walls))s.melee.push({target:e,by:p.id,damage:a.damage,volley});
-  for(const w of breakables(s)){const q={x:clamp(p.x,w.x,w.x+w.w),y:clamp(p.y,w.y,w.y+w.h)};if(w.team!==p.team&&dist(p,q)<=c.range&&inArc(q))chip(s,w,a.damage);}
-  if(s.ball&&dist(s.ball,p)<=c.range&&inArc(s.ball))head(s,p,aim,a.head);
- }
+ else if(a.type==='wild')for(let i=0;i<a.count;i++)bullet(s,p,aim.ang+(random(s)-.5)*a.arc,a,c.range,volley);
  else s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len,y:p.y+aim.y*aim.len,r:a.radius,damage:a.damage,start:s.tick,at:s.tick+ticks(a.delay),volley});
 }
-/** 誰も持っていない球を頭で飛ばす。ゲージも弾も余分に使わない。 */
-function head(s,p,aim,speed){
+/** 誰も持っていない球を戦車で押し飛ばす。ゲージも弾も余分に使わない。 */
+function shunt(s,p,aim,speed){
  const b=s.ball;if(!b||b.owner!==null)return;if(b.last!==p.id){b.prev=b.team===p.team?b.last:null;b.last=p.id;}if(b.team!==null&&b.team!==p.team)p.stats.steal++;
  Object.assign(b,{vx:aim.x*speed,vy:aim.y*speed,slow:speed,team:p.team,barred:p.id,until:s.tick+ticks(BALL.regrab)});emit(s,'kick',{id:p.id,x:b.x,y:b.y,power:false});
 }
@@ -128,7 +123,7 @@ const allies=(s,p,r)=>s.players.filter(q=>q.alive&&q.team===p.team&&dist(p,q)<=r
 /** 均等配分の結果を先に計算する。画面の予測表示と発動で同じ式を使う。 */
 export function sharePlan(list){const total=list.reduce((n,q)=>n+q.hp,0),max=list.reduce((n,q)=>n+q.max,0);return list.map(q=>Math.max(1,total*q.max/max));}
 function heal(s,p,n){const h=Math.min(CHARS[p.char].hp-p.hp,n);if(h<=0)return;p.hp+=h;p.stats.heal+=h;emit(s,'heal',{id:p.id,x:p.x,y:p.y,n:Math.round(h)});}
-function useGadget(s,p,input){
+function useGadget(s,p){
  const c=CHARS[p.char],g=c.gadget;if(s.tick<p.gadgetAt||p.dash||p.push)return;
  if(g.type==='relist'){if(p.ammo<1||p.hp>=c.hp)return emit(s,'empty',{id:p.id});p.ammo=0;p.slumpUntil=0;heal(s,p,c.hp*g.heal);}
  else if(g.type==='shove'){for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=g.radius+RADIUS){const d=dist(e,p)||1;s.melee.push({target:e,by:p.id,damage:g.damage,push:{x:(e.x-p.x)/d,y:(e.y-p.y)/d,distance:Math.max(.6,g.keep-d)}});}}
@@ -137,10 +132,9 @@ function useGadget(s,p,input){
  else if(g.type==='pay'){if(p.charge>=c.charge||p.hp<=c.hp*g.cost+1)return emit(s,'empty',{id:p.id});p.hp-=c.hp*g.cost;p.charge=Math.min(c.charge,p.charge+g.charge);if(p.charge===c.charge)emit(s,'charged',{id:p.id});}
  else if(g.type==='guard')p.guardUntil=s.tick+ticks(g.time);
  else if(g.type==='cloak'){p.cloakUntil=s.tick+ticks(g.time);p.revealUntil=0;p.gadgetAt=s.tick+ticks(g.cool);p.invulnUntil=0;emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:0});return;}
- else if(g.type==='dodge'){const m=Math.hypot(input.mx,input.my),a=m>.1?Math.atan2(input.my,input.mx):p.face;dash(s,p,{x:Math.cos(a),y:Math.sin(a),ang:a},g);}
+ else if(g.type==='meal'){if(p.hp>=c.hp)return emit(s,'empty',{id:p.id});p.mealUntil=s.tick+ticks(g.time);}
  else if(g.type==='return')p.home={x:p.x,y:p.y,at:s.tick+ticks(g.delay)};
  p.gadgetAt=s.tick+ticks(g.cool);acted(s,p,g.type==='shove');p.revealUntil=Math.max(p.revealUntil,s.tick+ticks(COMBAT.revealFor));emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:g.radius??0});
- if(g.type==='dodge')p.invulnUntil=s.tick+ticks(g.time)+1;
 }
 /** 予約した帰還。持ち物があるとき、印の上に壁があるときは帰れない。 */
 function comeHome(s,p,walls){
@@ -153,10 +147,11 @@ function pace(s,p){
  if(s.tick<p.diamondUntil)up=u.haste;else if(s.tick<p.slumpUntil)down=u.slow;
  if(t.type==='party'&&s.players.filter(q=>q.alive&&dist(p,q)<=t.radius&&(q.team===p.team||!isHidden(s,q))).length>=Math.min(t.count,s.players.length))up=t.haste;
  if(t.type==='runner'){if(s.tick<p.banUntil)down=t.slow;else up=1+(t.haste-1)*Math.min(1,p.run/ticks(t.full));}
- if(t.type==='empty'){if(carrying(s,p))down=t.slow;else up=t.haste;}
+ if(s.tick<p.mealUntil)down=Math.min(down,c.gadget.slow);
+ for(const e of s.players){const q=CHARS[e.char].trait;if(q.type==='scary'&&e.alive&&e.team!==p.team&&dist(e,p)<=q.radius&&!isHidden(s,e))down=Math.min(down,q.slow);}
  if(s.tick<p.mockUntil)down=Math.min(down,p.mock);
  if(s.zones.some(z=>z.team!==p.team&&dist(p,z)<=z.r))down=Math.min(down,CHARS.chiba.trait.slow);
- if(t.type==='calm')down=1-(1-down)*t.keep;
+ if(s.tick<p.guardUntil)down=0; // 幽閉中は動けない
  return c.speed*up*down;
 }
 /** 走り続けた長さ。止まるか荷物を持つと冷め、上限に達するとしばらく遅くなる。 */
@@ -164,13 +159,16 @@ function stepRun(s,p,input,t){
  if(s.tick<p.banUntil)return;if(Math.hypot(input.mx,input.my)<.5||carrying(s,p)){p.run=Math.max(0,p.run-3);return;}
  if(++p.run>=ticks(t.limit)){p.run=0;p.banUntil=s.tick+ticks(t.ban);emit(s,'ban',{id:p.id,x:p.x,y:p.y});}
 }
-/** 技の途中に毎回進めるもの：ルーレット、飛び込み、煽りの着地。 */
+/** 技の途中に毎回進めるもの：食事・温泉・寿司の回復、ルーレット、戦車、煽りの着地。 */
 function stepMoves(s,p){
- const u=CHARS[p.char].super;
+ const c=CHARS[p.char],u=c.super,g=c.gadget,t=c.trait,eat=n=>{const h=Math.min(c.hp-p.hp,n);p.hp+=h;p.stats.heal+=h;};
+ // 隠れている間の回復で居場所がばれないよう、出来事は送らない。
+ if(s.tick<=Math.max(p.mealUntil,g.type==='cloak'?p.cloakUntil:0))eat(c.hp*g.heal/ticks(g.time));
+ if(t.type==='sushi'){if(p.hp>=c.hp)p.sushiAt=0;else if(!p.sushiAt)p.sushiAt=s.tick+ticks(t.every);else if(s.tick>=p.sushiAt){p.sushiAt=0;eat(c.hp*t.heal);}}
  if(p.spin){if(s.tick>=p.spin.next){for(const k of [0,Math.PI])bullet(s,p,p.spin.ang+k,u,u.range,undefined);p.spin.ang+=u.turn;p.spin.next=s.tick+ticks(u.every);p.revealUntil=s.tick+ticks(COMBAT.revealFor);}if(s.tick>=p.spin.until)p.spin=null;}
  if(p.dive){
   for(const e of s.players)if(e.alive&&e.team!==p.team&&!p.dive.hit.includes(e.id)&&dist(e,p)<=u.width+RADIUS){p.dive.hit.push(e.id);s.melee.push({target:e,by:p.id,damage:u.damage,push:{x:p.dive.x,y:p.dive.y,distance:u.push}});}
-  if(s.ball&&dist(s.ball,p)<=u.width+BALL.radius)head(s,p,p.dive,BALL.power.speed*.8);if(!p.dash)p.dive=null;
+  if(s.ball&&dist(s.ball,p)<=u.width+BALL.radius)shunt(s,p,p.dive,BALL.power.speed*.8);if(!p.dash)p.dive=null;
  }
  if(p.taunt&&!p.dash){p.taunt=null;emit(s,'taunt',{id:p.id,x:p.x,y:p.y,r:u.radius});for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=u.radius+RADIUS)s.melee.push({target:e,by:p.id,damage:u.damage,mock:u});}
 }
@@ -200,7 +198,7 @@ function drop(s,p){
 function applyDamage(s,list){
  for(const h of list){
   const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))continue;
-  const bc=CHARS[by.char],c=CHARS[p.char],mul=(bc.trait.type==='lastdeath'&&by.stats.deaths===0?1+bc.trait.bonus:1)*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(c.trait.type==='keeper'&&dist(p,MAPS[s.mapId].spawn[p.team])<=c.trait.radius?1-c.trait.cut:1),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;
+  const bc=CHARS[by.char],c=CHARS[p.char],mul=(bc.trait.type==='lastdeath'&&by.stats.deaths===0?1+bc.trait.bonus:1)*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(bc.trait.type==='bully'&&p.hp<=c.hp*bc.trait.under?1+bc.trait.bonus:1),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;
   emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(h.sweet&&{sweet:1})});
   if(p.dep>0){p.dep=0;by.stats.block++;s.log.push({t:s.tick,type:'block',id:by.id,target:p.id});emit(s,'block',{id:by.id,target:p.id,x:p.x,y:p.y});}
   p.bell=0;by.stats.damage+=real;
@@ -208,10 +206,10 @@ function applyDamage(s,list){
   if(carrying(s,p))by.threatAt=s.tick;
   if(h.volley!==undefined){
    const v=s.volleys.get(h.volley)??{n:0,t:s.tick};s.volleys.set(h.volley,v);
-   if(++v.n===1){if(by.charge<bc.charge&&++by.charge===bc.charge)emit(s,'charged',{id:by.id});if(bc.trait.type==='pass'){const m=s.players.filter(q=>q.alive&&q.team===by.team&&q!==by&&q.ammo<AMMO&&dist(q,by)<=bc.trait.radius).sort((a,b)=>dist(a,by)-dist(b,by))[0];if(m){m.ammo=Math.min(AMMO,m.ammo+bc.trait.ammo);emit(s,'feed',{id:m.id,x:m.x,y:m.y});}}}
+   if(++v.n===1){if(by.charge<bc.charge&&++by.charge===bc.charge)emit(s,'charged',{id:by.id});}
   }
   if(h.mock){p.mockUntil=s.tick+ticks(h.mock.last);p.mock=h.mock.slow;}
-  if(h.push){const v=h.push.distance*(c.trait.type==='calm'?c.trait.keep:1)/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;if(s.ball?.owner===p.id)loose(s,p);}
+  if(h.push){const v=h.push.distance/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;if(s.ball?.owner===p.id)loose(s,p);}
  }
  // HP は全弾を適用してから判定するので相打ちが成立する。
  for(const p of s.players)if(p.alive&&p.hp<=0){
@@ -334,7 +332,7 @@ function kickoff(s,wait,raw=false){
  s.ball={...map.ball,vx:0,vy:0,slow:0,owner:null,last:null,team:null,prev:null,barred:null,until:0};emit(s,'kickoff');
 }
 function kick(s,p,input,mode,power,walls){
- const t=CHARS[p.char].trait,base=power?BALL.power:BALL.kick,k=t.type==='pass'?{distance:base.distance*t.kick,speed:base.speed*Math.sqrt(t.kick)}:base,b=s.ball,goal=MAPS[s.mapId].goals[1-p.team];let aim=aimOf(s,p,mode===1?input:{ax:Math.cos(p.face),ay:Math.sin(p.face)},1,k.distance,walls,false);
+ const t=CHARS[p.char].trait,base=power?BALL.power:BALL.kick,k=t.kick?{distance:base.distance*t.kick,speed:base.speed*Math.sqrt(t.kick)}:base,b=s.ball,goal=MAPS[s.mapId].goals[1-p.team];let aim=aimOf(s,p,mode===1?input:{ax:Math.cos(p.face),ay:Math.sin(p.face)},1,k.distance,walls,false);
  // 短く押したとき：ゴールへ届く射線があればゴールへ、なければ向いている方向へ。
  if(mode===2){const g={x:clamp(p.x,goal.x+1,goal.x+goal.w-1),y:goal.line};if(dist(p,g)<k.distance-.5&&lineClear(p,g,walls,BALL.radius)){const d=dist(p,g)||1;aim={x:(g.x-p.x)/d,y:(g.y-p.y)/d,ang:Math.atan2(g.y-p.y,g.x-p.x)};}}
  if(power)p.charge=0;else{p.ammo-=1;p.cool=ticks(COMBAT.interval);}
@@ -403,7 +401,7 @@ export function step(s,inputs={}){
   const holder=s.ball?.owner===p.id;
   if(holder){if(i.sup&&p.charge>=c.charge)kick(s,p,i,i.sup,true,walls);}
   else if(i.sup)useSuper(s,p,i,i.sup,walls);
-  if(i.gad&&!holder)useGadget(s,p,i);
+  if(i.gad&&!holder)useGadget(s,p);
   // 押した瞬間に撃てなくても0.2秒は覚えておき、入力の取りこぼし感を防ぐ。
   if(i.fire)p.want={input:i,until:s.tick+6};
   if(p.want&&s.tick>p.want.until)p.want=null;
@@ -425,7 +423,7 @@ export function viewFor(s,team,me=null){
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
    if(p.team!==team&&isHidden(s,p))return {...base,hidden:true};
-   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),n:p.slips,d:p.dep,b:p.bell,inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(p.boost?8:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(p.char==='vdk'&&!p.stats.deaths?64:0)|(s.tick<p.banUntil?128:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.spin?1024:0)};
+   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),n:p.slips,d:p.dep,b:p.bell,inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(p.boost?8:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(p.char==='vdk'&&!p.stats.deaths?64:0)|(s.tick<p.banUntil?128:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.spin?1024:0)|(p.dive?2048:0)|(s.tick<p.mealUntil?4096:0)};
    if(p.team===team)q.sup=p.charge;
    if(p.team===team&&isHidden(s,p))q.bush=1;
    if(p.id===me)Object.assign(q,{x:p.x,y:p.y,ammo:r2(p.ammo),cool:p.cool,mv:{dash:p.dash,push:p.push,spd:p.spd},g:p.gadgetAt,rn:p.run,rt:p.home});
@@ -438,7 +436,7 @@ export function viewFor(s,team,me=null){
 export function eventsFor(s,team){
  return s.events.filter(e=>{const p=s.players.find(q=>q.id===e.id);
   if(!p||p.team===team)return true;
-  if(['pick','dash','feed','gadget'].includes(e.type))return !isHidden(s,p);
+  if(['pick','dash','gadget'].includes(e.type))return !isHidden(s,p);
   return !['empty','deny'].includes(e.type)&&e.type!=='charged';});
 }
 export function resultOf(s){
