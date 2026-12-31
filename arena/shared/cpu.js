@@ -101,7 +101,7 @@ export function think(cpu,meta,view,meId){
  // 目標に近い敵とは適正距離を保って横に動く。入金・ベル中は動かない。
  const near=threat&&threat.d<char.range*.95;
  if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
- if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,best=char.trait.type==='distance'?3.7:char.range*.6,keep=threat.d<best?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
+ if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,best=char.trait.type==='distance'?4.6:char.range*.6,keep=threat.d<best?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
  // 投擲役は詰められたら下がりながら投げる。
  if(char.attack.type==='lob'&&threat&&threat.d<4&&!me.n&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
@@ -125,7 +125,7 @@ export function think(cpu,meta,view,meId){
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
   if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
   if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
-  if(out.fire&&char.gadget.type==='batch'&&now>=me.g&&me.ammo>=2&&shot.d<2.8&&random(cpu)<.6)out.gad=1;
+
  }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
@@ -137,11 +137,11 @@ export function think(cpu,meta,view,meId){
  if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}
  if(chance&&ready){
   const thief=close&&(view.ball?.o===close.id||close.n>0);
-  if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
+  if(gad==='reroll'&&(me.ammo<1.5||ratio(me)<.7||me.sup<char.charge)||gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
    ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
  }
- if(char.trait.type==='runner'&&me.rn>ticks(char.trait.limit)-12)out.mx=out.my=0;
+
  return out;
 }
 export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});

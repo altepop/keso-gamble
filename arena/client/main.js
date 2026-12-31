@@ -1,4 +1,4 @@
-import {CHARS,CHAR_IDS,MODES,BALL,ruleOf,TEAMS,WINDOW,OVERTIME,BELL,TICK,ticks} from '../shared/config.js';
+import {CHARS,KINDS,CHAR_IDS,MODES,BALL,ruleOf,TEAMS,WINDOW,OVERTIME,BELL,TICK,ticks} from '../shared/config.js';
 import {openWindows} from '../shared/sim.js';
 import {dist} from '../shared/geometry.js';
 import {localLink,socketLink} from './link.js';
@@ -59,7 +59,7 @@ for(const k of ['volume','padsize','padlift','name','size','level','lefty','shak
 apply();
 
 // キャラ選択
-const cards=CHAR_IDS.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';b.setAttribute('role','radio');const cv=el('canvas'),tr=el('div',undefined,'tr');b.append(cv,el('b',c.name),el('span',c.role),tr);b.onclick=()=>{prefs.char=id;save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
+const cards=CHAR_IDS.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';b.setAttribute('role','radio');const cv=el('canvas'),tr=el('div',undefined,'tr');b.append(cv,el('b',c.name),el('small',c.kind,'kind'),el('span',c.role),tr);b.onclick=()=>{prefs.char=id;save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
 for(const [id,m] of Object.entries(MODES)){const b=el('button');b.type='button';b.setAttribute('role','radio');b.dataset.mode=id;b.append(el('b',m.name),el('span',m.lead));b.onclick=()=>{prefs.mode=id;save();pick();};$('modes').append(b);$('rmode').append(new Option(m.name,id));}
 if(!MODES[prefs.mode])prefs.mode='ball';
 // 性能画面。数値は規則の定義からそのまま作るので、調整しても表示がずれない。
@@ -69,10 +69,10 @@ function detail(){
  const c=CHARS[prefs.char],bars=el('div',undefined,'bars'),kit=el('dl');
  for(const [name,f,say] of BARS){const row=el('div'),bar=el('i'),lo=Math.min(...CHAR_IDS.map(id=>f(CHARS[id])))*.6;bar.style.setProperty('--v',(f(c)-lo)/(top(f)-lo)*100+'%');row.append(el('span',name),bar,el('b',say(f(c),c)));bars.append(row);}
  for(const [kind,k,note] of [['攻撃',c.attack,''],['必殺',c.super,`命中${c.charge}回`],['ガジェット',c.gadget,`${c.gadget.cool}秒`],['特性',c.trait,'']]){const d=el('div');d.append(el('dt',`${kind}　${k.name}${note?`（${note}）`:''}`),el('dd',k.text));kit.append(d);}
- const h=el('h2',`${c.name}　${c.title}`),b=book[prefs.char],t=tierOf(b.n),tr=el('div',undefined,'mine'),names=el('ul');
+ const h=el('h2',`${c.name}　${c.title}`),kind=el('p',`${c.kind}：${KINDS[c.kind]}　難しさ${c.hard}/3`,'about'),b=book[prefs.char],t=tierOf(b.n),tr=el('div',undefined,'mine'),names=el('ul');
  tr.append(cup(t),el('b',b.n.toLocaleString()),el('strong',TIERS[t].name),...ladder(b.n),el('small',`最高${b.best}　${b.win}勝${b.lose}敗${b.streak>1?`　${b.streak}連勝中`:''}`));
  TITLES[prefs.char].forEach((name,i)=>{const at=TITLE_AT[i],got=b.best>=at;names.append(el('li',got?name:`${at}で称号`,got?'got':''));});tr.append(names);
- $('detail').replaceChildren(h,tr,bars,kit);
+ $('detail').replaceChildren(h,kind,tr,bars,kit);
 }
 const pick=()=>{for(const [id,,,tr] of cards)tr.replaceChildren(cup(tierOf(book[id].n)),el('em',String(book[id].n)));const all=el('em',String(total(book)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book)/CHAR_IDS.length))),all,...(bookOk?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const [id,b] of cards)b.setAttribute('aria-checked',id===prefs.char);detail();$('mychar').value=prefs.char;};pick();portraits(cards.map(([id,,cv])=>[id,cv]));
 
@@ -155,9 +155,9 @@ function events(){
  for(const e of game.events.splice(0)){
   const mine=e.id===game.me,team=e.team===game.team,name=game.info[e.id]?.name;
   if(e.type==='fire'){if(!mine)sfx.play('far',90);}
-  else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage)+(e.sweet?'　この距離！':''),mine?'#ff8a70':e.sweet?'#ffd84a':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
+  else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage)+(e.sweet?'　ど真ん中！':e.far&&mine?'　この距離で':e.blame?'　お前のせい':''),mine?'#ff8a70':e.sweet?'#ffd84a':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
   else if(e.type==='gadget'){sfx.play('gadget');renderer.number(e.x,e.y,e.name,'#b8f59a');if(e.r)renderer.burst(e.x,e.y,'#b8f59a',20,5);}
-  else if(e.type==='ban'){sfx.play('deny');renderer.number(e.x,e.y,'チート検出！ BAN','#ff8a70');}
+  else if(e.type==='rise'){if(mine){sfx.play('charged',150);renderer.number(e.x,e.y,e.n===5?'エスカレーション最大！':`エスカレーション${e.n}`,'#ffd84a');}}
   else if(e.type==='taunt'){sfx.play('block');renderer.number(e.x,e.y,'弱くない？','#ffd84a');renderer.burst(e.x,e.y,'#f07f2e',22,5);}
   else if(e.type==='heal'){sfx.play('heal',150);if(e.n>=50)renderer.number(e.x,e.y,'＋'+e.n,'#b8f59a');}
   else if(e.type==='share'){renderer.burst(e.x,e.y,'#ffd23f',10,3);}else if(e.type==='back'){sfx.play('charged',200);renderer.number(e.x,e.y,'復帰します','#b8f59a');}
