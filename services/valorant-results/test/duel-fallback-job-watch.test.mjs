@@ -76,3 +76,11 @@ test('unknown API failure is not interpreted as a confirmed missing job',async()
  assert.match(fallbackIssue('unknown',null).body,/断定できない/);
  assert.equal(fallbackIssue('upstream-missing',null),null);
 });
+test('only proven independent step failures are excluded from fallback incidents',()=>{
+ const steps=['Verify P12 monitor decisions without D1 or KP','Fallback check of production Pages and Worker via GitHub metadata','Independently detect missing hourly deployment health schedule'].map((name,i)=>({name,status:'completed',conclusion:i===2?'failure':'success'}));
+ const check=items=>evaluateFallbackJob([{...job('completed','failure'),steps:items}],30);
+ assert.deepEqual(check(steps),{state:'secondary-alerts-failed',ok:false});
+ assert.equal(fallbackIssue(check(steps).state,27),null);
+ for(const items of [steps.slice(1),[...steps,steps[2]],steps.map((x,i)=>i===1?{...x,conclusion:'failure'}:x)])
+  assert.equal(check(items).state,'failed');
+});

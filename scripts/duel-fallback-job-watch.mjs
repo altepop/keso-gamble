@@ -3,7 +3,7 @@
  * within a valid completed schedule run, so it never treats push as a schedule.
  */
 import {pathToFileURL} from 'node:url';
-import {inspectD1Schedule} from './duel-d1-schedule-watch.mjs';
+import {inspectD1Schedule,onlyFallbackAlarms} from './duel-d1-schedule-watch.mjs';
 export const FALLBACK_JOB='deployment-watch-fallback';
 export const FALLBACK_JOB_ISSUE='P12 D1 deployment fallback job failed or missing: investigate';
 const repo='https://api.github.com/repos/altepop/keso-gamble';
@@ -18,6 +18,7 @@ export function evaluateFallbackJob(jobs,ageMinutes){
  if(candidates.length!==1)return {state:candidates.length===0?'missing-job':'unknown',ok:false};
  const j=candidates[0];
  if(j.status!=='completed')return ageMinutes>45?{state:'stalled',ok:false}:{state:'running',ok:true};
+ if(onlyFallbackAlarms(j))return {state:'secondary-alerts-failed',ok:false};
  if(j.conclusion==='success')return {state:'healthy',ok:true};
  return {state:j.conclusion==='skipped'?'skipped':'failed',ok:false};
 }
@@ -54,6 +55,7 @@ export async function inspectAndNotifyFallback(env=process.env,request=fetch,now
  try{result=await inspectFallback(env,request,now);}
  catch{result={state:'unknown',ok:false,runId:null};}
  const issue=fallbackIssue(result.state,result.runId);
+ if(result.state==='secondary-alerts-failed')return {state:result.state,action:'independent-alerts-retained',runId:result.runId};
  if(!issue)return {state:result.state,action:'skipped'};
  const headers=auth(env);
  const res=await request(repo+'/issues?state=open&per_page=100',{headers,signal:AbortSignal.timeout(15000)});
@@ -72,6 +74,7 @@ export async function inspectAndNotifyFallback(env=process.env,request=fetch,now
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  inspectAndNotifyFallback().then(r=>{
   console.log('D1_FALLBACK_JOB_MONITOR',JSON.stringify(r));
+  if(r.state==='secondary-alerts-failed')console.warn('::warning::Independent alarm failures in D1 run '+r.runId);
   if(alertStates.has(r.state))process.exitCode=1;
  }).catch(()=>{console.error('D1_FALLBACK_JOB_MONITOR_UNAVAILABLE');process.exitCode=1;});
 }

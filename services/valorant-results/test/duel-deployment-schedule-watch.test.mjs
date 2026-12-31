@@ -72,3 +72,16 @@ test('GitHub API failure is unknown, not fabricated missing',async()=>{
  assert.equal(deploymentScheduleIssue({state:'healthy',ok:true,slot,runId:123}),null);
  await assert.rejects(()=>inspectAndNotifyDeploymentSchedule({...env,GITHUB_TOKEN:''}),/permission/);
 });
+test('a D1-only failure does not feed back into the same D1 scheduled fallback',async()=>{
+ const row={...run(slot+53*m,'schedule','completed','failure'),run_attempt:2};
+ const steps=['Validate no-write monitor decisions','Check recent production deployment statuses without D1 calls','Independently notify on missing D1 Insights Scheduled executions'].map((name,i)=>({name,status:'completed',conclusion:i===2?'failure':'success'}));
+ const check=items=>inspectAndNotifyDeploymentSchedule(env,async url=>{
+  if(url.includes('/workflows/'))return ok({workflow_runs:[row]});
+  if(url.includes('/runs/123/attempts/2/jobs'))return ok({total_count:1,jobs:[{name:'monitor',status:'completed',conclusion:'failure',steps:items}]});
+  if(url.includes('?state=open'))return ok([{title:DEPLOYMENT_SCHEDULE_ISSUE}]);
+  throw Error('unexpected call');
+ },slot+121*m);
+ assert.deepEqual(await check(steps),{state:'secondary-alerts-failed',action:'independent-alerts-retained',runId:123});
+ for(const items of [steps.slice(1),[...steps,steps[2]],[...steps,{...steps[2],name:'other'}]])
+  assert.equal((await check(items)).state,'failed');
+});
