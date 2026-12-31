@@ -112,6 +112,7 @@ test('グラウンドは対称で、開始・復活位置と球が壁に埋ま�
  for(const p of [...F.spawn.flatMap(p=>[-2,0,2].map(o=>({x:p.x+o,y:p.y}))),...F.exits.flat(),F.ball])assert.ok(![...F.stone,...F.wood,...F.posts].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
 });
 test('ゴールは3マスで、箱が壊れても広がらない',()=>{const open=rects=>Array.from({length:F.w},(_,x)=>x+.5).filter(x=>!rects.some(r=>x>r.x&&x<r.x+r.w&&1>r.y&&1<r.y+r.h)&&x>F.goals[0].x&&x<F.goals[0].x+F.goals[0].w).length;assert.equal(open(F.posts),3);for(const x of [F.goals[0].x-.5,F.goals[0].x+3.5])assert.ok(F.posts.some(r=>x>r.x&&x<r.x+r.w),'両脇は壊れない柱');});
+test('倒されると、自分のゴールのくぼみの中から復活する',()=>{const [s,p,e]=soccer('kobe','vdk');put(p,10.5,14);put(e,10.5,18,{hp:1});step(s,{1:{...still,fire:1,ay:5}});for(let i=0;i<ticks(5)&&!e.stats.deaths;i++)step(s);assert.equal(e.stats.deaths,1);for(let i=0;i<ticks(5)&&!e.alive;i++)step(s);assert.ok(e.alive&&e.x>9&&e.x<12&&e.y>31,`${e.x},${e.y}`);});
 test('開始前は動けず、その間は時計も進まない',()=>{const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode:'ball'}),p=s.players[0],x=p.x;run(s,59,{1:{...still,mx:1}});assert.equal(p.x,x);assert.equal(s.tick-s.stopped,0);run(s,2,{1:{...still,mx:1}});assert.ok(p.x>x);});
 test('触れると持ち、持っている間は攻撃せず弾1発でシュートする',()=>{
  const [s,p,e]=soccer();put(e,2,30);put(p,10.5,16);step(s);assert.equal(s.ball.owner,1);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.shots.length,0);assert.equal(p.ammo,2);assert.equal(s.ball.owner,null);assert.ok(s.ball.vy>10);

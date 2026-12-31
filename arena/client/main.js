@@ -138,7 +138,7 @@ function sketch(cv,m){
  const u=8,flat=m.h>m.w,W=flat?m.h:m.w,H=flat?m.w:m.h;cv.width=W*u;cv.height=H*u;const c=cv.getContext('2d'),box=(r,color)=>{c.fillStyle=color;if(flat)c.fillRect(r.y*u,r.x*u,r.h*u,r.w*u);else c.fillRect(r.x*u,(m.h-r.y-r.h)*u,r.w*u,r.h*u);},dot=(p,r,color)=>{c.fillStyle=color;c.beginPath();c.arc((flat?p.y:p.x)*u,(flat?p.x:m.h-p.y)*u,r*u,0,7);c.fill();};
  c.fillStyle=m.goals?m.grass?.[0]??'#7fbf4d':'#e6c79a';c.fillRect(0,0,cv.width,cv.height);
  for(const [t,g] of (m.goals??[]).entries())box({x:g.x,w:g.w,y:t?m.h-1.4:0,h:1.4},t?'#2368d8':'#e2382c');for(const w of m.windows)dot(w,1.3,'#ffcf1f');if(m.ball)dot(m.ball,.8,'#fff');
- for(const r of m.bush)box(r,'#2f7a34');for(const r of m.posts??[])box(r,'#fffaf0');for(const r of m.stone)box(r,'#8d7a68');for(const r of m.wood)box(r,r.look==='stone'?'#8d7a68':'#e39a3b');
+ for(const r of m.bush)box(r,'#2f7a34');for(const r of m.posts??[])box(r,'#a9774b');for(const r of m.stone)box(r,'#8d7a68');for(const r of m.wood)box(r,r.look==='stone'?'#8d7a68':'#e39a3b');
 }
 /** 今のマップ・残り時間・次のマップ。1分ごとと、入れ替わった時に描き直す。 */
 let slot=null;function drawMaps(){

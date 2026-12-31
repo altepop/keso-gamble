@@ -100,19 +100,21 @@ export const MAPS={station:{
  // 本家のサッカー用マップ6枚を見て決めた寸法：入口は箱にはさまれた3マス、開始位置は中央寄り、壁は必殺で壊れる、通路は3マス幅。
  // 配置そのものは独自。ゴールは箱を壊しても3マスのまま（広いと試合がすぐ終わる）。
  spawn:[{x:10.5,y:9.5},{x:10.5,y:23.5}],
- exits:[[{x:6,y:4.6},{x:15,y:4.6}],[{x:6,y:28.4},{x:15,y:28.4}]],
+ // 倒された人は、自分のゴールの中から復活する。攻める側から見ると、守りが後ろから湧いてくる。
+ exits:[[{x:9.8,y:1.6},{x:11.2,y:1.6}],[{x:9.8,y:31.4},{x:11.2,y:31.4}]],
  ball:{x:10.5,y:16.5},windows:[],bells:[],
  // goals[t] は t 組が守るゴール。line を越えたら得点。
  goals:[{x:9,w:3,line:1.2,y:0},{x:9,w:3,line:31.8,y:33}],
- posts:quad({x:8,y:0,w:1,h:2}),stone:[],
+ // コートの端は y=2。ゴールはそこから外へ出っ張った、幅3・奥行き2のくぼみ。左右は場外で、必殺でも壊れない。
+ posts:quad({x:0,y:0,w:9,h:2}),stone:[],
  // hard は通常攻撃では壊れず、必殺だけで1マスずつ壊れる壁。look は見た目だけ。
- wood:[...tiles('crate',quad({x:8,y:2,w:1,h:1}),fold({x:8,y:7,w:5,h:1}),quad({x:6,y:15,w:1,h:1})),
+ wood:[...tiles('crate',fold({x:8,y:7,w:5,h:1}),quad({x:6,y:15,w:1,h:1})),
   ...tiles('stone',quad({x:3,y:5,w:2,h:1}),quad({x:3,y:4,w:1,h:1}),quad({x:5,y:11,w:4,h:1}),quad({x:0,y:10,w:2,h:1}),quad({x:2,y:14,w:1,h:2}),quad({x:3,y:15,w:1,h:1}))],
  woodHp:1,
  bush:[...quad({x:5,y:6,w:3,h:2}),...quad({x:0,y:11,w:2,h:3}),...quad({x:5,y:12,w:3,h:2}),...quad({x:3,y:16,w:3,h:.5}),...quad({x:0,y:3,w:2,h:2})],
 }};
 // 同じ広さ・ゴール・開始位置のまま、壁と草だけを変えたコート。
-const pitch=(id,name,grass,wood,bush)=>{MAPS[id]={...MAPS.field,id,name,grass,wood:[...tiles('crate',quad({x:8,y:2,w:1,h:1})),...wood],bush};};
+const pitch=(id,name,grass,wood,bush)=>{MAPS[id]={...MAPS.field,id,name,grass,wood,bush};};
 // 壁が縦に並ぶ。通路の奥から回り込める。
 pitch('danchi','団地うら広場',['#d9b777','#d2ae6c','#e2c285','#dcba7b'],[...tiles('stone',quad({x:5,y:6,w:1,h:3}),quad({x:2,y:9,w:1,h:3}),quad({x:7,y:12,w:1,h:3}),quad({x:4,y:14,w:1,h:2})),...tiles('crate',fold({x:9,y:12,w:3,h:1}),quad({x:0,y:14,w:2,h:1}))],
  [...quad({x:0,y:6,w:2,h:3}),...quad({x:3,y:9,w:2,h:3}),...fold({x:9,y:5,w:3,h:2}),...quad({x:8,y:13,w:1,h:2})]);
