@@ -37,7 +37,7 @@ export async function createDemo({port=8787,luck=LUCK,log=()=>{}}={}){
    res.writeHead(302,{...HEAD,location:'/arena/'+(t?'#t='+t.ticket:''),'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${https?'; Secure':''}`}).end();return true;
   }
   if(path==='/arena/client/env.js'){
-   res.writeHead(200,{...HEAD,'content-type':'text/javascript; charset=utf-8'}).end(`window.ARENA_SERVER=location.origin.replace(/^http/,'ws')+'/arena-ws';window.ARENA_KP=location.origin;\naddEventListener('DOMContentLoaded',()=>{document.title='KESO ARENA テスト版';const h=document.querySelector('.top h1');if(h){h.className='keep';h.firstElementChild.innerHTML='テスト版<br><small>KPは練習用</small>';}});\n`);return true;
+   res.writeHead(200,{...HEAD,'content-type':'text/javascript; charset=utf-8'}).end(`window.ARENA_SERVER=location.origin.replace(/^http/,'ws')+'/arena-ws';window.ARENA_KP=location.origin;\naddEventListener('DOMContentLoaded',()=>{document.title='KESO ARENA テスト版';const h=document.querySelector('.top h1');if(h){h.className='keep';h.insertAdjacentHTML('beforeend','<small>テスト版・KPは練習用</small>');}});\n`);return true;
   }
   // ホーム画面のアイコンから開いた時も、入場券を受け取る所から始める。
   if(path==='/arena/manifest.webmanifest'){const m=JSON.parse(await readFile(new URL('../../arena/manifest.webmanifest',import.meta.url),'utf8'));res.writeHead(200,{...HEAD,'content-type':'application/manifest+json'}).end(JSON.stringify({...m,name:'KESO ARENA テスト版',start_url:'/',scope:'/'}));return true;}

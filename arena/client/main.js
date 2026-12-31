@@ -238,7 +238,7 @@ function drawScout(c){
 const SLICES=[[1,25],[2,14],[3,7],[1,25],[5,6],[2,14],[3,7],[20,2]],HUES={1:'#3fa9f5',2:'#37c871',3:'#a66cf0',5:'#ff7a3d',20:'#ffcf1f'};
 function drawWheel(){
  const c=$('wheel').getContext('2d'),R=280,TAU=Math.PI*2;let a=-TAU/4;c.clearRect(0,0,560,560);c.lineJoin='round';c.textAlign='center';c.textBaseline='middle';c.strokeStyle='#2a1a12';
- for(const [n,p] of SLICES){const w=TAU*p/100;c.beginPath();c.moveTo(R,R);c.arc(R,R,268,a,a+w);c.closePath();c.fillStyle=HUES[n];c.fill();c.lineWidth=7;c.stroke();c.save();c.translate(R,R);c.rotate(a+w/2+TAU/4);c.font=`900 ${n===20?26:p<8?38:62}px "Kaso Round",sans-serif`;c.lineWidth=n===20?7:11;c.strokeText(n,0,n===20?-236:-200);c.fillStyle='#fff';c.fillText(n,0,n===20?-236:-200);c.restore();a+=w;}
+ for(const [n,p] of SLICES){const w=TAU*p/100;c.beginPath();c.moveTo(R,R);c.arc(R,R,268,a,a+w);c.closePath();c.fillStyle=HUES[n];c.fill();c.lineWidth=7;c.stroke();c.save();c.translate(R,R);c.rotate(a+w/2+TAU/4);c.font=`900 ${n===20?26:p<8?38:62}px "Keso Kanban","Kaso Round",sans-serif`;c.lineWidth=n===20?7:11;c.strokeText(n,0,n===20?-236:-200);c.fillStyle='#fff';c.fillText(n,0,n===20?-236:-200);c.restore();a+=w;}
  c.beginPath();c.arc(R,R,268,0,TAU);c.lineWidth=16;c.stroke();c.beginPath();c.arc(R,R,46,0,TAU);c.fillStyle='#fffaf0';c.fill();c.lineWidth=10;c.stroke();
 }
 function drawGacha(){
@@ -249,7 +249,7 @@ function drawGacha(){
  $('wild').hidden=$('towild').hidden=!r.goal;if(!r.goal)return;$('wild').replaceChildren(...first?[el('b','最初の1人は無料'),el('span',canRecruit(r)?'キャラ画面で選べる':'1試合やると選べる')]:[el('b',CHARS[r.goal].name),gauge(Math.min(r.pt,costOf(r)),costOf(r)),el('span',`${r.pt}/${costOf(r)}`)]);
  $('towild').textContent=canRecruit(r)?first?'仲間を選ぶ':`${CHARS[r.goal].name}を仲間にする`:'ねらう人を変える';
 }
-$('togacha').onclick=()=>{lastWon=0;drawWheel();drawGacha();show('gacha');};
+$('togacha').onclick=()=>{lastWon=0;drawWheel();document.fonts?.load('38px "Keso Kanban"').then(drawWheel,()=>{});drawGacha();show('gacha');};
 $('towild').onclick=()=>{prefs.char=roster.value.goal;save();pick();show('roster');};
 $('spin').onclick=async()=>{
  if(spinning)return;spinning=true;lastWon=0;$('spin').disabled=true;$('won').textContent='';$('won').classList.remove('hit');let won=0;

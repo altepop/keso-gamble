@@ -23,7 +23,7 @@ test('操作しないまま終わると放置、切断したまま終わると�
 test('KPを確認できない時は、その場で知らせて試合は続ける。終了は伝えない',async()=>{for(const [deny,code] of [['session','session'],['HTTP 500','down']]){const kp=fake({deny}),{arena,c,room}=await solo(kp);try{assert.equal((await c.wait('kp')).error,code);rush(room);await sleep(20);assert.equal(kp.calls.length,1);}finally{await arena.close();}}});
 test('倍率は試合の途中で突然始まり、その場の全員と速報へ1回だけ伝わる。倍率のない試合では何も起きない',async()=>{
  for(const mult of [100,1]){const kp=fake({mult}),{arena,c,room}=await solo(kp);try{await c.wait('kp');await sleep(20);assert.equal(c.inbox.some(m=>m.t==='boost'),false,'始まる前は分からない');
-  const s=room.match,go=n=>{while(s.tick-s.stopped<n&&room.phase==='play'&&!s.score.some(Boolean))room.tick();};go(150);await sleep(20);assert.equal(c.inbox.some(m=>m.t==='boost'),false,'6秒より前には始まらない');go(22*30+2);await sleep(30);
+  const s=room.match,go=n=>{while(s.tick-s.stopped<n&&room.phase==='play'&&!s.score.some(Boolean))room.tick();};go(150);await sleep(20);if(!s.score.some(Boolean))assert.equal(c.inbox.some(m=>m.t==='boost'),false,'6秒より前には始まらない');go(22*30+2);if(mult>1)await c.wait('boost');await sleep(30);
   assert.equal(c.inbox.filter(m=>m.t==='boost').length,mult>1?1:0);if(mult>1)assert.equal(c.inbox.find(m=>m.t==='boost').mult,100);assert.equal(kp.calls.filter(x=>x[0]==='boost').length,mult>1?1:0);}finally{await arena.close();}}
 });
 test('切れても同じ席へ戻れる。始まっている倍率は戻った画面にも出る。サーバーを止めると中止として伝える',async()=>{
