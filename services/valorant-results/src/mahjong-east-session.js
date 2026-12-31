@@ -29,9 +29,9 @@ export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,on
  // A match already under way keeps the rules it started with, or its journal could no longer be replayed.
  const ruleVersion=checkpoint?(checkpoint.ruleVersion??0):1;
  if(![0,1].includes(ruleVersion))throw Error('invalid rule version');
- // The three opponents play in their own ways from version 1.
- const castVersion=checkpoint?(checkpoint.castVersion??0):1;
- if(![0,1].includes(castVersion))throw Error('invalid cast version');
+ // The three opponents play in their own ways from version 1, and for first place in the last hand from version 2.
+ const castVersion=checkpoint?(checkpoint.castVersion??0):2;
+ if(![0,1,2].includes(castVersion))throw Error('invalid cast version');
  const game=typeof seed==='string'?await secureEastGame(seed,dealVersion===1):newEast(seed);
  if(!ruleVersion)game.legacyRules=true;
  const iterator=playEast(game,isHanchan(entry));
