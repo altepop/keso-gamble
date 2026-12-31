@@ -8,6 +8,8 @@
 - 対人戦：`npm --prefix services/arena ci && npm --prefix services/arena start` → `http://localhost:8787/arena/`。同じ LAN の端末は `http://<PCのIP>:8787/arena/` から部屋コードで入る。
 - 公開サーバーを用意したら `arena/client/env.js` の `ARENA_SERVER` に `wss://…/arena-ws`、サーバー側の `ARENA_ORIGINS` に画面の接続元を入れる。空の間、公開画面には CPU 戦だけが出る。
 
+- 試用サーバー：`npm --prefix services/arena run demo`。対戦サーバーと練習用のKP台帳を1つで動かす。本番のKP・D1・Discordにはつながらず、10倍30%・100倍5%と出やすい。止まると記録は消える。`/stats` で計算の重さが見える。
+
 ## 構成
 
 | 場所 | 役割 |
