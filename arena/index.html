@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>KESO ARENA</title>
-<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick one of six characters with their own attack, super, gadget and trait, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
+<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick one of five characters with their own attack, super, gadget and trait, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2b632">
 <link rel="stylesheet" href="./client/style.css">
@@ -12,7 +12,9 @@
 <main id="app">
  <section id="title" class="screen">
   <header><h1>KESO ARENA</h1></header>
-  <div id="modes" role="radiogroup" aria-label="遊び方"></div>
+  <h2 class="cap" id="modecap">モード</h2>
+  <div id="modes" role="radiogroup" aria-labelledby="modecap"></div>
+  <h2 class="cap">キャラクター</h2>
   <div id="chars" role="radiogroup" aria-label="キャラクター"></div>
   <div class="row" id="solo">
    <label for="size">人数<select id="size"><option value="3">3対3</option><option value="2">2対2</option><option value="1">1対1</option></select></label>
@@ -44,7 +46,7 @@
   <header><h1>部屋 <span id="roomcode"></span></h1><p id="lobbynote"></p></header>
   <div id="teams"></div>
   <div class="row"><label for="mychar">キャラ<select id="mychar"></select></label><button id="ready" class="go"></button></div>
-  <div class="row" id="hostbox"><label for="rmode">遊び方<select id="rmode"></select></label><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
+  <div class="row" id="hostbox"><label for="rmode">モード<select id="rmode"></select></label><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
    <label for="rbell">非常ベル<select id="rbell"><option value="1">あり</option><option value="0">なし</option></select></label>
    <button id="start" class="go">試合開始</button></div>
   <button id="quit" class="plain">部屋を出る</button>

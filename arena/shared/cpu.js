@@ -101,7 +101,7 @@ export function think(cpu,meta,view,meId){
  // 目標に近い敵とは適正距離を保って横に動く。入金・ベル中は動かない。
  const near=threat&&threat.d<char.range*.95;
  if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
- if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,keep=threat.d<char.range*.6?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
+ if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,best=char.trait.type==='distance'?3.7:char.range*.6,keep=threat.d<best?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
  // 投擲役は詰められたら下がりながら投げる。
  if(char.attack.type==='lob'&&threat&&threat.d<4&&!me.n&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
@@ -125,19 +125,19 @@ export function think(cpu,meta,view,meId){
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
   if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
   if(me.sup>=char.charge&&['horse','triangle'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
-  if(out.fire&&['big','bounce'].includes(char.gadget.type)&&now>=me.g&&random(cpu)<.3)out.gad=1;
+  if(out.fire&&char.gadget.type==='batch'&&now>=me.g&&me.ammo>=2&&shot.d<2.8&&random(cpu)<.6)out.gad=1;
  }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.35&&all.reduce((n,p)=>n+ratio(p),0)/all.length>.5)out.sup=2;}
- if(chance&&full&&sup.type==='rage'&&close&&close.d<4&&ratio(me)<.7)out.sup=2;
- if(chance&&full&&sup.type==='wall'&&close&&close.d>2.5&&close.d<6.5&&(ratio(me)<.55||me.n>0)){out.sup=1;out.fire=0;out.ax=(close.x-me.x)/close.d*1.4;out.ay=(close.y-me.y)/close.d*1.4;}
+ if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=Math.atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=Math.cos(a)*2;out.ay=Math.sin(a)*2;}
+ const holder=foes.find(f=>f.ready&&(view.ball?.o===f.id||f.n>1)&&f.d<6),cage=holder??(close&&ratio(close)<.6?close:null);
+ if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}
  if(chance&&ready){
   const thief=close&&(view.ball?.o===close.id||close.n>0);
-  if(gad==='cash'&&me.ammo<1&&ratio(me)>.5&&close&&close.d<char.range||gad==='shove'&&close&&close.d<2&&(thief||ratio(me)<.6)||gad==='heal'&&[me,...mates.filter(m=>dist(m,me)<3.3)].filter(p=>ratio(p)<.7).length>=(mates.length?2:1)
-   ||gad==='lunge'&&close&&close.d>2.4&&close.d<4.3&&charge)out.gad=1;
+  if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
+   ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
  }
- if(char.super.type==='dash'&&(me.sup>=char.charge||me.d2&&now>=me.d2.from)&&me.n>0&&enough&&trip.usable&&len>.5&&!soccer&&trip.s.d>2.5&&threat&&threat.d<6){out.sup=1;out.ax=m.x;out.ay=m.y;}
  return out;
 }
 export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});

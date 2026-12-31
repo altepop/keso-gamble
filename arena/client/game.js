@@ -7,14 +7,14 @@ export class Game{
   Object.assign(this,{link,snaps:[],clock:0,seq:0,pending:[],pred:null,prev:null,off:{x:0,y:0},acc:0,events:[],corrections:[]});}
  get view(){return this.snaps.at(-1);}
  self(){return this.view?.players.find(p=>p.id===this.me);}
- walls(v=this.view){return [...solidOf(this.meta.mapId,this.meta.mode==='ball'&&v.ot!==null),...this.map.wood.filter((_,i)=>v.wood[i]>0)];}
+ walls(v=this.view){return [...solidOf(this.meta.mapId,this.meta.mode==='ball'&&v.ot!==null),...this.map.wood.filter((_,i)=>v.wood[i]>0),...v.walls];}
  get frozen(){return !!this.view&&this.view.k<this.view.h;}
  snap(m){
   const v=m.v;if(this.view&&v.k<=this.view.k)return;this.snaps.push(v);if(this.snaps.length>20)this.snaps.shift();this.events.push(...m.e);
   const gap=v.k-this.clock;if(Math.abs(gap)>8)this.clock=v.k;else this.clock+=gap*.1;
   this.pending=this.pending.filter(i=>i.s>m.ack);const p=this.self();
   if(!p?.alive){this.pred=this.prev=null;this.off={x:0,y:0};return;}
-  const q={x:p.x,y:p.y,dash:p.mv.dash&&{...p.mv.dash},push:p.mv.push&&{...p.mv.push}},walls=this.walls(),old=this.pred;let before={...q};
+  const q={x:p.x,y:p.y,dash:p.mv.dash&&{...p.mv.dash},push:p.mv.push&&{...p.mv.push},spd:p.mv.spd},walls=this.walls(),old=this.pred;let before={...q};
   if(!this.frozen)for(const i of this.pending){before={x:q.x,y:q.y};moveStep(q,i,walls,this.map);}
   if(old){const dx=old.x-q.x,dy=old.y-q.y,d=Math.hypot(dx,dy);this.corrections.push(d);if(this.corrections.length>900)this.corrections.shift();
    if(d>3)this.off={x:0,y:0};else{this.off.x+=dx;this.off.y+=dy;}}

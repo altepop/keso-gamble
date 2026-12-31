@@ -7,7 +7,7 @@ const [kind='ball',count='300']=process.argv.slice(2),N=Number(count),size=kind=
 // 種を変えても編成の偏りが出ないよう、両陣営を入れ替えた2試合を1組にする。
 const shuffle=(a,r)=>{a=[...a];for(let i=a.length-1;i>0;i--){r=Math.imul(r,48271)%2147483647;const j=Math.abs(r)%(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
 for(let g=0;g<N;g++){
- const pair=g>>1,flip=g&1,order=size===1?[CHAR_IDS[pair%6],CHAR_IDS[(pair+1+Math.floor(pair/6)%5)%6]]:shuffle(CHAR_IDS,pair*7919+13);const sides=[order.slice(0,size),order.slice(size,size*2)];if(flip)sides.reverse();
+ const pair=g>>1,flip=g&1,K=CHAR_IDS.length,sides=size===1?[[CHAR_IDS[pair%K]],[CHAR_IDS[(pair+1+Math.floor(pair/K)%(K-1))%K]]]:[7919,104729].map(k=>shuffle(CHAR_IDS,pair*k+13).slice(0,size));if(flip)sides.reverse();
  const seats=sides.flatMap((cs,t)=>cs.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size,mode,seed:g*77+1}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(g*31+x.id*17,'hard')])),meta=metaOf(s);
  while(s.phase!=='end')step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));
  const r=resultOf(s);sec+=s.tick/30;if(r.winner===null)draws++;

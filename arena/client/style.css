@@ -7,7 +7,7 @@ body{background:var(--ground);color:var(--ink);font:500 16px/1.5 "Hiragino Sans"
 .screen{height:100%;overflow-y:auto;display:flex;flex-direction:column;align-items:center;gap:16px;padding:max(20px,env(safe-area-inset-top)) max(16px,env(safe-area-inset-right)) 28px max(16px,env(safe-area-inset-left))}
 .screen>*{width:min(100%,860px);flex:none}
 h1{font-size:clamp(32px,7vw,52px);line-height:1.05;margin:0;font-weight:900;letter-spacing:-.01em}header p{margin:8px 0 0;font-weight:600}
-#chars{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+#chars{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 .char{border:3px solid transparent;border-radius:16px;background:var(--paper);padding:0 0 12px;font:inherit;color:inherit;text-align:left;cursor:pointer;overflow:hidden;display:block}
 .char canvas{width:100%;aspect-ratio:5/4;object-fit:contain;display:block;background:#8fcbd8}
 .char[aria-checked=true]{border-color:var(--ink);background:#fff}.char[aria-checked=true] canvas{background:#e8573f}
@@ -59,3 +59,4 @@ details{background:var(--paper);border-radius:12px;padding:10px 14px}summary{fon
 @media(max-width:620px){body:not(.turned) #detail{grid-template-columns:1fr}}
 #gadget{position:absolute;width:calc(66px*var(--pad));height:calc(66px*var(--pad));border-radius:50%;border:3px solid #fff;color:#fff;font-weight:900;font-size:12px;line-height:1.1;padding:2px;pointer-events:auto;touch-action:none;background:conic-gradient(#2f9e4f calc(var(--c,0)*1%),#231711cc 0);right:calc(max(18px,env(safe-area-inset-right)) + 118px*var(--pad));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 96px*var(--pad) + var(--lift));text-shadow:0 1px 3px #000}#gadget:disabled{opacity:.6}
 .lefty #gadget{right:auto;left:calc(max(18px,env(safe-area-inset-left)) + 118px*var(--pad))}#bell{bottom:calc(max(18px,env(safe-area-inset-bottom)) + 150px*var(--pad) + var(--lift))}
+.cap{font-size:15px;font-weight:900;margin:0 0 -8px}.short .cap{font-size:13px;margin-bottom:-6px}

@@ -109,7 +109,7 @@ function hud(){
  const base=(Math.floor(v.k/ticks(WINDOW.cycle))+m.first)%2;renderer.soon=soon?1-base:-1;
  const labels=game.map.windows.map((w,i)=>[w.name+(open[i]?' 営業中':renderer.soon===i?` あと${Math.ceil(turn/TICK)}秒`:' 閉店'),open[i]?'on':renderer.soon===i?'soon':'']);if(renderer.flip)labels.reverse();const key=labels.join();if(hud.key!==key){hud.key=key;$('gates').replaceChildren(...labels.map(([t,c])=>el('span',t,c)));}
  if(soccer){const wait=v.h-v.k;if(wait>0&&wait<=ticks(1.2)&&v.ph!=='end')banner('まもなく開始',.2);}
- const p=game.self(),c=p&&CHARS[game.info[p.id].char];if(p?.alive){const has=v.ball?.o===p.id;set('attacklabel',has?'シュート':'攻撃');$('attack').classList.toggle('ball',has);const s=$('super'),full=p.sup>=c.charge||!!p.d2;s.style.setProperty('--c',full?100:p.sup/c.charge*100);s.classList.toggle('full',full);const G=$('gadget'),wait=Math.max(0,p.g-v.k),gc=ticks(c.gadget.cool);G.style.setProperty('--c',(1-wait/gc)*100);G.disabled=wait>0||has;set('gadgetlabel',wait>0?String(Math.ceil(wait/TICK)):c.gadget.name);set('superlabel',has?'強シュート':'必殺');
+ const p=game.self(),c=p&&CHARS[game.info[p.id].char];if(p?.alive){const has=v.ball?.o===p.id;set('attacklabel',has?'シュート':'攻撃');$('attack').classList.toggle('ball',has);const s=$('super'),full=p.sup>=c.charge;s.style.setProperty('--c',full?100:p.sup/c.charge*100);s.classList.toggle('full',full);const G=$('gadget'),wait=Math.max(0,p.g-v.k),gc=ticks(c.gadget.cool);G.style.setProperty('--c',(1-wait/gc)*100);G.disabled=wait>0||has;set('gadgetlabel',wait>0?String(Math.ceil(wait/TICK)):c.gadget.name);set('superlabel',has?'強シュート':'必殺');
   const near=m.bellOn&&!v.be[game.team]&&v.ph==='play'&&v.k>=v.bu&&dist(p,game.map.bells[game.team])<=BELL.radius;$('bell').hidden=!near||input.device==='mouse';if(near&&input.device==='mouse'&&performance.now()>bannerUntil)banner('Eを長押しでベル（両方の窓口が開く）',.3);}
  else if(p&&performance.now()>bannerUntil-50&&v.ph!=='end')banner(`復活まで ${Math.max(0,Math.ceil((p.back-v.k)/TICK))}`,.2);
  if(performance.now()>bannerUntil)set('banner','');
@@ -118,11 +118,12 @@ function hud(){
 function events(){
  for(const e of game.events.splice(0)){
   const mine=e.id===game.me,team=e.team===game.team,name=game.info[e.id]?.name;
-  if(e.type==='fire'){const c=game.info[e.id].char;if(c==='seira'){renderer.slash(e.x,e.y,e.a);sfx.play(mine?'slash':'far',90);}else if(!mine)sfx.play('far',90);}
-  else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage),mine?'#ff8a70':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
+  if(e.type==='fire'){if(!mine)sfx.play('far',90);}
+  else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage)+(e.sweet?'　この距離！':''),mine?'#ff8a70':e.sweet?'#ffd84a':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
   else if(e.type==='gadget'){sfx.play('gadget');renderer.number(e.x,e.y,e.name,'#b8f59a');if(e.r)renderer.burst(e.x,e.y,'#b8f59a',20,5);}
   else if(e.type==='heal'){sfx.play('heal',150);if(e.n>=50)renderer.number(e.x,e.y,'＋'+e.n,'#b8f59a');}
-  else if(e.type==='share'){renderer.burst(e.x,e.y,'#ffd23f',10,3);}else if(e.type==='haste'){sfx.play('charged',200);renderer.burst(e.x,e.y,'#7fe6f5',8,3);}
+  else if(e.type==='share'){renderer.burst(e.x,e.y,'#ffd23f',10,3);}else if(e.type==='back'){sfx.play('charged',200);renderer.number(e.x,e.y,'復帰します','#b8f59a');}
+  else if(e.type==='home'){sfx.play('dash');renderer.burst(e.x,e.y,'#ffd84a',10,3);renderer.burst(e.tx,e.ty,'#ffd84a',14,4);renderer.number(e.tx,e.ty,'帰還','#ffd84a');}else if(e.type==='stay'&&mine)banner('持ち物があるので帰れない',.9);
   else if(e.type==='deny'&&mine){sfx.play('deny');banner('ここには置けない',.9);}
   else if(e.type==='empty'&&mine)sfx.play('empty',250);else if(e.type==='pick'&&mine)sfx.play('pick');
   else if(e.type==='deposit'){sfx.play(team?'deposit':'lost');renderer.number(e.x,e.y,`＋${e.n}`,'#ffd84a');renderer.burst(e.x,e.y,'#ffd84a',18,4);banner(`${TEAMS[e.team].mark} ${name}が${e.n}枚入金`,1.4);}
@@ -141,7 +142,7 @@ function events(){
 function read(){
  const self=game.players().find(p=>p.id===game.me&&p.x!==undefined),c=CHARS[game.info[game.me].char],i=input.read({pointer:input.device==='mouse'&&renderer.focus?renderer.pointer(input.mouse.x,input.mouse.y):null,self,flip:game.team===1,ranges:{fire:c.range,sup:c.super.range}}),holding=game.view.ball?.o===game.me;
  // 発射音だけは確定を待たずに鳴らす。命中はサーバーの結果で鳴らす。
- const p=game.self();if(i.fire&&p?.alive){if(holding||game.frozen){}else if(p.ammo>=1&&p.cool<=2){if(c.attack.type!=='slash')sfx.play('fire',250);}else if(p.ammo<1)sfx.play('empty',300);}return i;
+ const p=game.self();if(i.fire&&p?.alive){if(holding||game.frozen){}else if(p.ammo>=1&&p.cool<=2){sfx.play('fire',250);}else if(p.ammo<1)sfx.play('empty',300);}return i;
 }
 function aim(){
  if(input.aim){const s=game.team===1?-1:1,c=CHARS[game.info[game.me]?.char]??CHARS.vdk,r=input.aim.key==='sup'?c.super.range:c.range;return {x:input.aim.x*s*r,y:input.aim.y*s*r,key:input.aim.key};}

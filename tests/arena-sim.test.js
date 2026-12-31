@@ -59,13 +59,9 @@ test('弾は薄い距離でも石壁を抜けず、木柵は耐久2,400で壊れ
  const w=s.wood[0];put(p,w.x+.5,w.y-1);put(e,20,16);p.ammo=3;run(s,ticks(1.2),{1:{...still,fire:1,ay:5}});assert.ok(w.hp<=0);assert.ok(!wallsOf(s).includes(w));
 });
 test('1回の発射で増えるゲージは1、散弾を全部当てても同じ',()=>{
- const [s,p,e]=duel('ishihara','ishihara');put(p,12,2);put(e,12,3);step(s,{1:{...still,fire:1,ay:3}});run(s,6);assert.equal(p.charge,1);assert.ok(CHARS.ishihara.hp-e.hp>=420*3);
+ const [s,p,e]=duel('ishihara','ishihara');put(p,12,2);put(e,12,3);step(s,{1:{...still,fire:1,ay:3}});run(s,6);assert.equal(p.charge,1);assert.ok(CHARS.ishihara.hp-e.hp>=400*3);
 });
-test('VDKの突進は0.5秒空けて2回、壁を抜けない',()=>{
- const [s,p,e]=duel();put(e,20,16);put(p,12,2,{charge:5});const d={1:{...still,sup:1,ax:-3}};step(s,d);run(s,8);assert.ok(Math.abs(p.x-(12-2.8))<.01);assert.equal(p.charge,0);
- const x=p.x;step(s,d);run(s,3);assert.equal(p.x,x,'0.5秒前は不可');run(s,5);step(s,d);run(s,8);assert.ok(p.x<x-2);const y=p.x;run(s,20);step(s,d);run(s,8);assert.equal(p.x,y,'3回目は不可');
- const q={x:6.5,y:9,dash:{vx:14,vy:0,left:30},push:null};for(let i=0;i<30;i++)moveStep(q,still,map.stone,map);assert.ok(q.x<=7-RADIUS+1e-6);
-});
+test('突進の途中でも壁を抜けない',()=>{const q={x:6.5,y:9,dash:{vx:14,vy:0,left:30},push:null};for(let i=0;i<30;i++)moveStep(q,still,map.stone,map);assert.ok(q.x<=7-RADIUS+1e-6);});
 test('競走馬は0.7秒後に走り、1,200ダメージと2マスの押し出し、石壁で止まる',()=>{
  const [s,p,e]=duel('ishihara','ishihara');put(p,12,1,{charge:5});put(e,12,4);step(s,{1:{...still,sup:1,ay:5}});run(s,ticks(.7)-1);assert.equal(e.hp,CHARS.ishihara.hp);run(s,30);assert.equal(e.stats.deaths,0);assert.ok(Math.abs(e.y-6)<.05,String(e.y));assert.equal(p.stats.damage,1200);assert.equal(p.charge,0,'必殺で再充填しない');
  const [t,q,r]=duel('ishihara','ishihara');put(q,9,4.8,{charge:5});put(r,9,9);step(t,{1:{...still,sup:1,ay:5}});run(t,60);assert.equal(r.hp,CHARS.ishihara.hp);
@@ -94,7 +90,7 @@ test('壊れた入力は無害な値に直す',()=>{
  assert.deepEqual(cleanInput(null),still);const i=cleanInput({mx:50,my:NaN,ax:Infinity,ay:'x',fire:7,sup:1,use:1,x:3});assert.deepEqual(i,{mx:1,my:0,ax:0,ay:0,fire:0,sup:1,use:1,gad:0});assert.ok(Math.hypot(cleanInput({mx:1,my:1}).mx,cleanInput({mx:1,my:1}).my)<=1.0001);
 });
 function cpuMatch(seed){
- const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%6]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+ const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%Object.keys(CHARS).length]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
  while(s.phase!=='end'){
   const held=s.slips.length+s.players.reduce((n,p)=>n+p.slips,0);assert.ok(held<=8);
   for(const p of s.players){assert.ok(Number.isFinite(p.x+p.y+p.hp)&&p.x>=RADIUS-1e-6&&p.x<=map.w-RADIUS+1e-6);assert.ok(!map.stone.some(r=>inRect(p,r)),'壁の中');assert.ok(p.slips<=3);}
@@ -140,6 +136,6 @@ test('同点なら障害物が消えた1分の延長、1点で決着、無得点
  const [t]=soccer();t.stopped=t.tick-(ticks(150)-1);run(t,1+ticks(63)+1);assert.equal(t.phase,'end');assert.equal(t.winner,null);
 });
 test('サッカーのCPU戦も必ず終わり、球と選手は場内に残る',()=>{
- for(const seed of [1,2,3]){const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%6]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+ for(const seed of [1,2,3]){const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%Object.keys(CHARS).length]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
   while(s.phase!=='end'){step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));assert.ok(s.tick<ticks(260));assert.ok(s.ball.x>=.2&&s.ball.x<=20.8&&s.ball.y>=.2&&s.ball.y<=32.8);if(s.overtimeAt===null)assert.ok(!F.stone.some(r=>inRect(s.ball,r)));}}
 });

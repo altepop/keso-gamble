@@ -14,33 +14,34 @@ function arena(a,b='ishihara',c='vdk',d='vdk'){
 const put=(p,x,y,o={})=>Object.assign(p,{x,y},o),run=(s,n,i={})=>{const ev=[];for(let k=0;k<n;k++){step(s,i);ev.push(...s.events);}return ev;};
 const once=(s,id,x,n=1)=>{step(s,{[id]:{...still,...x}});const ev=[...s.events];ev.push(...run(s,n-1));return ev;};
 
-test('6人全員が攻撃・必殺・ガジェット・特性と説明を持つ',()=>{assert.equal(CHAR_IDS.length,6);for(const c of Object.values(CHARS))for(const k of ['attack','super','gadget','trait'])assert.ok(c[k].type&&c[k].name&&c[k].text,c.name+k);});
-test('足の速さがキャラごとに効く',()=>{const {s,p,e}=arena('vdk','ishihara');put(p,2,1);put(e,2,17);run(s,30,{1:{...still,mx:1},2:{...still,mx:1}});assert.ok(Math.abs(p.x-2-CHARS.vdk.speed)<.01);assert.ok(Math.abs(e.x-2-CHARS.ishihara.speed)<.01);});
-test('VDK：損切りはHPを払って弾を戻し、待ち時間中は使えない',()=>{const {s,p}=arena('vdk');p.ammo=0;once(s,1,{gad:1});assert.ok(p.ammo>2&&p.ammo<2.1);assert.ok(Math.abs(p.hp-4600*.88)<1);p.ammo=0;once(s,1,{gad:1});assert.ok(p.ammo<.1);});
-test('VDK：3連射を全部当てたときだけ高騰する',()=>{const {s,p}=arena('vdk');once(s,1,{fire:1,ay:3},20);assert.ok(p.hasteUntil>s.tick);step(s);assert.ok(Math.abs(p.spd-CHARS.vdk.speed*1.18)<1e-9);
- const x=arena('vdk');step(x.s,{1:{...still,fire:1,ay:3}});run(x.s,3);put(x.e,20,16);run(x.s,20);assert.equal(x.p.hasteUntil,0);});
-test('石原：まくりで突き飛ばし、伝票の入金を止め、必殺ゲージは増えない',()=>{const {s,p,e}=arena('ishihara','vdk');put(e,12,3.2);const d=dist(p,e);once(s,1,{gad:1},8);assert.ok(dist(p,e)-d>1.4);assert.equal(e.hp,4300);assert.equal(p.charge,0);});
-test('石原：HP40%以下で被ダメージが20%減る',()=>{const {s,p,e}=arena('fujimura','ishihara');e.hp=6800*.4;once(s,1,{fire:1,ay:3},8);assert.equal(6800*.4-e.hp,1040);});
-test('千葉：立直で着弾が広がり、河が敵だけを遅くする',()=>{
- const far=(gad)=>{const {s,p,e}=arena('chiba','vdk');put(e,12+1.7,6);if(gad)once(s,1,{gad:1});once(s,1,{fire:1,ay:4},26);return 4600-e.hp;};assert.equal(far(false),0);assert.equal(far(true),CHARS.chiba.attack.damage);
- const {s,p,e,m}=arena('chiba','ishihara');put(e,12,4);once(s,1,{fire:1,ay:2},26);put(m,12.3,4);step(s);assert.ok(Math.abs(e.spd-CHARS.ishihara.speed*.6)<1e-9);assert.equal(m.spd,CHARS.vdk.speed);run(s,ticks(2.5));assert.equal(e.spd,CHARS.ishihara.speed);
-});
-test('松本：音波は敵を貫通し、2人に当てると弾が半分戻る',()=>{const {s,p,e,f}=arena('matsumoto','ishihara');put(e,12,3.2);put(f,12,4.4);once(s,1,{fire:1,ay:3},12);assert.equal(6800-e.hp,1100);assert.equal(4600-f.hp,1100);assert.equal(p.charge,1);assert.ok(p.ammo>2.7);});
+test('全員が攻撃・必殺・ガジェット・特性と説明を持ち、セイラはまだ出ない',()=>{assert.deepEqual(CHAR_IDS,['vdk','ishihara','chiba','matsumoto','fujimura']);for(const c of Object.values(CHARS))for(const k of ['attack','super','gadget','trait'])assert.ok(c[k].type&&c[k].name&&c[k].text,c.name+k);});
+test('足の速さがキャラごとに効く',()=>{const {s,p,e}=arena('chiba','ishihara');put(p,2,1);put(e,2,17);run(s,30,{1:{...still,mx:1},2:{...still,mx:1}});assert.ok(Math.abs(p.x-2-CHARS.chiba.speed)<.01);assert.ok(Math.abs(e.x-2-CHARS.ishihara.speed)<.01);});
+test('VDK：4秒だけダイヤに戻り、5連射と加速のあと2秒降格する',()=>{
+ const {s,p,e}=arena('vdk');put(p,4,1,{charge:5});put(e,4,16);once(s,1,{sup:1,ax:3},7);assert.ok(Math.abs(p.x-6.4)<.01,'2.4マス踏み込む');assert.equal(p.charge,0);
+ step(s);assert.ok(Math.abs(p.spd-CHARS.vdk.speed*1.15)<1e-9);const id=s.nextId;once(s,1,{fire:1,ax:5},16);assert.equal(s.shots.filter(b=>b.id>id).length,5);
+ run(s,ticks(4)-24);step(s);assert.ok(Math.abs(p.spd-CHARS.vdk.speed*.85)<1e-9,'降格');run(s,ticks(2));assert.equal(p.spd,CHARS.vdk.speed);});
+test('VDK：新規上場は弾を全部失ってHPを30%戻し、降格も消える。弾なしでは使えない',()=>{const {s,p}=arena('vdk');Object.assign(p,{hp:1000,ammo:2,slumpUntil:999});once(s,1,{gad:1});assert.equal(p.hp,1000+4600*.3);assert.ok(p.ammo<.1);step(s);assert.equal(p.spd,CHARS.vdk.speed);
+ const x=arena('vdk');Object.assign(x.p,{hp:1000,ammo:.5});once(x.s,1,{gad:1});assert.equal(x.p.hp,1000);assert.equal(x.p.gadgetAt,0);});
+test('VDK：0デスの間だけダメージが12%増える',()=>{const hit=d=>{const {s,p,e}=arena('vdk');p.stats.deaths=d;once(s,1,{fire:1,ay:3},20);return 6800-e.hp;};assert.equal(hit(0),538*3);assert.equal(hit(1),480*3);});
+test('石原：一括処理は残り弾を全部使い、枚数が増える。弾1発では使えない',()=>{const {s,p,e}=arena('ishihara');put(e,20,16);once(s,1,{gad:1});step(s,{1:{...still,fire:1,ay:3}});assert.equal(s.shots.length,11);assert.ok(p.ammo<.05);assert.equal(p.boost,null);
+ const x=arena('ishihara');x.p.ammo=1.5;once(x.s,1,{gad:1});assert.equal(x.p.boost,null);});
+test('石原：続けて当てると再装填が速くなり、外すと戻る',()=>{const {s,p,e}=arena('ishihara','ishihara');once(s,1,{fire:1,ay:3},20);assert.equal(p.streak,1);once(s,1,{fire:1,ay:3},20);assert.equal(p.streak,2);const a=p.ammo;step(s);assert.ok(Math.abs(p.ammo-a-1.24/1.7/30)<1e-9);put(e,20,16);once(s,1,{fire:1,ay:3},20);assert.equal(p.streak,0);});
+test('千葉：引退中は当たらず見えず何もできず、復帰で弾が1発戻る',()=>{const {s,p,e}=arena('chiba','vdk');p.ammo=0;once(s,1,{gad:1});const hp=p.hp;step(s,{2:{...still,fire:1,ay:-3}});assert.ok(viewFor(s,1,2).players.find(q=>q.id===1).hidden);assert.equal(viewFor(s,0,3).players.find(q=>q.id===1).hidden,undefined);
+ const ev=run(s,ticks(1.2)-2,{1:{...still,fire:1,ay:3}});assert.equal(p.hp,hp);assert.equal(s.hazards.length,0);assert.ok(p.ammo>1.6);assert.ok(ev.some(v=>v.type==='back'));step(s);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).hidden,undefined);
+ const x=arena('chiba');x.p.slips=1;once(x.s,1,{gad:1});assert.equal(x.p.awayUntil,0,'伝票を持って逃げられない');});
+test('千葉：河が敵だけを遅くし、時間で消える',()=>{const {s,p,e,m}=arena('chiba','ishihara');put(e,12,4);once(s,1,{fire:1,ay:2},26);put(m,12.3,4);step(s);assert.ok(Math.abs(e.spd-CHARS.ishihara.speed*.6)<1e-9);assert.equal(m.spd,CHARS.vdk.speed);run(s,ticks(2.5));assert.equal(e.spd,CHARS.ishihara.speed);});
+test('松本：音波は貫通し、3〜4.5マスで当てた相手だけ30%増える',()=>{const {s,p,e,f}=arena('matsumoto','ishihara');put(e,12,3.8);put(f,12,5.6);const ev=once(s,1,{fire:1,ay:3},20);assert.equal(6800-e.hp,1000);assert.equal(4600-f.hp,1300);assert.equal(p.charge,1);assert.equal(ev.filter(v=>v.sweet).length,1);});
 test('松本：均等配分は合計HPを変えず、割合をそろえ、範囲外は含まない',()=>{
  assert.deepEqual(sharePlan([{hp:4000,max:5000},{hp:1000,max:5000}]),[2500,2500]);const {s,p,e,m}=arena('matsumoto','ishihara','vdk');put(e,20,16);put(m,13,2,{hp:500});p.charge=5;const sum=p.hp+m.hp;once(s,1,{sup:2});assert.ok(Math.abs(p.hp+m.hp-sum)<1e-6);assert.ok(Math.abs(p.hp/5200-m.hp/4600)<1e-9);
  const x=arena('matsumoto');x.p.charge=5;x.m.hp=500;once(x.s,1,{sup:2});assert.equal(x.m.hp,500);});
-test('松本：割り勘は近い味方だけを、最大HPまで回復する',()=>{const {s,p,e,m}=arena('matsumoto','ishihara','vdk');put(e,20,16);p.hp-=100;put(m,13,2,{hp:1000});once(s,1,{gad:1});assert.equal(p.hp,5200);assert.equal(m.hp,1700);});
-test('セイラ：扇形の中の敵全員に当たり、背後と壁の向こうには当たらない',()=>{
- const {s,p,e,f}=arena('seira','ishihara');put(p,12,3);put(e,12.8,4.4);put(f,12,1.2);once(s,1,{fire:1,ay:2});assert.equal(6800-e.hp,1650);assert.equal(f.hp,4600);const x=arena('seira');put(x.p,9,5.6);put(x.e,9,7.5);once(x.s,1,{fire:1,ay:2});assert.equal(x.e.hp,6800);});
-test('セイラ：必殺中は減ったHPに応じて速くなり、斬ると350回復、撃破で15%回復',()=>{const {s,p,e,f}=arena('seira','ishihara');put(p,12,3,{hp:CHARS.seira.hp/2,charge:4});once(s,1,{sup:2});step(s);assert.ok(Math.abs(p.spd-CHARS.seira.speed*1.125)<1e-6);const h=p.hp;put(f,12,3.8);once(s,1,{fire:1,ay:2});assert.equal(p.hp-h,350,'2人に当てても1回');
- e.hp=1;p.cool=0;p.rageUntil=0;const g=p.hp;once(s,1,{fire:1,ay:2});assert.equal(e.alive,false);assert.ok(Math.abs(p.hp-g-CHARS.seira.hp*.15)<1e-6);});
-test('セイラ：踏み込みは進む方向へ2マス',()=>{const {s,p}=arena('seira');put(p,2,1);once(s,1,{gad:1,mx:1});const x=p.x;run(s,10);assert.ok(Math.abs(p.x-x-2)<.01);});
-test('藤村：仮設壁は弾を止め、耐久2,400で壊れ、4秒で消える',()=>{
- const {s,p,e}=arena('fujimura','vdk');put(p,12,8);put(e,12,11);p.charge=5;once(s,1,{sup:1,ay:1.5});assert.equal(s.walls.length,1);const hp=p.hp;once(s,2,{fire:1,ay:-3},15);assert.equal(p.hp,hp);assert.equal(s.walls[0].hp,2400-480*3);once(s,2,{fire:1,ay:-3},15);assert.equal(s.walls.length,0);
- const x=arena('fujimura');put(x.p,12,8);put(x.e,20,16);x.p.charge=5;once(x.s,1,{sup:1,ay:1.5});run(x.s,ticks(4)-1);assert.equal(x.s.walls.length,1);run(x.s,1);assert.equal(x.s.walls.length,0);});
-test('藤村：人・窓口・ベルに重なる場所や、通路をふさぐ場所には置けず、ゲージも減らない',()=>{
- const bad=(x,y,ax,ay)=>{const {s,p,e}=arena('fujimura');put(e,20,16);put(p,x,y,{charge:5});const ev=once(s,1,{sup:1,ax,ay});assert.equal(s.walls.length,0,`${x},${y}`);assert.equal(p.charge,5);assert.ok(ev.some(v=>v.type==='deny'));assert.ok(!eventsFor({...s,events:ev},1).some(v=>v.type==='deny'));};
- bad(4,12,0,-3);bad(12,2.5,0,2.5);bad(12,2,0,.4);});
-test('藤村：迂回路の弾は壁で1回だけ跳ね返る',()=>{const {s,p,e}=arena('fujimura');put(p,9,4.6);put(e,9,1.5);once(s,1,{gad:1});assert.equal(p.boost,'bounce');const ev=once(s,1,{fire:1,ay:3},20);assert.ok(ev.some(v=>v.type==='bounce'));assert.equal(6800-e.hp>0||p.boost===null,true);assert.ok(e.hp<6800);assert.equal(p.boost,null);});
-test('藤村：5マス以上離れた命中だけ15%増える',()=>{const hit=y=>{const {s,p,e}=arena('fujimura');put(p,1,1);put(e,1,1+y);once(s,1,{fire:1,ay:7},20);return 6800-e.hp;};assert.equal(hit(3),1300);assert.equal(hit(6.5),1495);});
-test('馬は仮設壁を壊し、壁の写しが両軍に届く',()=>{const {s,p,e}=arena('fujimura','ishihara');put(p,12,8);put(e,12,11.2);p.charge=5;once(s,1,{sup:1,ay:1.5});assert.equal(viewFor(s,1,2).walls.length,1);e.charge=5;once(s,2,{sup:1,ay:-4},45);assert.equal(s.walls.length,0);assert.ok(wallsOf(s).length);});
+test('松本：近すぎる敵を3.6マスまで突き放す',()=>{const {s,p,e}=arena('matsumoto','vdk');put(e,12,3.4);once(s,1,{gad:1},8);assert.ok(Math.abs(dist(p,e)-3.6)<.05,String(dist(p,e)));assert.equal(e.hp,4400);assert.equal(p.charge,0);});
+test('藤村：くにがまえは敵を閉じ込め、弾を止め、1辺ずつ壊せて、3.5秒で消える',()=>{
+ const {s,p,e}=arena('fujimura','vdk');put(p,12,6);put(e,12,10);p.charge=5;once(s,1,{sup:1,ay:4});assert.equal(s.walls.length,4);assert.equal(p.charge,0);run(s,60,{2:{...still,mx:1}});assert.ok(e.x<13.7);assert.equal(viewFor(s,1,2).walls.length,4);
+ const hp=p.hp;put(e,12,10);once(s,2,{fire:1,ay:-3},14);assert.equal(p.hp,hp);assert.equal(s.walls.length,4);e.stats.deaths=1;run(s,ticks(3.5)-74);assert.equal(s.walls.length,0);
+ const x=arena('fujimura','vdk');put(x.p,12,6);put(x.e,12,10);x.p.charge=5;once(x.s,1,{sup:1,ay:4});for(let i=0;i<2;i++)once(x.s,2,{fire:1,ay:-3},14);assert.equal(x.s.walls.length,3);});
+test('藤村：囲めない場所ではゲージが減らず、味方だけに知らせる',()=>{const {s,p,e}=arena('fujimura');put(e,20,16);put(p,12,1,{charge:5});const ev=once(s,1,{sup:1,ay:-.2});if(s.walls.length)assert.ok(s.walls.length>=2);else{assert.equal(p.charge,5);assert.ok(ev.some(v=>v.type==='deny'));assert.ok(!eventsFor({...s,events:ev},1).some(v=>v.type==='deny'));}
+ for(let y=1;y<17;y+=1)for(let x=1;x<23;x+=2){const t=arena('fujimura');put(t.p,x,y,{charge:5});if(wallsOf(t.s).some(w=>x>w.x-.4&&x<w.x+w.w+.4&&y>w.y-.4&&y<w.y+w.h+.4))continue;once(t.s,1,{sup:1,ax:x<12?3:-3});for(const w of t.s.walls)for(const q of t.s.players)assert.ok(!(q.x>w.x-.34&&q.x<w.x+w.w+.34&&q.y>w.y&&q.y<w.y+w.h),`${x},${y}`);}});
+test('藤村：3秒後に印へ帰り、伝票を持っていると帰れない',()=>{const {s,p}=arena('fujimura');put(p,2,1);once(s,1,{gad:1});assert.ok(viewFor(s,0,1).players[0].rt);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).rt,undefined);run(s,ticks(3)-1,{1:{...still,mx:1}});assert.ok(p.x>9);const ev=run(s,1);assert.ok(ev.some(v=>v.type==='home'));assert.deepEqual([p.x,p.y],[2,1]);
+ const x=arena('fujimura');put(x.p,2,1);once(x.s,1,{gad:1});x.p.slips=1;run(x.s,ticks(3)+5,{1:{...still,mx:1}});assert.ok(x.p.x>9);assert.equal(x.p.home,null);});
+test('藤村：4人揃うと速くなり、隠れた敵は数えない',()=>{const {s,p,e,m,f}=arena('fujimura');put(m,13,2);put(f,11,4);step(s);assert.ok(Math.abs(p.spd-CHARS.fujimura.speed*1.2)<1e-9);f.awayUntil=s.tick+10;step(s);assert.equal(p.spd,CHARS.fujimura.speed);});
+test('倒れると技の途中の状態がすべて消える',()=>{const {s,p,e}=arena('fujimura','ishihara');p.home={x:2,y:1,at:s.tick+20};p.hp=1;once(s,2,{fire:1,ay:-3},10);assert.equal(p.alive,false);assert.equal(p.home,null);run(s,30);assert.equal(p.alive,false);});
