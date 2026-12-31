@@ -54,7 +54,7 @@ let link=null,game=null,bout=null,room=null,me=null,renderer=null,rtt=null,banne
 // スマホを縦に持っていても、画面全体を90度回して常に横画面で遊ぶ。
 const app=$('app');let turned=false;
 function orient(){
- const W=innerWidth,H=innerHeight;turned=matchMedia('(pointer:coarse)').matches&&H>W;document.body.classList.toggle('turned',turned);
+ const W=innerWidth,H=innerHeight,was=turned;turned=matchMedia('(pointer:coarse)').matches&&H>W;if(was!==turned)input.reset();document.body.classList.toggle('turned',turned);
  app.style.width=(turned?H:W)+'px';app.style.height=(turned?W:H)+'px';const w=turned?H:W,h=turned?W:H,B=document.body.classList;B.toggle('short',h<520);B.toggle('tiny',h<345);B.toggle('narrow',w<760);offerWide();if(renderer?.game)renderer.resize();
 }
 // ブラウザの帯で画面が狭い時だけ、広げ方を案内する。
