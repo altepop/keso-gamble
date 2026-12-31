@@ -9,8 +9,8 @@ const [mode='soak',...n]=process.argv.slice(2);
 if(mode==='soak'){
  const total=Number(n[0]??100);let end=0,voided=0,longest=0,closed=0;const wins=[0,0,0];
  for(let i=0;i<total;i++){const r=new Room('SOAK',{seed:i*13+1,onResult:x=>{end++;if(x.void)voided++;else{wins[x.winner??2]++;longest=Math.max(longest,x.ticks);}},onEmpty:()=>closed++});
-  const send=()=>{},m=r.join(send,{name:'x',newToken:'x'});r.start();m.gone=-1e9; // 席は残したまま最初から CPU に任せる
-  for(let t=0;t<6000&&r.phase==='play';t++)r.tick();if(r.phase==='play')throw Error(`試合 ${i} が終わらない`);r.drop(m,send);for(let t=0;t<4000&&closed<=i;t++)r.tick();if(closed!==i+1)throw Error(`部屋 ${i} が残った`);}
+  const send=()=>{},m=r.join(send,{name:'x',newToken:'x'});r.config.mode=i%2?'vault':'ball';r.start();m.gone=-1e9; // 席は残したまま最初から CPU に任せる
+  for(let t=0;t<9000&&r.phase==='play';t++)r.tick();if(r.phase==='play')throw Error(`試合 ${i} が終わらない`);r.drop(m,send);for(let t=0;t<4000&&closed<=i;t++)r.tick();if(closed!==i+1)throw Error(`部屋 ${i} が残った`);}
  console.log(JSON.stringify({total,end,voided,wins,longestSec:longest/30,roomsClosed:closed}));if(end!==total||voided)process.exit(1);
 }else{
  const [rooms=3,per=10,sec=30]=n.map(Number),arena=createArena();await new Promise(r=>arena.http.listen(0,r));const port=arena.http.address().port,all=[];let got=0;

@@ -1,5 +1,5 @@
 // 1試合の規則。DOM・通信・時計を参照せず、同じ入力から同じ結果になる。
-import {TICK,DT,ticks,RADIUS,SPEED,AMMO,COMBAT,SLIP,WINDOW,BELL,OVERTIME,RULES,CHARS,MAPS,RULE_VERSION} from './config.js';
+import {TICK,DT,ticks,RADIUS,SPEED,AMMO,COMBAT,SLIP,WINDOW,BELL,OVERTIME,RULES,CHARS,MAPS,RULE_VERSION,BALL,MODES,ruleOf} from './config.js';
 import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToSegment,lineClear,triangle,random} from './geometry.js';
 
 const EPS=1e-9;
@@ -14,9 +14,9 @@ export function cleanInput(i){
 }
 
 /** seats: [{id,name,team,char,cpu}] */
-export function createMatch({seats,size=3,seed=1,bell=true,mapId='station',id='local'}){
- const map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
- const s={v:RULE_VERSION,id,size,mapId,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],bellOn:!!bell,
+export function createMatch({seats,size=3,seed=1,bell=true,mode='vault',id='local'}){
+ const mapId=MODES[mode]?.map,map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
+ const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],bellOn:!!bell&&mode==='vault',
   first:0,bells:[0,0],bellUntil:0,slips:[],nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
   wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null};
  s.first=random(s)<.5?0:1;
@@ -27,16 +27,21 @@ export function createMatch({seats,size=3,seed=1,bell=true,mapId='station',id='l
   s.players.push({id:seat.id,name:seat.name,team:seat.team,char:seat.char,cpu:!!seat.cpu,x:at.x+o,y:at.y,face:seat.team?-Math.PI/2:Math.PI/2,
    hp:c.hp,ammo:AMMO,cool:0,charge:0,slips:0,dep:0,bell:0,alive:true,respawnAt:0,invulnUntil:0,revealUntil:0,combatAt:-999,
    burst:null,dash:null,dash2:null,push:null,want:null,attacked:false,hurt:false,threatAt:-999,
-   stats:{deposit:0,block:0,guard:0,damage:0,heal:0,kills:0,deaths:0,bell:0}});
+   stats:{deposit:0,block:0,guard:0,goal:0,assist:0,steal:0,damage:0,heal:0,kills:0,deaths:0,bell:0}});
  }
  if(counts[0]>size||counts[1]>size||!counts[0]||!counts[1])throw Error('Invalid arena teams');
- for(const [x,y] of [[0,0],[-.8,0],[.8,0]])addSlip(s,map.slip.x+x,map.slip.y+y);
+ if(mode==='ball')kickoff(s,BALL.start);
+ else for(const [x,y] of [[0,0],[-.8,0],[.8,0]])addSlip(s,map.slip.x+x,map.slip.y+y);
  return s;
 }
 const addSlip=(s,x,y,delay=0,gold=false)=>s.slips.push({id:s.nextId++,x,y,at:s.tick+delay,gold});
 const emit=(s,type,data={})=>s.events.push({type,...data});
-export const wallsOf=s=>[...MAPS[s.mapId].stone,...s.wood.filter(w=>w.hp>0)];
-export const matchTicks=s=>ticks(RULES[s.size].time);
+/** 壊れない壁。サッカーの延長ではゴール脇だけが残る。 */
+export const solidOf=(mapId,cleared)=>[...MAPS[mapId].posts??[],...cleared?[]:MAPS[mapId].stone];
+const stoneOf=s=>solidOf(s.mapId,s.mode==='ball'&&s.overtimeAt!==null);
+export const wallsOf=s=>[...stoneOf(s),...s.wood.filter(w=>w.hp>0)];
+export const matchTicks=s=>ticks(ruleOf(s).time);
+export const carrying=(s,p)=>p.slips>0||s.ball?.owner===p.id;
 export function openWindows(s,tick=s.tick){
  if(s.phase==='overtime'||tick<s.bellUntil)return [true,true];
  const i=(Math.floor(tick/CYCLE)+s.first)%2;return [i===0,i===1];
@@ -51,6 +56,7 @@ export function moveStep(p,input,rects,map){
  for(let i=0;i<n;i++){p.x+=dx/n;p.y+=dy/n;resolveCircle(p,RADIUS,rects,map);}
 }
 export function isHidden(s,p){
+ if(s.ball?.owner===p.id)return false; // ボールを持つと隠れられない
  if(!p.alive||s.tick<p.revealUntil||!MAPS[s.mapId].bush.some(b=>inRect(p,b)))return false;
  return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=COMBAT.bushReveal);
 }
@@ -111,20 +117,20 @@ function applyDamage(s,list){
   if(p.dep>0){p.dep=0;by.stats.block++;s.log.push({t:s.tick,type:'block',id:by.id,target:p.id});emit(s,'block',{id:by.id,target:p.id,x:p.x,y:p.y});}
   p.bell=0;by.stats.damage+=real;
   if(s.tick-p.threatAt<=ticks(3)){by.stats.guard++;p.threatAt=-999;}
-  if(p.slips)by.threatAt=s.tick;
+  if(carrying(s,p))by.threatAt=s.tick;
   if(h.volley!==undefined&&!h.volleyDone.has(h.volley)){h.volleyDone.add(h.volley);const need=CHARS[by.char].charge;if(by.charge<need&&++by.charge===need)emit(s,'charged',{id:by.id});}
-  if(h.push){const v=h.push.distance/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;}
+  if(h.push){const v=h.push.distance/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;if(s.ball?.owner===p.id)loose(s,p);}
  }
  // HP は全弾を適用してから判定するので相打ちが成立する。
  for(const p of s.players)if(p.alive&&p.hp<=0){
   p.alive=false;p.hp=0;p.respawnAt=s.tick+ticks(COMBAT.respawn);p.stats.deaths++;p.killer.stats.kills++;
   Object.assign(p,{burst:null,dash:null,dash2:null,push:null,want:null,dep:0,bell:0});
-  emit(s,'down',{id:p.id,by:p.killer.id,x:p.x,y:p.y,slips:p.slips});drop(s,p);
+  emit(s,'down',{id:p.id,by:p.killer.id,x:p.x,y:p.y,slips:p.slips});drop(s,p);if(s.ball?.owner===p.id)loose(s,p);
  }
  for(const p of s.players)delete p.killer;
 }
 function stepShots(s,walls,hits){
- const stone=MAPS[s.mapId].stone,map=MAPS[s.mapId];
+ const stone=stoneOf(s),map=MAPS[s.mapId];
  s.shots=s.shots.filter(b=>{
   const len=Math.min(b.left,Math.hypot(b.vx,b.vy)*DT),v=Math.hypot(b.vx,b.vy),nx=b.x+b.vx/v*len,ny=b.y+b.vy/v*len;
   let t=Infinity,who=null,wood=null;
@@ -155,7 +161,7 @@ function stepHazards(s,hits){
   }
   const u=CHARS.ishihara.super,len=Math.min(h.left,u.speed*DT),nx=h.x+h.dx*len,ny=h.y+h.dy*len;
   for(const w of s.wood)if(w.hp>0&&circleHitsRect(nx,ny,h.r,w)){w.hp=0;emit(s,'break',{x:w.x+w.w/2,y:w.y+w.h/2});}
-  if(map.stone.some(r=>circleHitsRect(nx,ny,RADIUS,r))||nx<0||ny<0||nx>map.w||ny>map.h)return false;
+  if(stoneOf(s).some(r=>circleHitsRect(nx,ny,RADIUS,r))||nx<0||ny<0||nx>map.w||ny>map.h)return false;
   for(const p of foes)if(!h.hit.includes(p.id)&&segCircle(h.x,h.y,nx,ny,p.x,p.y,h.r+RADIUS)<=1){h.hit.push(p.id);hits.push({target:p,by:h.by,damage:h.damage,push:{x:h.dx,y:h.dy,distance:u.push}});}
   h.x=nx;h.y=ny;h.left-=len;return h.left>EPS;
  });
@@ -207,6 +213,7 @@ function stepSlips(s){
 }
 const finish=(s,winner,reason)=>{s.phase='end';s.winner=winner;s.reason=reason;emit(s,'end',{winner});};
 function judge(s){
+ if(s.mode==='ball')return judgeBall(s);
  const [a,b]=s.score,lead=a>b?0:b>a?1:null;
  if(s.phase==='overtime'){
   if(lead!==null)finish(s,lead,'overtime');else if(s.tick>=s.overtimeAt+ticks(OVERTIME))finish(s,null,'draw');return;
@@ -218,10 +225,69 @@ function judge(s){
  for(const p of s.players){p.slips=0;p.dep=0;p.bell=0;}
  const c=MAPS[s.mapId].slip;addSlip(s,c.x,c.y,0,true);s.log.push({t:s.tick,type:'overtime'});emit(s,'overtime');
 }
+function kickoff(s,wait,raw=false){
+ const map=MAPS[s.mapId],n=[0,0];if(!raw)s.hold=s.tick+ticks(wait);s.kickoffAt=null;s.shots=[];s.hazards=[];
+ for(const p of s.players){
+  Object.assign(p,{x:map.spawn[p.team].x+[0,-2,2][n[p.team]++],y:map.spawn[p.team].y,face:p.team?-Math.PI/2:Math.PI/2,hp:CHARS[p.char].hp,ammo:AMMO,cool:0,alive:true,respawnAt:0,invulnUntil:0,revealUntil:0,combatAt:-999,burst:null,dash:null,dash2:null,push:null,want:null});
+ }
+ s.ball={...map.ball,vx:0,vy:0,slow:0,owner:null,last:null,team:null,prev:null,barred:null,until:0};emit(s,'kickoff');
+}
+function kick(s,p,input,mode,power,walls){
+ const k=power?BALL.power:BALL.kick,b=s.ball,goal=MAPS[s.mapId].goals[1-p.team];let aim=aimOf(s,p,mode===1?input:{ax:Math.cos(p.face),ay:Math.sin(p.face)},1,k.distance,walls,false);
+ // 短く押したとき：ゴールへ届く射線があればゴールへ、なければ向いている方向へ。
+ if(mode===2){const g={x:clamp(p.x,goal.x+1,goal.x+goal.w-1),y:goal.line};if(dist(p,g)<k.distance-.5&&lineClear(p,g,walls,BALL.radius)){const d=dist(p,g)||1;aim={x:(g.x-p.x)/d,y:(g.y-p.y)/d,ang:Math.atan2(g.y-p.y,g.x-p.x)};}}
+ if(power)p.charge=0;else{p.ammo-=1;p.cool=ticks(COMBAT.interval);}
+ p.face=aim.ang;acted(s,p);Object.assign(b,{x:p.x,y:p.y,vx:aim.x*k.speed,vy:aim.y*k.speed,slow:k.speed**2/2/k.distance,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});
+ emit(s,'kick',{id:p.id,x:p.x,y:p.y,power});
+}
+function loose(s,p){const a=random(s)*Math.PI*2;Object.assign(s.ball,{x:p.x,y:p.y,vx:Math.cos(a)*2,vy:Math.sin(a)*2,slow:4,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});emit(s,'loose',{x:p.x,y:p.y});}
+const inGoal=(g,o)=>o.x>g.x&&o.x<g.x+g.w&&(g.y?o.y>=g.line:o.y<=g.line);
+function stepBall(s){
+ const b=s.ball,map=MAPS[s.mapId],owner=s.players.find(p=>p.id===b.owner);
+ if(owner){b.x=owner.x;b.y=owner.y;b.vx=b.vy=0;}
+ else{
+  const walls=wallsOf(s),v=Math.hypot(b.vx,b.vy);
+  if(v>EPS){
+   const n=Math.ceil(v*DT/.15);
+   for(let i=0;i<n;i++){
+    const x=b.x+b.vx*DT/n,y=b.y+b.vy*DT/n,own=b.team!==null&&map.goals[b.team];
+    // 自分で蹴った球は自陣のゴール線で跳ね返る（自殺点なし）。
+    if(own&&inGoal(own,{x,y})&&!inGoal(own,b)){b.vy=-b.vy*BALL.bounce;continue;}
+    const q=resolveCircle({x,y},BALL.radius,walls,map),nx=q.x-x,ny=q.y-y,d=Math.hypot(nx,ny);b.x=q.x;b.y=q.y;
+    if(d>1e-6){const dot=(b.vx*nx+b.vy*ny)/d;if(dot<0){b.vx-=(1+BALL.bounce)*dot*nx/d;b.vy-=(1+BALL.bounce)*dot*ny/d;emit(s,'bounce',{x:b.x,y:b.y});}}
+    if(inGoal(map.goals[0],b)||inGoal(map.goals[1],b))break;
+   }
+   const now=Math.hypot(b.vx,b.vy),next=Math.max(0,now-b.slow*DT);if(now>EPS){b.vx*=next/now;b.vy*=next/now;}
+  }
+ }
+ let team=owner?owner.team:b.team;
+ const scored=[0,1].find(t=>t!==team&&team!==null&&inGoal(map.goals[t],b));
+ if(scored!==undefined){goal(s,team);return;}
+ if(owner)return;
+ const near=s.players.filter(p=>p.alive&&!(p.id===b.barred&&s.tick<b.until)&&dist(p,b)<=BALL.pick).sort((x,y)=>dist(x,b)-dist(y,b));
+ if(!near.length||near[1]&&Math.abs(dist(near[0],b)-dist(near[1],b))<EPS)return;
+ const p=near[0];if(b.team!==null&&b.team!==p.team)p.stats.steal++;
+ if(b.last!==p.id){b.prev=b.team===p.team?b.last:null;b.last=p.id;}
+ b.team=p.team;b.owner=p.id;b.vx=b.vy=0;p.burst=null;p.want=null;p.invulnUntil=0;emit(s,'grab',{id:p.id});
+}
+function goal(s,team){
+ const b=s.ball,by=s.players.find(p=>p.id===b.last),help=s.players.find(p=>p.id===b.prev&&p!==by);s.score[team]++;by.stats.goal++;if(help)help.stats.assist++;
+ s.log.push({t:s.tick-s.stopped,type:'goal',id:by.id,help:help?.id??null,team,score:[...s.score]});emit(s,'goal',{id:by.id,help:help?.id??null,team,x:b.x,y:b.y});
+ if(s.score[team]>=BALL.target||s.phase==='overtime'){finish(s,team,s.phase==='overtime'?'overtime':'target');return;}
+ b.owner=null;b.vx=b.vy=0;s.hold=s.tick+ticks(BALL.pause);s.kickoffAt=s.hold-ticks(1);
+}
+function judgeBall(s){
+ if(s.phase==='end')return;const played=s.tick-s.stopped;
+ if(s.phase==='overtime'){if(played>=s.overtimeAt+ticks(BALL.overtime))finish(s,null,'draw');return;}
+ if(played<matchTicks(s))return;const [a,b]=s.score;
+ if(a!==b){finish(s,a>b?0:1,'time');return;}
+ s.phase='overtime';s.overtimeAt=played;for(const w of s.wood)w.hp=0;s.log.push({t:played,type:'overtime'});emit(s,'overtime');kickoff(s,BALL.pause);
+}
 /** inputs: {[playerId]: input}。events はこの1回分だけを保持する。 */
 export function step(s,inputs={}){
  s.events=[];if(s.phase==='end')return s;
- s.tick++;const map=MAPS[s.mapId],hits=[],done=s.volleys??=new Set();
+ s.tick++;if(s.tick<=s.hold){s.stopped++;if(s.tick===s.hold)emit(s,'go');else if(s.kickoffAt===s.tick)kickoff(s,s.hold-s.tick,true);return s;}
+ const map=MAPS[s.mapId],hits=[],done=s.volleys??=new Set();
  let walls=wallsOf(s);
  for(const p of s.players){p.attacked=false;p.hurt=false;if(!p.alive&&s.tick>=p.respawnAt)respawn(s,p);}
  for(const p of s.players)if(p.alive){
@@ -231,11 +297,13 @@ export function step(s,inputs={}){
   if(p.dash2&&s.tick>p.dash2.until)p.dash2=null;
   if(p.cool>0)p.cool--;
   if(p.ammo<AMMO)p.ammo=Math.min(AMMO,p.ammo+DT/c.reload);
-  if(i.sup)useSuper(s,p,i,i.sup,walls);
+  const holder=s.ball?.owner===p.id;
+  if(holder){if(i.sup&&p.charge>=c.charge)kick(s,p,i,i.sup,true,walls);}
+  else if(i.sup)useSuper(s,p,i,i.sup,walls);
   // 押した瞬間に撃てなくても0.2秒は覚えておき、入力の取りこぼし感を防ぐ。
   if(i.fire)p.want={input:i,until:s.tick+6};
   if(p.want&&s.tick>p.want.until)p.want=null;
-  if(p.want&&!p.burst&&p.cool<=0&&p.ammo>=1-1e-6){fire(s,p,p.want.input,p.want.input.fire,walls);p.want=null;}
+  if(p.want&&!p.burst&&p.cool<=0&&p.ammo>=1-1e-6){if(s.ball?.owner===p.id)kick(s,p,p.want.input,p.want.input.fire,false,walls);else fire(s,p,p.want.input,p.want.input.fire,walls);p.want=null;}
   else if(i.fire&&p.ammo<1&&p.cool<=0&&!p.burst)emit(s,'empty',{id:p.id});
   if(p.burst&&s.tick>=p.burst.next){acted(s,p);bullet(s,p,p.burst.ang,c.attack,c.range,p.burst.volley);p.burst.next+=ticks(c.attack.gap);if(--p.burst.left<=0)p.burst=null;}
   if(s.tick-p.combatAt>=ticks(COMBAT.regenDelay)&&p.hp<c.hp){const h=Math.min(c.hp-p.hp,c.hp*COMBAT.regenRate*DT);p.hp+=h;p.stats.heal+=h;}
@@ -243,12 +311,12 @@ export function step(s,inputs={}){
  stepShots(s,walls,hits);stepHazards(s,hits);for(const h of hits)h.volleyDone=done;applyDamage(s,hits);
  stepBells(s,inputs);
  const open=openWindows(s),was=openWindows(s,s.tick-1);if(open[0]!==was[0]||open[1]!==was[1])emit(s,'window',{open});
- stepDeposits(s);stepSlips(s);judge(s);return s;
+ if(s.ball)stepBall(s);else{stepDeposits(s);stepSlips(s);}judge(s);return s;
 }
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 /** 1チームに見せてよい情報だけの写し。隠れた敵の座標・HP・残弾は含めない。 */
 export function viewFor(s,team,me=null){
- return {k:s.tick,ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,bu:s.bellUntil,be:s.bells,wood:s.wood.map(w=>Math.max(0,w.hp)),
+ return {k:s.tick,h:s.hold,st:s.stopped,...(s.ball&&{ball:{x:r2(s.ball.x),y:r2(s.ball.y),vx:r2(s.ball.vx),vy:r2(s.ball.vy),o:s.ball.owner}}),ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,bu:s.bellUntil,be:s.bells,wood:s.wood.map(w=>Math.max(0,w.hp)),
   slips:s.slips.map(o=>({id:o.id,x:r2(o.x),y:r2(o.y),g:o.gold?1:0})),
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
@@ -270,8 +338,8 @@ export function eventsFor(s,team){
   return e.type!=='empty'&&e.type!=='charged';});
 }
 export function resultOf(s){
- const names=Object.fromEntries(s.players.map(p=>[p.id,p.name])),end=ticks(RULES[s.size].time);
- const left=t=>t<=end?Math.max(0,(end-t)/TICK):Math.max(0,(s.overtimeAt+ticks(OVERTIME)-t)/TICK);
+ const names=Object.fromEntries(s.players.map(p=>[p.id,p.name])),ball=s.mode==='ball',end=matchTicks(s);
+ const left=t=>t<=end?Math.max(0,(end-t)/TICK):Math.max(0,(s.overtimeAt+ticks(ball?BALL.overtime:OVERTIME)-t)/TICK);
  const at=t=>(t>end?'延長 ':'')+'残り'+left(t).toFixed(1)+'秒',deps=s.log.filter(e=>e.type==='deposit'),moments=[];
  let lead=null,flip=null;
  for(const d of deps){const l=d.score[0]>d.score[1]?0:d.score[1]>d.score[0]?1:null;if(l!==null&&lead!==null&&l!==lead)flip=d;if(l!==null)lead=l;}
@@ -280,9 +348,10 @@ export function resultOf(s){
  const block=s.log.findLast(e=>e.type==='block');if(block)moments.push({t:block.t,text:`${at(block.t)}　${names[block.id]}が${names[block.target]}の入金を阻止`});
  for(const b of s.log.filter(e=>e.type==='bell')){const d=deps.find(x=>x.team===b.team&&x.t>=b.t&&x.t<=b.t+BELL_OPEN);if(d)moments.push({t:b.t,text:`${at(b.t)}　${names[b.id]}が開通 → ${at(d.t)}　${say(d)}`});}
  const last=deps.at(-1);if(last&&last!==flip)moments.push({t:last.t,text:`${at(last.t)}　${say(last)}`});
+ for(const g of s.log.filter(e=>e.type==='goal'))moments.push({t:g.t,text:`${at(g.t)}　${names[g.id]}がゴール${g.help===null?'':`（${names[g.help]}のパス）`}　${g.score[0]}対${g.score[1]}`});
  moments.sort((a,b)=>a.t-b.t);
  const top=k=>{const m=Math.max(...s.players.map(p=>p.stats[k]));return m>0?s.players.filter(p=>p.stats[k]===m).map(p=>p.id):[];};
- return {matchId:s.id,rule:s.v,size:s.size,seed:s.seed,ticks:s.tick,reason:s.reason,winner:s.winner,score:s.score,moments:moments.map(m=>m.text),
-  topDeposit:top('deposit'),topBlock:top('block'),
+ return {matchId:s.id,rule:s.v,mode:s.mode,size:s.size,seed:s.seed,ticks:s.tick,reason:s.reason,winner:s.winner,score:s.score,moments:moments.map(m=>m.text),
+  topDeposit:top('deposit'),topBlock:top('block'),topGoal:top('goal'),topSteal:top('steal'),
   players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu,...p.stats,damage:Math.round(p.stats.damage),heal:Math.round(p.stats.heal)}))};
 }

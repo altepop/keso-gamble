@@ -106,3 +106,40 @@ test('CPU戦は必ず決着し、同じ種なら同じ結果になる',()=>{
  const a=resultOf(cpuMatch(11));assert.deepEqual(resultOf(cpuMatch(11)),a);for(const seed of [21,31,41])cpuMatch(seed);
  assert.equal(a.players.reduce((n,p)=>n+p.deposit,0),a.score[0]+a.score[1]);
 });
+
+// ---- ケソストライカー ----
+const F=MAPS.field;
+function soccer(a='vdk',b='vdk'){const s=createMatch({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b}],size:1,seed:3,mode:'ball'});run(s,ticks(2));return [s,...s.players];}
+const give=(s,p)=>{Object.assign(s.ball,{owner:p.id,last:p.id,team:p.team,vx:0,vy:0});};
+test('グラウンドは対称で、開始・復活位置と球が壁に埋まらない',()=>{
+ const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.w===b.w&&a.h===b.h;for(const k of ['stone','wood','bush','posts'])for(const r of F[k]){assert.ok(F[k].some(q=>same(q,{...r,y:F.h-r.y-r.h})));assert.ok(F[k].some(q=>same(q,{...r,x:F.w-r.x-r.w})));}
+ for(const p of [...F.spawn.flatMap(p=>[-2,0,2].map(o=>({x:p.x+o,y:p.y}))),...F.exits.flat(),F.ball])assert.ok(![...F.stone,...F.wood,...F.posts].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
+});
+test('開始前は動けず、その間は時計も進まない',()=>{const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode:'ball'}),p=s.players[0],x=p.x;run(s,59,{1:{...still,mx:1}});assert.equal(p.x,x);assert.equal(s.tick-s.stopped,0);run(s,2,{1:{...still,mx:1}});assert.ok(p.x>x);});
+test('触れると持ち、持っている間は攻撃せず弾1発でシュートする',()=>{
+ const [s,p,e]=soccer();put(e,2,30);put(p,10.5,16);step(s);assert.equal(s.ball.owner,1);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.shots.length,0);assert.equal(p.ammo,2);assert.equal(s.ball.owner,null);assert.ok(s.ball.vy>10);
+ run(s,5);assert.equal(s.ball.owner,null,'蹴った直後に拾い直さない');p.ammo=0;give(s,p);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.ball.owner,1,'弾がなければ蹴れない');
+});
+test('必殺シュートは通常より遠くへ飛び、ゲージだけを使う',()=>{
+ const far=(key)=>{const [s,p,e]=soccer();for(const w of s.wood)w.hp=0;put(e,2,30);put(p,7.5,14,{charge:5});give(s,p);step(s,{1:{...still,[key]:1,ay:-5}});const y=s.ball.y,ammo=p.ammo,charge=p.charge;put(p,2,20);run(s,90);return [y-s.ball.y,ammo,charge];};
+ const a=far('fire'),b=far('sup');assert.ok(a[0]>7&&a[0]<=8.1,String(a));assert.ok(b[0]>a[0]+2,String(b));assert.deepEqual([a[1],a[2],b[1],b[2]],[2,5,3,0]);
+});
+test('ドリブルでもシュートでも得点し、全員が開始位置へ戻って再開する',()=>{
+ const [s,p,e]=soccer();put(e,2,20,{hp:10});put(p,10.5,31.7);give(s,p);let ev=run(s,3,{1:{...still,my:1}});assert.ok(ev.some(x=>x.type==='goal'&&x.team===0));assert.deepEqual(s.score,[1,0]);
+ const played=s.tick-s.stopped;run(s,ticks(3)-1);assert.equal(s.tick-s.stopped,played);assert.deepEqual([p.y,e.y,e.hp,s.ball.y,s.ball.owner],[3,30,CHARS.vdk.hp,16.5,null]);run(s,3);
+ put(e,2,20);put(p,10.5,28);give(s,p);step(s,{1:{...still,fire:2}});run(s,20);assert.deepEqual(s.score,[2,0]);assert.equal(s.winner,0);assert.equal(resultOf(s).moments.length,2);
+});
+test('自分のゴールへ蹴っても自殺点にならない',()=>{const [s,p,e]=soccer();put(e,2,30);put(p,10.5,3);give(s,p);step(s,{1:{...still,fire:1,ay:-5}});put(p,2,10);run(s,60);assert.deepEqual(s.score,[0,0]);assert.ok(s.ball.y>1);});
+test('撃破と押し出しで落とし、奪った側の記録になる',()=>{
+ const [s,p,e]=soccer('ishihara','ishihara');put(p,10.5,16,{hp:1});give(s,p);put(e,10.5,18);step(s,{2:{...still,fire:1,ay:-3}});run(s,8);assert.equal(p.alive,false);assert.equal(s.ball.owner,null);put(e,s.ball.x,s.ball.y);run(s,1);assert.equal(s.ball.owner,2);assert.equal(e.stats.steal,1);
+ const [t,q,r]=soccer('ishihara','ishihara');put(q,12,16);give(t,q);put(r,12,19,{charge:5});step(t,{2:{...still,sup:1,ay:-5}});let dropped=false;for(let i=0;i<40;i++){step(t);dropped||=t.ball.owner!==1;}assert.ok(dropped);
+});
+test('草むらでボールを持つと隠れられない',()=>{const [s,p]=soccer(),b=F.bush[0];put(p,b.x+1,b.y+1);step(s);assert.equal(isHidden(s,p),true);give(s,p);assert.equal(isHidden(s,p),false);});
+test('同点なら障害物が消えた1分の延長、1点で決着、無得点なら引き分け',()=>{
+ const [s,p,e]=soccer();s.stopped=s.tick-(ticks(150)-1);step(s);assert.equal(s.phase,'overtime');assert.equal(wallsOf(s).length,F.posts.length);run(s,ticks(3)+1);put(p,10.5,31.5);give(s,p);run(s,10,{1:{...still,my:1}});assert.equal(s.winner,0);assert.equal(s.reason,'overtime');
+ const [t]=soccer();t.stopped=t.tick-(ticks(150)-1);run(t,1+ticks(63)+1);assert.equal(t.phase,'end');assert.equal(t.winner,null);
+});
+test('サッカーのCPU戦も必ず終わり、球と選手は場内に残る',()=>{
+ for(const seed of [1,2,3]){const chars=Object.keys(CHARS),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+  while(s.phase!=='end'){step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));assert.ok(s.tick<ticks(260));assert.ok(s.ball.x>=.2&&s.ball.x<=20.8&&s.ball.y>=.2&&s.ball.y<=32.8);if(s.overtimeAt===null)assert.ok(!F.stone.some(r=>inRect(s.ball,r)));}}
+});

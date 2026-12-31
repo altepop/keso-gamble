@@ -21,7 +21,7 @@ test('実際の通信で2人が同じ部屋に入り、片道50msでも予測と
  try{
   const a=client(port,{delay:50,jitter:15}),b=client(port,{delay:50,jitter:15});await a.open;a.send({t:'join',name:'甲'});const w=await a.wait(type('welcome'));
   await b.open;b.send({t:'join',name:'乙',room:w.room.toLowerCase()});await b.wait(type('welcome'));
-  a.send({t:'config',size:1});b.send({t:'seat',ready:true});await a.wait(m=>m.t==='lobby'&&m.members.some(x=>x.name==='乙'&&x.ready));a.send({t:'start'});
+  a.send({t:'config',size:1,mode:'vault'});b.send({t:'seat',ready:true});await a.wait(m=>m.t==='lobby'&&m.members.some(x=>x.name==='乙'&&x.ready));a.send({t:'start'});
   const games=[];for(const c of [a,b]){const g=new Game(await c.wait(type('start')),c);c.on=m=>{if(m.t==='snap')g.snap(m);};games.push(g);}
   await a.wait(type('snap'));let at=performance.now();const t0=at;
   while(performance.now()-t0<4000){await sleep(16);const n=performance.now(),k=(n-t0)/600;for(const [i,g] of games.entries())g.update((n-at)/1000,()=>({mx:Math.cos(k+i*3),my:Math.sin(k*1.3),ax:0,ay:5,fire:0,sup:0,use:0}));at=n;}

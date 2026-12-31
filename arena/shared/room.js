@@ -1,5 +1,5 @@
 // 1部屋の席・準備・試合・再戦。通信方式に依存しない（送信関数を受け取るだけ）。
-import {TICK,ticks,CHARS,CHAR_IDS} from './config.js';
+import {TICK,ticks,CHARS,CHAR_IDS,MODES} from './config.js';
 import {createMatch,step,viewFor,eventsFor,resultOf,cleanInput,NO_INPUT} from './sim.js';
 import {createCpu,think,metaOf,LEVELS} from './cpu.js';
 
@@ -9,7 +9,7 @@ const cleanName=v=>(String(v??'').replace(/[\p{C}<>]/gu,'').trim().slice(0,12))|
 export class Room{
  constructor(id,{seed=1,onEmpty=()=>{},onResult=()=>{}}={}){
   Object.assign(this,{id,seed,onEmpty,onResult,members:[],phase:'lobby',clock:0,serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
-   config:{size:3,bell:true,level:'normal'},emptySince:null});
+   config:{mode:'ball',size:3,bell:true,level:'normal'},emptySince:null});
  }
  get host(){return this.members.filter(m=>m.send).sort((a,b)=>a.joined-b.joined)[0]?.id??null;}
  /** token が一致すれば元の席へ戻る。 */
@@ -58,6 +58,7 @@ export class Room{
   }
   if(m.id!==this.host)return;
   if(msg.t==='config'&&this.phase!=='play'){
+   if(Object.hasOwn(MODES,msg.mode??''))this.config.mode=msg.mode;
    if([1,2,3].includes(msg.size))this.config.size=msg.size;
    if(typeof msg.bell==='boolean')this.config.bell=msg.bell;
    if(Object.hasOwn(LEVELS,msg.level??''))this.config.level=msg.level;
@@ -89,7 +90,7 @@ export class Room{
   for(const m of this.members){m.inMatch=list.includes(m);if(m.inMatch)m.waited=0;else if(m.ready)m.waited++;m.queue=[];m.ack=0;m.last=NO_INPUT;}
   for(let i=0;i<list.length;i++)for(let j=0;j<i;j++){const k=[list[i].id,list[j].id].sort((a,b)=>a-b).join('-');this.pairs[k]=team[i]===team[j]?(this.pairs[k]??0)+1:0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
-  this.match=createMatch({seats,size,seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
+  this.match=createMatch({seats,size,mode:this.config.mode,seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,this.config.level)]));
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);return true;

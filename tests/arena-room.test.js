@@ -4,7 +4,7 @@ import {Room,LIMITS} from '../arena/shared/room.js';
 import {ticks} from '../arena/shared/config.js';
 let serial=0;
 function guest(room,opt={}){const inbox=[],send=m=>inbox.push(JSON.parse(JSON.stringify(m)));const m=room.join(send,{name:'g'+ ++serial,newToken:'t'+serial,...opt});return {m,send,inbox,last:t=>inbox.findLast(x=>x.t===t),say:x=>room.receive(m,x)};}
-const make=(n,size=3)=>{const r=new Room('ABCDE',{seed:5}),g=Array.from({length:n},()=>guest(r));g[0].say({t:'config',size});for(const x of g)x.say({t:'seat',ready:true});return [r,g];};
+const make=(n,size=3)=>{const r=new Room('ABCDE',{seed:5}),g=Array.from({length:n},()=>guest(r));g[0].say({t:'config',size,mode:'vault'});for(const x of g)x.say({t:'seat',ready:true});return [r,g];};
 const spin=(r,n)=>{for(let i=0;i<n;i++)r.tick();};
 const finish=r=>{r.match.score=[r.match.score[0]+99,0];r.tick();assert.equal(r.phase,'result');};
 
@@ -25,7 +25,7 @@ test('切断3秒でCPUが代行し、本人は同じHP・残弾・伝票の席�
  back.say({t:'in',s:1,mx:0,my:0});spin(r,2);assert.equal(back.last('snap').ack,1);
 });
 test('同じ席への二重接続は後の接続だけを残す',()=>{const [r,g]=make(2,1);let closed=0;g[1].m.replaced=()=>{closed++;r.drop(g[1].m,g[1].send);};const b=guest(r,{token:g[1].m.token});assert.equal(closed,1);assert.equal(r.members.length,2);r.drop(b.m,g[1].send);assert.equal(b.m.send,b.send,'古い接続の切断で新しい方を消さない');});
-test('全員切断が30秒続くと無効試合、部屋は残らない',()=>{let gone=0;const results=[],r=new Room('X',{onEmpty:()=>gone++,onResult:x=>results.push(x)}),a=guest(r);a.say({t:'config',size:1});a.say({t:'start'});r.drop(a.m,a.send);spin(r,LIMITS.voidAfter-2);assert.equal(r.phase,'play');spin(r,3);assert.equal(results[0].void,true);assert.equal(gone,1);});
+test('全員切断が30秒続くと無効試合、部屋は残らない',()=>{let gone=0;const results=[],r=new Room('X',{onEmpty:()=>gone++,onResult:x=>results.push(x)}),a=guest(r);a.say({t:'config',size:1,mode:'vault'});a.say({t:'start'});r.drop(a.m,a.send);spin(r,LIMITS.voidAfter-2);assert.equal(r.phase,'play');spin(r,3);assert.equal(results[0].void,true);assert.equal(gone,1);});
 test('再送・逆順・過剰な入力で得をしない',()=>{
  const [r,g]=make(2,1);g[0].say({t:'start'});const p=r.match.players.find(x=>x.id===g[0].m.id),x=p.x;
  for(let s=1;s<=40;s++)g[0].say({t:'in',s,mx:1,my:0});g[0].say({t:'in',s:3,mx:-1,my:0});assert.ok(g[0].m.queue.length<=LIMITS.queue);

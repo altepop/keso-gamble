@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>KESO ARENA</title>
-<meta name="claude:search" content="Top-down 3-on-3 arena shooter in Japanese, playable against computer players in the browser. Pick a character, collect slips in the middle of a station square and hand them in at whichever counter is open. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
+<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick a character, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2b632">
 <link rel="stylesheet" href="./client/style.css">
@@ -11,7 +11,8 @@
 <body>
 <main id="app">
  <section id="title" class="screen">
-  <header><h1>KESO ARENA</h1><p>中央の伝票を拾って、光っている窓口へ。倒されたら落とす。</p></header>
+  <header><h1>KESO ARENA</h1></header>
+  <div id="modes" role="radiogroup" aria-label="遊び方"></div>
   <div id="chars" role="radiogroup" aria-label="キャラクター"></div>
   <div class="row" id="solo">
    <label for="size">人数<select id="size"><option value="3">3対3</option><option value="2">2対2</option><option value="1">1対1</option></select></label>
@@ -25,8 +26,8 @@
   </form>
   <p id="message" role="status"></p>
   <details id="how"><summary>操作と設定</summary>
-   <p>スマホ：左で移動。右の「攻撃」を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻すと取り消し。</p>
-   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、Eを長押しでベル。</p>
+   <p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色が必殺。ボールを持つと攻撃はシュートに変わり、弾を1発使う。必殺でのシュートは遠くまで飛ぶ。</p>
+   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、スペースとQは自動照準の攻撃と必殺、Eを長押しでベル。</p>
    <div class="row">
     <label for="volume">音量<input id="volume" type="range" min="0" max="100"></label>
     <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
@@ -42,7 +43,7 @@
   <header><h1>部屋 <span id="roomcode"></span></h1><p id="lobbynote"></p></header>
   <div id="teams"></div>
   <div class="row"><label for="mychar">キャラ<select id="mychar"></select></label><button id="ready" class="go"></button></div>
-  <div class="row" id="hostbox"><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
+  <div class="row" id="hostbox"><label for="rmode">遊び方<select id="rmode"></select></label><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
    <label for="rbell">非常ベル<select id="rbell"><option value="1">あり</option><option value="0">なし</option></select></label>
    <button id="start" class="go">試合開始</button></div>
   <button id="quit" class="plain">部屋を出る</button>
@@ -60,13 +61,13 @@
    <div id="move" class="pad"><i></i></div>
    <button id="bell" class="act" hidden>ベル<br>長押し</button>
    <div id="super" class="pad act"><i></i><span>必殺</span></div>
-   <div id="attack" class="pad act"><i></i><span>攻撃</span></div>
+   <div id="attack" class="pad act"><i></i><span id="attacklabel">攻撃</span></div>
   </div>
  </section>
  <section id="result" class="screen" hidden>
   <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
   <ol id="moments"></ol>
-  <div class="scroll"><table><thead><tr><th>名前</th><th>入金</th><th>阻止</th><th>護衛</th><th>撃破</th><th>デス</th><th>与ダメ</th><th>回復</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="row"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
   <p id="votes" role="status"></p>
  </section>
