@@ -14,7 +14,7 @@
   <header><h1>KESO ARENA</h1></header>
   <h2 class="cap" id="modecap">モード</h2>
   <div id="modes" role="radiogroup" aria-labelledby="modecap"></div>
-  <h2 class="cap">キャラクター</h2>
+  <h2 class="cap">キャラクター<span id="total"></span></h2>
   <div id="chars" role="radiogroup" aria-label="キャラクター"></div>
   <div class="row" id="solo">
    <label for="size">人数<select id="size"><option value="3">3対3</option><option value="2">2対2</option><option value="1">1対1</option></select></label>
@@ -70,6 +70,7 @@
  </section>
  <section id="result" class="screen" hidden>
   <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
+  <div id="gain" role="status" hidden></div>
   <ol id="moments"></ol>
   <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="row"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>

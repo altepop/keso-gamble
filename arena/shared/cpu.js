@@ -124,20 +124,24 @@ export function think(cpu,meta,view,meId){
   const lead=Math.min(cpu.rate,1)*.9;
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
   if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
-  if(me.sup>=char.charge&&['horse','triangle'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
+  if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
   if(out.fire&&char.gadget.type==='batch'&&now>=me.g&&me.ammo>=2&&shot.d<2.8&&random(cpu)<.6)out.gad=1;
  }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.35&&all.reduce((n,p)=>n+ratio(p),0)/all.length>.5)out.sup=2;}
  if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=Math.atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=Math.cos(a)*2;out.ay=Math.sin(a)*2;}
+ if(chance&&full&&sup.type==='spin'&&close&&close.d<3.8)out.sup=2;
+ if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<4)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
  const holder=foes.find(f=>f.ready&&(view.ball?.o===f.id||f.n>1)&&f.d<6),cage=holder??(close&&ratio(close)<.6?close:null);
  if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}
  if(chance&&ready){
   const thief=close&&(view.ball?.o===close.id||close.n>0);
+  if(gad==='dodge'&&(view.haz.some(h=>h.t!==team&&dist(me,h)<h.r+.6)||ratio(me)<.5&&close&&close.d<4)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&charge&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
    ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
  }
+ if(char.trait.type==='runner'&&me.rn>ticks(char.trait.limit)-12)out.mx=out.my=0;
  return out;
 }
 export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});

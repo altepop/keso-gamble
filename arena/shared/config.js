@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.4';
+export const RULE_VERSION='arena-0.5';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -29,11 +29,11 @@ export const CHARS={
   super:{type:'diamond',name:'ダイヤに戻るだけ',distance:2.4,time:.2,range:2.4,last:4,count:5,haste:1.15,after:2,slow:.85,text:'踏み込んで4秒だけダイヤに戻る。3連射が5連射の爆盛りになり、足も速い。切れると降格して2秒遅くなる。'},
   gadget:{type:'relist',name:'倒産・新規上場',cool:18,heal:.3,text:'残りの弾をすべて手放して上場し直す。HPを30%回復し、降格も帳消し。'},
   trait:{type:'lastdeath',name:'ラストデス',bonus:.12,text:'0デスの間だけダメージ12%増。最初の1デスで終わる。'}},
- ishihara:{name:'石原',title:'効率厨',role:'詰めて一掃',hp:6800,speed:2.65,reload:1.7,charge:5,range:4.5,
+ ishihara:{name:'石原',title:'効率厨',role:'詰めて一掃',hp:6800,speed:2.65,reload:1.6,charge:5,range:4.5,
   attack:{type:'spread',name:'塩漬け株券',damage:400,count:5,arc:.52,speed:10,radius:.12,text:'売りそびれた株券を5枚ばらまく。近いほど何枚も当たる。'},
   super:{type:'horse',name:'不労所得',damage:1200,width:1.5,distance:8,push:2,delay:.7,speed:12,range:8,text:'自分は働かず、馬が走る。敵を2マス押し出し、木柵を壊す。'},
   gadget:{type:'batch',name:'一括処理',cool:14,extra:3,arc:.3,text:'次の攻撃で残りの弾を全部まとめて撃つ。弾が多いほど枚数が増えて広がる。'},
-  trait:{type:'optimize',name:'最適化',max:3,step:.12,text:'続けて当てるほど再装填が速くなる（最大36%）。1回外すと最初から。'}},
+trait:{type:'runner',name:'究極のランナー',full:3,haste:1.3,limit:6,ban:1.2,slow:.55,text:'走り続けるほど加速し、3秒で最大30%増。6秒走り続けるとチート検出でBANされ、少しの間遅くなる。荷物を持つと効かない。'}},
  chiba:{name:'千葉ゆうや',title:'河の支配者',role:'投擲',hp:4200,speed:2.9,reload:1.7,charge:4,range:7,
   attack:{type:'lob',name:'打牌',damage:1500,radius:1.2,delay:.8,text:'壁を越える放物線。着弾まで0.8秒。'},
   super:{type:'triangle',name:'聴牌',damage:2000,size:2.4,edge:.25,delay:1,range:7,text:'三角形の「辺」だけが痛い。中心は安全。'},
@@ -49,6 +49,26 @@ export const CHARS={
   super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,range:5.5,text:'狙った場所を「囗」の形に囲む。3.5秒閉じ込めて、弾もボールも止める。ゴール前や窓口には壁が立たない。'},
   gadget:{type:'return',name:'3秒後帰還',cool:14,delay:3,text:'押した場所へ、3秒後に帰ってくる。攻めてから一瞬で逃げられる。ボールや伝票を持っていると帰れない。'},
   trait:{type:'party',name:'4人揃ったら逃げ',radius:5,count:4,haste:1.2,text:'5マス以内に自分を入れて4人いると、足が20%速くなる（1対1では2人）。'}},
+ kobe:{name:'神戸',title:'魅せプじじい',role:'パスの名手',hp:5600,speed:2.55,reload:1.35,charge:5,range:7,
+  attack:{type:'curve',name:'魅せカーブ',damage:950,open:.55,cross:5,speed:10.5,radius:.15,text:'左右に開く2発が5マス先で交差する。両方当てるのが魅せどころ。'},
+  super:{type:'spin',name:'ルーレット',time:1.6,every:.1,turn:.42,damage:520,speed:9,radius:.14,range:5.5,text:'1.6秒間、回りながら四方へ弾をまき散らす。動きながら使える。'},
+  gadget:{type:'dodge',name:'魅せプ',cool:13,distance:1.9,time:.2,text:'くるっと1.9マスかわす。かわす間は攻撃を受けない。'},
+  trait:{type:'pass',name:'パスはできる',kick:1.3,ammo:.35,radius:7,text:'シュートとパスが30%遠くへ飛ぶ。攻撃を当てると近くの味方へ弾を0.35発パスする。足は遅い。'}},
+ mechael:{name:'メカエル',title:'唐突な財力',role:'爆発力',hp:4800,speed:2.75,reload:1.8,charge:5,range:5.5,
+  attack:{type:'blast',name:'札束',damage:1150,blast:1.15,speed:9.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
+  super:{type:'cash',name:'お金をぶっ放す',count:5,gap:.18,delay:.55,spread:1.7,radius:1.1,damage:850,range:6,text:'唐突に札束を5つ投げ込む。壁を越えて次々に破裂する。'},
+  gadget:{type:'pay',name:'課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、必殺ゲージを2回ぶん増やす。'},
+  trait:{type:'calm',name:'比較的まとも',keep:.5,text:'何があっても取り乱さない。減速と押し出しの効き目が半分になる。'}},
+ nagoya:{name:'名古屋',title:'ボールを持たない',role:'かく乱',hp:5300,speed:2.95,reload:1.15,charge:4,range:3.7,
+  attack:{type:'spread',name:'煽り文句',damage:670,count:3,arc:.5,speed:12,radius:.13,text:'短い射程に3発。足で近づいて素早く撃つ。'},
+  super:{type:'taunt',name:'馬鹿にしに行く',distance:5,time:.35,range:5,radius:2.4,damage:800,slow:.6,last:2,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵を2秒遅くする。1.5秒後に元の場所へ帰る。'},
+  gadget:{type:'cloak',name:'知らんぷり',cool:15,time:2,text:'2秒間、離れた敵から見えなくなる。撃つか近づくとばれる。'},
+  trait:{type:'empty',name:'ボールいらない',haste:1.12,slow:.85,text:'何も持っていない間は足が12%速い。ボールや伝票を持つと15%遅い。'}},
+ sasaki:{name:'佐々木',title:'手が使えないキーパー',role:'守護神',hp:6400,speed:2.55,reload:1.4,charge:5,range:2.5,
+  attack:{type:'slash',name:'ヘディング',damage:1250,arc:1.7,head:9,text:'前方をまとめて頭で打つ。飛んできたボールもはじき返す。'},
+  super:{type:'dive',name:'飛び込みヘッド',distance:4.2,time:.35,range:4.2,width:.75,damage:1100,push:1.8,text:'4マス飛び込み、触れた敵を突き飛ばす。ボールは前へ大きく飛ばす。'},
+  gadget:{type:'guard',name:'手は使ってません',cool:16,time:2,cut:.6,text:'2秒間、受けるダメージを60%減らす。'},
+  trait:{type:'keeper',name:'ゴール前の主',radius:8,cut:.15,text:'自陣の出現地点から8マス以内で、受けるダメージが15%減る。'}},
 };
 export const CHAR_IDS=Object.keys(CHARS);
 export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];

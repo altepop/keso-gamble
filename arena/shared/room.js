@@ -39,7 +39,7 @@ export class Room{
    if(!m.inMatch||this.phase!=='play'||!Number.isSafeInteger(msg.s)||msg.s<=(m.queue.at(-1)?.s??m.ack))return;
    m.queue.push({s:msg.s,input:cleanInput(msg)});
    // 溜まった入力は遅延になるので古い方を捨てる。射撃だけは次へ引き継ぐ。
-   while(m.queue.length>LIMITS.queue){const o=m.queue.shift().input,n=m.queue[0].input;for(const k of ['fire','sup'])if(o[k]&&!n[k]){n[k]=o[k];n.ax=o.ax;n.ay=o.ay;}}
+   while(m.queue.length>LIMITS.queue){const o=m.queue.shift().input,n=m.queue[0].input;if(o.gad)n.gad=1;for(const k of ['fire','sup'])if(o[k]&&!n[k]){n[k]=o[k];n.ax=o.ax;n.ay=o.ay;}}
    return;
   }
   if(msg.t==='ping'){m.send?.({t:'pong',c:msg.c});return;}
@@ -115,7 +115,7 @@ export class Room{
    if(!m||m.gone!==null&&this.clock-m.gone>=LIMITS.cpuAfter){inputs[p.id]=think(this.cpus[p.id],this.meta,viewFor(s,p.team,p.id),p.id);continue;}
    const q=m.queue.shift();
    // 届かなかった1回は移動だけ続け、射撃は繰り返さない。
-   if(q){m.last=q.input;m.ack=q.s;inputs[p.id]=q.input;}else inputs[p.id]={...m.last,fire:0,sup:0};
+   if(q){m.last=q.input;m.ack=q.s;inputs[p.id]=q.input;}else inputs[p.id]={...m.last,fire:0,sup:0,gad:0};
   }
   step(s,inputs);
   if(this.members.some(m=>m.inMatch&&m.send))this.lastHuman=this.clock;

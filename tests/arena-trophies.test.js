@@ -1,0 +1,11 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readBook,applyMatch,total,tierOf,TIERS,TITLES,TITLE_AT,titlesOf} from '../arena/shared/trophies.js';
+import {CHAR_IDS} from '../arena/shared/config.js';
+const at=n=>readBook({vdk:{n}});
+test('全員に4つずつ、重ならない称号がある',()=>{assert.deepEqual(Object.keys(TITLES).sort(),[...CHAR_IDS].sort());const all=Object.values(TITLES).flat();assert.equal(new Set(all).size,all.length);for(const t of Object.values(TITLES))assert.equal(t.length,TITLE_AT.length);});
+test('使ったキャラだけが増え、CPU戦は強さに応じて少なめ',()=>{for(const [v,n] of [['easy',4],['normal',6],['hard',8],['human',8]]){const {book}=applyMatch(readBook(null),'vdk','win',v);assert.equal(book.vdk.n,n);assert.equal(total(book),n);}});
+test('負けは上の帯ほど多く減り、0未満にならず、引き分けは変わらない',()=>{const lose=n=>applyMatch(at(n),'vdk','lose','human').change.to-n;assert.deepEqual([0,49,50,100,500,900].map(lose).map(x=>x+0),[0,0,-1,-2,-6,-10]);const d=applyMatch(at(300),'vdk','draw','human');assert.equal(d.change.to,300);});
+test('3連勝目から最大+3、負けると連勝が切れる',()=>{let b=readBook({}),got=[];for(let i=0;i<6;i++){const r=applyMatch(b,'vdk','win','human');got.push(r.change.to-r.change.from);b=r.book;}assert.deepEqual(got,[8,8,9,10,11,11]);b=applyMatch(b,'vdk','lose','human').book;assert.equal(b.vdk.streak,0);});
+test('称号は最高記録で開き、降格しても残る',()=>{const up=applyMatch(at(495),'vdk','win','human');assert.equal(TIERS[up.change.after].name,'ダイヤ');assert.deepEqual(up.change.titles,['ダイヤに戻った男']);let b=up.book;b=applyMatch(b,'vdk','lose','human').book;const again=applyMatch(b,'vdk','win','human');assert.equal(TIERS[tierOf(b.vdk.n)].name,'プラチナ');assert.equal(titlesOf('vdk',b.vdk.best).length,3);assert.deepEqual(again.change.titles,[]);});
+test('壊れた値は0に直し、知らないキャラの記録は残す',()=>{const b=readBook({vdk:{n:-5,best:'x',win:1.5},seira:{n:30}});assert.deepEqual(b.vdk,{n:0,best:0,streak:0,win:0,lose:0});assert.deepEqual(b.seira,{n:30});for(const x of [null,[],'a',3])assert.equal(total(readBook(x)),0);});
