@@ -8,7 +8,7 @@ import {cleanTrio} from '../shared/duel.js';
 import {Input} from './input.js';
 import {Renderer} from './render.js';
 import {portraits} from './models.js';
-import {ROAD,COST,EARN,STARTERS,readRoster,applyScout,aimAt,recruit,cleanOpen} from '../shared/roster.js';
+import {ROAD,costOf,EARN,STARTERS,readRoster,applyScout,aimAt,recruit,cleanOpen} from '../shared/roster.js';
 import * as sfx from './sfx.js';
 import {TIERS,TITLES,TITLE_AT,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
@@ -90,15 +90,15 @@ function detail(){
 const gauge=(pt,cost)=>{const i=el('i',undefined,'ladder');i.style.setProperty('--v',Math.min(100,pt/cost*100)+'%');return i;};
 const change=f=>{if(roster.ok)roster.load();const had=roster.value.open.length;roster.save(f(roster.value));if(roster.value.open.length>had)sfx.play('promote');pick();};
 function scoutBox(id){
- if(isOpen(id))return [];const r=roster.value,cost=COST[id],box=el('div',undefined,'scout'),full=r.pt>=cost,b=el('button',full?'仲間にする':r.goal===id?'ねらっています':'この人をねらう','go');b.type='button';b.id='aim';b.disabled=!full&&r.goal===id;
+ if(isOpen(id))return [];const r=roster.value,cost=costOf(r),box=el('div',undefined,'scout'),full=r.pt>=cost,b=el('button',full?'仲間にする':r.goal===id?'ねらっています':'この人をねらう','go');b.type='button';b.id='aim';b.disabled=!full&&r.goal===id;
  b.onclick=()=>change(q=>{const a=aimAt(q,id);return full?recruit(a):a;});
  box.append(el('b','まだ仲間ではない'),gauge(r.pt,cost),el('span',`スカウト ${Math.min(r.pt,cost)}/${cost}`),b);return [box];
 }
 function road(){
- const r=roster.value,box=$('road');box.hidden=!r.goal;if(!r.goal)return;const left=Math.max(0,COST[r.goal]-r.pt);
- box.replaceChildren(el('b',`次の仲間：${CHARS[r.goal].name}`),gauge(r.pt,COST[r.goal]),el('strong',left?`あと${left}`:'仲間にできる！'),el('span',`勝ち＋${EARN.win}　引き分け＋${EARN.draw}　負け＋${EARN.lose}`));
+ const r=roster.value,box=$('road');box.hidden=!r.goal;if(!r.goal)return;const left=Math.max(0,costOf(r)-r.pt);
+ box.replaceChildren(el('b',`次の仲間：${CHARS[r.goal].name}`),gauge(r.pt,costOf(r)),el('strong',left?`あと${left}`:'仲間にできる！'),el('span',`勝ち＋${EARN.win}　引き分け＋${EARN.draw}　負け＋${EARN.lose}`));
 }
-const pick=()=>{road();for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('aimed',roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id].n)),el('em',String(book.value[id].n)));else tr.replaceChildren(el('em',roster.value.goal===id?'ねらい中':`スカウト${COST[id]}`));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){const q=rates.value[b.dataset.mode];b.lastChild.replaceChildren(...Object.entries(KINDS_OF).map(([k,name])=>{const x=el('span',name+'レート ');x.append(el('em',String(q[k].n)));return x;}));}
+const pick=()=>{road();for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('aimed',roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id].n)),el('em',String(book.value[id].n)));else tr.replaceChildren(el('em',roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){const q=rates.value[b.dataset.mode];b.lastChild.replaceChildren(...Object.entries(KINDS_OF).map(([k,name])=>{const x=el('span',name+'レート ');x.append(el('em',String(q[k].n)));return x;}));}
  const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:'そろいました';$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};pick();portraits(cards.map(([id,,cv])=>[id,cv]));
 
 const near=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
