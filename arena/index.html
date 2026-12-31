@@ -14,20 +14,18 @@
   <header><h1>KESO ARENA</h1></header>
   <h2 class="cap" id="modecap">モード</h2>
   <div id="modes" role="radiogroup" aria-labelledby="modecap"></div>
-  <h2 class="cap">キャラクター<span id="total"></span></h2>
-  <div id="chars" role="radiogroup" aria-label="キャラクター"></div>
+  <h2 class="cap">連れて行く3人<span id="triocount" role="status"></span><span id="total"></span></h2>
+  <div id="chars" role="group" aria-label="連れて行く3人"></div>
   <div class="row" id="solo">
-   <label for="size">人数<select id="size"><option value="3">3対3</option><option value="2">2対2</option><option value="1">1対1</option></select></label>
-   <label for="level">CPU<select id="level"><option value="easy">やさしい</option><option value="normal" selected>ふつう</option><option value="hard">強い</option></select></label>
-   <button id="play" class="go">CPUと遊ぶ</button>
-  </div>
-  <form class="row" id="online" hidden>
+   <button id="seek" class="go">対戦相手をさがす</button>
+   <button id="play" class="go alt">CPUと戦う</button>
    <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
-   <label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label>
-   <button class="go alt">みんなと遊ぶ</button>
-  </form>
+  </div>
   <p id="message" role="status"></p>
   <div id="detail" aria-live="polite"></div>
+  <details id="online" hidden><summary>友だちと部屋を作って集まる（レートなし）</summary>
+   <form class="row"><label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label><button class="go alt">部屋に入る</button></form>
+  </details>
   <details id="how"><summary>操作と設定</summary>
    <p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色が必殺、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。必殺でのシュートは遠くまで飛ぶ。</p>
    <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、スペースとQは自動照準の攻撃と必殺、Fでガジェット、Eを長押しでベル。</p>
@@ -41,6 +39,14 @@
     <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
    </div>
   </details>
+ </section>
+ <section id="match" class="screen" hidden>
+  <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
+  <div id="draft">
+   <header><h1>だれを動かす？</h1><p id="draftmode"></p><time id="left" aria-label="残り秒数">15</time></header>
+   <div class="versus"><section><h2 id="n0"></h2><div id="mine" role="radiogroup" aria-label="自分が動かすキャラ"></div></section><section><h2 id="n1"></h2><div id="theirs"></div></section></div>
+   <div class="row"><button id="lock" class="go">これで決定</button><p id="draftnote" role="status"></p></div>
+  </div>
  </section>
  <section id="lobby" class="screen" hidden>
   <header><h1>部屋 <span id="roomcode"></span></h1><p id="lobbynote"></p></header>
@@ -71,9 +77,11 @@
  <section id="result" class="screen" hidden>
   <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
   <div id="gain" role="status" hidden></div>
+  <div id="rated" role="status" hidden></div>
   <ol id="moments"></ol>
   <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="row"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
+  <div class="row" id="again"><button class="go" id="next">もう一度</button><button class="plain" id="home">キャラを選び直す</button></div>
+  <div class="row" id="revote"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
   <p id="votes" role="status"></p>
  </section>
 </main>

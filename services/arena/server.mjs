@@ -6,7 +6,8 @@ import {extname,resolve,sep} from 'node:path';
 import {fileURLToPath,pathToFileURL} from 'node:url';
 import {WebSocketServer} from 'ws';
 import {Room} from '../../arena/shared/room.js';
-import {TICK} from '../../arena/shared/config.js';
+import {Duel,cleanRate} from '../../arena/shared/duel.js';
+import {TICK,MODES} from '../../arena/shared/config.js';
 
 const ROOT=resolve(fileURLToPath(new URL('../../arena/',import.meta.url)));
 const TYPES={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
@@ -14,7 +15,7 @@ const CODE='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** origins: 許可する接続元。空なら同じホストからの接続だけを許可する。 */
 export function createArena({origins=[],maxRooms=20,maxSockets=120,log=()=>{}}={}){
- const rooms=new Map(),stats={ticks:[],bytes:0};
+ const rooms=new Map(),waiting=[],stats={ticks:[],bytes:0};
  const http=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://x').pathname;
   if(path==='/health'){res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({ok:true,rooms:rooms.size}));return;}
@@ -34,30 +35,38 @@ export function createArena({origins=[],maxRooms=20,maxSockets=120,log=()=>{}}={
   if(new URL(req.url,'http://x').pathname!=='/arena-ws'||!allowed(req)||wss.clients.size>=maxSockets){socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
   wss.handleUpgrade(req,socket,head,ws=>open(ws));
  });
- const newRoom=()=>{if(rooms.size>=maxRooms)return null;let id;do id=Array.from({length:5},()=>CODE[randomInt(CODE.length)]).join('');while(rooms.has(id));
-  const r=new Room(id,{seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))});
+ const newRoom=(Kind=Room,extra={})=>{if(rooms.size>=maxRooms)return null;let id;do id=Array.from({length:5},()=>CODE[randomInt(CODE.length)]).join('');while(rooms.has(id));
+  const r=new Kind(id,{...extra,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))});
   rooms.set(id,r);log('room opened',id);return r;};
  function open(ws){
-  let room=null,member=null,budget=120,at=Date.now();ws.alive=true;
+  let room=null,member=null,ticket=null,budget=120,at=Date.now();ws.alive=true;
   const send=msg=>{if(ws.readyState!==1)return;
    // 受信が追いつかない端末には古い状態を積まず、その回の写しを飛ばす。
    if(msg.t==='snap'&&ws.bufferedAmount>65536)return;const text=JSON.stringify(msg);stats.bytes+=text.length;ws.send(text);};
   const timer=setTimeout(()=>{if(!member)ws.close(4000,'join timeout');},10000);
+  const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
+   // 同じ席への二重接続は後から来た方を残す。
+   room=to;member=m;m.replaced=()=>ws.close(4001,'replaced');return true;};
+  const quit=()=>{const i=waiting.indexOf(ticket);if(i>=0)waiting.splice(i,1);ticket=null;};
   ws.on('pong',()=>{ws.alive=true;});
   ws.on('message',raw=>{
    const now=Date.now();budget=Math.min(120,budget+(now-at)*.08);at=now;if(--budget<0){ws.close(4008,'too many messages');return;}
    let msg;try{msg=JSON.parse(raw);}catch{return;}
    if(member){room.receive(member,msg);return;}
-   if(msg?.t!=='join')return;
+   if(msg?.t==='find'){
+    // 同じモードで待っている人のうち、レートが一番近い相手と組む。
+    if(ticket||!Object.hasOwn(MODES,msg.mode??''))return;clearTimeout(timer);const rate=cleanRate(msg.rate),gap=w=>Math.abs(w.rate-rate),foe=waiting.filter(w=>w.mode===msg.mode&&w.open()).sort((a,b)=>gap(a)-gap(b))[0];
+    if(!foe){ticket={mode:msg.mode,rate,open:()=>ws.readyState===1,enter:to=>{ticket=null;return enter(to,msg);}};waiting.push(ticket);send({t:'wait'});return;}
+    const duel=newRoom(Duel,{mode:msg.mode,humans:2});if(!duel){send({t:'error',code:'full'});return;}
+    waiting.splice(waiting.indexOf(foe),1);foe.enter(duel);enter(duel,msg);return;
+   }
+   if(msg?.t!=='join'||ticket)return;
    const code=typeof msg.room==='string'?msg.room.trim().toUpperCase():'';
-   room=code?rooms.get(code):newRoom();
-   if(!room){send({t:'error',code:code?'no-room':'full'});return;}
-   member=room.join(send,{name:msg.name,token:typeof msg.token==='string'?msg.token:null,newToken:randomBytes(16).toString('hex')});
-   if(!member){send({t:'error',code:'room-full'});room=null;return;}
-   // 同じ席への二重接続は後から来た方を残す。
-   member.replaced=()=>ws.close(4001,'replaced');
+   const to=code?rooms.get(code):newRoom();
+   if(!to){send({t:'error',code:code?'no-room':'full'});return;}
+   if(!enter(to,msg,typeof msg.token==='string'?msg.token:null))send({t:'error',code:'room-full'});
   });
-  ws.on('close',()=>{clearTimeout(timer);if(member)room.drop(member,send);});
+  ws.on('close',()=>{clearTimeout(timer);quit();if(member)room.drop(member,send);});
   ws.on('error',()=>{});
  }
  // setInterval の誤差を溜めないよう、経過時間から回すべき回数を決める。

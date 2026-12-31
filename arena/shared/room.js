@@ -89,11 +89,16 @@ export class Room{
   const seats=list.map((m,i)=>({id:m.id,name:m.name,team:team[i],char:m.char,cpu:false}));
   for(const t of [0,1])for(let i=seats.filter(s=>s.team===t).length;i<size;i++)
    seats.push({id:1000+t*10+i,name:'CPU'+(t*size+i+1),team:t,char:this.pickCpu(seats.filter(s=>s.team===t),t*3+i),cpu:true});
-  for(const m of this.members){m.inMatch=list.includes(m);if(m.inMatch)m.waited=0;else if(m.ready)m.waited++;m.queue=[];m.ack=0;m.last=NO_INPUT;}
+  for(const m of this.members){m.inMatch=list.includes(m);if(m.inMatch)m.waited=0;else if(m.ready)m.waited++;}
   for(let i=0;i<list.length;i++)for(let j=0;j<i;j++){const k=[list[i].id,list[j].id].sort((a,b)=>a-b).join('-');this.pairs[k]=team[i]===team[j]?(this.pairs[k]??0)+1:0;}
+  return this.begin(seats,size,this.config.level);
+ }
+ /** 決まった席で試合を始める。 */
+ begin(seats,size,level){
+  for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
   this.match=createMatch({seats,size,mode:this.config.mode,seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
-  this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,this.config.level)]));
+  this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);return true;
  }

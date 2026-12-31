@@ -41,3 +41,12 @@ test('公開するのは arena の画面だけ',async()=>{
  const arena=createArena(),port=await listen(arena);try{const get=p=>fetch(`http://localhost:${port}${p}`).then(r=>r.status);
  assert.deepEqual(await Promise.all(['/arena/','/arena/shared/sim.js','/health','/package.json','/arena/%2e%2e/package.json','/arena/..%2f..%2fREADME.md','/arena/none.js'].map(get)),[200,200,200,404,404,404,404]);}finally{await arena.close();}
 });
+test('同じモードをさがす2人が組まれ、違うモードや待つのをやめた人とは組まない',async()=>{
+ const arena=createArena(),port=await listen(arena),find=async(mode,rate,name)=>{const c=client(port);await c.open;c.send({t:'find',mode,rate,name,trio:['kobe','vdk','chiba']});return c;};
+ try{
+  const gone=await find('ball',1000,'去');await gone.wait(type('wait'));gone.ws.close();await sleep(60);
+  const v=await find('vault',1000,'庫');await v.wait(type('wait'));const far=await find('ball',1900,'遠');await far.wait(type('wait'));
+  const b=await find('ball',1000,'乙'),d=await b.wait(type('draft'));assert.equal(d.sides.find(s=>s.name==='遠').rate,1900);await far.wait(type('draft'));assert.equal(v.inbox.some(type('draft')),false);assert.equal(arena.rooms.size,1);
+  for(const c of [far,b])c.send({t:'lead',i:0,lock:true});const s=await b.wait(type('start'));assert.equal(s.meta.mode,'ball');assert.equal(s.meta.players.filter(p=>!p.cpu).length,2);
+ }finally{await arena.close();}
+});

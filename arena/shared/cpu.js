@@ -6,7 +6,9 @@ import {openWindows,matchTicks,solidOf,NO_INPUT} from './sim.js';
 export const LEVELS={easy:{react:.45,error:.22,rate:.45},normal:{react:.25,error:.1,rate:.8},hard:{react:.18,error:.045,rate:1}};
 // 予告攻撃は一定割合で見落とす。同じ攻撃に対する判断は途中で変えない。
 const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;return (n>>>0)%100<cpu.rate*(h.type==='lob'?35:55);};
-export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...(LEVELS[level]??LEVELS.normal),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
+// 強さは名前のほか、0（やさしい）から1（強い）の数でも渡せる。
+const tune=v=>typeof v==='number'?Object.fromEntries(Object.keys(LEVELS.easy).map(k=>[k,LEVELS.easy[k]+(LEVELS.hard[k]-LEVELS.easy[k])*Math.min(1,Math.max(0,v))])):LEVELS[v]??LEVELS.normal;
+export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...tune(level),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
 
 const fields=new Map();
 // 目的地からの歩数表。壁の並びが同じ間は使い回す。
