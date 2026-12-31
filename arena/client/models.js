@@ -76,10 +76,12 @@ export function horse(){
  a('box',[.5,.1,.54],'#d93a24',[-.05,1.22,0]);a('box',[.1,.5,.1],'#2b1a12',[-.72,.95,0],[0,0,-.5]);return g;
 }
 /** 選択画面の絵。1つの描画器を使い回して画像だけ写す。 */
-export function portraits(targets){
+/** キャラの絵をまとめて描く。hero は、ロビーと結果で使う縦長の全身。 */
+export function portraits(targets,hero=false){
+ const W=400,H=hero?460:320;
  let r;try{r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch{return;}
- r.setSize(400,320);const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#c98b52',2.2));const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(3,5,2);s.add(d);
- const cam=new T.PerspectiveCamera(28,1.25,.1,20);cam.position.set(4.9,1.9,2.1);cam.lookAt(0,.98,0);
- for(const [char,canvas] of targets){const m=character(char,0);s.add(m);r.render(s,cam);s.remove(m);canvas.width=400;canvas.height=320;canvas.getContext('2d').drawImage(r.domElement,0,0);}
+ r.setSize(W,H);const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#c98b52',2.2));const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(3,5,2);s.add(d);
+ const cam=new T.PerspectiveCamera(hero?23:22,W/H,.1,20);cam.position.set(...hero?[5.6,1.7,2.4]:[4.9,1.9,2.1]);cam.lookAt(0,hero?1.08:.98,0);
+ for(const [char,canvas] of targets){const m=character(char,0);s.add(m);r.render(s,cam);s.remove(m);canvas.width=W;canvas.height=H;canvas.getContext('2d').drawImage(r.domElement,0,0);}
  r.dispose();r.forceContextLoss();
 }

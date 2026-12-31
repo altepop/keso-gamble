@@ -1,5 +1,5 @@
 // 1部屋の席・準備・試合・再戦。通信方式に依存しない（送信関数を受け取るだけ）。
-import {TICK,ticks,CHARS,CHAR_IDS,MODES} from './config.js';
+import {TICK,ticks,CHARS,CHAR_IDS,MODES,mapAt} from './config.js';
 import {createMatch,step,viewFor,eventsFor,resultOf,cleanInput,NO_INPUT} from './sim.js';
 import {createCpu,think,metaOf,LEVELS} from './cpu.js';
 
@@ -97,7 +97,7 @@ export class Room{
  begin(seats,size,level){
   for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;m.busy=0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
-  this.match=createMatch({seats,size,mode:this.config.mode,seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
+  this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;

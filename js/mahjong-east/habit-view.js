@@ -1,6 +1,6 @@
 // 打ち方の傾向 on the screen: the style's name, five numbers, the member's ways of discarding, and the yaku they win with.
-import {pageBoard,lampBar} from '../page-board.js?v=web-7a3ba09a7b654b94';
-import {readHabit,AXES,HABIT_HANDS,HABIT_SETTLED} from './habit.js?v=web-7a3ba09a7b654b94';
+import {pageBoard,lampBar} from '../page-board.js?v=web-45139c74beec3f43';
+import {readHabit,AXES,HABIT_HANDS,HABIT_SETTLED} from './habit.js?v=web-45139c74beec3f43';
 const MEANING=[['攻め','リーチの多さと、リーチを受けても押す割合'],['速さ','テンパイの早さと、テンパイした局の多さ'],['打点','上がった時の点数と、ドラを残す割合'],['鳴き','ポン・チーをした局の多さ'],['守り','振り込みの少なさと、安全な牌を選ぶ割合']];
 const at=(i,r)=>{const a=-Math.PI/2+i*2*Math.PI/5;return [150+Math.cos(a)*r,122+Math.sin(a)*r].map(n=>n.toFixed(1)).join(',');};
 function chart(axes){

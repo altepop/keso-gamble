@@ -1,6 +1,6 @@
 // Hit & Blow UI only. Derive possibilities from the viewer's own public
 // guesses and feedback. Never access or infer a private opponent secret.
-import {hitBlowAnswer} from './duel-mini-games.js?v=web-7a3ba09a7b654b94';
+import {hitBlowAnswer} from './duel-mini-games.js?v=web-45139c74beec3f43';
 const h=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isCode=code=>typeof code==='string'&&/^[0-9]{4}$/.test(code)&&new Set(code).size===4;
 const allCodes=(()=>{

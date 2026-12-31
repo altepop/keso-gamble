@@ -507,7 +507,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   if(path.startsWith('/api/kp/voice/'))return voiceControl(request,env);
   if(request.method==='POST'&&path==='/api/kp/loop/reward')return receiveLoopKp(request,env,mapping);
   if(request.method==='POST'&&path==='/api/kp/quiz/reward')return receiveQuizKp(request,env,mapping);
-  if(path.startsWith('/api/kp/arena/')&&path!=='/api/kp/arena/ticket')return await arenaApi(request,env,mapping,path,response);
+  if(path.startsWith('/api/kp/arena/')&&path!=='/api/kp/arena/ticket')return await arenaApi(request,env,mapping,path,response,deferPostCommit);
   if(request.method==='GET'&&path==='/api/kp/market'){const market=await prepareStocks(env,mapping.guildId);return response({...await stockView(env,market),prices:market.prices,history:market.history});}
   if(request.method==='GET'&&path==='/api/kp/status') {
     const linked=await env.DB.prepare('SELECT COUNT(*) AS n FROM kp_accounts WHERE guild=?').bind(mapping.guildId).first<{n:number}>();

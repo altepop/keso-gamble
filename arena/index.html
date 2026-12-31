@@ -5,55 +5,57 @@
 <title>KESO ARENA</title>
 <meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick one of nine characters with their own attack, super, gadget, trait and trophies, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#f2b632">
+<meta name="theme-color" content="#0c5f58">
 <link rel="stylesheet" href="./client/style.css">
 </head>
 <body>
 <main id="app">
  <section id="title" class="screen">
-  <header><h1>KESO ARENA</h1></header>
-  <div id="purse" role="status" hidden></div>
-  <h2 class="cap" id="modecap">モード</h2>
-  <div id="modes" role="radiogroup" aria-labelledby="modecap"></div>
-  <h2 class="cap">連れて行く3人<span id="triocount" role="status"></span><span id="total"></span></h2>
-  <div id="chars" role="group" aria-label="連れて行く3人"></div>
-  <div class="row" id="solo">
-   <button id="seek" class="go">対戦相手をさがす</button>
-   <button id="play" class="go alt">CPUと戦う</button>
-   <button id="toleague" class="go alt">CPUリーグ</button>
-   <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
-  </div>
-  <p id="message" role="status"></p>
+  <header class="top">
+   <button id="tomenu" class="chip me"><b id="myname"></b><span id="total"></span></button>
+   <div id="purse" role="status" hidden></div>
+   <h1>KESO ARENA</h1>
+   <button id="gear" class="chip" aria-label="操作と設定">設定</button>
+  </header>
+  <nav class="side"><button id="tochars" class="tile">キャラ<small id="triocount"></small></button><button id="togacha" class="tile">ルーレット<small id="coins"></small></button><button id="tofriends" class="tile" hidden>友だち</button></nav>
+  <div id="stand" aria-label="連れて行く3人"></div>
   <div id="road" role="status"></div>
-  <div id="detail" aria-live="polite"></div>
-  <details id="online" hidden><summary>友だちと部屋を作って集まる（レートなし）</summary>
-   <form class="row"><label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label><button class="go alt">部屋に入る</button></form>
-  </details>
-  <details id="how"><summary>操作と設定</summary>
-   <p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色が必殺、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。必殺でのシュートは遠くまで飛ぶ。</p>
-   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、スペースとQは自動照準の攻撃と必殺、Fでガジェット、Eを長押しでベル。</p>
-   <div class="row">
-    <label for="volume">音量<input id="volume" type="range" min="0" max="100"></label>
-    <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
-    <label for="padlift">ボタンの高さ<input id="padlift" type="range" min="0" max="120"></label>
-    <label class="check" for="lefty"><input id="lefty" type="checkbox">左右を入れ替える</label>
-    <label class="check" for="shake"><input id="shake" type="checkbox">画面の揺れ</label>
-    <label class="check" for="buzz"><input id="buzz" type="checkbox">振動</label>
-    <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
-   </div>
-  </details>
+  <p id="message" role="status"></p>
+  <div class="dock"><button id="mode" class="modecard"></button><button id="play" class="go big">対戦</button><button id="seek" class="go big">対戦</button></div>
  </section>
- <section id="league" class="screen" hidden>
-  <header><h1>CPUリーグ</h1><p id="lgwhen" role="status"></p></header>
-  <div id="lgbox">
-   <section><h2 class="cap">自分の配置<small>攻める向きは上</small></h2><div id="lgpitch" role="group" aria-label="自分の配置"></div></section>
-   <section id="lgtune" aria-live="polite"></section>
-   <section id="lgfoe"></section>
+ <section id="roster" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>キャラ</h1><p id="pickhint"></p></header>
+  <div class="two"><div id="chars" role="group" aria-label="連れて行く3人"></div><div id="detail" aria-live="polite"></div></div>
+ </section>
+ <section id="modesel" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>モードを選ぶ</h1></header>
+  <div id="modes" role="radiogroup" aria-label="モード"></div>
+ </section>
+ <section id="gacha" class="screen" hidden>
+  <div class="bar"><button class="back" data-home>もどる</button><h1>ルーレット</h1><p id="wallet"></p></div>
+  <div class="spinner"><div class="wheel"><canvas id="wheel" width="560" height="560" aria-hidden="true"></canvas><i></i></div>
+   <div class="card"><p id="won" role="status"></p><button id="spin" class="go big"></button><p id="odds"></p><div id="wild"></div><button id="towild" class="go alt"></button></div></div>
+ </section>
+ <section id="friends" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>友だちと遊ぶ</h1></header>
+  <div class="card"><p>部屋を作って、コードを通話相手に伝えると集まれます。</p>
+   <form class="row"><label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label><button class="go">部屋に入る</button></form></div>
+ </section>
+ <section id="menu" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>設定と操作</h1></header>
+  <div class="card row">
+   <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
+   <label for="volume">音量<input id="volume" type="range" min="0" max="100"></label>
+   <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
+   <label for="padlift">ボタンの高さ<input id="padlift" type="range" min="0" max="120"></label>
+   <label class="check" for="lefty"><input id="lefty" type="checkbox">左右を入れ替える</label>
+   <label class="check" for="shake"><input id="shake" type="checkbox">画面の揺れ</label>
+   <label class="check" for="buzz"><input id="buzz" type="checkbox">振動</label>
+   <label class="check" for="cross"><input id="cross" type="checkbox">PCとスマホで一緒に対戦する</label>
+   <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
   </div>
-  <div class="row"><button id="lgwatch" class="go">試合を見る</button><button id="lgskip" class="go alt">結果だけ見る</button><button id="lgback" class="plain">戻る</button></div>
-  <p id="lgkp" hidden></p>
-  <div id="lglast" role="status" hidden></div>
-  <div class="scroll"><table><thead><tr><th>順位</th><th>試合</th><th>勝</th><th>分</th><th>負</th><th>得失点</th><th>勝ち点</th></tr></thead><tbody id="lgrows"></tbody></table></div>
+  <div class="card"><p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色がウルト、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。ウルトでのシュートは遠くまで飛ぶ。</p>
+   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、Qか右クリックでウルト、Eでガジェット。スペースは近い敵を自動で狙う攻撃、Fを長押しでベル。</p></div>
  </section>
  <section id="match" class="screen" hidden>
   <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
@@ -80,29 +82,28 @@
    <div id="banner" role="status"></div>
    <button id="leave" class="plain">やめる</button>
    <b id="boost" hidden></b>
-   <div id="speed" role="radiogroup" aria-label="再生の速さ" hidden></div>
+   <div id="flash" role="alert" hidden></div>
    <small id="net"></small>
   </div>
   <div id="pads">
    <div id="move" class="pad"><i></i></div>
    <button id="bell" class="act" hidden>ベル<br>長押し</button>
-   <button id="gadget" class="act"><span id="gadgetlabel"></span></button>
-   <div id="super" class="pad act"><i></i><span id="superlabel">必殺</span></div>
-   <div id="attack" class="pad act"><i></i><span id="attacklabel">攻撃</span></div>
+   <button id="gadget" class="act"><span class="logo"></span><span id="gadgetlabel"></span></button>
+   <div id="super" class="pad act"><i></i><span class="logo"></span></div>
+   <div id="attack" class="pad act"><i></i><span class="logo"></span></div>
   </div>
  </section>
  <section id="result" class="screen" hidden>
-  <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
-  <div id="paid" role="status" hidden></div>
-  <div id="gain" role="status" hidden></div>
-  <div id="rated" role="status" hidden></div>
-  <div id="scouted" role="status" hidden></div>
-  <ol id="moments"></ol>
-  <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
-  <div class="row" id="again"><button class="go" id="next">もう一度</button><button class="plain" id="home">キャラを選び直す</button></div>
-  <div class="row" id="lgnext"><button class="go" id="lgtable">順位表へ</button></div>
-  <div class="row" id="revote"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
-  <p id="votes" role="status"></p>
+  <div class="podium"><h1 id="rtitle"></h1><p id="rsub"></p><canvas id="rhero" width="400" height="460"></canvas></div>
+  <div class="gains">
+   <div id="paid" role="status" hidden></div>
+   <div id="gain" role="status" hidden></div>
+   <div id="scouted" role="status" hidden></div>
+   <ol id="moments"></ol>
+   <details><summary>くわしい成績</summary><div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div></details>
+  </div>
+  <div class="dock" id="again"><button class="go alt" id="home">ロビーへ</button><button class="go big" id="next">もう一度</button></div>
+  <div class="dock" id="revote"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button><p id="votes" role="status"></p></div>
  </section>
 </main>
 <script src="./client/env.js"></script>

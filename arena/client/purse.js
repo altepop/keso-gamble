@@ -17,5 +17,6 @@ export function createPurse(onChange){
   try{const d=ticket?await post('session',{ticket}):await post('state',{session:old});p.session=d.session??old;p.on=true;p.note='';keep(p.session);p.take(d);}catch(e){fail(e);}
  };
  p.aim=async char=>{try{p.take(await post('aim',{session:p.session,char}));}catch(e){fail(e);}};
+ p.spin=async()=>{try{const d=await post('spin',{session:p.session});p.take(d);return d.won;}catch(e){fail(e);return 0;}};
  return p;
 }

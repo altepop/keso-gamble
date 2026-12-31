@@ -16,8 +16,8 @@ export function cleanInput(i){
 }
 
 /** seats: [{id,name,team,char,cpu}] */
-export function createMatch({seats,size=3,seed=1,bell=true,mode='vault',id='local'}){
- const mapId=MODES[mode]?.map,map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
+export function createMatch({seats,size=3,seed=1,bell=true,mode='vault',map:chosen,id='local'}){
+ const mapId=MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
  const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],bellOn:!!bell&&mode==='vault',
   first:0,bells:[0,0],bellUntil:0,slips:[],walls:[],zones:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
   wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null};
@@ -154,7 +154,7 @@ function useGadget(s,p){
   if(s.tick<p.rollAt)return emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:to,r:0});
   p.rollAt=s.tick+ticks(g.every);const k=['ammo','hp','charge','miss'][Math.floor(random(s)*4)];
   if(k==='ammo')p.ammo=AMMO;else if(k==='hp')heal(s,p,c.hp*g.heal);else if(k==='charge'){const was=p.charge;p.charge=Math.min(c.charge,was+g.charge);if(was<c.charge&&p.charge===c.charge)emit(s,'charged',{id:p.id});}
-  acted(s,p,false);emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:to+'　'+{ammo:'当たり！ 弾',hp:'当たり！ 回復',charge:'当たり！ 必殺',miss:'抽選ははずれ'}[k],r:0});return;
+  acted(s,p,false);emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:to+'　'+{ammo:'当たり！ 弾',hp:'当たり！ 回復',charge:'当たり！ ウルト',miss:'抽選ははずれ'}[k],r:0});return;
  }
  else if(g.type==='retire'){if(p.slips)return emit(s,'empty',{id:p.id});p.awayUntil=s.tick+ticks(g.time);p.want=null;p.dep=0;p.bell=0;}
  else if(g.type==='pay'){if(p.charge>=c.charge||p.hp<=c.hp*g.cost+1)return emit(s,'empty',{id:p.id});p.hp-=c.hp*g.cost;p.charge=Math.min(c.charge,p.charge+g.charge);if(p.charge===c.charge)emit(s,'charged',{id:p.id});}

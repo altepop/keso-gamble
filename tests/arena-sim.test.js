@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,step,viewFor,eventsFor,openWindows,resultOf,cleanInput,isHidden,moveStep,wallsOf} from '../arena/shared/sim.js';
-import {CHARS,MAPS,TICK,ticks,RADIUS} from '../arena/shared/config.js';
-import {circleHitsRect,inRect,dist} from '../arena/shared/geometry.js';
+import {CHARS,MAPS,MODES,ROTATE,mapAt,WINDOW,TICK,ticks,RADIUS} from '../arena/shared/config.js';
+import {circleHitsRect,connected,dist,inRect} from '../arena/shared/geometry.js';
 import {createCpu,think,metaOf} from '../arena/shared/cpu.js';
 
 const map=MAPS.station,still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0,gad:0};
@@ -140,3 +140,12 @@ test('サッカーのCPU戦も必ず終わり、球と選手は場内に残る',
  for(const seed of [1,2,3]){const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%Object.keys(CHARS).length]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
   while(s.phase!=='end'){step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));assert.ok(s.tick<ticks(260));assert.ok(s.ball.x>=.2&&s.ball.x<=20.8&&s.ball.y>=.2&&s.ball.y<=32.8);if(s.overtimeAt===null)assert.ok(!F.stone.some(r=>inRect(s.ball,r)));}}
 });
+
+test('マップは30分ごとに順番に変わり、全モードのマップが実在する',()=>{for(const [mode,m] of Object.entries(MODES)){assert.ok(m.maps.length>1);const at=1000*ROTATE;assert.equal(mapAt(mode,at),mapAt(mode,at+ROTATE-1));assert.notEqual(mapAt(mode,at),mapAt(mode,at+ROTATE));assert.equal(new Set(m.maps.map((_,i)=>mapAt(mode,at+i*ROTATE))).size,m.maps.length);for(const id of m.maps){assert.equal(MAPS[id].id,id);const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode,map:id});assert.equal(s.mapId,id);}}});
+test('どのマップも左右上下が対称で、大事な場所が壁に埋まらず、壁を壊さなくても全部つながっている',()=>{for(const m of Object.values(MAPS)){const walls=[...m.posts??[],...m.stone,...m.wood],key=r=>[r.x,r.y,r.w,r.h].map(v=>+v.toFixed(3)).join();
+ for(const list of [walls,m.bush]){const set=new Set(list.map(key));assert.equal(set.size,list.length,m.id+' 重なり');for(const r of list){assert.ok(set.has(key({...r,y:m.h-r.y-r.h})),m.id+key(r));assert.ok(set.has(key({...r,x:m.w-r.x-r.w})),m.id+key(r));}}
+ const spots=[...m.spawn.flatMap(p=>[-2,0,2].map(d=>({x:p.x+d,y:p.y}))),...m.exits.flat(),...m.windows,...m.bells,...(m.ball?[m.ball]:[]),...(m.goals??[]).map(g=>({x:g.x+g.w/2,y:g.y?m.h-.6:.6}))];
+ for(const p of spots)assert.ok(!walls.some(r=>circleHitsRect(p.x,p.y,RADIUS,r)),m.id+JSON.stringify(p));assert.ok(connected(m,walls,spots,RADIUS),m.id);}});
+
+test('画面の書体に、使っている文字がすべて入っている（足りない時は docs/KESO_ARENA.md の手順で作り直す）',async()=>{const {readFile,readdir}=await import('node:fs/promises'),root=new URL('../arena/',import.meta.url),have=new Set(await readFile(new URL('../services/arena/round-chars.txt',import.meta.url),'utf8'));
+ let text=await readFile(new URL('index.html',root),'utf8');for(const d of ['client/','shared/'])for(const f of await readdir(new URL(d,root)))if(f.endsWith('.js'))text+=await readFile(new URL(d+f,root),'utf8');assert.equal([...new Set(text)].filter(c=>c>='\u3040'&&!have.has(c)).join(''),'');});

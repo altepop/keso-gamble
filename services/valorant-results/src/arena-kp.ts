@@ -2,15 +2,17 @@
 // 画面は入場券と自分の状態だけを扱い、試合の開始と終了は対戦サーバーの署名つき通知だけを受け付ける。
 import {ensureQuizKp} from './quiz-kp.ts';
 import {kpHash,kpRandom,newKpState} from './kp.ts';
+import {ensurePosts,enqueue,flushRacePosts} from './racing-posts.ts';
+import type {PostEnv} from './racing-posts.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
-import {FIRST,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
+import {FIRST,PAY,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
-import {readRoster,applyScout,aimAt,recruit,costOf,ROAD} from '../../../arena/shared/roster.js';
+import {readRoster,applyScout,aimAt,recruit,canRecruit,spin,ROAD} from '../../../arena/shared/roster.js';
 
 interface Owner {guild:string;user:string}
-interface Player {roster:string;mult:number}
-interface Match {id:string;guild:string;user:string;kind:string;char:string|null;mult:number;outcome:string|null;amount:number;first:number;ended_at:number|null}
+interface Player {roster:string}
+interface Match {id:string;guild:string;user:string;char:string;mult:number;outcome:string|null;amount:number;first:number;ended_at:number|null}
 export const TICKET_MS=300000,SESSION_MS=43200000;
 const OUTCOMES=['win','draw','lose','quit','idle','void'];
 const initialized=new WeakMap<object,Promise<void>>();
@@ -19,9 +21,8 @@ export function ensureArenaKp(env:KpEnv):Promise<void>{
  const job=Promise.resolve(env.DB.batch([
   env.DB.prepare(`CREATE TABLE IF NOT EXISTS kp_arena_sessions(hash TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('ticket','session')),expires INTEGER NOT NULL) WITHOUT ROWID`),
   env.DB.prepare('CREATE INDEX IF NOT EXISTS kp_arena_sessions_expires ON kp_arena_sessions(expires)'),
-  // mult: 次に最後まで遊んだ試合へ掛かる倍率。0はまだ引いていない。
-  env.DB.prepare(`CREATE TABLE IF NOT EXISTS kp_arena_players(guild TEXT NOT NULL,user TEXT NOT NULL,roster TEXT NOT NULL,mult INTEGER NOT NULL DEFAULT 0,PRIMARY KEY(guild,user)) WITHOUT ROWID`),
-  env.DB.prepare(`CREATE TABLE IF NOT EXISTS kp_arena_matches(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,kind TEXT NOT NULL CHECK(kind IN ('play','league')),char TEXT,mult INTEGER NOT NULL CHECK(mult IN (1,10,100)),started_at INTEGER NOT NULL,outcome TEXT,ended_at INTEGER,amount INTEGER NOT NULL DEFAULT 0 CHECK(typeof(amount)='integer' AND amount>=0),first INTEGER NOT NULL DEFAULT 0 CHECK(first>=0),settle TEXT) WITHOUT ROWID`),
+  env.DB.prepare(`CREATE TABLE IF NOT EXISTS kp_arena_players(guild TEXT NOT NULL,user TEXT NOT NULL,roster TEXT NOT NULL,PRIMARY KEY(guild,user)) WITHOUT ROWID`),
+  env.DB.prepare(`CREATE TABLE IF NOT EXISTS kp_arena_matches(id TEXT PRIMARY KEY,guild TEXT NOT NULL,user TEXT NOT NULL,char TEXT NOT NULL,mult INTEGER NOT NULL CHECK(mult IN (1,10,100)),started_at INTEGER NOT NULL,outcome TEXT,ended_at INTEGER,amount INTEGER NOT NULL DEFAULT 0 CHECK(typeof(amount)='integer' AND amount>=0),first INTEGER NOT NULL DEFAULT 0 CHECK(first>=0),settle TEXT) WITHOUT ROWID`),
   env.DB.prepare('CREATE UNIQUE INDEX IF NOT EXISTS kp_arena_open ON kp_arena_matches(guild,user) WHERE outcome IS NULL'),
   // 終了が書かれた時に一度だけ入金する。初勝利は本人・日・キャラの台帳IDで重複を防ぐ。
   env.DB.prepare(`CREATE TRIGGER IF NOT EXISTS kp_arena_apply AFTER UPDATE OF outcome ON kp_arena_matches WHEN OLD.outcome IS NULL AND NEW.outcome IS NOT NULL BEGIN
@@ -30,12 +31,15 @@ export function ensureArenaKp(env:KpEnv):Promise<void>{
   END`)
  ])).then(()=>{});initialized.set(env.DB,job);job.catch(()=>initialized.delete(env.DB));return job;
 }
-function configuration(raw:string|undefined):{publicKey:string}|null{
- try{const c=JSON.parse(raw??'null');return c?.enabled===true&&typeof c.publicKey==='string'?c:null;}catch{return null;}
+interface Config {publicKey:string;salt:string}
+function configuration(raw:string|undefined):Config|null{
+ try{const c=JSON.parse(raw??'null');return c?.enabled===true&&typeof c.publicKey==='string'&&typeof c.salt==='string'&&c.salt.length>=16?c:null;}catch{return null;}
 }
+/** 倍率は試合ごとに1つ。同じ試合にいる全員が同じ倍率になる。salt はWorkerだけが知る値なので、外からは予想できない。 */
+export async function boostOf(salt:string,match:string):Promise<number>{return rollBoost(parseInt((await kpHash(salt+':'+match)).slice(0,8),16)/2**32);}
 const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 const parse=(p:Player|null)=>readRoster(p?JSON.parse(p.roster):{});
-const player=(env:KpEnv,o:Owner)=>env.DB.prepare('SELECT roster,mult FROM kp_arena_players WHERE guild=? AND user=?').bind(o.guild,o.user).first<Player>();
+const player=(env:KpEnv,o:Owner)=>env.DB.prepare('SELECT roster FROM kp_arena_players WHERE guild=? AND user=?').bind(o.guild,o.user).first<Player>();
 const firstId=(o:Owner,day:string,char:string)=>`arena-first:${o.guild}:${o.user}:${day}:${char}`;
 async function firsts(env:KpEnv,o:Owner,now:number):Promise<string[]>{
  const day=payDay(now),ids=(ROAD as string[]).map(c=>firstId(o,day,c));
@@ -68,7 +72,7 @@ export async function arenaTicket(env:KpEnv,owner:Owner,now=Date.now()){
 type Reply=(body:unknown,status?:number)=>Response;
 async function text(request:Request){const t=await request.text();if(t.length>4096)throw Error('too large');return t;}
 /** /api/kp/arena/ 以下のうち、KPの接続を使わないもの。 */
-export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:string,reply:Reply,now=Date.now()):Promise<Response>{
+export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:string,reply:Reply,defer?:(job:Promise<void>)=>void,now=Date.now()):Promise<Response>{
  const config=configuration(env.KP_ARENA_CONFIG);if(!config)return reply({error:'アリーナのKPは準備中です。'},503);
  if(request.method!=='POST')return reply({error:'Not found'},404);
  let raw='',body:Record<string,unknown>;try{raw=await text(request);body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return reply({error:'入力が不正です。'},400);}
@@ -80,18 +84,24 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   await prepare(env,o);
   return reply({session:await issue(env,o,'session',now),...await view(env,o,now)});
  }
- if(name==='state'||name==='aim'){
+ if(name==='state'||name==='aim'||name==='spin'){
   const o=await sessionOwner(env,mapping,body.session,now);if(!o)return reply({error:'KESO PLAYからもう一度開いてください。'},401);
   if(name==='aim'){
    if(typeof body.char!=='string'||!(ROAD as string[]).includes(body.char))return reply({error:'キャラを確認できません。'},400);
    for(let i=0;i<4;i++){
-    const p=(await player(env,o))!,aimed=aimAt(parse(p),body.char),next=aimed.goal===body.char&&aimed.pt>=costOf(aimed)?recruit(aimed):aimed;
+    const p=(await player(env,o))!,aimed=aimAt(parse(p),body.char),next=aimed.goal===body.char&&canRecruit(aimed)?recruit(aimed):aimed;
     const saved=await env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=?').bind(JSON.stringify(next),o.guild,o.user,p.roster).run();if(saved.meta.changes)break;
    }
   }
-  return reply(await view(env,o,now));
+  let won=0;
+  // ルーレットの乱数はWorkerが決める。記録が変わっていない時だけ書くので、同時に押してもコインは1回ずつ減る。
+  if(name==='spin')for(let i=0;i<4;i++){
+   const p=(await player(env,o))!,x=spin(parse(p),crypto.getRandomValues(new Uint32Array(1))[0]!/2**32);if(!x.won)return reply({error:'コインが足りません。'},409);
+   const saved=await env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=?').bind(JSON.stringify(x.roster),o.guild,o.user,p.roster).run();if(saved.meta.changes){won=x.won;break;}
+  }
+  return reply({...await view(env,o,now),...(name==='spin'&&{won})});
  }
- if(name!=='start'&&name!=='finish')return reply({error:'Not found'},404);
+ if(name!=='start'&&name!=='finish'&&name!=='boost')return reply({error:'Not found'},404);
  // ここから下は対戦サーバーだけ。
  const time=request.headers.get('X-Arena-Time')??'',signature=request.headers.get('X-Arena-Signature')??'';
  if(!/^\d{13}$/.test(time)||Math.abs(now-Number(time))>300000||! /^[A-Za-z0-9+/]{86}==$/.test(signature))return reply({error:'Unauthorized'},401);
@@ -100,22 +110,31 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   if(!await crypto.subtle.verify('Ed25519',key,bytes(signature),new TextEncoder().encode(`${time}.${name}.${raw}`)))return reply({error:'Unauthorized'},401);
  }catch{return reply({error:'Unauthorized'},401);}
  if(typeof body.id!=='string'||! /^[a-f0-9-]{36}$/.test(body.id))return reply({error:'Invalid match'},400);
- return name==='start'?start(env,mapping,body,reply,now):finish(env,mapping,body,reply,now);
+ return name==='start'?start(env,mapping,config,body,reply,now):name==='boost'?boost(env,mapping,body,reply,now,defer):finish(env,mapping,body,reply,now);
 }
-async function start(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,reply:Reply,now:number){
+const yen=(n:number)=>n.toLocaleString('ja-JP');
+const posting=(env:KpEnv)=>!!(env as PostEnv).KP_EARNINGS_WEBHOOK_URL;
+/** 倍率が試合中に始まった瞬間の速報。倍率のない試合では呼ばれず、呼ばれても何も出さない。 */
+async function boost(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,reply:Reply,now:number,defer?:(job:Promise<void>)=>void){
+ const m=await env.DB.prepare('SELECT * FROM kp_arena_matches WHERE id=? AND guild=?').bind(body.id,mapping.guildId).first<Match>();
+ if(!m||m.mult<=1||m.outcome!==null||!posting(env))return reply({posted:false});
+ await ensurePosts(env);
+ await enqueue(env,'arena-boost:'+m.id,`🚨 **速報** <@${m.user}> のKESO ARENAが、試合の途中で **${m.mult}倍マッチ** に突入！　勝てば **${yen(PAY.win*m.mult)} KP**`,now);
+ const job=flushRacePosts(env as PostEnv).then(()=>{},()=>console.warn('arena_post_pending'));if(defer)defer(job);else await job;
+ return reply({posted:true});
+}
+async function start(env:KpEnv,mapping:KpMapping,config:Config,body:Record<string,unknown>,reply:Reply,now:number){
  const o=await sessionOwner(env,mapping,body.session,now);if(!o)return reply({error:'session'},401);
- const kind=body.kind,char=body.char;if(kind!=='play'&&kind!=='league')return reply({error:'Invalid match'},400);
+ const char=body.char;
  const {guild,user}=o,at=[guild,user] as const;
  const known=await player(env,o);if(!known)return reply({error:'session'},401);
- const roster=parse(known);if(kind==='play'&&(typeof char!=='string'||!roster.open.includes(char)))return reply({error:'char'},409);
- const roll=rollBoost(crypto.getRandomValues(new Uint32Array(1))[0]!/2**32);
- // 前の試合が開いたままなら途中離脱として閉じる。倍率つきを投げたら、その倍率は消える。
- // 倍率なしの試合を投げても引き直しにはならないので、当たるまでやり直すことはできない。
+ const roster=parse(known);if(typeof char!=='string'||!roster.open.includes(char))return reply({error:'char'},409);
+ if(typeof body.match!=='string'||! /^[a-f0-9-]{36}$/.test(body.match))return reply({error:'Invalid match'},400);
+ const mult=await boostOf(config.salt,body.match);
+ // 前の試合が開いたままなら途中離脱として閉じる。
  await env.DB.batch([
-  env.DB.prepare('UPDATE kp_arena_players SET mult=0 WHERE guild=? AND user=? AND mult>1 AND EXISTS(SELECT 1 FROM kp_arena_matches m WHERE m.guild=? AND m.user=? AND m.outcome IS NULL AND m.id<>?)').bind(...at,...at,body.id),
   env.DB.prepare("UPDATE kp_arena_matches SET outcome='quit',ended_at=? WHERE guild=? AND user=? AND outcome IS NULL AND id<>?").bind(now,...at,body.id),
-  env.DB.prepare('UPDATE kp_arena_players SET mult=? WHERE guild=? AND user=? AND mult=0').bind(roll,...at),
-  env.DB.prepare('INSERT INTO kp_arena_matches(id,guild,user,kind,char,mult,started_at) SELECT ?,guild,user,?,?,mult,? FROM kp_arena_players WHERE guild=? AND user=? ON CONFLICT DO NOTHING').bind(body.id,kind,kind==='play'?char:null,now,...at)
+  env.DB.prepare('INSERT INTO kp_arena_matches(id,guild,user,char,mult,started_at) VALUES(?,?,?,?,?,?) ON CONFLICT DO NOTHING').bind(body.id,...at,char,mult,now)
  ]);
  const m=await env.DB.prepare('SELECT mult,guild,user FROM kp_arena_matches WHERE id=?').bind(body.id).first<Match>();
  if(!m||m.guild!==guild||m.user!==user)return reply({error:'Invalid match'},409);
@@ -128,15 +147,16 @@ async function finish(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,re
  for(let i=0;i<5;i++){
   const m=await load();if(!m)return reply({error:'Unknown match'},404);if(m.outcome!==null)break;
   const o={guild:m.guild,user:m.user},p=(await player(env,o))!,valid=['win','draw','lose'].includes(outcome),day=payDay(now);
-  const step=m.kind==='play'&&valid?applyScout(parse(p),outcome):null,next=step?JSON.stringify(step.roster):p.roster;
-  // 倍率は、最後まで遊んだ時と、倍率つきを投げた時に使い切る。サーバー都合の中止では残す。
-  const spent=valid||outcome!=='void'&&m.mult>1?1:0,first=m.kind==='play'&&outcome==='win'?FIRST:0,mark=crypto.randomUUID();
+  const step=valid?applyScout(parse(p),outcome):null,next=step?JSON.stringify(step.roster):p.roster;
+  const first=outcome==='win'?FIRST:0,mark=crypto.randomUUID();
   const [done]=await env.DB.batch([
    env.DB.prepare(`UPDATE kp_arena_matches SET outcome=?,ended_at=?,amount=?,settle=?,first=CASE WHEN ?>0 AND NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) THEN ? ELSE 0 END
-    WHERE id=? AND outcome IS NULL AND EXISTS(SELECT 1 FROM kp_arena_players WHERE guild=? AND user=? AND roster=?)`).bind(outcome,now,basePay(outcome,m.mult),mark,first,firstId(o,day,m.char??''),first,m.id,m.guild,m.user,p.roster),
-   env.DB.prepare('UPDATE kp_arena_players SET roster=?,mult=CASE WHEN ? THEN 0 ELSE mult END WHERE guild=? AND user=? AND roster=? AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)').bind(next,spent,m.guild,m.user,p.roster,m.id,mark)
+    WHERE id=? AND outcome IS NULL AND EXISTS(SELECT 1 FROM kp_arena_players WHERE guild=? AND user=? AND roster=?)`).bind(outcome,now,basePay(outcome,m.mult),mark,first,firstId(o,day,m.char),first,m.id,m.guild,m.user,p.roster),
+   env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=? AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)').bind(next,m.guild,m.user,p.roster,m.id,mark)
   ]);
-  if(done?.meta.changes){scout=step?.change??null;break;}
+  if(done?.meta.changes){scout=step?.change??null;
+   if(m.mult>1&&valid&&posting(env))try{await ensurePosts(env);await enqueue(env,'arena-result:'+m.id,`${outcome==='win'?'🏆':'💥'} <@${m.user}> の${m.mult}倍マッチは **${outcome==='win'?'勝ち':outcome==='draw'?'引き分け':'負け'}**！　＋${yen(basePay(outcome,m.mult))} KP`,now);}catch{console.warn('arena_post_pending');}
+   break;}
  }
  const m=await load();if(!m||m.outcome===null)return reply({error:'Busy'},503);
  return reply({outcome:m.outcome,amount:m.amount,first:m.first,mult:m.mult,char:m.char,scout,...await view(env,{guild:m.guild,user:m.user},now)});

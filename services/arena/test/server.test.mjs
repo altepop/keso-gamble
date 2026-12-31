@@ -50,3 +50,8 @@ test('同じモードをさがす2人が組まれ、違うモードや待つの�
   for(const c of [far,b])c.send({t:'lead',i:0,lock:true});const s=await b.wait(type('start'));assert.equal(s.meta.mode,'ball');assert.equal(s.meta.players.filter(p=>!p.cpu).length,2);
  }finally{await arena.close();}
 });
+
+test('クロスプレイは標準であり。切った人は同じ種類の端末とだけ組む',async()=>{
+ const arena=createArena(),port=await listen(arena),find=async(device,cross)=>{const c=client(port);await c.open;c.send({t:'find',mode:'ball',rate:1000,name:'客',trio:['kobe','vdk','chiba'],device,cross});return c;};
+ try{const a=await find('mouse',false);await a.wait(type('wait'));const b=await find('touch',true);await b.wait(type('wait'));const c=await find('mouse');await Promise.all([a,c].map(x=>x.wait(type('draft'))));assert.equal(b.inbox.some(type('draft')),false);const d=await find('mouse');await Promise.all([b,d].map(x=>x.wait(type('draft'))));}finally{await arena.close();}
+});

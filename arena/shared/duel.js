@@ -1,9 +1,11 @@
 // 1対1のレート戦。1人が3キャラを連れて来て、相手の3人を見てから15秒で自分が動かす1人を選ぶ。残り2人はCPU。
-import {ticks,TICK,CHARS,CHAR_IDS,MODES} from './config.js';
+import {ticks,TICK,CHARS,CHAR_IDS,MODES,mapAt} from './config.js';
 import {Room} from './room.js';
+import {createCpu} from './cpu.js';
 import {START,skillOf,cpuRate} from './rating.js';
 import {ROAD} from './roster.js';
-export const PICK=15,ONLINE_SKILL=.6;
+/** 味方のCPUは、相手の強さに関係なくいつも頼れる強さにする。レートに合わせて変わるのは相手だけ。 */
+export const PICK=15,MATE_SKILL=.85;
 /** 知らないキャラと重複を除き、足りない分を埋めて必ず3人にする。 */
 export function cleanTrio(v){const t=[...new Set(Array.isArray(v)?v:[])].filter(c=>typeof c==='string'&&Object.hasOwn(CHARS,c)).slice(0,3);for(const c of ROAD)if(t.length<3&&!t.includes(c))t.push(c);return t;}
 export const cleanRate=v=>Number.isSafeInteger(v)&&v>=0&&v<=9999?v:START;
@@ -20,10 +22,11 @@ export class Duel extends Room{
  lobby(){}
  draft(){
   if(!this.sides[1]){let r=Math.abs(this.seed*48271%2147483647);const bag=[...CHAR_IDS],trio=Array.from({length:3},()=>{r=r*48271%2147483647;return bag.splice(r%bag.length,1)[0];});this.sides[1]={id:null,name:'CPUチーム',rate:cpuRate(this.sides[0].rate),trio,lead:0,lock:true,cpu:true};}
-  this.phase='draft';this.draftEnd=this.clock+ticks(PICK);for(const m of this.members)this.sendDraft(m);
+  // 選ぶ画面で見せたマップのまま始める。入れ替わりの時刻をまたいでも変えない。
+  this.mapId=mapAt(this.config.mode,Date.now());this.phase='draft';this.draftEnd=this.clock+ticks(PICK);for(const m of this.members)this.sendDraft(m);
  }
  /** 相手が誰を動かすかは、始まるまで知らせない。決め終わったことだけ伝える。 */
- sendDraft(m){m.send?.({t:'draft',mode:this.config.mode,team:m.team,left:Math.max(0,this.draftEnd-this.clock)/TICK,sides:this.sides.map((s,t)=>({name:s.name,rate:s.rate,cpu:s.cpu,trio:s.trio,lock:s.lock,...(t===m.team&&{lead:s.lead})}))});}
+ sendDraft(m){m.send?.({t:'draft',mode:this.config.mode,mapId:this.mapId,team:m.team,left:Math.max(0,this.draftEnd-this.clock)/TICK,sides:this.sides.map((s,t)=>({name:s.name,rate:s.rate,cpu:s.cpu,trio:s.trio,lock:s.lock,...(t===m.team&&{lead:s.lead})}))});}
  receive(m,msg){
   if(!msg||typeof msg!=='object')return;
   if(msg.t==='in'||msg.t==='ping'){super.receive(m,msg);return;}
@@ -33,7 +36,8 @@ export class Duel extends Room{
  tick(){if(this.phase!=='draft'){super.tick();return;}this.clock++;if(this.clock>=this.draftEnd||this.sides.every(s=>s.lock))this.launch();}
  launch(){
   const seats=this.sides.flatMap((s,t)=>{const order=[s.trio[s.lead],...s.trio.filter((_,i)=>i!==s.lead)];return order.map((char,i)=>i===0&&!s.cpu?{id:s.id,name:s.name,team:t,char,cpu:false}:{id:1000+t*10+i,name:'CPU'+CHARS[char].name,team:t,char,cpu:true});});
-  this.begin(seats,3,this.sides[1].cpu?skillOf(this.sides[0].rate):ONLINE_SKILL);
+  this.begin(seats,3,MATE_SKILL);
+  if(this.sides[1].cpu)for(const s of seats)if(s.team===1)this.cpus[s.id]=createCpu((this.seed*7919+s.id*7907)|0,skillOf(this.sides[0].rate));
  }
  finish(result){super.finish(result);this.voteEnd=null;if(!this.members.some(m=>m.send))this.emptySince??=this.clock;}
 }

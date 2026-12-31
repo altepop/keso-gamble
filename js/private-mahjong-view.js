@@ -1,7 +1,7 @@
 // Operator only: how a member plays at 鬼神卓, and their latest finished match as text.
-import {escapeHTML} from './progression-views.js?v=web-7a3ba09a7b654b94';
-import {habitView} from './mahjong-east/habit-view.js?v=web-7a3ba09a7b654b94';
-import {statsView} from './mahjong-east/stats-view.js?v=web-7a3ba09a7b654b94';
+import {escapeHTML} from './progression-views.js?v=web-45139c74beec3f43';
+import {habitView} from './mahjong-east/habit-view.js?v=web-45139c74beec3f43';
+import {statsView} from './mahjong-east/stats-view.js?v=web-45139c74beec3f43';
 export const reviewText=r=>[r.record,'傾向:'+JSON.stringify(r.stats)].filter(Boolean).join('\n');
 export function privateMahjongPanel(list,review,note=''){
  const day=at=>new Date(at).toLocaleString('ja-JP',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'});

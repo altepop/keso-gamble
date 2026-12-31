@@ -16,10 +16,14 @@ export const RULES={
 // 3対3のサッカー。確認できた規則：2点先取、所持中は攻撃不可、シュートは弾1発、必殺シュートは遠くへ飛びゲージを消費、
 // 撃破・ノックバックで落とす、同点なら障害物が消える1分の延長、なお同点なら引き分け。飛距離・速さ・拾える距離は仮。
 export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:8,speed:13},power:{distance:14,speed:18},bounce:.6};
+// モードはここへ1行足せば、選ぶ画面のカード・トロフィー・レートの枠が増える。maps の順に30分ごとで入れ替わる。
 export const MODES={
- ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',map:'field'},
- vault:{name:'集落金庫破り',lead:'中央の伝票を拾って、光っている窓口へ。',map:'station'},
+ ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',color:'#24905a',maps:['field','danchi','kasen']},
+ vault:{name:'集落金庫破り',lead:'中央の伝票を拾って、光っている窓口へ。',color:'#e07a1c',maps:['station','harbor']},
 };
+/** 30分ごとの入れ替え。毎時0分と30分に、全員同時に変わる。遊んでいる試合の途中では変わらない。 */
+export const ROTATE=30*60e3;
+export const mapAt=(mode,now)=>{const maps=MODES[mode].maps;return maps[Math.floor(now/ROTATE)%maps.length];};
 export const ruleOf=m=>m.mode==='ball'?BALL:RULES[m.size];
 // HP・通常攻撃・射程・再装填・必要命中数・必殺は企画書の値。移動速度、弾速、広がり、gadget（ガジェット）、trait（特性）は仮。
 // 技は仲間内で通じる本人のネタから作る。採用前に本人へ見せ、嫌なら差し替える。
@@ -35,7 +39,7 @@ export const CHARS={
   attack:{type:'slash',name:'職場ぎらいパンチ',damage:700,arc:.8,text:'狭い範囲を殴るので、しっかり狙う必要がある。最初はとても弱いが、当てるたびにエスカレーションが1段階上がって強くなる。'},
   alt:{weapon:'銃',range:7.5,reload:1.2,attack:{type:'single',name:'アセンダント撃ち',damage:850,spend:.8,speed:17,radius:.13,text:'リセマラで銃に替えた時の攻撃。遠くまで届く1発。段階を1つ使って威力が80%増える。段階がないと弱い。'}},
   super:{type:'horse',name:'不労所得',damage:1500,rise:.12,width:1.5,distance:8,push:2,delay:.7,speed:12,range:8,text:'職場が嫌いなので自分は働かず、馬が走る。敵を2マス押し出し、壁も壊す。エスカレーションの段階を全部使い、1段階ごとに威力が12%増える。'},
-  gadget:{type:'reroll',name:'リセマラ',cool:1.5,every:10,heal:.3,charge:2,text:'引き直して近接と銃を入れ替える。10秒に1回は抽選も付き、「弾が満タン」「HP30%回復」「必殺ゲージ2回ぶん」「はずれ」のどれかが出る。'},
+  gadget:{type:'reroll',name:'リセマラ',cool:1.5,every:10,heal:.3,charge:2,text:'引き直して近接と銃を入れ替える。10秒に1回は抽選も付き、「弾が満タン」「HP30%回復」「ウルトゲージ2回ぶん」「はずれ」のどれかが出る。'},
   trait:{type:'escalate',name:'エスカレーション',max:5,kill:2,last:4,damage:.25,cut:.07,speed:.05,text:'近接を当てると1段階、敵を倒すと2段階上がる。最大5段階で、ダメージ125%増・足25%増・受けるダメージ35%減。4秒ためないと1段階ずつ下がる。銃と不労所得で使う。'}},
  chiba:{color:'#1f7a5a',play:'近づくほど、扇がまとめて当たる',name:'千葉ゆうや',kind:'無難',hard:2,weapon:'扇撃ち',title:'文句の多いコメ天',role:'扇形にばらまく',hp:5000,speed:2.8,reload:1.6,charge:6,range:6,
   attack:{type:'burst',name:'文句打牌',damage:335,count:3,fan:3,arc:.62,gap:.16,speed:10,radius:.13,text:'文句と一緒に、牌を扇形に3枚ずつ3回続けて投げる。遠くでは広がり、近いほどまとめて当たる。'},
@@ -60,7 +64,7 @@ export const CHARS={
  mechael:{color:'#2f62c9',play:'固まった敵を、爆弾でまとめて吹き飛ばす',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:5.5,
   attack:{type:'blast',name:'札束',damage:1250,blast:1.15,speed:9.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
   super:{type:'cash',name:'数十万課金',count:5,gap:.18,delay:.55,spread:1.7,radius:1.2,damage:950,range:6.5,text:'急に札束を5つ投げ込む。壁を越えて次々に破裂し、まわりの壁も壊す。'},
-  gadget:{type:'pay',name:'急な課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、必殺ゲージを2回ぶん増やす。'},
+  gadget:{type:'pay',name:'急な課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、ウルトゲージを2回ぶん増やす。'},
   trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
  nagoya:{color:'#f0902e',play:'壁の裏へ熱湯を投げて、通れなくする',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
   attack:{type:'lob',name:'熱湯どうぞ',damage:850,radius:1.25,delay:.75,linger:2,every:.6,burn:330,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
@@ -107,6 +111,17 @@ export const MAPS={station:{
  woodHp:1,
  bush:[...quad({x:5,y:6,w:3,h:2}),...quad({x:0,y:11,w:2,h:3}),...quad({x:5,y:12,w:3,h:2}),...quad({x:3,y:16,w:3,h:.5}),...quad({x:0,y:3,w:2,h:2})],
 }};
+// 同じ広さ・ゴール・開始位置のまま、壁と草だけを変えたコート。
+const pitch=(id,name,grass,wood,bush)=>{MAPS[id]={...MAPS.field,id,name,grass,wood:[...tiles('crate',quad({x:8,y:2,w:1,h:1})),...wood],bush};};
+// 壁が縦に並ぶ。通路の奥から回り込める。
+pitch('danchi','団地うら広場',['#d9b777','#d2ae6c','#e2c285','#dcba7b'],[...tiles('stone',quad({x:5,y:6,w:1,h:3}),quad({x:2,y:9,w:1,h:3}),quad({x:7,y:12,w:1,h:3}),quad({x:4,y:14,w:1,h:2})),...tiles('crate',fold({x:9,y:12,w:3,h:1}),quad({x:0,y:14,w:2,h:1}))],
+ [...quad({x:0,y:6,w:2,h:3}),...quad({x:3,y:9,w:2,h:3}),...fold({x:9,y:5,w:3,h:2}),...quad({x:8,y:13,w:1,h:2})]);
+// 壁が少なく見通しがよい。隠れる場所は両端の草。
+pitch('kasen','河川敷コート',['#9cc45a','#95bd52','#a8ce66','#a1c85e'],[...tiles('stone',quad({x:3,y:9,w:3,h:1}),quad({x:6,y:13,w:2,h:1}),quad({x:3,y:4,w:1,h:2})),...tiles('crate',fold({x:9,y:6,w:3,h:1}),quad({x:0,y:13,w:2,h:1}))],
+ [...quad({x:0,y:5,w:2,h:5}),...quad({x:2,y:15,w:4,h:1.5}),...quad({x:6,y:10,w:2,h:1})]);
+MAPS.harbor={...MAPS.station,id:'harbor',name:'港の市場',windows:[{x:3,y:9,name:'西倉庫'},{x:21,y:9,name:'東倉庫'}],
+ stone:[...both({x:6,y:7,w:3,h:1}),...both({x:10,y:7,w:1,h:1}),...both({x:2,y:4,w:2,h:1})],wood:[...both({x:9,y:3,w:1,h:1}),...both({x:0,y:7,w:2,h:1})],
+ bush:[...both({x:0,y:4,w:2,h:2}),...both({x:5,y:5,w:2,h:2}),...both({x:8,y:8,w:1,h:1})]};
 /** 武器を持ち替えるキャラの、今の攻撃・射程・弾の回復。 */
 const ALTS=Object.fromEntries(Object.entries(CHARS).map(([id,c])=>[id,{...c,...c.alt}]));
 export const armOf=(id,alt)=>(alt?ALTS:CHARS)[id];

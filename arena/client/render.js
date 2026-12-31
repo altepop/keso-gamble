@@ -19,7 +19,7 @@ const texture=c=>{const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t
 // 刈り込みの縞と白線の芝。
 function pitchTexture(map){
  const u=48,c=document.createElement('canvas');c.width=map.w*u;c.height=map.h*u;const g=c.getContext('2d'),Y=y=>(map.h-y)*u,cx=map.w/2*u;
- for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){g.fillStyle=(y%2?['#7fbf4d','#78b847']:['#8ccb57','#85c451'])[(x+y)%2];g.fillRect(x*u,y*u,u,u);}
+ for(let y=0;y<map.h;y++)for(let x=0;x<map.w;x++){const q=map.grass??['#7fbf4d','#78b847','#8ccb57','#85c451'];g.fillStyle=q[(y%2?0:2)+(x+y)%2];g.fillRect(x*u,y*u,u,u);}
  g.strokeStyle='#ffffffd9';g.lineWidth=6;g.strokeRect(5,Y(map.h-1.2),c.width-10,(map.h-2.4)*u);g.beginPath();g.moveTo(0,Y(map.h/2));g.lineTo(c.width,Y(map.h/2));g.stroke();g.beginPath();g.arc(cx,Y(map.h/2),3*u,0,7);g.stroke();
  map.goals.forEach((o,t)=>{const y=o.y?31.8:0;g.fillStyle=TEAM_COLORS[t]+'b0';g.fillRect(o.x*u,Y(y+1.2),o.w*u,1.2*u);g.strokeRect((o.x-1.5)*u,o.y?Y(31.8):Y(5.2),(o.w+3)*u,4*u);});return texture(c);
 }
@@ -179,7 +179,7 @@ export class Renderer{
   const width=kind.type==='dive'?kind.width*2:['horse','rail'].includes(kind.type)?kind.width:kind.type==='spread'?1.1:kind.fan?1.8:kind.type==='wave'?.84:kind.type==='diamond'?.7:kind.type==='kick'?.6:.3;this.aimLine.material.color.set(aim.key==='sup'?'#ffd84a':kind.type==='snipe'?(me.sc?'#ffd84a':'#ff8a70'):'#fff');this.aimLine.visible=true;this.aimLine.scale.set(range,1,width);this.aimLine.rotation.y=a;this.aimLine.position.set(...P(me.x+Math.cos(a)*range/2,me.y+Math.sin(a)*range/2,.05));
  }
  overlay(dt,now){
-  const c=this.ctx,g=this.game,v=g.view,k=Math.min(this.w,this.h*16/9)/900,font=n=>`800 ${Math.max(10,n*k)}px "Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif`;c.clearRect(0,0,this.w,this.h);c.textAlign='center';c.lineJoin='round';
+  const c=this.ctx,g=this.game,v=g.view,k=Math.min(this.w,this.h*16/9)/900,font=n=>`800 ${Math.max(10,n*k)}px "Kaso Round","Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif`;c.clearRect(0,0,this.w,this.h);c.textAlign='center';c.lineJoin='round';
   const text=(s,x,y,size,fill,line='#2a1a12')=>{c.font=font(size);c.lineWidth=Math.max(2.5,4*k);c.strokeStyle=line;c.strokeText(s,x,y);c.fillStyle=fill;c.fillText(s,x,y);};
   g.map.windows.forEach((w,i)=>{const p=this.screen(w.x,w.y,2.3),on=this.open[i];c.fillStyle=on?'#ffd84a':'#5a4334';const W=86*k,H=26*k;c.beginPath();c.roundRect(p.x-W/2,p.y-H/2,W,H,6*k);c.fill();c.strokeStyle='#2a1a12';c.lineWidth=2;c.stroke();c.font=font(14);c.fillStyle=on?'#2a1a12':'#e8d9c6';c.fillText(w.name+(on?' 営業中':' 閉店'),p.x,p.y+5*k);});
   for(const p of this.shown)if(p.alive&&p.x!==undefined){

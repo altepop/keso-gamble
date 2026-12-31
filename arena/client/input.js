@@ -5,7 +5,7 @@ export class Input{
  constructor(el,{haptic,local,lefty,superReady}){
   Object.assign(this,{el,local,lefty,superReady,keys:new Set(),mouse:{x:0,y:0,down:false},move:{x:0,y:0},aim:null,once:{...IDLE},use:false,sticks:new Map(),device:matchMedia('(pointer:coarse)').matches?'touch':'mouse'});
   const $=id=>el.querySelector(id),on=(t,k,f)=>t.addEventListener(k,f);this.pads={move:$('#move'),fire:$('#attack'),sup:$('#super')};
-  on(window,'keydown',e=>{if(el.hidden||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if((e.code==='KeyF'||e.code==='ShiftLeft')&&!e.repeat)this.once={...this.once,gad:1};if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:2};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
+  on(window,'keydown',e=>{if(el.hidden||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if((e.code==='KeyE'||e.code==='ShiftLeft')&&!e.repeat)this.once={...this.once,gad:1};if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:3};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.reset());on(el,'contextmenu',e=>e.preventDefault());
   on(el,'pointerdown',e=>{
    if(e.target.closest('button'))return;
@@ -41,7 +41,7 @@ export class Input{
  /** pointer: マウス位置の戦場座標、flip: 藍組は画面が180度回る。ranges: 引き切ったときの長さ */
  read({pointer,self,flip,ranges}){
   const k=this.keys,s=flip?-1:1,{x:mx,y:my}=this.walk();
-  const o=this.once,out={mx:mx*s,my:my*s,ax:0,ay:0,fire:0,sup:0,gad:o.gad,use:this.use||k.has('KeyE')?1:0};
+  const o=this.once,out={mx:mx*s,my:my*s,ax:0,ay:0,fire:0,sup:0,gad:o.gad,use:this.use||k.has('KeyF')?1:0};
   if(this.device==='mouse'&&pointer&&self){out.ax=pointer.x-self.x;out.ay=pointer.y-self.y;out.fire=this.mouse.down?1:0;if(o.sup===3)out.sup=1;}
   for(const key of ['fire','sup'])if(o[key]===1||o[key]===2){out[key]=o[key];if(o[key]===1){out.ax=o.x*s*ranges[key];out.ay=o.y*s*ranges[key];}}
   this.once={...IDLE};return out;
