@@ -6,6 +6,7 @@ const discordHost='100000000000000000.discordsays.com';
 const destinations={
  loop:'https://keso-loop.tealeaforest.workers.dev/',
  quiz:'https://valo-quiz.onrender.com/',
+ arena:'https://altepop.github.io/keso-gamble/arena/',
 };
 
 test('KESO LOOP and VCT QUIZ open using Discord native external-link command',async()=>{
@@ -24,6 +25,7 @@ test('KESO LOOP and VCT QUIZ open using Discord native external-link command',as
  assert.deepEqual(calls,[
   ['ready'],['openExternalLink',{url:destinations.loop}],
   ['ready'],['openExternalLink',{url:destinations.quiz}],
+  ['ready'],['openExternalLink',{url:destinations.arena}],
  ]);
 });
 
@@ -41,6 +43,7 @@ test('opening companion games in ordinary browser retains safe external-tab beha
  assert.deepEqual(tabs,[
   {url:destinations.loop,target:'_blank'},
   {url:destinations.quiz,target:'_blank'},
+  {url:destinations.arena,target:'_blank'},
  ]);
 });
 

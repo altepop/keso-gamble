@@ -40,6 +40,28 @@ function steer(map,rects,key,from,to){
  const goal=best??to,m=Math.hypot(goal.x-from.x,goal.y-from.y)||1;
  return {x:(goal.x-from.x)/m,y:(goal.y-from.y)/m,d:Number.isFinite(score)?score:d};
 }
+/** 作戦。x: -1左 0中央 1右（攻める向きから見て）、y: -1守り 0中盤 1前。job: 役目、gap: 間合い。 */
+export const JOBS={ball:{name:'ボールを追う',text:'だれよりも先にボールへ行く'},hunt:{name:'敵をたおす',text:'近くの敵をねらい、道をあける'},aid:{name:'味方につく',text:'ボールを持つ味方か、弱った味方のそばにいる'}};
+export const GAPS={near:{name:'つめる',k:.5},mid:{name:'ふつう',k:1},far:{name:'はなれる',k:1.45}};
+const DEPTH=[6,11,16.5],FOLLOW=[.32,.4,.45],EAGER={ball:.65,hunt:1.5,aid:1.15};
+/** 作戦があるCPUの、ボールを持っていない時の動き。持ち場はボールに合わせて前後する。 */
+function planOrder(cpu,{b,map,me,foes,mates,char,home,dir}){
+ const order=cpu.order,deep=b.y*dir+(dir>0?0:map.h),mid=map.h/2,land={x:b.x+b.vx*.4,y:b.y+b.vy*.4};
+ const post={x:map.w/2+order.x*dir*6+(b.x-map.w/2)*.2,y:home.line+dir*Math.max(3,DEPTH[order.y+1]+(deep-mid)*FOLLOW[order.y+1])};post.y=Math.min(map.h-3,Math.max(3,post.y));
+ // 守りは敵陣のボールを、前は自陣のボールを追いにくい。
+ const cost=(p,o)=>dist(p,land)*EAGER[o.job]+(o.y<0?Math.max(0,deep-mid)*.8:o.y>0?Math.max(0,mid-deep)*.4:0);
+ const mine=mates.every(m=>cost(m,cpu.orders[m.id])>=cost(me,order)-.01),near=foes[0],fight=!!near&&near.d<char.range*(order.y<0?.8:1),owner=mates.find(m=>m.id===b.o);
+ if(!owner&&mine)return b.o===null?{to:land,fight:false}:{to:{x:b.x,y:b.y},fight:true};
+ // 守りは、攻めてくる敵のボール持ちとゴールの間に入る。
+ if(order.y<0&&b.o!==null&&!owner&&deep<mid+2)return {to:{x:b.x+(home.x+home.w/2-b.x)*.3,y:b.y+(home.line-b.y)*.3},fight:true};
+ const prey=order.job==='hunt'?foes.find(f=>f.d<(order.y<0?6:7.5)):null;if(prey)return {to:prey,fight:true};
+ if(order.job==='aid'){
+  const weak=mates.filter(m=>m.hp<CHARS[cpu.chars[m.id]].hp*.6).sort((p,q)=>p.hp-q.hp)[0],pal=owner??weak;
+  if(pal&&(order.y>=0||dist(pal,home)<14))return {to:{x:Math.min(map.w-2,Math.max(2,pal.x+(me.x<pal.x?-2:2))),y:Math.min(map.h-3,Math.max(3,pal.y-dir*1.2))},fight};
+ }
+ if(owner&&order.y>=0)post.y=Math.min(map.h-3,Math.max(3,Math.max(post.y*dir,(owner.y+dir*(order.y?5:1))*dir)*dir));
+ return {to:post,fight};
+}
 /** サッカーの役割分担。持っていれば運ぶ・撃つ・渡す、いなければ追う・守る・開いた場所へ走る。 */
 function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now}){
  const b=view.ball,goal=map.goals[1-team],home=map.goals[team],dir=team?-1:1,mouth=g=>({x:g.x+g.w/2,y:g.y?g.y-.6:.6});
@@ -52,6 +74,7 @@ function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now}){
    const mate=mates.filter(m=>dist(m,me)<7&&dist(m,me)>2&&(m.y-me.y)*dir>-2&&lineClear(me,m,rects,BALL.radius)).sort((p,q)=>(q.y-p.y)*dir)[0];if(mate)shoot(mate,'fire');}
   return {own:true,act,to:mouth(goal),fight:false};
  }
+ if(cpu.order)return planOrder(cpu,{b,map,me,foes,mates,char,home,dir});
  const side=[...mates,me].sort((p,q)=>p.id-q.id).findIndex(p=>p.id===me.id)%2?1:-1;
  const mateHas=mates.some(m=>m.id===b.o),land={x:b.x+b.vx*.4,y:b.y+b.vy*.4};
  const closest=mates.every(m=>dist(m,land)>=dist(me,land)-.01),last=mates.length>0&&mates.every(m=>(m.y-me.y)*dir>=-.01);
@@ -105,7 +128,7 @@ export function think(cpu,meta,view,meId){
  // 目標に近い敵とは適正距離を保って横に動く。入金・ベル中は動かない。
  const near=threat&&threat.d<char.range*.95;
  if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
- if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,best=char.trait.type==='distance'?4.6:char.range*.6,keep=threat.d<best?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
+ if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,best=Math.min(char.range*.9,(char.trait.type==='distance'?4.6:char.range*.6)*(cpu.order?GAPS[cpu.order.gap].k:1)),keep=threat.d<best?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
  // 投擲役は詰められたら下がりながら投げる。
  if(char.attack.type==='lob'&&threat&&threat.d<4&&!me.n&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
@@ -165,4 +188,6 @@ export function think(cpu,meta,view,meId){
  }
  return out;
 }
+/** 3人の作戦をCPUに渡す。orders は席のidごとの作戦。 */
+export function brief(cpus,seats,orders){for(const s of seats){const mates=seats.filter(x=>x.team===s.team);Object.assign(cpus[s.id],{order:orders[s.id],orders:Object.fromEntries(mates.map(m=>[m.id,orders[m.id]])),chars:Object.fromEntries(mates.map(m=>[m.id,m.char]))});}}
 export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});

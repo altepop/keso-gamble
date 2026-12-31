@@ -1,6 +1,13 @@
 // 通信対戦と端末内 CPU 戦を同じ形にする。
 import {Duel} from '../shared/duel.js';
 import {TICK} from '../shared/config.js';
+/** 全員CPUの試合を観戦する。speed で早送り、skip で最後まで計算する。 */
+export function showLink(onMessage,show){
+ let speed=1,due=0,last=performance.now(),done=false;show.join(m=>{const t=JSON.stringify(m);queueMicrotask(()=>{if(!done)onMessage(JSON.parse(t));});},{name:'観戦',newToken:'show'});show.open();
+ const timer=setInterval(()=>{const now=performance.now();due=Math.min(due+(now-last)*speed,400);last=now;while(due>=1000/TICK){due-=1000/TICK;show.tick();}},4);
+ const close=()=>{done=true;clearInterval(timer);};
+ return {local:true,send(){},close,set speed(v){speed=v;},skip(){close();return show.run();}};
+}
 /** CPUとのレート戦を端末内で動かす。join: {name, trio, rate} */
 export function localLink(onMessage,{mode,...join}){
  const room=new Duel('LOCAL',{mode,humans:1,seed:(Math.random()*2**30)|0});let next=performance.now();

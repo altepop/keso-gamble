@@ -1,4 +1,4 @@
-import {pageBoard,lampBar} from '../page-board.js?v=web-f21a153b6372d2fe';
+import {pageBoard,lampBar} from '../page-board.js?v=web-027f60229785869c';
 // 成績表: the member's own numbers, counted by the table itself.
 const n=x=>Number(x??0),pct=(a,b)=>b?(a*100/b).toFixed(1)+'%':'—',avg=(sum,count)=>count?Math.round(sum/count).toLocaleString('ja-JP'):'—';
 const signed=x=>(x>0?'+':x<0?'−':'')+Math.abs(x).toLocaleString('ja-JP');

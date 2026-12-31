@@ -19,6 +19,7 @@
   <div class="row" id="solo">
    <button id="seek" class="go">対戦相手をさがす</button>
    <button id="play" class="go alt">CPUと戦う</button>
+   <button id="toleague" class="go alt">CPUリーグ</button>
    <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
   </div>
   <p id="message" role="status"></p>
@@ -40,6 +41,17 @@
     <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
    </div>
   </details>
+ </section>
+ <section id="league" class="screen" hidden>
+  <header><h1>CPUリーグ</h1><p id="lgwhen" role="status"></p></header>
+  <div id="lgbox">
+   <section><h2 class="cap">自分の配置<small>攻める向きは上</small></h2><div id="lgpitch" role="group" aria-label="自分の配置"></div></section>
+   <section id="lgtune" aria-live="polite"></section>
+   <section id="lgfoe"></section>
+  </div>
+  <div class="row"><button id="lgwatch" class="go">試合を見る</button><button id="lgskip" class="go alt">結果だけ見る</button><button id="lgback" class="plain">戻る</button></div>
+  <div id="lglast" role="status" hidden></div>
+  <div class="scroll"><table><thead><tr><th>順位</th><th>試合</th><th>勝</th><th>分</th><th>負</th><th>得失点</th><th>勝ち点</th></tr></thead><tbody id="lgrows"></tbody></table></div>
  </section>
  <section id="match" class="screen" hidden>
   <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
@@ -65,6 +77,7 @@
    <div id="gates"></div>
    <div id="banner" role="status"></div>
    <button id="leave" class="plain">やめる</button>
+   <div id="speed" role="radiogroup" aria-label="再生の速さ" hidden></div>
    <small id="net"></small>
   </div>
   <div id="pads">
@@ -83,6 +96,7 @@
   <ol id="moments"></ol>
   <div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div>
   <div class="row" id="again"><button class="go" id="next">もう一度</button><button class="plain" id="home">キャラを選び直す</button></div>
+  <div class="row" id="lgnext"><button class="go" id="lgtable">順位表へ</button></div>
   <div class="row" id="revote"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
   <p id="votes" role="status"></p>
  </section>
