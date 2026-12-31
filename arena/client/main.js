@@ -1,0 +1,128 @@
+import {CHARS,CHAR_IDS,RULES,TEAMS,WINDOW,OVERTIME,BELL,TICK,ticks} from '../shared/config.js';
+import {openWindows} from '../shared/sim.js';
+import {dist} from '../shared/geometry.js';
+import {localLink,socketLink} from './link.js';
+import {Game} from './game.js';
+import {Input} from './input.js';
+import {Renderer} from './render.js';
+import {portraits} from './models.js';
+import * as sfx from './sfx.js';
+
+const $=id=>document.getElementById(id),KEY='keso-arena-v1';
+const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,size:'3',level:'normal'};
+try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)??'{}'));}catch{}
+if(!CHARS[prefs.char])prefs.char='vdk';
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
+const show=id=>{for(const s of ['title','lobby','game','result'])$(s).hidden=s!==id;};
+const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
+const haptic=n=>{if(prefs.buzz)try{navigator.vibrate?.(n);}catch{}};
+
+let link=null,game=null,room=null,me=null,renderer=null,rtt=null,bannerUntil=0,lastFrame=0,voted=null;const frames=[];
+const input=new Input($('game'),{haptic});
+
+// 設定
+function apply(){sfx.setVolume(prefs.volume/100);const r=document.documentElement.style;r.setProperty('--pad',prefs.padsize/100);r.setProperty('--lift',prefs.padlift+'px');$('pads').classList.toggle('lefty',prefs.lefty);}
+for(const k of ['volume','padsize','padlift','name','size','level','lefty','shake','buzz','low']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
+apply();
+
+// キャラ選択
+const cards=CHAR_IDS.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';b.setAttribute('role','radio');const cv=el('canvas');b.append(cv,el('b',c.name),el('span',c.title),el('small',c.hint));b.onclick=()=>{prefs.char=id;save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv];});
+const pick=()=>{for(const [id,b] of cards)b.setAttribute('aria-checked',id===prefs.char);$('mychar').value=prefs.char;};pick();portraits(cards.map(([id,,cv])=>[id,cv]));
+
+const local=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
+const server=window.ARENA_SERVER||(local&&location.port&&location.port!=='8000'?`${location.protocol==='https:'?'wss':'ws'}://${location.host}/arena-ws`:'');
+$('online').hidden=!server;
+
+const ERRORS={'no-room':'その部屋は見つかりません。コードを確認してください。','room-full':'部屋が満員です。',full:'いまは新しい部屋を作れません。少し待ってください。',crashed:'試合を続けられなくなりました。もう一度部屋を作ってください。'};
+function leave(text=''){link?.close();link=null;game=null;room=null;rtt=null;input.reset();$('message').textContent=text;show('title');}
+function receive(m){
+ if(m.t==='welcome'){me=m.id;link?.send({t:'seat',char:prefs.char,device:input.device});}
+ else if(m.t==='lobby'){room=m;if(!link?.local)drawLobby();drawVotes();}
+ else if(m.t==='start'){game=new Game(m,link);voted=null;show('game');
+  try{renderer??=new Renderer($('stage'),$('view'),$('over'));renderer.open=openWindows({phase:'play',bellUntil:0,first:game.meta.first},0);renderer.load(game,prefs.low);}catch(e){console.error(e);leave('この端末では3D表示を開始できませんでした。');return;}
+  $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];banner(c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　伝票を窓口へ`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
+ else if(m.t==='snap')game?.snap(m);
+ else if(m.t==='pong')rtt=performance.now()-m.c;
+ else if(m.t==='end'){sfx.play('end');const g=game;setTimeout(()=>{if(link&&game===g)drawResult(m.result);},link?.local||m.result.void?600:900);}
+ else if(m.t==='error')leave(ERRORS[m.code]??'接続できませんでした。');
+}
+$('play').onclick=()=>{sfx.unlock();link?.close();link=localLink(receive);link.send({t:'seat',char:prefs.char,ready:true,device:input.device});link.send({t:'config',size:Number(prefs.size),level:prefs.level});link.send({t:'start'});};
+$('online').onsubmit=e=>{e.preventDefault();sfx.unlock();$('message').textContent='接続しています…';
+ link=socketLink(server,{name:$('name').value,code:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
+$('leave').onclick=$('quit').onclick=()=>leave();
+addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
+
+function drawLobby(){
+ if(room.phase==='lobby'&&$('game').hidden===false&&!game?.view)show('lobby');
+ if(room.phase==='lobby'||$('title').hidden===false&&room.phase!=='play')show('lobby');
+ const mine=room.members.find(m=>m.id===me),host=room.host===me;$('roomcode').textContent=room.room;$('lobbynote').textContent='このコードを通話相手に伝えてください。足りない席はCPUが入ります。';
+ const cols=[[0,TEAMS[0].name],[null,'おまかせ'],[1,TEAMS[1].name]].map(([t,name])=>{const d=el('div'),h=el('h2',(t===null?'':TEAMS[t].mark+' ')+name,t===null?'':'t'+t);d.append(h);
+  for(const m of room.members.filter(x=>x.team===t))d.append(el('p',`${m.ready||m.id===room.host?'準備OK':'準備中'}　${m.name}（${CHARS[m.char].name}${m.device==='touch'?'・スマホ':m.device==='mouse'?'・PC':''}）${m.id===room.host?' 進行役':''}`));
+  if(mine&&mine.team!==t){const b=el('button','ここへ移る','plain');b.onclick=()=>link.send({t:'seat',team:t});d.append(b);}return d;});$('teams').replaceChildren(...cols);
+ $('mychar').value=mine?.char??prefs.char;$('ready').textContent=mine?.ready?'準備を取り消す':'準備OK';$('ready').hidden=host;$('hostbox').hidden=!host;$('rsize').value=room.config.size;$('rbell').value=room.config.bell?1:0;
+}
+$('mychar').onchange=e=>{prefs.char=e.target.value;save();pick();link?.send({t:'seat',char:prefs.char});};
+$('ready').onclick=()=>link?.send({t:'seat',ready:!room.members.find(m=>m.id===me)?.ready});
+$('rsize').onchange=e=>link?.send({t:'config',size:Number(e.target.value)});$('rbell').onchange=e=>link?.send({t:'config',bell:e.target.value==='1'});
+$('start').onclick=()=>link?.send({t:'start'});
+
+function drawResult(r){
+ show('result');input.reset();
+ if(r.void){$('rtitle').textContent='試合は無効になりました';$('rsub').textContent='全員の接続が切れたためです。';$('moments').replaceChildren();$('rows').replaceChildren();return;}
+ const team=game?.team,win=r.winner===null?'引き分け':game?.me===null?`${TEAMS[r.winner].name}の勝ち`:r.winner===team?'勝ち':'負け';$('rtitle').textContent=`${win}　${r.score[0]}対${r.score[1]}`;
+ $('rsub').textContent=`${TEAMS[0].mark}${TEAMS[0].name} ${r.score[0]}　${TEAMS[1].mark}${TEAMS[1].name} ${r.score[1]}`;
+ $('moments').replaceChildren(...r.moments.slice(-5).map(t=>el('li',t)));
+ $('rows').replaceChildren(...[...r.players].sort((a,b)=>a.team-b.team).map(p=>{const tr=el('tr');tr.append(el('td',`${TEAMS[p.team].mark} ${p.name}（${CHARS[p.char].name}）`,'t'+p.team));for(const [k,top] of [['deposit',r.topDeposit],['block',r.topBlock],['guard'],['kills'],['deaths'],['damage'],['heal']])tr.append(el('td',(top?.includes(p.id)?'最多 ':'')+p[k].toLocaleString()));return tr;}));
+}
+for(const b of document.querySelectorAll('[data-vote]'))b.onclick=()=>{const v=b.dataset.vote;if(v==='leave'){leave();return;}voted=v;link?.send({t:'vote',v});};
+function drawVotes(){if(room.phase!=='result'||!voted){$('votes').textContent='';return;}const n=Object.values(room.votes).filter(v=>v!=='leave').length;$('votes').textContent=`${n}人が選びました。全員がそろうと始まります。`;}
+
+function banner(text,sec){$('banner').textContent=text;bannerUntil=performance.now()+sec*1000;}
+const set=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t;};
+function hud(){
+ const v=game.view,m=game.meta,rule=RULES[m.size],over=v.ph==='overtime',clock={phase:v.ph,bellUntil:v.bu,first:m.first};
+ set('s0',String(v.sc[0]));set('s1',String(v.sc[1]));const left=Math.max(0,Math.ceil((over?v.ot+ticks(OVERTIME)-v.k:ticks(rule.time)-v.k)/TICK));set('clock',`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`);set('goal',over?'延長':`${rule.target}点先取`);
+ const open=openWindows(clock,v.k),turn=ticks(WINDOW.cycle)-v.k%ticks(WINDOW.cycle),soon=!over&&turn<=ticks(WINDOW.warn);renderer.open=open;
+ // 5秒前から次の窓口を予告する。
+ const base=(Math.floor(v.k/ticks(WINDOW.cycle))+m.first)%2;renderer.soon=soon?1-base:-1;
+ const labels=game.map.windows.map((w,i)=>[w.name+(open[i]?' 営業中':renderer.soon===i?` あと${Math.ceil(turn/TICK)}秒`:' 閉店'),open[i]?'on':renderer.soon===i?'soon':'']);if(renderer.flip)labels.reverse();const key=labels.join();if(hud.key!==key){hud.key=key;$('gates').replaceChildren(...labels.map(([t,c])=>el('span',t,c)));}
+ const p=game.self(),c=p&&CHARS[game.info[p.id].char];if(p?.alive){const s=$('super'),full=p.sup>=c.charge||!!p.d2;s.style.setProperty('--c',full?100:p.sup/c.charge*100);s.classList.toggle('full',full);
+  const near=m.bellOn&&!v.be[game.team]&&v.ph==='play'&&v.k>=v.bu&&dist(p,game.map.bells[game.team])<=BELL.radius;$('bell').hidden=!near||input.device==='mouse';if(near&&input.device==='mouse'&&performance.now()>bannerUntil)banner('Eを長押しでベル（両方の窓口が開く）',.3);}
+ else if(p&&performance.now()>bannerUntil-50&&v.ph!=='end')banner(`復活まで ${Math.max(0,Math.ceil((p.back-v.k)/TICK))}`,.2);
+ if(performance.now()>bannerUntil)set('banner','');
+ const sorted=frames.slice(-300).sort((a,b)=>a-b);if(!hud.at||performance.now()-hud.at>500){hud.at=performance.now();set('net',(sorted.length?`${Math.round(1000/(sorted[sorted.length>>1]||16))}fps`:'')+(rtt===null?'':`　通信${Math.round(rtt)}ms`));}
+}
+function events(){
+ for(const e of game.events.splice(0)){
+  const mine=e.id===game.me,team=e.team===game.team,name=game.info[e.id]?.name;
+  if(e.type==='fire'){if(!mine)sfx.play('far',90);}
+  else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage),mine?'#ff8a70':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
+  else if(e.type==='empty'&&mine)sfx.play('empty',250);else if(e.type==='pick'&&mine)sfx.play('pick');
+  else if(e.type==='deposit'){sfx.play(team?'deposit':'lost');renderer.number(e.x,e.y,`＋${e.n}`,'#ffd84a');renderer.burst(e.x,e.y,'#ffd84a',18,4);banner(`${TEAMS[e.team].mark} ${name}が${e.n}枚入金`,1.4);}
+  else if(e.type==='block'){sfx.play('block');renderer.number(e.x,e.y,'阻止','#fff');}
+  else if(e.type==='bell'){sfx.play('bell');banner(`${TEAMS[e.team].mark} ${name}がベル！ 両窓口が開いた`,1.8);}
+  else if(e.type==='window')sfx.play('window');else if(e.type==='boom'||e.type==='tri'){sfx.play('boom');renderer.burst(e.x,e.y,e.type==='tri'?'#ffd84a':'#fffdf4',14,4);}
+  else if(e.type==='break'){sfx.play('boom');renderer.burst(e.x,e.y,'#a56834',14,4);}
+  else if(e.type==='dash')sfx.play('dash');else if(e.type==='super'){sfx.play('super');renderer.number(e.x,e.y,e.name,'#ffd84a');}
+  else if(e.type==='charged'&&mine)sfx.play('charged');else if(e.type==='down'){sfx.play('down');renderer.burst(e.x,e.y,'#fff',22,5);}
+  else if(e.type==='overtime')banner('延長　金の伝票を先に届けろ',2.5);
+ }
+}
+function read(){
+ const self=game.players().find(p=>p.id===game.me&&p.x!==undefined),c=CHARS[game.info[game.me].char],i=input.read({pointer:input.device==='mouse'&&renderer.focus?renderer.pointer(input.mouse.x,input.mouse.y):null,self,flip:game.team===1,ranges:{fire:c.range,sup:c.super.range}});
+ // 発射音だけは確定を待たずに鳴らす。命中はサーバーの結果で鳴らす。
+ const p=game.self();if(i.fire&&p?.alive){if(p.ammo>=1&&p.cool<=2)sfx.play('fire',250);else if(p.ammo<1)sfx.play('empty',300);}return i;
+}
+function aim(){
+ if(input.aim){const s=game.team===1?-1:1,c=CHARS[game.info[game.me]?.char]??CHARS.vdk,r=input.aim.key==='sup'?c.super.range:c.range;return {x:input.aim.x*s*r,y:input.aim.y*s*r,key:input.aim.key};}
+ if(input.device==='mouse'&&game.me!==null){const p=renderer.pointer(input.mouse.x,input.mouse.y),q=renderer.shown?.find(x=>x.id===game.me&&x.x!==undefined);if(p&&q)return {x:p.x-q.x,y:p.y-q.y,key:'fire'};}return null;
+}
+function frame(now){
+ requestAnimationFrame(frame);const dt=Math.min(.1,Math.max(.001,(now-lastFrame)/1000));frames.push(now-lastFrame);if(frames.length>1800)frames.shift();lastFrame=now;
+ if(!game||$('game').hidden||!game.view)return;
+ game.update(dt,read);hud();renderer.draw(dt,aim());events();
+}
+requestAnimationFrame(frame);
+addEventListener('resize',()=>{if(renderer?.game)renderer.resize();});
+// 記録票に書く計測値を開発者ツールから読むための窓口。
+window.kesoArena={get game(){return game;},stats(){const p95=a=>a.length?[...a].sort((x,y)=>x-y)[Math.floor(a.length*.95)]:null;return {frameP95:p95(frames),correctionP95:p95(game?.corrections??[]),rtt};}};

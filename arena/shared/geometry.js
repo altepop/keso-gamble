@@ -1,0 +1,46 @@
+export const clamp=(v,a,b)=>v<a?a:v>b?b:v;
+export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export const inRect=(p,r)=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h;
+export function circleHitsRect(x,y,rad,r){
+ const dx=x-clamp(x,r.x,r.x+r.w),dy=y-clamp(y,r.y,r.y+r.h);return dx*dx+dy*dy<rad*rad-1e-9;
+}
+// 円を矩形の外へ押し出す。角では最近点から離す。
+export function resolveCircle(p,rad,rects,map){
+ for(let pass=0;pass<2;pass++)for(const r of rects){
+  const cx=clamp(p.x,r.x,r.x+r.w),cy=clamp(p.y,r.y,r.y+r.h),dx=p.x-cx,dy=p.y-cy,d2=dx*dx+dy*dy;
+  if(d2>=rad*rad)continue;
+  if(d2>1e-12){const d=Math.sqrt(d2);p.x=cx+dx/d*rad;p.y=cy+dy/d*rad;continue;}
+  const sides=[p.x-r.x,r.x+r.w-p.x,p.y-r.y,r.y+r.h-p.y],i=sides.indexOf(Math.min(...sides));
+  if(i===0)p.x=r.x-rad;else if(i===1)p.x=r.x+r.w+rad;else if(i===2)p.y=r.y-rad;else p.y=r.y+r.h+rad;
+ }
+ p.x=clamp(p.x,rad,map.w-rad);p.y=clamp(p.y,rad,map.h-rad);return p;
+}
+// 線分が当たる最初の割合 0..1。当たらなければ Infinity。
+export function segCircle(ax,ay,bx,by,cx,cy,rad){
+ const dx=bx-ax,dy=by-ay,fx=ax-cx,fy=ay-cy,c=fx*fx+fy*fy-rad*rad;if(c<=0)return 0;
+ const a=dx*dx+dy*dy;if(a<1e-12)return Infinity;
+ const b=fx*dx+fy*dy,q=b*b-a*c;if(q<0)return Infinity;
+ const t=(-b-Math.sqrt(q))/a;return t>=0&&t<=1?t:Infinity;
+}
+export function segRect(ax,ay,bx,by,r,pad=0){
+ let lo=0,hi=1;
+ for(const [a,b,min,max] of [[ax,bx,r.x-pad,r.x+r.w+pad],[ay,by,r.y-pad,r.y+r.h+pad]]){
+  const d=b-a;if(Math.abs(d)<1e-12){if(a<min||a>max)return Infinity;continue;}
+  let t0=(min-a)/d,t1=(max-a)/d;if(t0>t1)[t0,t1]=[t1,t0];
+  lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)return Infinity;
+ }
+ return lo;
+}
+export function distToSegment(p,a,b){
+ const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
+ return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);
+}
+export const lineClear=(a,b,rects,pad=0)=>rects.every(r=>segRect(a.x,a.y,b.x,b.y,r,pad)===Infinity);
+export function triangle(x,y,size){
+ return [90,210,330].map(d=>({x:x+Math.cos(d*Math.PI/180)*size,y:y+Math.sin(d*Math.PI/180)*size}));
+}
+// 状態を1つの整数で持つ乱数。保存・再現できる。
+export function random(s){
+ s.rng=(s.rng+0x6D2B79F5)|0;let t=Math.imul(s.rng^s.rng>>>15,1|s.rng);
+ t=t+Math.imul(t^t>>>7,61|t)^t;return ((t^t>>>14)>>>0)/4294967296;
+}

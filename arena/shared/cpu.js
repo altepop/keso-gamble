@@ -1,0 +1,106 @@
+// CPU。viewFor が返す「そのチームに見えている情報」だけを使い、人間と同じ入力を返す。
+import {CHARS,MAPS,DT,ticks,SPEED,WINDOW,BELL,SLIP} from './config.js';
+import {dist,lineClear,random} from './geometry.js';
+import {openWindows,matchTicks,NO_INPUT} from './sim.js';
+
+export const LEVELS={easy:{react:.45,error:.22,rate:.45},normal:{react:.25,error:.1,rate:.8},hard:{react:.18,error:.045,rate:1}};
+// 予告攻撃は一定割合で見落とす。同じ攻撃に対する判断は途中で変えない。
+const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;return (n>>>0)%100<cpu.rate*55;};
+export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...(LEVELS[level]??LEVELS.normal),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
+
+const fields=new Map();
+// 目的地からの歩数表。壁の並びが同じ間は使い回す。
+function field(map,rects,key,tx,ty){
+ const id=`${map.id}|${key}|${tx}|${ty}`;let f=fields.get(id);if(f)return f;
+ const solid=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||rects.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+ f=new Float32Array(map.w*map.h).fill(Infinity);f[ty*map.w+tx]=0;const q=[[tx,ty]];
+ // 距離は1と√2の2種だけなので、改善した升を入れ直す単純な探索で足りる。
+ for(let i=0;i<q.length;i++){const [x,y]=q[i],d=f[y*map.w+x];
+  for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+   if(!dx&&!dy||solid(x+dx,y+dy)||dx&&dy&&(solid(x+dx,y)||solid(x,y+dy)))continue;
+   const n=d+(dx&&dy?1.4142:1),k=(y+dy)*map.w+x+dx;if(n<f[k]-1e-4){f[k]=n;q.push([x+dx,y+dy]);}
+  }}
+ if(fields.size>2000)fields.clear();fields.set(id,f);return f;
+}
+const cell=(v,max)=>Math.min(max-1,Math.max(0,Math.floor(v)));
+function steer(map,rects,key,from,to){
+ const d=dist(from,to);if(d<.12)return {x:0,y:0,d};
+ if(lineClear(from,to,rects,.36))return {x:(to.x-from.x)/d,y:(to.y-from.y)/d,d};
+ const f=field(map,rects,key,cell(to.x,map.w),cell(to.y,map.h)),cx=cell(from.x,map.w),cy=cell(from.y,map.h);
+ let best=null,score=f[cy*map.w+cx];
+ for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){
+  if(!dx&&!dy)continue;const x=cx+dx,y=cy+dy;if(x<0||y<0||x>=map.w||y>=map.h)continue;
+  if(dx&&dy&&(f[cy*map.w+x]===Infinity||f[y*map.w+cx]===Infinity))continue;
+  const n=f[y*map.w+x]+(dx&&dy?.0002:0);if(n<score){score=n;best={x:x+.5,y:y+.5};}
+ }
+ const goal=best??to,m=Math.hypot(goal.x-from.x,goal.y-from.y)||1;
+ return {x:(goal.x-from.x)/m,y:(goal.y-from.y)/m,d:Number.isFinite(score)?score:d};
+}
+/** meta: {size,bellOn,first,players:[{id,team,char}]}、view: viewFor(state,team,me) */
+export function think(cpu,meta,view,meId){
+ const me=view.players.find(p=>p.id===meId);if(!me?.alive||view.ph==='end')return NO_INPUT;
+ const map=MAPS.station,info=Object.fromEntries(meta.players.map(p=>[p.id,p])),team=info[meId].team,char=CHARS[info[meId].char];
+ const wood=map.wood.filter((_,i)=>view.wood[i]>0),rects=[...map.stone,...wood],key=view.wood.map(h=>h>0?1:0).join('');
+ const now=view.k,go=to=>steer(map,rects,key,me,to);
+ // 反応の遅れ：見えた敵の位置を遅らせて参照し、見え始めた直後は撃たない。
+ const visible=view.players.filter(p=>info[p.id].team!==team&&p.alive&&!p.hidden);
+ for(const id of Object.keys(cpu.seen))if(!visible.some(p=>String(p.id)===id))delete cpu.seen[id];
+ for(const p of visible)cpu.seen[p.id]??=now;
+ cpu.memory.push({t:now,at:Object.fromEntries(visible.map(p=>[p.id,{x:p.x,y:p.y}]))});
+ const lag=ticks(cpu.react);while(cpu.memory.length>1&&cpu.memory[1].t<=now-lag)cpu.memory.shift();
+ const old=cpu.memory[0],foes=visible.map(p=>{const o=old.at[p.id]??p,dt=Math.max(1,now-old.t)*DT;
+  return {...p,vx:(p.x-o.x)/dt,vy:(p.y-o.y)/dt,ox:o.x,oy:o.y,d:dist(me,p),ready:now-cpu.seen[p.id]>=lag};}).sort((a,b)=>a.d-b.d);
+ const out={...NO_INPUT};
+ // 窓口：着くころに開いている所を選ぶ。
+ const clock={phase:view.ph,bellUntil:view.bu,first:meta.first},open=openWindows(clock,now),cycle=ticks(WINDOW.cycle);
+ const trips=map.windows.map((w,i)=>{const s=go(w),arrive=now+Math.ceil((s.d/SPEED+WINDOW.hold)/DT),swap=(Math.floor(now/cycle)+1)*cycle;
+  const usable=openWindows(clock,arrive)[i],wait=usable?0:Math.max(0,(swap-arrive)*DT);return {w,i,s,cost:s.d/SPEED+(usable?0:wait+2),usable,arrive};}).sort((a,b)=>a.cost-b.cost);
+ const trip=trips[0],left=(matchTicks(meta)-now)*DT,gold=view.ph==='overtime';
+ const fieldSlips=view.slips.map(o=>({...o,d:dist(me,o)})).sort((a,b)=>a.d-b.d);
+ const threat=foes[0],hurt=me.hp<char.hp*.35;
+ const enough=me.n>=SLIP.max||gold||me.n>0&&(!fieldSlips.length||fieldSlips[0].d>4||hurt||left<trip.s.d/SPEED+6||me.n===2&&fieldSlips[0].d>1.5);
+ const inWindow=me.n>0&&map.windows.some((w,i)=>open[i]&&dist(me,w)<WINDOW.radius-.1);
+ const carrier=foes.filter(f=>f.n>0).sort((a,b)=>b.n-a.n||a.d-b.d)[0];
+ // 伝票ごとに一番近い味方が取りに行き、残りは護衛か妨害に回る。
+ const mates=view.players.filter(p=>p.alive&&!p.hidden&&info[p.id].team===team&&p.id!==meId);
+ const mine=fieldSlips.filter(o=>mates.every(m=>m.n>=SLIP.max||dist(m,o)>=o.d-.01));
+ const bell=map.bells[team],canBell=meta.bellOn&&!view.be[team]&&view.ph==='play'&&now>=view.bu;
+ const loaded=[me,...mates].reduce((n,p)=>n+(p.n??0),0);
+ let target,charge=false;
+ if(canBell&&me.n===0&&loaded>=2&&dist(me,bell)<5&&(!threat||threat.d>5)&&trips.every(t=>!t.usable||t.s.d>5))target=bell;
+ else if(enough&&me.n)target=trip.w;
+ else if(hurt&&threat&&threat.d<6&&!gold)target=map.spawn[team];
+ else if(carrier&&(!mine.length||carrier.n>=2||carrier.d>0)&&carrier.d>0&&carrier.d<9){target=carrier;charge=true;}
+ else if(mine.length)target=mine[0];
+ else if(mates.some(m=>m.n))target=mates.find(m=>m.n);
+ else{if(!cpu.wander||now>=cpu.wanderAt){cpu.wanderAt=now+60;cpu.wander={x:map.slip.x+(random(cpu)-.5)*5,y:map.slip.y+(team?1:-1)*(1+random(cpu)*1.5)};}target=cpu.wander;}
+ let m=go(target);
+ // 目標に近い敵とは適正距離を保って横に動く。入金・ベル中は動かない。
+ const near=threat&&threat.d<char.range*.95;
+ if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
+ if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,keep=threat.d<char.range*.6?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
+ // 落下・着弾の予告は見えてから避ける。
+ for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
+  if(h.type==='lob'&&dist(me,h)<h.r+.5){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
+  if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
+  if(h.type==='horse'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
+ }
+ const centered=inWindow&&map.windows.some(w=>dist(me,w)<WINDOW.radius-.4);
+ if(inWindow){if(centered)m={x:0,y:0,d:0};}
+ if(target===bell&&dist(me,bell)<BELL.radius-.2){m={x:0,y:0,d:0};out.use=1;}
+ const len=Math.hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
+ out.mx=m.x;out.my=m.y;
+ const arc=char.attack.type==='lob',shot=foes.find(f=>f.ready&&f.d<char.range*.95&&(arc||lineClear(me,f,rects,.1)));
+ // 入金中は撃つと進捗が消える。邪魔者が円内にいるときだけ撃つ。
+ const blocked=inWindow&&foes.some(f=>map.windows.some(w=>dist(f,w)<=WINDOW.radius));
+ if(shot&&!out.use&&(!inWindow||blocked)&&!(enough&&me.n&&shot.d>char.range*.7)){
+  const travel=arc?char.attack.delay:shot.d/char.attack.speed,e=()=>(random(cpu)-.5)*2*cpu.error*Math.max(1,shot.d);
+  const lead=Math.min(cpu.rate,1)*.9;
+  out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
+  if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
+  if(me.sup>=char.charge&&char.super.type!=='dash'&&random(cpu)<.12)out.sup=1;
+ }
+ if(char.super.type==='dash'&&(me.sup>=char.charge||me.d2&&now>=me.d2.from)&&me.n>0&&enough&&trip.usable&&len>.5&&trip.s.d>2.5&&threat&&threat.d<6){out.sup=1;out.ax=m.x;out.ay=m.y;}
+ return out;
+}
+export const metaOf=s=>({id:s.id,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});

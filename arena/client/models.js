@@ -1,0 +1,46 @@
+// 仮モデル。基本図形だけで3人の見分けがつく形にする。
+import * as T from '../vendor/three.module.min.js';
+const mats=new Map();
+export const mat=(color,extra={})=>{const k=color+JSON.stringify(extra);if(!mats.has(k))mats.set(k,new T.MeshLambertMaterial({color,...extra}));return mats.get(k);};
+const geos=new Map();
+const geo=(k,f)=>{if(!geos.has(k))geos.set(k,f());return geos.get(k);};
+export function part(kind,size,color,at=[0,0,0],rot=[0,0,0],extra){
+ const g=geo(kind+size.join(),()=>({box:()=>new T.BoxGeometry(...size),ball:()=>new T.SphereGeometry(size[0],16,12),tube:()=>new T.CylinderGeometry(size[0],size[1],size[2],size[3]??14),cap:()=>new T.CapsuleGeometry(size[0],size[1],4,12),gem:()=>new T.OctahedronGeometry(size[0]),ring:()=>new T.TorusGeometry(size[0],size[1],8,20)})[kind]());
+ const m=new T.Mesh(g,mat(color,extra));m.position.set(...at);m.rotation.set(...rot);m.castShadow=true;return m;
+}
+export const TEAM_COLORS=['#d93a24','#1d4fa8'];
+/** 正面は +X。 */
+export function character(char,team){
+ const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
+ const legs=[-1,1].map(s=>{const l=part('box',[.16,.3,.16],'#33241c',[0,.15,s*.13]);body.add(l);return l;});
+ if(char==='vdk'){
+  add('cap',[.25,.24],'#e9eef2',[0,.55,0]);add('box',[.12,.34,.42],'#5cc3d6',[.17,.55,0]);
+  add('ball',[.25],'#f0c49c',[0,1.02,0]);add('tube',[.27,.27,.12],'#2f2a3a',[0,1.15,0]);
+  add('gem',[.2],'#7fe6f5',[0,1.42,0],[0,.4,0],{emissive:'#1f8fa8'});add('box',[.42,.1,.1],'#4a4458',[.35,.6,.2]);
+ }else if(char==='ishihara'){
+  add('cap',[.34,.2],'#f7f3e6',[0,.58,0]);for(const z of [-.18,0,.18])add('box',[.7,.12,.09],'#2d8a57',[0,.6,z]);
+  add('ball',[.27],'#e8b58c',[0,1.08,0]);add('ball',[.285],'#ffd23f',[-.03,1.16,0]);add('box',[.26,.04,.34],'#ffd23f',[.27,1.12,0]);
+  add('tube',[.05,.09,.4],'#6b4a2f',[.38,.62,.22],[0,0,-1.57]);
+ }else{
+  add('cap',[.24,.26],'#2f6b57',[0,.56,0]);add('box',[.16,.5,.38],'#fffdf4',[-.3,.66,0]);add('box',[.05,.5,.38],'#2f8f57',[-.4,.66,0]);
+  add('ball',[.25],'#f0c49c',[0,1.04,0]);add('ball',[.265],'#1f1a18',[-.05,1.11,0]);
+  add('box',[.05,.09,.4],'#1f1a18',[.23,1.05,0]);add('box',[.12,.2,.15],'#fffdf4',[.34,.62,.2]);
+ }
+ for(const z of [-.09,.09])if(char!=='chiba')add('ball',[.035],'#1c1412',[.235,1.05,z]);
+ const scarf=add('ring',[.23,.07],c,[0,.84,0],[Math.PI/2,0,0]);scarf.castShadow=false;
+ g.userData={body,legs,phase:0};return g;
+}
+export function horse(){
+ const g=new T.Group(),a=(...x)=>g.add(part(...x));
+ a('box',[1.3,.5,.5],'#8a4f2a',[0,.95,0]);a('box',[.35,.7,.28],'#8a4f2a',[.65,1.35,0],[0,0,-.5]);a('box',[.5,.26,.26],'#9c5c33',[.95,1.6,0]);a('box',[.4,.6,.1],'#2b1a12',[.5,1.5,0],[0,0,-.5]);
+ for(const [x,z] of [[.45,.17],[.45,-.17],[-.45,.17],[-.45,-.17]])a('box',[.13,.75,.13],'#6d3c1e',[x,.37,z]);
+ a('box',[.5,.1,.54],'#d93a24',[-.05,1.22,0]);a('box',[.1,.5,.1],'#2b1a12',[-.72,.95,0],[0,0,-.5]);return g;
+}
+/** 選択画面の絵。1つの描画器を使い回して画像だけ写す。 */
+export function portraits(targets){
+ let r;try{r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch{return;}
+ r.setSize(400,320);const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#c98b52',2.2));const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(3,5,2);s.add(d);
+ const cam=new T.PerspectiveCamera(28,1.25,.1,20);cam.position.set(3.4,1.5,1.5);cam.lookAt(0,.78,0);
+ for(const [char,canvas] of targets){const m=character(char,0);s.add(m);r.render(s,cam);s.remove(m);canvas.width=400;canvas.height=320;canvas.getContext('2d').drawImage(r.domElement,0,0);}
+ r.dispose();r.forceContextLoss();
+}

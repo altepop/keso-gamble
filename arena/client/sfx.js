@@ -1,0 +1,24 @@
+// 効果音はその場で合成する。最初の操作までは音の装置を起動しない。
+let ctx=null,out=null,volume=.5;
+export function unlock(){if(!ctx){const C=window.AudioContext??window.webkitAudioContext;if(!C)return;try{ctx=new C();out=ctx.createGain();out.connect(ctx.destination);}catch{ctx=null;return;}}setVolume(volume);if(ctx.state==='suspended')ctx.resume().catch(()=>{});}
+export function setVolume(v){volume=v;if(out)out.gain.value=v*v;}
+function tone(f0,f1,len,{type='square',gain=.2,at=0}={}){
+ const t=ctx.currentTime+at,o=ctx.createOscillator(),g=ctx.createGain();o.type=type;o.frequency.setValueAtTime(f0,t);o.frequency.exponentialRampToValueAtTime(Math.max(20,f1),t+len);
+ g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+len);o.connect(g).connect(out);o.start(t);o.stop(t+len);
+}
+let noise;function hiss(len,freq,gain=.25){
+ if(!noise){noise=ctx.createBuffer(1,ctx.sampleRate*.5,ctx.sampleRate);const d=noise.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;}
+ const s=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain(),t=ctx.currentTime;s.buffer=noise;f.type='bandpass';f.frequency.value=freq;g.gain.setValueAtTime(gain,t);g.gain.exponentialRampToValueAtTime(.001,t+len);s.connect(f).connect(g).connect(out);s.start(t);s.stop(t+len);
+}
+const last={},SOUNDS={
+ fire:()=>{hiss(.08,1800,.3);tone(420,160,.08,{gain:.1});},far:()=>hiss(.06,1200,.08),
+ hit:()=>{tone(900,500,.07,{gain:.16});hiss(.05,3000,.2);},hurt:()=>{tone(200,90,.14,{type:'sawtooth',gain:.2});},
+ empty:()=>tone(150,140,.05,{gain:.12}),pick:()=>tone(900,1300,.07,{type:'triangle',gain:.25}),
+ deposit:()=>[0,.08,.16].forEach((at,i)=>tone([660,880,1320][i],[660,880,1320][i],.16,{type:'triangle',gain:.3,at})),
+ lost:()=>[0,.12].forEach((at,i)=>tone([330,247][i],[330,247][i],.18,{type:'triangle',gain:.25,at})),
+ block:()=>{tone(1500,300,.16,{type:'sawtooth',gain:.18});},window:()=>[0,.14].forEach((at,i)=>tone([784,1047][i],[784,1047][i],.22,{type:'sine',gain:.25,at})),
+ bell:()=>{for(let i=0;i<8;i++)tone(1800+i%2*250,1750,.07,{gain:.12,at:i*.07});},boom:()=>{hiss(.25,300,.5);tone(140,40,.25,{type:'sine',gain:.4});},
+ dash:()=>hiss(.18,2400,.2),super:()=>[0,.07,.14].forEach((at,i)=>tone(440*(i+2)/2,440*(i+2)/2,.12,{gain:.14,at})),down:()=>tone(500,60,.4,{type:'sawtooth',gain:.2}),
+ charged:()=>tone(660,1320,.2,{type:'triangle',gain:.2}),end:()=>[0,.15,.3,.45].forEach((at,i)=>tone([523,659,784,1047][i],[523,659,784,1047][i],.3,{type:'triangle',gain:.3,at})),
+};
+export function play(name,gap=40){if(!ctx||ctx.state!=='running'||volume<=0)return;const n=performance.now();if(n-(last[name]??-1e9)<gap)return;last[name]=n;SOUNDS[name]?.();}

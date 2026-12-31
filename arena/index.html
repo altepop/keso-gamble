@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>KESO ARENA</title>
+<meta name="claude:search" content="Top-down 3-on-3 arena shooter in Japanese, playable against computer players in the browser. Pick a character, collect slips in the middle of a station square and hand them in at whichever counter is open. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#f2b632">
+<link rel="stylesheet" href="./client/style.css">
+</head>
+<body>
+<main id="app">
+ <section id="title" class="screen">
+  <header><h1>KESO ARENA</h1><p>中央の伝票を拾って、光っている窓口へ。倒されたら落とす。</p></header>
+  <div id="chars" role="radiogroup" aria-label="キャラクター"></div>
+  <div class="row" id="solo">
+   <label for="size">人数<select id="size"><option value="3">3対3</option><option value="2">2対2</option><option value="1">1対1</option></select></label>
+   <label for="level">CPU<select id="level"><option value="easy">やさしい</option><option value="normal" selected>ふつう</option><option value="hard">強い</option></select></label>
+   <button id="play" class="go">CPUと遊ぶ</button>
+  </div>
+  <form class="row" id="online" hidden>
+   <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
+   <label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label>
+   <button class="go alt">みんなと遊ぶ</button>
+  </form>
+  <p id="message" role="status"></p>
+  <details id="how"><summary>操作と設定</summary>
+   <p>スマホ：左で移動。右の「攻撃」を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻すと取り消し。</p>
+   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、Eを長押しでベル。</p>
+   <div class="row">
+    <label for="volume">音量<input id="volume" type="range" min="0" max="100"></label>
+    <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
+    <label for="padlift">ボタンの高さ<input id="padlift" type="range" min="0" max="120"></label>
+    <label class="check" for="lefty"><input id="lefty" type="checkbox">左右を入れ替える</label>
+    <label class="check" for="shake"><input id="shake" type="checkbox">画面の揺れ</label>
+    <label class="check" for="buzz"><input id="buzz" type="checkbox">振動</label>
+    <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
+   </div>
+  </details>
+ </section>
+ <section id="lobby" class="screen" hidden>
+  <header><h1>部屋 <span id="roomcode"></span></h1><p id="lobbynote"></p></header>
+  <div id="teams"></div>
+  <div class="row"><label for="mychar">キャラ<select id="mychar"></select></label><button id="ready" class="go"></button></div>
+  <div class="row" id="hostbox"><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
+   <label for="rbell">非常ベル<select id="rbell"><option value="1">あり</option><option value="0">なし</option></select></label>
+   <button id="start" class="go">試合開始</button></div>
+  <button id="quit" class="plain">部屋を出る</button>
+ </section>
+ <section id="game" hidden>
+  <div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas></div>
+  <div id="hud">
+   <div id="board"><b class="t0" id="s0">0</b><div><time id="clock">2:30</time><small id="goal"></small></div><b class="t1" id="s1">0</b></div>
+   <div id="gates"></div>
+   <div id="banner" role="status"></div>
+   <button id="leave" class="plain">やめる</button>
+   <small id="net"></small>
+  </div>
+  <div id="pads">
+   <div id="move" class="pad"><i></i></div>
+   <button id="bell" class="act" hidden>ベル<br>長押し</button>
+   <div id="super" class="pad act"><i></i><span>必殺</span></div>
+   <div id="attack" class="pad act"><i></i><span>攻撃</span></div>
+  </div>
+ </section>
+ <section id="result" class="screen" hidden>
+  <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
+  <ol id="moments"></ol>
+  <div class="scroll"><table><thead><tr><th>名前</th><th>入金</th><th>阻止</th><th>護衛</th><th>撃破</th><th>デス</th><th>与ダメ</th><th>回復</th></tr></thead><tbody id="rows"></tbody></table></div>
+  <div class="row"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button></div>
+  <p id="votes" role="status"></p>
+ </section>
+</main>
+<script src="./client/env.js"></script>
+<script type="module" src="./client/main.js"></script>
+</body>
+</html>
