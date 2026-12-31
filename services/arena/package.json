@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.mjs",
     "demo": "node demo.mjs",
+    "demo:prepare": "cd ../valorant-results && for f in players reward-accounts discord-config; do [ -f $f.json ] || cp $f.example.json $f.json; done",
     "test": "node --test test/*.test.mjs",
     "build:three": "node build-three.mjs"
   },

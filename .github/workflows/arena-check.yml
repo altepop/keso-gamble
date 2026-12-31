@@ -26,4 +26,5 @@ jobs:
       - run: npm --prefix services/arena ci --no-audit --no-fund
       - run: npm --prefix services/arena run build:three -- --check
       - run: node --test tests/arena-*.test.js
+      - run: npm --prefix services/arena run demo:prepare
       - run: npm --prefix services/arena test
