@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Room,LIMITS} from '../arena/shared/room.js';
-import {ticks} from '../arena/shared/config.js';
+import {ticks,CHARS} from '../arena/shared/config.js';
 let serial=0;
 function guest(room,opt={}){const inbox=[],send=m=>inbox.push(JSON.parse(JSON.stringify(m)));const m=room.join(send,{name:'g'+ ++serial,newToken:'t'+serial,...opt});return {m,send,inbox,last:t=>inbox.findLast(x=>x.t===t),say:x=>room.receive(m,x)};}
 const make=(n,size=3)=>{const r=new Room('ABCDE',{seed:5}),g=Array.from({length:n},()=>guest(r));g[0].say({t:'config',size,mode:'vault'});for(const x of g)x.say({t:'seat',ready:true});return [r,g];};
@@ -29,7 +29,7 @@ test('全員切断が30秒続くと無効試合、部屋は残らない',()=>{le
 test('再送・逆順・過剰な入力で得をしない',()=>{
  const [r,g]=make(2,1);g[0].say({t:'start'});const p=r.match.players.find(x=>x.id===g[0].m.id),x=p.x;
  for(let s=1;s<=40;s++)g[0].say({t:'in',s,mx:1,my:0});g[0].say({t:'in',s:3,mx:-1,my:0});assert.ok(g[0].m.queue.length<=LIMITS.queue);
- spin(r,30);assert.ok(p.x-x<=2.8+1e-6,'1秒で進めるのは2.8マスまで');assert.equal(g[0].m.ack,40);
+ spin(r,30);assert.ok(p.x-x<=CHARS[p.char].speed+1e-6,'1秒で進めるのは足の速さまで');assert.equal(g[0].m.ack,40);
 });
 test('入力を捨てるときも射撃は残す',()=>{const [r,g]=make(2,1);g[0].say({t:'start'});g[0].say({t:'in',s:1,fire:1,ax:3,ay:0});for(let s=2;s<=9;s++)g[0].say({t:'in',s});r.tick();assert.equal(r.match.players.find(p=>p.id===g[0].m.id).ammo<3,true);});
 test('相手には自分だけの情報を送らない',()=>{const [r,g]=make(2,1);g[0].say({t:'start'});spin(r,2);const v=g[0].last('snap').v,foe=v.players.find(p=>p.id===g[1].m.id);assert.equal(foe.ammo,undefined);assert.equal(foe.mv,undefined);assert.ok(v.players.find(p=>p.id===g[0].m.id).mv);});

@@ -1,18 +1,18 @@
 // CPU。viewFor が返す「そのチームに見えている情報」だけを使い、人間と同じ入力を返す。
-import {CHARS,MAPS,DT,ticks,SPEED,WINDOW,BELL,SLIP,BALL} from './config.js';
-import {dist,lineClear,random} from './geometry.js';
+import {CHARS,MAPS,DT,ticks,WINDOW,BELL,SLIP,BALL} from './config.js';
+import {dist,lineClear,random,circleHitsRect} from './geometry.js';
 import {openWindows,matchTicks,solidOf,NO_INPUT} from './sim.js';
 
 export const LEVELS={easy:{react:.45,error:.22,rate:.45},normal:{react:.25,error:.1,rate:.8},hard:{react:.18,error:.045,rate:1}};
 // 予告攻撃は一定割合で見落とす。同じ攻撃に対する判断は途中で変えない。
-const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;return (n>>>0)%100<cpu.rate*55;};
+const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;return (n>>>0)%100<cpu.rate*(h.type==='lob'?35:55);};
 export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...(LEVELS[level]??LEVELS.normal),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
 
 const fields=new Map();
 // 目的地からの歩数表。壁の並びが同じ間は使い回す。
 function field(map,rects,key,tx,ty){
  const id=`${map.id}|${key}|${tx}|${ty}`;let f=fields.get(id);if(f)return f;
- const solid=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||rects.some(r=>x>=r.x&&x<r.x+r.w&&y>=r.y&&y<r.y+r.h);
+ const solid=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||rects.some(r=>circleHitsRect(x+.5,y+.5,.35,r));
  f=new Float32Array(map.w*map.h).fill(Infinity);f[ty*map.w+tx]=0;const q=[[tx,ty]];
  // 距離は1と√2の2種だけなので、改善した升を入れ直す単純な探索で足りる。
  for(let i=0;i<q.length;i++){const [x,y]=q[i],d=f[y*map.w+x];
@@ -61,7 +61,7 @@ function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now}){
 export function think(cpu,meta,view,meId){
  const me=view.players.find(p=>p.id===meId);if(!me?.alive||view.ph==='end'||view.k<view.h)return NO_INPUT;
  const map=MAPS[meta.mapId],soccer=!!view.ball,info=Object.fromEntries(meta.players.map(p=>[p.id,p])),team=info[meId].team,char=CHARS[info[meId].char];
- const wood=map.wood.filter((_,i)=>view.wood[i]>0),cleared=soccer&&view.ph==='overtime',rects=[...solidOf(meta.mapId,cleared),...wood],key=view.wood.map(h=>h>0?1:0).join('')+cleared;
+ const wood=map.wood.filter((_,i)=>view.wood[i]>0),cleared=soccer&&view.ph==='overtime',rects=[...solidOf(meta.mapId,cleared),...wood,...view.walls],key=view.wood.map(h=>h>0?1:0).join('')+cleared+view.walls.map(w=>w.id).join();
  const now=view.k,go=to=>steer(map,rects,key,me,to);
  // 反応の遅れ：見えた敵の位置を遅らせて参照し、見え始めた直後は撃たない。
  const visible=view.players.filter(p=>info[p.id].team!==team&&p.alive&&!p.hidden);
@@ -74,12 +74,12 @@ export function think(cpu,meta,view,meId){
  const out={...NO_INPUT};
  // 窓口：着くころに開いている所を選ぶ。
  const clock={phase:view.ph,bellUntil:view.bu,first:meta.first},open=openWindows(clock,now),cycle=ticks(WINDOW.cycle);
- const trips=map.windows.map((w,i)=>{const s=go(w),arrive=now+Math.ceil((s.d/SPEED+WINDOW.hold)/DT),swap=(Math.floor(now/cycle)+1)*cycle;
-  const usable=openWindows(clock,arrive)[i],wait=usable?0:Math.max(0,(swap-arrive)*DT);return {w,i,s,cost:s.d/SPEED+(usable?0:wait+2),usable,arrive};}).sort((a,b)=>a.cost-b.cost);
+ const trips=map.windows.map((w,i)=>{const s=go(w),arrive=now+Math.ceil((s.d/char.speed+WINDOW.hold)/DT),swap=(Math.floor(now/cycle)+1)*cycle;
+  const usable=openWindows(clock,arrive)[i],wait=usable?0:Math.max(0,(swap-arrive)*DT);return {w,i,s,cost:s.d/char.speed+(usable?0:wait+2),usable,arrive};}).sort((a,b)=>a.cost-b.cost);
  const trip=trips[0]??{w:null,usable:false,s:{d:0}},left=(matchTicks(meta)-now)*DT,gold=view.ph==='overtime';
  const fieldSlips=view.slips.map(o=>({...o,d:dist(me,o)})).sort((a,b)=>a.d-b.d);
  const threat=foes[0],hurt=me.hp<char.hp*.35;
- const enough=me.n>=SLIP.max||gold||me.n>0&&(!fieldSlips.length||fieldSlips[0].d>4||hurt||left<trip.s.d/SPEED+6||me.n===2&&fieldSlips[0].d>1.5);
+ const enough=me.n>=SLIP.max||gold||me.n>0&&(!fieldSlips.length||fieldSlips[0].d>4||hurt||left<trip.s.d/char.speed+6||me.n===2&&fieldSlips[0].d>1.5);
  const inWindow=me.n>0&&map.windows.some((w,i)=>open[i]&&dist(me,w)<WINDOW.radius-.1);
  const carrier=foes.filter(f=>f.n>0).sort((a,b)=>b.n-a.n||a.d-b.d)[0];
  // 伝票ごとに一番近い味方が取りに行き、残りは護衛か妨害に回る。
@@ -102,6 +102,8 @@ export function think(cpu,meta,view,meId){
  const near=threat&&threat.d<char.range*.95;
  if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
  if(charge||target===cpu.wander){if(near&&lineClear(me,threat,rects)){const x=(threat.x-me.x)/threat.d,y=(threat.y-me.y)/threat.d,keep=threat.d<char.range*.6?-.5:.35;m={x:x*keep-y*cpu.strafe*.8,y:y*keep+x*cpu.strafe*.8,d:1};}}
+ // 投擲役は詰められたら下がりながら投げる。
+ if(char.attack.type==='lob'&&threat&&threat.d<4&&!me.n&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
  for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
   if(h.type==='lob'&&dist(me,h)<h.r+.5){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
@@ -118,11 +120,22 @@ export function think(cpu,meta,view,meId){
  // 入金中は撃つと進捗が消える。邪魔者が円内にいるときだけ撃つ。
  const blocked=inWindow&&foes.some(f=>map.windows.some(w=>dist(f,w)<=WINDOW.radius));
  if(shot&&!out.use&&(!inWindow||blocked)&&!(enough&&me.n&&shot.d>char.range*.7)){
-  const travel=arc?char.attack.delay:shot.d/char.attack.speed,e=()=>(random(cpu)-.5)*2*cpu.error*Math.max(1,shot.d);
+  const travel=arc?char.attack.delay:shot.d/(char.attack.speed??99),e=()=>(random(cpu)-.5)*2*cpu.error*Math.max(1,shot.d);
   const lead=Math.min(cpu.rate,1)*.9;
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
   if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
-  if(me.sup>=char.charge&&char.super.type!=='dash'&&random(cpu)<.12)out.sup=1;
+  if(me.sup>=char.charge&&['horse','triangle'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
+  if(out.fire&&['big','bounce'].includes(char.gadget.type)&&now>=me.g&&random(cpu)<.3)out.gad=1;
+ }
+ // 支援・自己強化・壁とガジェットは状況で使う。
+ const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
+ if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.35&&all.reduce((n,p)=>n+ratio(p),0)/all.length>.5)out.sup=2;}
+ if(chance&&full&&sup.type==='rage'&&close&&close.d<4&&ratio(me)<.7)out.sup=2;
+ if(chance&&full&&sup.type==='wall'&&close&&close.d>2.5&&close.d<6.5&&(ratio(me)<.55||me.n>0)){out.sup=1;out.fire=0;out.ax=(close.x-me.x)/close.d*1.4;out.ay=(close.y-me.y)/close.d*1.4;}
+ if(chance&&ready){
+  const thief=close&&(view.ball?.o===close.id||close.n>0);
+  if(gad==='cash'&&me.ammo<1&&ratio(me)>.5&&close&&close.d<char.range||gad==='shove'&&close&&close.d<2&&(thief||ratio(me)<.6)||gad==='heal'&&[me,...mates.filter(m=>dist(m,me)<3.3)].filter(p=>ratio(p)<.7).length>=(mates.length?2:1)
+   ||gad==='lunge'&&close&&close.d>2.4&&close.d<4.3&&charge)out.gad=1;
  }
  if(char.super.type==='dash'&&(me.sup>=char.charge||me.d2&&now>=me.d2.from)&&me.n>0&&enough&&trip.usable&&len>.5&&!soccer&&trip.s.d>2.5&&threat&&threat.d<6){out.sup=1;out.ax=m.x;out.ay=m.y;}
  return out;

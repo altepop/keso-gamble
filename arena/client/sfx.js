@@ -21,6 +21,7 @@ const last={},SOUNDS={
  dash:()=>hiss(.18,2400,.2),super:()=>[0,.07,.14].forEach((at,i)=>tone(440*(i+2)/2,440*(i+2)/2,.12,{gain:.14,at})),down:()=>tone(500,60,.4,{type:'sawtooth',gain:.2}),
  kick:()=>{tone(220,70,.12,{type:'sine',gain:.5});hiss(.05,900,.3);},bounce:()=>tone(300,180,.05,{type:'sine',gain:.18}),go:()=>tone(1900,1850,.35,{gain:.12}),
  goal:()=>{hiss(.9,900,.35);[0,.1,.2,.3,.45].forEach((at,i)=>tone([523,659,784,1047,1319][i],[523,659,784,1047,1319][i],.3,{type:'triangle',gain:.3,at}));},
+ slash:()=>{hiss(.13,3200,.35);tone(700,200,.1,{type:'sawtooth',gain:.08});},heal:()=>[0,.07].forEach((at,i)=>tone([740,988][i],[740,988][i],.14,{type:'sine',gain:.22,at})),gadget:()=>{tone(520,1040,.12,{type:'triangle',gain:.28});},deny:()=>tone(180,120,.12,{gain:.15}),
  charged:()=>tone(660,1320,.2,{type:'triangle',gain:.2}),end:()=>[0,.15,.3,.45].forEach((at,i)=>tone([523,659,784,1047][i],[523,659,784,1047][i],.3,{type:'triangle',gain:.3,at})),
 };
 export function play(name,gap=40){if(!ctx||ctx.state!=='running'||volume<=0)return;const n=performance.now();if(n-(last[name]??-1e9)<gap)return;last[name]=n;SOUNDS[name]?.();}

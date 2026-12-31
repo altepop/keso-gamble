@@ -5,7 +5,7 @@ import {CHARS,MAPS,TICK,ticks,RADIUS} from '../arena/shared/config.js';
 import {circleHitsRect,inRect,dist} from '../arena/shared/geometry.js';
 import {createCpu,think,metaOf} from '../arena/shared/cpu.js';
 
-const map=MAPS.station,still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0};
+const map=MAPS.station,still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0,gad:0};
 // 1対1。伝票の生成と自動勝敗に邪魔されない位置から始める。
 function duel(a='vdk',b='vdk',opt={}){
  const s=createMatch({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b}],size:1,seed:3,...opt});s.first=0;
@@ -91,10 +91,10 @@ test('同時入金は両軍を集計してから高得点側を勝ちとする',
 });
 test('未入金の伝票は上限を超えて生成しない',()=>{const [s,p,e]=duel();put(p,12,2);put(e,12,16);run(s,ticks(60));assert.ok(s.slips.length<=6);assert.equal(s.slips.length,6);});
 test('壊れた入力は無害な値に直す',()=>{
- assert.deepEqual(cleanInput(null),still);const i=cleanInput({mx:50,my:NaN,ax:Infinity,ay:'x',fire:7,sup:1,use:1,x:3});assert.deepEqual(i,{mx:1,my:0,ax:0,ay:0,fire:0,sup:1,use:1});assert.ok(Math.hypot(cleanInput({mx:1,my:1}).mx,cleanInput({mx:1,my:1}).my)<=1.0001);
+ assert.deepEqual(cleanInput(null),still);const i=cleanInput({mx:50,my:NaN,ax:Infinity,ay:'x',fire:7,sup:1,use:1,x:3});assert.deepEqual(i,{mx:1,my:0,ax:0,ay:0,fire:0,sup:1,use:1,gad:0});assert.ok(Math.hypot(cleanInput({mx:1,my:1}).mx,cleanInput({mx:1,my:1}).my)<=1.0001);
 });
 function cpuMatch(seed){
- const chars=Object.keys(CHARS),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+ const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%6]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
  while(s.phase!=='end'){
   const held=s.slips.length+s.players.reduce((n,p)=>n+p.slips,0);assert.ok(held<=8);
   for(const p of s.players){assert.ok(Number.isFinite(p.x+p.y+p.hp)&&p.x>=RADIUS-1e-6&&p.x<=map.w-RADIUS+1e-6);assert.ok(!map.stone.some(r=>inRect(p,r)),'壁の中');assert.ok(p.slips<=3);}
@@ -140,6 +140,6 @@ test('同点なら障害物が消えた1分の延長、1点で決着、無得点
  const [t]=soccer();t.stopped=t.tick-(ticks(150)-1);run(t,1+ticks(63)+1);assert.equal(t.phase,'end');assert.equal(t.winner,null);
 });
 test('サッカーのCPU戦も必ず終わり、球と選手は場内に残る',()=>{
- for(const seed of [1,2,3]){const chars=Object.keys(CHARS),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+ for(const seed of [1,2,3]){const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%6]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'ball'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
   while(s.phase!=='end'){step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));assert.ok(s.tick<ticks(260));assert.ok(s.ball.x>=.2&&s.ball.x<=20.8&&s.ball.y>=.2&&s.ball.y<=32.8);if(s.overtimeAt===null)assert.ok(!F.stone.some(r=>inRect(s.ball,r)));}}
 });

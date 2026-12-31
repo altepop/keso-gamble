@@ -1,6 +1,7 @@
 import * as T from '../vendor/three.module.min.js';
 import {CHARS,WINDOW,BELL,TICK,TEAMS,AMMO,BALL,ticks} from '../shared/config.js';
 import {triangle} from '../shared/geometry.js';
+import {wallSpot,sharePlan} from '../shared/sim.js';
 import {part,character,horse,TEAM_COLORS} from './models.js';
 
 const LIFT=1.02,FOV=Math.PI/6; // 見下ろす角度
@@ -88,6 +89,7 @@ export class Renderer{
  }
  pointer(cx,cy){const r=this.canvas.getBoundingClientRect();this.ray.setFromCamera(new T.Vector2((cx-r.left)/r.width*2-1,1-(cy-r.top)/r.height*2),this.cam);const hit=this.ray.ray.intersectPlane(this.plane,this.v);return hit?{x:hit.x,y:-hit.z}:null;}
  screen(x,y,h){this.v.set(x,h,-y).project(this.cam);return {x:(this.v.x+1)/2*this.w,y:(1-this.v.y)/2*this.h};}
+ slash(x,y,a){(this.slashes??=[]).push({x,y,a,t:0,id:this.slashId=(this.slashId??0)+1});}
  burst(x,y,color,n=8,speed=3){for(let i=0;i<n&&this.bits.length<160;i++){const a=Math.random()*7,v=speed*(.4+Math.random());this.bits.push({x,y,h:.6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vh:1+Math.random()*3,life:.45,color});}}
  number(x,y,text,color){this.nums.push({x:x+(Math.random()-.5)*.4,y,text,color,t:0});}
  keep(id,make){let m=this.pool.get(id);if(!m){m=make();this.scene.add(m);this.pool.set(id,m);}m.userData.used=this.frame;return m;}
@@ -108,10 +110,13 @@ export class Renderer{
   }
   for(const o of v.slips){const m=this.keep('o'+o.id,()=>{const q=new T.Group();q.add(part('box',[.34,.05,.5],o.g?'#ffcf33':'#fffef5',[0,0,0]),part('box',[.22,.06,.05],'#d93a24',[0,.005,-.13]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.02]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.12]));q.scale.setScalar(o.g?1.7:1.15);return q;});m.position.set(...P(o.x,o.y,.42+Math.sin(now*.12+o.id)*.07));m.rotation.set(.5,now*.04+o.id,0);}
   for(const b of v.shots){
-   const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='ishihara'?part('tube',[.15,.15,.07],'#ffd23f',[0,0,0],[0,0,0],{emissive:'#a86b00'}):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
+   const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='matsumoto'?part('ring',[.36,.08],'#ffd23f',[0,0,0],[0,Math.atan2(b.vy,b.vx)+Math.PI/2,0],{emissive:'#7a4bb0'}):c==='fujimura'?part('tube',[.09,.09,.6],'#ff5a3c',[0,0,0],[0,Math.atan2(b.vy,b.vx),-Math.PI/2],{emissive:'#c42410'}):c==='ishihara'?part('tube',[.15,.15,.07],'#ffd23f',[0,0,0],[0,0,0],{emissive:'#a86b00'}):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
    if(!m.userData.halo){m.userData.halo=this.flat(new T.CircleGeometry(.26,16),TEAM_COLORS[b.t],-.5,.55);m.add(m.userData.halo);}
    const t=Math.min(late,b.l/Math.hypot(b.vx,b.vy));m.position.set(...P(b.x+b.vx*t,b.y+b.vy*t,.55));
   }
+  for(const w of v.walls){const m=this.keep('w'+w.id,()=>{const q=new T.Group();q.add(part('box',[w.w,.75,w.h],'#ffd23f',[0,.4,0]));const long=Math.max(w.w,w.h);for(let i=0;i<5;i++){const o=-long/2+long*(i+.5)/5;q.add(part('box',w.w>w.h?[.26,.77,w.h+.02]:[w.w+.02,.77,.26],'#2a1a12',w.w>w.h?[o,.4,0]:[0,.4,o]));}for(const o of [-1,1])q.add(part('ball',[.12],'#ff5a3c',w.w>w.h?[o*w.w/2.2,.9,0]:[0,.9,o*w.h/2.2],[0,0,0],{emissive:'#c42410'}));return q;});m.position.set(...P(w.x+w.w/2,w.y+w.h/2,w.u-now<20&&Math.floor(now/3)%2?-.08:0));}
+  for(const z of v.zones){const m=this.keep('z'+z.id,()=>{const q=new T.Group();q.add(this.flat(new T.CircleGeometry(z.r,32),'#3f9ec4',.022,.45),this.flat(new T.RingGeometry(z.r-.07,z.r,32),TEAM_COLORS[z.t],.024,.9));return q;});m.position.set(...P(z.x,z.y));m.children[0].material.opacity=.45*Math.min(1,(z.u-now)/20);}
+  this.slashes=(this.slashes??[]).filter(f=>(f.t+=dt)<.16);for(const f of this.slashes){const m=this.keep('s'+f.id,()=>{const q=this.flat(new T.RingGeometry(.5,CHARS.seira.range,24,1,-CHARS.seira.attack.arc/2,CHARS.seira.attack.arc),'#fff',.6,.85);q.material.side=T.DoubleSide;return q;});m.position.set(...P(f.x,f.y,.6));m.rotation.y=f.a;m.material.opacity=.85*(1-f.t/.16);}
   for(const h of v.haz){
    const foe=h.t!==g.team,col=TEAM_COLORS[h.t],p=Math.min(1,Math.max(0,(now-h.s)/(h.at-h.s)));
    if(h.type==='lob'){
@@ -138,8 +143,13 @@ export class Renderer{
  drawAim(aim){
   const me=this.shown.find(p=>p.id===this.game.me&&p.x!==undefined&&p.alive),show=aim&&me;this.aimLine.visible=this.aimDot.visible=this.aimTri.visible=false;if(!show)return;
   const c=CHARS[this.game.info[me.id].char],shot=this.game.view.ball?.o===me.id?(aim.key==='sup'?BALL.power:BALL.kick):null,kind=shot?{type:'kick'}:aim.key==='sup'?c.super:c.attack,range=shot?shot.distance:aim.key==='sup'?c.super.range:c.range,len=Math.min(range,Math.hypot(aim.x,aim.y)),a=Math.atan2(aim.y,aim.x);
+  if(kind.type==='share'||kind.type==='rage'||kind.type==='slash'){this.aimDot.visible=true;this.aimDot.scale.setScalar(range);this.aimDot.position.set(...P(me.x,me.y,.05));if(kind.type!=='slash')return;}
+  if(kind.type==='wall'){
+   // サーバーと同じ条件で置ける場所か調べ、置けないときは赤く示す。
+   const v=this.game.view,aimed={x:Math.cos(a),y:Math.sin(a),len},spot=wallSpot({mode:this.game.meta.mode,mapId:this.game.meta.mapId,overtimeAt:v.ot,wood:this.game.map.wood.map((w,i)=>({...w,hp:v.wood[i]})),walls:v.walls,ball:v.ball,players:this.shown.filter(p=>p.x!==undefined)},me,aimed),flat=Math.abs(aimed.y)>=Math.abs(aimed.x);
+   this.aimLine.visible=true;this.aimLine.material.color.set(spot?'#ffd84a':'#ff3b20');this.aimLine.scale.set(flat?kind.length:kind.thick,1,flat?kind.thick:kind.length);this.aimLine.rotation.y=0;this.aimLine.position.set(...P(me.x+aimed.x*len,me.y+aimed.y*len,.05));return;}
   if(kind.type==='lob'||kind.type==='triangle'){const m=kind.type==='lob'?this.aimDot:this.aimTri;m.visible=true;if(kind.type==='lob')m.scale.setScalar(kind.radius);m.position.set(...P(me.x+Math.cos(a)*len,me.y+Math.sin(a)*len,.05));return;}
-  const width=kind.type==='horse'?kind.width:kind.type==='spread'?1.1:kind.type==='dash'?.7:kind.type==='kick'?.6:.3;this.aimLine.material.color.set(aim.key==='sup'?'#ffd84a':'#fff');this.aimLine.visible=true;this.aimLine.scale.set(range,1,width);this.aimLine.rotation.y=a;this.aimLine.position.set(...P(me.x+Math.cos(a)*range/2,me.y+Math.sin(a)*range/2,.05));
+  const width=kind.type==='horse'?kind.width:kind.type==='spread'?1.1:kind.type==='wave'?.84:kind.type==='dash'?.7:kind.type==='kick'?.6:.3;this.aimLine.material.color.set(aim.key==='sup'?'#ffd84a':'#fff');this.aimLine.visible=true;this.aimLine.scale.set(range,1,width);this.aimLine.rotation.y=a;this.aimLine.position.set(...P(me.x+Math.cos(a)*range/2,me.y+Math.sin(a)*range/2,.05));
  }
  overlay(dt,now){
   const c=this.ctx,g=this.game,v=g.view,k=Math.min(this.w,this.h*16/9)/900,font=n=>`800 ${Math.max(10,n*k)}px "Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif`;c.clearRect(0,0,this.w,this.h);c.textAlign='center';c.lineJoin='round';
@@ -149,10 +159,14 @@ export class Renderer{
    const i=g.info[p.id],max=CHARS[i.char].hp,s=this.screen(p.x,p.y,1.85),W=62*k,H=8*k,x=s.x-W/2,y=s.y,mine=p.id===g.me;c.globalAlpha=p.bush?.6:1;
    text(TEAMS[i.team].mark+' '+i.name,s.x,y-4*k,11,mine?'#ffe98a':'#fff');c.fillStyle='#2a1a12';c.fillRect(x-2,y-1,W+4,H+3);c.fillStyle=mine?'#7ed957':i.team===g.team?'#8fc7ff':'#ff8a70';c.fillRect(x,y+.5,W*p.hp/max,H);
    if(mine)for(let a=0;a<AMMO;a++){const w=(W-4)/3;c.fillStyle='#2a1a12';c.fillRect(x+a*(w+2)-1,y+H+2,w+2,6*k);c.fillStyle='#ffb52e';c.fillRect(x+a*(w+2),y+H+3,w*Math.min(1,Math.max(0,p.ammo-a)),4*k);}
+   const tags=[p.fx&1&&['回転中','#ff9ac0'],p.fx&2&&['減速','#8fd3f0'],p.fx&4&&['高騰','#a8f5ff'],p.fx&8&&['強化','#ffe98a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-(p.n?40:18)*k,10,f));
    for(let a=0;a<p.n;a++){c.fillStyle=v.ph==='overtime'?'#ffcf33':'#fffef5';c.strokeStyle='#2a1a12';c.lineWidth=2;c.beginPath();c.rect(s.x-(p.n*13*k)/2+a*13*k,y-36*k,11*k,15*k);c.fill();c.stroke();}
    const bar=p.d?p.d/ticks(WINDOW.hold):p.b?p.b/ticks(BELL.hold):0;if(bar){const q=this.screen(p.x,p.y,.8);c.lineWidth=7*k;c.strokeStyle='#2a1a12';c.beginPath();c.arc(q.x,q.y,34*k,0,7);c.stroke();c.strokeStyle='#ffd84a';c.lineWidth=5*k;c.beginPath();c.arc(q.x,q.y,34*k,-Math.PI/2,-Math.PI/2+bar*Math.PI*2);c.stroke();}
    c.globalAlpha=1;
   }
+  // 均等配分は発動前に、分け合った後のHPを示す。
+  const me=this.shown.find(p=>p.id===g.me&&p.alive&&p.x!==undefined);if(me&&g.info[me.id].char==='matsumoto'&&me.sup>=CHARS.matsumoto.charge&&v.ball?.o!==me.id){
+   const near=this.shown.filter(p=>p.alive&&p.x!==undefined&&g.info[p.id].team===g.team&&Math.hypot(p.x-me.x,p.y-me.y)<=CHARS.matsumoto.super.radius);if(near.length>1)sharePlan(near.map(p=>({hp:p.hp,max:CHARS[g.info[p.id].char].hp}))).forEach((h,i)=>{const p=near[i],s=this.screen(p.x,p.y,1.85),d=Math.round(h-p.hp);if(d)text((d>0?'＋':'−')+Math.abs(d),s.x+50*k,s.y+8*k,12,d>0?'#b8f59a':'#ffc2b3');});}
   this.drawBallHint(c,k);
   this.nums=this.nums.filter(n=>(n.t+=dt)<.7);for(const n of this.nums){const p=this.screen(n.x,n.y,1.3+n.t*1.6);c.globalAlpha=Math.min(1,(0.7-n.t)*4);text(n.text,p.x,p.y,19,n.color);}c.globalAlpha=1;
  }

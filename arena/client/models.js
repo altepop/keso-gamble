@@ -21,6 +21,18 @@ export function character(char,team){
   add('cap',[.34,.2],'#f7f3e6',[0,.58,0]);for(const z of [-.18,0,.18])add('box',[.7,.12,.09],'#2d8a57',[0,.6,z]);
   add('ball',[.27],'#e8b58c',[0,1.08,0]);add('ball',[.285],'#ffd23f',[-.03,1.16,0]);add('box',[.26,.04,.34],'#ffd23f',[.27,1.12,0]);
   add('tube',[.05,.09,.4],'#6b4a2f',[.38,.62,.22],[0,0,-1.57]);
+ }else if(char==='matsumoto'){
+  add('cap',[.27,.24],'#8a5bb0',[0,.56,0]);add('box',[.06,.3,.34],'#fffdf4',[.25,.6,0]);for(const y of [.54,.66])add('box',[.03,.04,.2],'#2a1a12',[.29,y,0]);
+  add('ball',[.26],'#eebd95',[0,1.05,0]);add('ball',[.27],'#5a3a24',[-.06,1.12,0]);for(const z of [-.29,.29])add('tube',[.1,.1,.08],'#ffd23f',[0,1.05,z],[Math.PI/2,0,0]);add('ring',[.28,.035],'#ffd23f',[0,1.08,0],[0,Math.PI/2,0]);
+  add('tube',[.17,.06,.34],'#ffd23f',[.42,.62,.2],[0,0,-1.57]);
+ }else if(char==='seira'){
+  add('cap',[.28,.24],'#e86a9a',[0,.56,0]);add('tube',[.22,.4,.26],'#f7a8c4',[0,.36,0]);
+  add('ball',[.26],'#f3c8a2',[0,1.05,0]);add('ball',[.285],'#7a3b2e',[-.06,1.1,0]);for(const z of [-.3,.3])add('cap',[.1,.3],'#7a3b2e',[-.08,.9,z]);add('gem',[.1],'#ffd23f',[.05,1.36,.12]);
+  add('box',[.12,.12,.12],'#4a4458',[.36,.6,.24]);add('box',[.85,.2,.05],'#dfe8ee',[.82,.62,.24]);add('box',[.06,.1,.3],'#ffd23f',[.42,.62,.24]);
+ }else if(char==='fujimura'){
+  add('cap',[.26,.26],'#1f4e79',[0,.57,0]);for(const z of [-.13,.13])add('box',[.54,.5,.07],'#ffb52e',[0,.6,z]);add('box',[.55,.08,.44],'#f4f7e8',[0,.52,0]);
+  add('ball',[.25],'#e6b48a',[0,1.05,0]);add('ball',[.28],'#fffdf4',[-.02,1.14,0]);add('box',[.2,.05,.42],'#fffdf4',[.2,1.12,0]);add('box',[.05,.1,.56],'#2d8a57',[0,1.2,0]);
+  add('tube',[.05,.05,.5],'#e53a24',[.44,.62,.2],[0,0,-1.57],{emissive:'#8a1408'});add('tube',[.06,.06,.16],'#2a1a12',[.18,.62,.2],[0,0,-1.57]);
  }else{
   add('cap',[.24,.26],'#2f6b57',[0,.56,0]);add('box',[.16,.5,.38],'#fffdf4',[-.3,.66,0]);add('box',[.05,.5,.38],'#2f8f57',[-.4,.66,0]);
   add('ball',[.25],'#f0c49c',[0,1.04,0]);add('ball',[.265],'#1f1a18',[-.05,1.11,0]);
@@ -40,7 +52,7 @@ export function horse(){
 export function portraits(targets){
  let r;try{r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch{return;}
  r.setSize(400,320);const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#c98b52',2.2));const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(3,5,2);s.add(d);
- const cam=new T.PerspectiveCamera(28,1.25,.1,20);cam.position.set(3.4,1.5,1.5);cam.lookAt(0,.78,0);
+ const cam=new T.PerspectiveCamera(28,1.25,.1,20);cam.position.set(3.7,1.5,1.6);cam.lookAt(0,.78,0);
  for(const [char,canvas] of targets){const m=character(char,0);s.add(m);r.render(s,cam);s.remove(m);canvas.width=400;canvas.height=320;canvas.getContext('2d').drawImage(r.domElement,0,0);}
  r.dispose();r.forceContextLoss();
 }

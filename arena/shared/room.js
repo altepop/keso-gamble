@@ -79,14 +79,16 @@ export class Room{
   }
   return best.team;
  }
+ /** 同じ組で重ならず、試合ごとに顔ぶれが変わるように選ぶ。 */
+ pickCpu(team,salt){const order=CHAR_IDS.map((_,i)=>CHAR_IDS[(i+this.seed+this.serial*2+salt)%CHAR_IDS.length]);return order.find(c=>!team.some(s=>s.char===c))??order[0];}
  start({teams=null}={}){
   const size=this.config.size,ready=this.members.filter(m=>m.send&&(m.ready||m.id===this.host||teams?.has(m.id)));
   // 待った回数の多い人から席に着く。
   const list=ready.sort((a,b)=>b.waited-a.waited||a.joined-b.joined).slice(0,size*2);if(!list.length)return false;
   const team=teams&&list.every(m=>teams.has(m.id))?list.map(m=>teams.get(m.id)):this.split(list,size);
   const seats=list.map((m,i)=>({id:m.id,name:m.name,team:team[i],char:m.char,cpu:false}));
-  for(const t of [0,1])for(let i=seats.filter(s=>s.team===t).length,k=0;i<size;i++,k++)
-   seats.push({id:1000+t*10+i,name:'CPU'+(t*size+i+1),team:t,char:CHAR_IDS.find(c=>!seats.some(s=>s.team===t&&s.char===c))??CHAR_IDS[k%CHAR_IDS.length],cpu:true});
+  for(const t of [0,1])for(let i=seats.filter(s=>s.team===t).length;i<size;i++)
+   seats.push({id:1000+t*10+i,name:'CPU'+(t*size+i+1),team:t,char:this.pickCpu(seats.filter(s=>s.team===t),t*3+i),cpu:true});
   for(const m of this.members){m.inMatch=list.includes(m);if(m.inMatch)m.waited=0;else if(m.ready)m.waited++;m.queue=[];m.ack=0;m.last=NO_INPUT;}
   for(let i=0;i<list.length;i++)for(let j=0;j<i;j++){const k=[list[i].id,list[j].id].sort((a,b)=>a-b).join('-');this.pairs[k]=team[i]===team[j]?(this.pairs[k]??0)+1:0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;

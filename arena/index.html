@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>KESO ARENA</title>
-<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick a character, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
+<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick one of six characters with their own attack, super, gadget and trait, then play a two-goal street football match with shooting, or a mode where you carry slips to the open counter. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#f2b632">
 <link rel="stylesheet" href="./client/style.css">
@@ -25,9 +25,10 @@
    <button class="go alt">みんなと遊ぶ</button>
   </form>
   <p id="message" role="status"></p>
+  <div id="detail" aria-live="polite"></div>
   <details id="how"><summary>操作と設定</summary>
-   <p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色が必殺。ボールを持つと攻撃はシュートに変わり、弾を1発使う。必殺でのシュートは遠くまで飛ぶ。</p>
-   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、スペースとQは自動照準の攻撃と必殺、Eを長押しでベル。</p>
+   <p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色が必殺、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。必殺でのシュートは遠くまで飛ぶ。</p>
+   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、右クリックで必殺、スペースとQは自動照準の攻撃と必殺、Fでガジェット、Eを長押しでベル。</p>
    <div class="row">
     <label for="volume">音量<input id="volume" type="range" min="0" max="100"></label>
     <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
@@ -60,7 +61,8 @@
   <div id="pads">
    <div id="move" class="pad"><i></i></div>
    <button id="bell" class="act" hidden>ベル<br>長押し</button>
-   <div id="super" class="pad act"><i></i><span>必殺</span></div>
+   <button id="gadget" class="act"><span id="gadgetlabel"></span></button>
+   <div id="super" class="pad act"><i></i><span id="superlabel">必殺</span></div>
    <div id="attack" class="pad act"><i></i><span id="attacklabel">攻撃</span></div>
   </div>
  </section>

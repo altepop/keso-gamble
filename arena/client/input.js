@@ -1,11 +1,11 @@
 // 横画面の両手操作。左半分のどこを触ってもそこに移動スティックが出る。右半分は攻撃、黄色が必殺。
 // 引いて離すと狙った方向、短く押すと自動照準、中央へ戻して離すと取り消し。
-const IDLE={fire:0,sup:0,x:0,y:0},DEAD=.22;
+const IDLE={fire:0,sup:0,gad:0,x:0,y:0},DEAD=.22;
 export class Input{
  constructor(el,{haptic,local,lefty,superReady}){
   Object.assign(this,{el,local,lefty,superReady,keys:new Set(),mouse:{x:0,y:0,down:false},move:{x:0,y:0},aim:null,once:{...IDLE},use:false,sticks:new Map(),device:matchMedia('(pointer:coarse)').matches?'touch':'mouse'});
   const $=id=>el.querySelector(id),on=(t,k,f)=>t.addEventListener(k,f);this.pads={move:$('#move'),fire:$('#attack'),sup:$('#super')};
-  on(window,'keydown',e=>{if(el.hidden||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:2};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
+  on(window,'keydown',e=>{if(el.hidden||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if((e.code==='KeyF'||e.code==='ShiftLeft')&&!e.repeat)this.once={...this.once,gad:1};if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:2};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
   on(window,'keyup',e=>this.keys.delete(e.code));on(window,'blur',()=>this.reset());on(el,'contextmenu',e=>e.preventDefault());
   on(el,'pointerdown',e=>{
    if(e.target.closest('button'))return;
@@ -22,6 +22,7 @@ export class Input{
    if(s.key==='move'){this.move={x:0,y:0};return;}this.aim=null;if(!ok)return;
    if(Math.hypot(s.v.x,s.v.y)>DEAD)this.once={...this.once,[s.key]:1,x:s.v.x,y:s.v.y};else if(s.far<=DEAD&&performance.now()-s.at<350)this.once={...this.once,[s.key]:2};else return;haptic(12);};
   on(window,'pointerup',stop(true));on(window,'pointercancel',stop(false));
+  on($('#gadget'),'pointerdown',e=>{e.preventDefault();this.once={...this.once,gad:1};haptic(12);});
   const bell=$('#bell');on(bell,'pointerdown',e=>{bell.setPointerCapture(e.pointerId);this.use=true;});for(const k of ['pointerup','pointercancel','lostpointercapture'])on(bell,k,()=>{this.use=false;});
  }
  home(key){const p=this.pads[key];return {x:p.offsetLeft+p.offsetWidth/2,y:p.offsetTop+p.offsetHeight/2,r:p.offsetWidth/2};}
@@ -39,7 +40,7 @@ export class Input{
  read({pointer,self,flip,ranges}){
   const k=this.keys,s=flip?-1:1,has=(...c)=>c.some(x=>k.has(x))?1:0;
   let mx=this.move.x+has('KeyD','ArrowRight')-has('KeyA','ArrowLeft'),my=this.move.y+has('KeyW','ArrowUp')-has('KeyS','ArrowDown');const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m;}
-  const out={mx:mx*s,my:my*s,ax:0,ay:0,fire:0,sup:0,use:this.use||k.has('KeyE')?1:0},o=this.once;
+  const o=this.once,out={mx:mx*s,my:my*s,ax:0,ay:0,fire:0,sup:0,gad:o.gad,use:this.use||k.has('KeyE')?1:0};
   if(this.device==='mouse'&&pointer&&self){out.ax=pointer.x-self.x;out.ay=pointer.y-self.y;out.fire=this.mouse.down?1:0;if(o.sup===3)out.sup=1;}
   for(const key of ['fire','sup'])if(o[key]===1||o[key]===2){out[key]=o[key];if(o[key]===1){out.ax=o.x*s*ranges[key];out.ay=o.y*s*ranges[key];}}
   this.once={...IDLE};return out;
