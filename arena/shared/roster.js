@@ -4,8 +4,10 @@ import {CHAR_IDS,CHARS} from './config.js';
 export const STARTERS=['vdk','sasaki','matsumoto'];
 export const ROAD=[...STARTERS,...CHAR_IDS.filter(id=>!STARTERS.includes(id))];
 /** 何人目の仲間かだけで決まる点。強さが透けないよう、誰をねらっても同じにする（オーナー指定）。 */
-export const STEPS=[6,9,12,14,16,18];
+export const STEPS=[1,6,9,12,15,18];
 const lockable=(open,id)=>ROAD.includes(id)&&!open.includes(id);
+/** 最初の1人は、1試合終えれば好きな人を選べる。自動では決めない。 */
+export const isFirst=r=>!ROAD.some(id=>!STARTERS.includes(id)&&r.open.includes(id));
 export const costOf=r=>STEPS[Math.min(STEPS.length-1,ROAD.filter(id=>r.open.includes(id)).length-STARTERS.length)];
 /** 負けても進む。途中でやめた試合は0。 */
 export const EARN={win:3,draw:2,lose:1,quit:0};
@@ -25,7 +27,7 @@ export function recruit(r){
 }
 /** 1試合ぶん。outcome: win / lose / draw / quit */
 export function applyScout(r,outcome){
- if(!r.goal)return {roster:r,change:null};const got=EARN[outcome]??0,pt=r.pt+got,roster=recruit({...r,pt});
- return {roster,change:{id:r.goal,got,pt:Math.min(pt,costOf(r)),cost:costOf(r),opened:roster.open.length>r.open.length,next:roster.goal,rest:roster.pt}};
+ if(!r.goal)return {roster:r,change:null};const got=EARN[outcome]??0,pt=r.pt+got,choose=isFirst(r)&&pt>=costOf(r),roster=choose?{...r,pt}:recruit({...r,pt});
+ return {roster,change:{choose,id:r.goal,got,pt:Math.min(pt,costOf(r)),cost:costOf(r),opened:roster.open.length>r.open.length,next:roster.goal,rest:roster.pt}};
 }
 export const cleanOpen=(trio,open)=>[...new Set([...trio.filter(id=>open.includes(id)),...STARTERS])].filter(id=>CHARS[id]).slice(0,3);
