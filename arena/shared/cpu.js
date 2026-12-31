@@ -150,7 +150,7 @@ export function think(cpu,meta,view,meId){
  if(chance&&ready){
   const thief=close&&(view.ball?.o===close.id||close.n>0);
   // 近接で段階をためてから、離れた相手には銃へ替えて使う。
-  if(gad==='reroll'){const gun=me.fx&8192;if(close&&(gun?close.d<3.2||me.lv===0&&close.d<5:me.lv>=2&&close.d>3.8&&close.d<8))out.gad=1;}
+  if(gad==='reroll'){const gun=me.fx&8192;if(close&&(gun?close.d<3.2||cpu.rate<1&&me.lv===0&&close.d<5:(me.lv>=2||cpu.rate>=1)&&close.d>3.8&&close.d<8))out.gad=1;}
   if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
    ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;

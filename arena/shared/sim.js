@@ -233,7 +233,7 @@ function applyDamage(s,list){
  const blame=[];
  for(const h of list){
   const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))continue;
-  const bc=CHARS[by.char],c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(s,by,p,h)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='blame')blame.push([p,by,Math.round(real*c.trait.back)]);
+  const bc=CHARS[by.char],c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(s,by,p,h)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='blame')blame.push([p,by,Math.round(real*c.trait.back)]);
   emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(guard<1&&{far:1})});
   if(p.dep>0){p.dep=0;by.stats.block++;s.log.push({t:s.tick,type:'block',id:by.id,target:p.id});emit(s,'block',{id:by.id,target:p.id,x:p.x,y:p.y});}
   p.bell=0;by.stats.damage+=real;

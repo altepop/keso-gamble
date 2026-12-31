@@ -59,7 +59,7 @@ test('弾は薄い距離でも石壁を抜けず、木柵は耐久2,400で壊れ
  const w=s.wood[0];put(p,w.x+.5,w.y-1);put(e,20,16);p.ammo=3;run(s,ticks(1.2),{1:{...still,fire:1,ay:5}});assert.ok(w.hp<=0);assert.ok(!wallsOf(s).includes(w));
 });
 test('1回の発射で増えるゲージは1、散弾を全部当てても同じ',()=>{
- const [s,p,e]=duel('ishihara','ishihara');put(p,12,2);put(e,12,3);step(s,{1:{...still,fire:1,ay:3}});run(s,6);assert.equal(p.charge,1);assert.ok(CHARS.ishihara.hp-e.hp>=400*3);
+ const [s,p,e]=duel('chiba','ishihara');put(p,12,2);put(e,12,3);step(s,{1:{...still,fire:1,ay:3}});run(s,14);assert.equal(p.charge,1);assert.ok(CHARS.ishihara.hp-e.hp>=CHARS.chiba.attack.damage*3);
 });
 test('突進の途中でも壁を抜けない',()=>{const q={x:6.5,y:9,dash:{vx:14,vy:0,left:30},push:null};for(let i=0;i<30;i++)moveStep(q,still,map.stone,map);assert.ok(q.x<=7-RADIUS+1e-6);});
 test('競走馬は0.7秒後に走り、1,200ダメージと2マスの押し出し、石壁で止まる',()=>{
