@@ -255,3 +255,7 @@ body:not(.short) .side{width:150px;gap:26px;padding-top:40px}body:not(.short) #t
 #pop b,#call b{font-family:"Keso Kanban","Kaso Round",sans-serif;font-weight:900}
 @media(prefers-reduced-motion:reduce){#pop,#call,#kills li,#clock.last{animation:none!important}}
 #paid,#paid.big{height:auto;min-height:0;flex:none;overflow:visible;flex-wrap:wrap;row-gap:0}
+/* チームの入れ替え：抜ける人を自分で選ぶ。 */
+.inteam{margin:0;justify-self:start;background:#22a277;color:#fff;border:2px solid var(--ink);border-radius:4px;padding:1px 12px;font-size:14px;font-weight:900}
+#swap{display:grid;grid-template-columns:1fr auto;align-items:center;gap:8px;background:#fff;border:3px solid var(--ink);border-radius:6px;padding:8px 10px;animation:popin .18s ease-out}#swap>b{font-size:16px}#swap>div{grid-column:1/-1;grid-row:2;display:grid;grid-template-columns:repeat(3,1fr);gap:8px}#swap div button{display:grid;justify-items:center;gap:2px;padding:6px 4px;border:3px solid var(--ink);border-radius:6px;background:color-mix(in srgb,var(--look) 45%,#fff);color:var(--ink);box-shadow:0 3px 0 #0000004d;font-weight:900}#swap div button:active{translate:0 3px;box-shadow:none}#swap canvas{width:54px;height:54px}#swap div span{font-size:13px;white-space:nowrap}#swap>.plain{color:var(--ink);border-color:var(--ink);padding:2px 12px;min-height:34px;font-size:13px}
+#roster .char.bonus::after,.short #roster .char.bonus::after{top:auto;bottom:25px;left:4px;font-size:10px;line-height:15px;padding:0 4px}

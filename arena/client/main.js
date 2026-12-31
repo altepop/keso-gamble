@@ -77,14 +77,20 @@ const SHAPES={
  lob:'<path d="M14 18Q36 -8 58 18" fill="none" stroke-width="2.5" stroke-dasharray="4 3"/><ellipse cx="60" cy="20" rx="13" ry="6" opacity=".6"/><path d="M34 14h5v12h-5Z"/>',snipe:'<path d="M14 20h60v3H14Z"/><path d="M14 20Q42 -8 72 19" fill="none" stroke-width="2.5"/>'};
 const shape=c=>{const s=document.createElement('div');s.className='shape';s.setAttribute('aria-hidden','true');s.innerHTML=`<svg viewBox="0 0 80 28"><circle cx="8" cy="14" r="5"/>${SHAPES[c.alt?'dual':c.attack.fan?'fan':c.attack.type]}</svg>`;return s;};
 const isOpen=id=>roster.value.open.includes(id);
-const cards=ROAD.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';const cv=el('canvas'),tr=el('div',undefined,'tr');b.dataset.char=id;b.style.setProperty('--look',c.color);b.append(cv,el('b',c.name),shape(c),el('span',c.weapon),tr);b.onclick=()=>{const T=prefs.trio,i=T.indexOf(id);prefs.char=id;$('detail').scrollTop=0;save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
+const cards=ROAD.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';const cv=el('canvas'),tr=el('div',undefined,'tr');b.dataset.char=id;b.style.setProperty('--look',c.color);b.append(cv,el('b',c.name),shape(c),el('span',c.weapon),tr);b.onclick=()=>{const T=prefs.trio,i=T.indexOf(id);swap=false;prefs.char=id;$('detail').scrollTop=0;save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
 for(const [id,m] of Object.entries(MODES)){const b=el('button');b.type='button';b.setAttribute('role','radio');b.dataset.mode=id;const cv=el('canvas'),info=el('div');b.style.setProperty('--mode',m.color);info.append(el('b',m.name),el('span',m.lead),el('em','','place'),el('small',undefined,'rate'));b.append(cv,info,el('small','','next'),el('small','','until'));b.onclick=()=>{prefs.mode=id;save();pick();sfx.play('pick');show('title');};$('modes').append(b);$('rmode').append(new Option(m.name,id));}
 if(!MODES[prefs.mode])prefs.mode='ball';
 // 性能画面。強さの数字は出さず、遊び方と技だけを見せる。
 const seat=()=>isOpen(prefs.char)?prefs.char:prefs.trio[0]??STARTERS[0];
-/** 連れて行く3人の入れ替え。いっぱいの時は、先頭の人と入れ替える。 */
+/** チームの入れ替え。だれが抜けるかは、必ず遊ぶ人が選ぶ。 */
+let swap=false;
 function trioButton(id){
- if(!isOpen(id))return [];const T=prefs.trio,on=T.includes(id),b=el('button',on?'連れて行く3人に入っている':T.length<3?'連れて行く':`${CHARS[T[0]].name}と入れ替える`,'go');b.type='button';b.id='take';b.disabled=on;b.onclick=()=>{if(T.length>=3)T.shift();T.push(id);save();sfx.play('pick');pick();};return [b];
+ if(!isOpen(id))return [];const T=prefs.trio;if(T.includes(id)){swap=false;return [el('p','チームに入っている','inteam')];}
+ const join=i=>{T.splice(i,i<T.length?1:0,id);swap=false;save();sfx.play('pick');pick();};
+ if(!swap){const b=el('button','チームに入れる','go');b.type='button';b.id='take';b.onclick=()=>{if(T.length<3)join(T.length);else{swap=true;pick();$('swap').querySelector('button').focus({preventScroll:true});}};return [b];}
+ const box=el('div',undefined,'');box.id='swap';const row=el('div'),no=el('button','やめる','plain');no.type='button';no.onclick=()=>{swap=false;pick();};
+ row.append(...T.map((x,i)=>{const b=el('button'),cv=mug(x);b.type='button';b.style.setProperty('--look',CHARS[x].color);b.setAttribute('aria-label',`${CHARS[x].name}と交代する`);b.append(cv,el('span',CHARS[x].name));b.onclick=()=>join(i);return b;}));
+ box.append(el('b','だれと交代する？'),row,no);return [box];
 }
 const heroes=new Map(CHAR_IDS.map(id=>[id,el('canvas')]));
 const paint=(cv,id)=>{const src=heroes.get(id);cv.width=400;cv.height=460;if(src.width===400)cv.getContext('2d').drawImage(src,0,0);};
@@ -142,7 +148,7 @@ let slot=null;function drawMaps(){
 }
 setInterval(drawMaps,5000);
 const pick=()=>{faces();road();drawGacha();drawPurse();stand();$('myname').textContent=prefs.name.trim()||'あなた';{const x=el('span');x.append(cup(1),` ${total(book.value,prefs.mode)}`);const cv=el('canvas'),d=el('div');sketch(cv,MAPS[mapAt(prefs.mode,Date.now())]);d.append(el('b',MODES[prefs.mode].name),el('small',MAPS[mapAt(prefs.mode,Date.now())].name),x);const u=el('i',`あと${Math.ceil((ROTATE-Date.now()%ROTATE)/60e3)}分`,'until');d.append(u);$('mode').style.setProperty('--mode',MODES[prefs.mode].color);$('mode').replaceChildren(cv,d);}for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id][prefs.mode].n)),el('em',String(book.value[id][prefs.mode].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren(cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length/2))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){b.querySelector('.rate').replaceChildren(cup(1),el('em',String(total(book.value,b.dataset.mode))));}
- const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:`${roster.value.open.length}/${CHAR_IDS.length}`;$('pickhint').textContent=`連れて行く3人：${prefs.trio.map(id=>CHARS[id].name).join('・')}`;$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};
+ const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:`${roster.value.open.length}/${CHAR_IDS.length}`;$('pickhint').textContent=`チーム：${prefs.trio.map(id=>CHARS[id].name).join('・')}`;$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};
 
 const near=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
 const server=window.ARENA_SERVER||(near&&location.port&&location.port!=='8000'?`${location.protocol==='https:'?'wss':'ws'}://${location.host}/arena-ws`:'');
