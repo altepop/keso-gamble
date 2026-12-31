@@ -16,7 +16,7 @@ const last={},SOUNDS={
  empty:()=>tone(150,140,.05,{gain:.12}),pick:()=>tone(900,1300,.07,{type:'triangle',gain:.25}),
  deposit:()=>[0,.08,.16].forEach((at,i)=>tone([660,880,1320][i],[660,880,1320][i],.16,{type:'triangle',gain:.3,at})),
  lost:()=>[0,.12].forEach((at,i)=>tone([330,247][i],[330,247][i],.18,{type:'triangle',gain:.25,at})),
- block:()=>{tone(1500,300,.16,{type:'sawtooth',gain:.18});},window:()=>[0,.14].forEach((at,i)=>tone([784,1047][i],[784,1047][i],.22,{type:'sine',gain:.25,at})),
+ block:()=>{tone(1500,300,.16,{type:'sawtooth',gain:.18});},clang:()=>{tone(1250,1180,.12,{type:'triangle',gain:.2});tone(1870,1800,.08,{type:'square',gain:.05});},alarm:()=>[0,.16,.32].forEach(at=>tone(880,660,.14,{type:'square',gain:.14,at})),
  bell:()=>{for(let i=0;i<8;i++)tone(1800+i%2*250,1750,.07,{gain:.12,at:i*.07});},boom:()=>{hiss(.25,300,.5);tone(140,40,.25,{type:'sine',gain:.4});},
  dash:()=>hiss(.18,2400,.2),super:()=>[0,.07,.14].forEach((at,i)=>tone(440*(i+2)/2,440*(i+2)/2,.12,{gain:.14,at})),down:()=>tone(500,60,.4,{type:'sawtooth',gain:.2}),
  kick:()=>{tone(220,70,.12,{type:'sine',gain:.5});hiss(.05,900,.3);},bounce:()=>tone(300,180,.05,{type:'sine',gain:.18}),go:()=>tone(1900,1850,.35,{gain:.12}),

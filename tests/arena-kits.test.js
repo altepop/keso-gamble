@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import {createMatch,step,viewFor,eventsFor,sharePlan,wallsOf} from '../arena/shared/sim.js';
 import {CHARS,MAPS,CHAR_IDS,ticks} from '../arena/shared/config.js';
 import {dist} from '../arena/shared/geometry.js';
+import {lab} from './arena-lab.js';
 const still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0,gad:0};
 /** 0組が a と味方 c、1組が b と d。味方と敵の2人目は離れた場所に置く。 */
 function arena(a,b='ishihara',c='vdk',d='vdk'){
- const s=createMatch({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b},{id:3,name:'丙',team:0,char:c},{id:4,name:'丁',team:1,char:d}],size:2,seed:3});s.slips=[];
+ const s=lab({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b},{id:3,name:'丙',team:0,char:c},{id:4,name:'丁',team:1,char:d}],size:2,seed:3});
  const [p,e,m,f]=s.players;put(p,12,2);put(e,12,4);put(m,3,1);put(f,21,17);
  // 自然回復が数値の検査に混ざらないようにする。
  for(const q of s.players)q.combatAt=1e9;return {s,p,e,m,f};
@@ -31,8 +32,7 @@ test('石原：銃は遠くへ届き、段階を1つ使って80%強くなる。�
 test('石原：段階が高いほどダメージを受けにくい',()=>{const hit=n=>{const {s,p}=arena('ishihara','fujimura');Object.assign(p,{level:n,levelUntil:s.tick+99});const hp=p.hp;once(s,2,{fire:1,ay:-2},8);return hp-p.hp;};assert.equal(hit(0),CHARS.fujimura.attack.damage);assert.equal(hit(5),Math.round(CHARS.fujimura.attack.damage*.65));});
 test('石原：不労所得は段階を全部使って強くなる',()=>{const hit=n=>{const {s,p,e}=arena('ishihara','sasaki');Object.assign(p,{charge:5,level:n,levelUntil:s.tick+90});once(s,1,{sup:1,ay:4},45);assert.equal(p.level,0);return CHARS.sasaki.hp-e.hp;};const u=CHARS.ishihara.super;assert.equal(hit(0),u.damage);assert.equal(hit(5),Math.round(u.damage*(1+u.rise*5)));});
 test('千葉：引退中は当たらず見えず何もできず、復帰で弾が1発戻る',()=>{const {s,p,e}=arena('chiba','vdk');p.ammo=0;once(s,1,{gad:1});const hp=p.hp;step(s,{2:{...still,fire:1,ay:-3}});assert.ok(viewFor(s,1,2).players.find(q=>q.id===1).hidden);assert.equal(viewFor(s,0,3).players.find(q=>q.id===1).hidden,undefined);
- const ev=run(s,ticks(1.2)-2,{1:{...still,fire:1,ay:3}});assert.equal(p.hp,hp);assert.equal(s.hazards.length,0);assert.ok(p.ammo>1.6);assert.ok(ev.some(v=>v.type==='back'));step(s);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).hidden,undefined);
- const x=arena('chiba');x.p.slips=1;once(x.s,1,{gad:1});assert.equal(x.p.awayUntil,0,'伝票を持って逃げられない');});
+ const ev=run(s,ticks(1.2)-2,{1:{...still,fire:1,ay:3}});assert.equal(p.hp,hp);assert.equal(s.hazards.length,0);assert.ok(p.ammo>1.6);assert.ok(ev.some(v=>v.type==='back'));step(s);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).hidden,undefined);});
 test('千葉：牌は扇形に3枚ずつ3回飛び、ゲージは1回ぶんだけ増える',()=>{const {s,p,e}=arena('chiba','ishihara');put(e,20,16);const id=s.nextId;once(s,1,{fire:1,ay:3},13);assert.equal(s.shots.filter(b=>b.id>id).length,9);const x=arena('chiba','ishihara');put(x.e,12,3);once(x.s,1,{fire:1,ay:3},20);assert.ok(CHARS.ishihara.hp-x.e.hp>=1800,String(CHARS.ishihara.hp-x.e.hp));assert.equal(x.p.charge,1);});
 test('千葉：受けたダメージの20%を返すが、それでは倒さない',()=>{const {s,p,e}=arena('chiba','ishihara');const hp=p.hp;once(s,2,{fire:1,ay:-2},12);const took=hp-p.hp;assert.ok(took>0);assert.ok(Math.abs(CHARS.ishihara.hp-e.hp-took*.2)<=3,`${took} ${CHARS.ishihara.hp-e.hp}`);
  const x=arena('chiba','ishihara');x.e.hp=5;once(x.s,2,{fire:1,ay:-2},12);assert.equal(x.e.hp,1);assert.ok(x.e.alive);const y=arena('chiba','chiba');put(y.e,12,3.5);const full=CHARS.chiba.hp;once(y.s,1,{fire:1,ay:3},20);assert.ok(full-y.e.hp>=1500);assert.ok(Math.abs((full-y.p.hp)-(full-y.e.hp)*.2)<=5,'返された分をさらに返さない');});
@@ -50,8 +50,7 @@ test('藤村：くにがまえは敵を閉じ込め、弾を止め、1辺ずつ�
  const x=arena('fujimura','vdk');put(x.p,12,6);put(x.e,12,10);x.p.charge=5;once(x.s,1,{sup:1,ay:4});for(let i=0;i<2;i++)once(x.s,2,{fire:1,ay:-3},14);assert.equal(x.s.walls.length,3);});
 test('藤村：囲めない場所ではゲージが減らず、味方だけに知らせる',()=>{const {s,p,e}=arena('fujimura');put(e,20,16);put(p,12,1,{charge:5});const ev=once(s,1,{sup:1,ay:-.2});if(s.walls.length)assert.ok(s.walls.length>=2);else{assert.equal(p.charge,5);assert.ok(ev.some(v=>v.type==='deny'));assert.ok(!eventsFor({...s,events:ev},1).some(v=>v.type==='deny'));}
  for(let y=1;y<17;y+=1)for(let x=1;x<23;x+=2){const t=arena('fujimura');put(t.p,x,y,{charge:5});if(wallsOf(t.s).some(w=>x>w.x-.4&&x<w.x+w.w+.4&&y>w.y-.4&&y<w.y+w.h+.4))continue;once(t.s,1,{sup:1,ax:x<12?3:-3});for(const w of t.s.walls)for(const q of t.s.players)assert.ok(!(q.x>w.x-.34&&q.x<w.x+w.w+.34&&q.y>w.y&&q.y<w.y+w.h),`${x},${y}`);}});
-test('藤村：3秒後に印へ帰り、伝票を持っていると帰れない',()=>{const {s,p}=arena('fujimura');put(p,2,1);once(s,1,{gad:1});assert.ok(viewFor(s,0,1).players[0].rt);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).rt,undefined);run(s,ticks(3)-1,{1:{...still,mx:1}});assert.ok(p.x>9);const ev=run(s,1);assert.ok(ev.some(v=>v.type==='home'));assert.deepEqual([p.x,p.y],[2,1]);
- const x=arena('fujimura');put(x.p,2,1);once(x.s,1,{gad:1});x.p.slips=1;run(x.s,ticks(3)+5,{1:{...still,mx:1}});assert.ok(x.p.x>9);assert.equal(x.p.home,null);});
+test('藤村：3秒後に印へ帰る',()=>{const {s,p}=arena('fujimura');put(p,2,1);once(s,1,{gad:1});assert.ok(viewFor(s,0,1).players[0].rt);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).rt,undefined);run(s,ticks(3)-1,{1:{...still,mx:1}});assert.ok(p.x>9);const ev=run(s,1);assert.ok(ev.some(v=>v.type==='home'));assert.deepEqual([p.x,p.y],[2,1]);});
 test('藤村：同じ敵に続けると15%ずつ増えて45%で止まり、別の敵で戻る',()=>{const {s,p,e,f}=arena('fujimura','ishihara');const hit=q=>{q.hp=9999;p.ammo=3;p.cool=0;const x=q.x-p.x,y=q.y-p.y;once(s,1,{fire:1,ax:x,ay:y},12);return 9999-q.hp;};put(f,14,2);assert.deepEqual([1,2,3,4,5].map(()=>hit(e)),[1,1.15,1.3,1.45,1.45].map(k=>Math.round(CHARS.fujimura.attack.damage*k)));assert.equal(hit(f),CHARS.fujimura.attack.damage);assert.equal(hit(e),CHARS.fujimura.attack.damage);});
 test('倒れると技の途中の状態がすべて消える',()=>{const {s,p,e}=arena('fujimura','ishihara');p.home={x:2,y:1,at:s.tick+20};p.hp=1;once(s,2,{fire:1,ay:-3},10);assert.equal(p.alive,false);assert.equal(p.home,null);run(s,30);assert.equal(p.alive,false);});
 test('神戸：オペは一番遠くまで届き、止まって撃った時だけ本来の威力になる',()=>{assert.equal(Math.max(...CHAR_IDS.filter(c=>c!=='kobe').map(c=>CHARS[c].range))<CHARS.kobe.range,true);

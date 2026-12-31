@@ -11,7 +11,7 @@ export function cleanTrio(v){const t=[...new Set(Array.isArray(v)?v:[])].filter(
 export const cleanRate=v=>Number.isSafeInteger(v)&&v>=0&&v<=9999?v:START;
 export class Duel extends Room{
  /** humans: 1ならCPU戦、2なら対人戦。 */
- constructor(id,{mode='ball',humans=2,...o}={}){super(id,o);Object.assign(this,{humans,sides:[null,null],draftEnd:null});Object.assign(this.config,{mode:Object.hasOwn(MODES,mode)?mode:'ball',size:3,bell:true});}
+ constructor(id,{mode='ball',humans=2,...o}={}){super(id,o);Object.assign(this,{humans,sides:[null,null],draftEnd:null});Object.assign(this.config,{mode:Object.hasOwn(MODES,mode)?mode:'ball',size:3});}
  join(send,o){
   const known=o.token&&this.members.some(m=>m.token===o.token);if(!known&&(this.members.length>=this.humans||this.phase!=='lobby'))return null;
   const m=super.join(send,o);if(known){if(this.phase==='draft')this.sendDraft(m);return m;}

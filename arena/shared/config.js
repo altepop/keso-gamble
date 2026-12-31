@@ -1,25 +1,22 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.18';
+export const RULE_VERSION='arena-0.19';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
  AMMO=3;
 export const COMBAT={interval:.32,regenDelay:3,regenRate:.12,respawn:4,invuln:1.5,bushReveal:2,revealFor:1};
-export const SLIP={max:3,pick:.65,dropDelay:.4};
-export const WINDOW={radius:1.3,hold:.8,cycle:25,warn:5};
-export const BELL={radius:1,hold:1,open:6}; // radius は仮
-export const OVERTIME=30;
-// 1対1と2対2は「鬼神横丁」のルール値を集落駅前で代用する（仮）。
+// 金庫破り：敵の陣地にある金庫を先に壊した方の勝ち。時間切れなら、残りの%が多い方の勝ち、同じなら引き分け。
+// 自分の攻撃で自分の金庫は傷つかない。耐久は、模擬試合の長さを見て決めた仮の値。
 export const RULES={
- 1:{target:8,time:120,spawn:6,cap:6},2:{target:8,time:120,spawn:6,cap:6},3:{target:12,time:150,spawn:5,cap:8},
+ 1:{hp:22000,time:120},2:{hp:42000,time:150},3:{hp:62000,time:150},
 };
 // 3対3のサッカー。確認できた規則：2点先取、所持中は攻撃不可、シュートは弾1発、必殺シュートは遠くへ飛びゲージを消費、
 // 撃破・ノックバックで落とす、同点なら障害物が消える1分の延長、なお同点なら引き分け。飛距離・速さ・拾える距離は仮。
-export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:6,speed:10.5},power:{distance:10,speed:15},bounce:.6};
+export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:6,speed:10.5},power:{distance:10,speed:15},bounce:.6,respawn:7}; // 復活が早いと、倒しても攻めきる前にゴールをふさがれて引き分けが増える（模擬試合80回で、4秒は22回・7秒は6回）
 // モードはここへ1行足せば、選ぶ画面のカード・トロフィー・レートの枠が増える。maps の順に30分ごとで入れ替わる。
 export const MODES={
  ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',color:'#24905a',maps:['field','danchi','kasen']},
- vault:{name:'集落金庫破り',lead:'中央の伝票を拾って、光っている窓口へ。',color:'#e07a1c',maps:['station','harbor']},
+ vault:{name:'集落金庫破り',lead:'敵の金庫を先に壊せば勝ち。',color:'#e07a1c',maps:['station','harbor']},
 };
 /** 30分ごとの入れ替え。毎時0分と30分に、全員同時に変わる。遊んでいる試合の途中では変わらない。 */
 export const ROTATE=30*60e3;
@@ -49,12 +46,12 @@ export const CHARS={
  matsumoto:{color:'#9a5fd0',play:'味方ごと撃って、味方だけ回復させる',name:'松本等しい',kind:'回復',hard:2,weapon:'貫通波',title:'しばかれない男',role:'回復役',hp:4800,speed:2.75,reload:1.4,charge:5,range:6,
   attack:{type:'wave',name:'うおw',damage:850,mend:400,speed:8.5,radius:.42,text:'全員を貫通する太い音波。敵にはダメージ、味方にはHP400の回復。並んだ相手にまとめて届く。'},
   super:{type:'share',name:'均等配分',radius:4.5,range:4.5,heal:950,text:'半径4.5マスの味方とHPを割合で等しく分け合い、そのうえで全員のHPを950回復する。瀕死の味方を救う。'},
-  gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールや入金も止まる。'},
+  gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールも落とす。'},
   trait:{type:'distance',name:'良かったこの距離で',far:4,cut:.25,radius:3,text:'4マス以上離れた敵からの攻撃は、離れているおかげで25%減る。3マス以内の味方にも同じように効く。'}},
  fujimura:{color:'#ff8fa0',play:'遠くの1人に、当て続ける',name:'藤村',kind:'尖り',hard:3,weapon:'ロケット',skill:'一点集中。遠くの同じ敵に、外さず当て続ける',title:'何事も偏る男',role:'遠くから一点狙い',hp:4600,speed:2.7,reload:1.6,charge:5,range:8.7,
   attack:{type:'single',name:'サーモンロケット',damage:1500,speed:12.5,radius:.16,splash:1,share:.5,text:'偏食なのでサーモンしか撃たない。遠くまでまっすぐ飛んで破裂し、直撃した敵のそばにいる敵にも半分のダメージ。'},
-  super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前や窓口には壁が立たない。'},
-  gadget:{type:'return',name:'3秒後帰還',cool:14,delay:3,text:'押した場所へ、3秒後に帰ってくる。攻めてから一瞬で逃げられる。ボールや伝票を持っていると帰れない。'},
+  super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前には壁が立たない。'},
+  gadget:{type:'return',name:'3秒後帰還',cool:14,delay:3,text:'押した場所へ、3秒後に帰ってくる。攻めてから一瞬で逃げられる。ボールを持っていると帰れない。'},
   trait:{type:'bias',name:'偏りまくり',step:.15,max:3,text:'同じ敵に続けて当てるほどダメージが15%ずつ増え、最大45%増。別の敵に直撃させると最初に戻る。'}},
  kobe:{color:'#a3193f',play:'止まって直線、横に動いてカーブ。1発が最重量',name:'神戸',kind:'尖り',hard:3,weapon:'狙撃銃',skill:'カーブショットと位置取り。足が一番遅いので、狙われたら逃げきれない',title:'オペを持つ男',role:'一番の長射程',hp:4300,speed:2.4,reload:2.2,charge:4,range:11,
   attack:{type:'snipe',name:'オペ',damage:2500,still:.3,moving:.55,open:.6,cross:4,speed:22,radius:.12,text:'一番遠くまで届く、一番重い1発。止まって撃つとまっすぐ。横に動きながら撃つとカーブショットになり、壁の横を回って、狙った所でちょうど戻ってくる。前後に動きながらだと威力が55%に落ちる。'},
@@ -67,7 +64,7 @@ export const CHARS={
   gadget:{type:'pay',name:'急な課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、ウルトゲージを2回ぶん増やす。'},
   trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
  nagoya:{color:'#f0902e',play:'壁の裏へ熱湯を投げて、通れなくする',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
-  attack:{type:'lob',name:'熱湯どうぞ',damage:850,radius:1.25,delay:.75,linger:2,every:.6,burn:330,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
+  attack:{type:'lob',name:'熱湯どうぞ',damage:850,radius:1.6,delay:.75,linger:2,every:.6,burn:330,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
   super:{type:'taunt',name:'煽り散らかす',distance:5,time:.35,range:5,radius:2.6,damage:1300,slow:.55,last:2.5,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵に大ダメージ。2.5秒遅くして、足元に熱湯も残す。1.5秒後に元の場所へ帰る。'},
   gadget:{type:'cloak',name:'一人で温泉',cool:16,time:2,heal:.2,text:'2秒間、離れた敵から見えなくなり、マッサージでHPが20%回復する。撃つか近づくとばれる。'},
   trait:{type:'bully',name:'弱い者いじめ',under:.5,bonus:.25,text:'HPが半分以下の敵へのダメージが25%増える。元気な相手には普通。'}},
@@ -82,27 +79,16 @@ export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];
 
 // 左下原点。壁は整数マスに揃え、CPU の経路探索と衝突判定で同じ矩形を使う。
 const symmetry=(W,H)=>{const mirror=r=>[r,{...r,y:H-r.y-r.h}];return [mirror,r=>[r,{...r,x:W-r.x-r.w}].flatMap(mirror)];};
-const [,both]=symmetry(24,18),[fold,quad]=symmetry(21,33);
+const [fold,quad]=symmetry(21,33),[foldV,quadV]=symmetry(21,29);
 const tiles=(look,...lists)=>lists.flat().flatMap(r=>Array.from({length:r.w*r.h},(_,i)=>({x:r.x+i%r.w,y:r.y+Math.floor(i/r.w),w:1,h:1,hard:1,look})));
-export const MAPS={station:{
- id:'station',name:'集落駅前',w:24,h:18,
- spawn:[{x:12,y:2},{x:12,y:16}],
- exits:[[{x:8,y:2},{x:16,y:2}],[{x:8,y:16},{x:16,y:16}]],
- slip:{x:12,y:9},
- windows:[{x:4,y:9,name:'西口'},{x:20,y:9,name:'東口'}],
- bells:[{x:12,y:5},{x:12,y:13}],
- stone:[...both({x:8,y:6,w:2,h:1}),{x:7,y:8,w:1,h:2},{x:16,y:8,w:1,h:2},...both({x:5,y:3,w:1,h:2})],
- wood:[...both({x:10,y:3,w:1,h:1}),...both({x:4,y:6,w:2,h:1})],
- woodHp:2400,
- bush:[...both({x:0,y:4,w:2,h:3}),...both({x:7,y:4,w:2,h:1})],
-},field:{
+export const MAPS={field:{
  id:'field',name:'商店街グラウンド',w:21,h:33,
  // 本家のサッカー用マップ6枚を見て決めた寸法：入口は箱にはさまれた3マス、開始位置は中央寄り、壁は必殺で壊れる、通路は3マス幅。
  // 配置そのものは独自。ゴールは箱を壊しても3マスのまま（広いと試合がすぐ終わる）。
  spawn:[{x:10.5,y:9.5},{x:10.5,y:23.5}],
  // 倒された人は、自分のゴールの中から復活する。攻める側から見ると、守りが後ろから湧いてくる。
  exits:[[{x:9.8,y:1.6},{x:11.2,y:1.6}],[{x:9.8,y:31.4},{x:11.2,y:31.4}]],
- ball:{x:10.5,y:16.5},windows:[],bells:[],
+ ball:{x:10.5,y:16.5},
  // goals[t] は t 組が守るゴール。line を越えたら得点。
  goals:[{x:9,w:3,line:1.2,y:0},{x:9,w:3,line:31.8,y:33}],
  // コートの端は y=2。ゴールはそこから外へ出っ張った、幅3・奥行き2のくぼみ。左右は場外で、必殺でも壊れない。
@@ -121,9 +107,15 @@ pitch('danchi','団地うら広場',['#d9b777','#d2ae6c','#e2c285','#dcba7b'],[.
 // 壁が少なく見通しがよい。隠れる場所は両端の草。
 pitch('kasen','河川敷コート',['#9cc45a','#95bd52','#a8ce66','#a1c85e'],[...tiles('stone',quad({x:3,y:9,w:3,h:1}),quad({x:6,y:13,w:2,h:1}),quad({x:3,y:4,w:1,h:2})),...tiles('crate',fold({x:9,y:6,w:3,h:1}),quad({x:0,y:13,w:2,h:1}))],
  [...quad({x:0,y:5,w:2,h:5}),...quad({x:2,y:15,w:4,h:1.5}),...quad({x:6,y:10,w:2,h:1})]);
-MAPS.harbor={...MAPS.station,id:'harbor',name:'港の市場',windows:[{x:3,y:9,name:'西倉庫'},{x:21,y:9,name:'東倉庫'}],
- stone:[...both({x:6,y:7,w:3,h:1}),...both({x:10,y:7,w:1,h:1}),...both({x:2,y:4,w:2,h:1})],wood:[...both({x:9,y:3,w:1,h:1}),...both({x:0,y:7,w:2,h:1})],
- bush:[...both({x:0,y:4,w:2,h:2}),...both({x:5,y:5,w:2,h:2}),...both({x:8,y:8,w:1,h:1})]};
+// 金庫破りの地図。金庫 safes[t] は t 組が守る2×2マス。開始と復活は金庫の後ろ。壁は必殺だけで壊れる。
+const vault=(id,name,grass,wood,bush)=>{MAPS[id]={id,name,w:21,h:29,grass,spawn:[{x:10.5,y:1.5},{x:10.5,y:27.5}],exits:[[{x:7,y:1.5},{x:14,y:1.5}],[{x:7,y:27.5},{x:14,y:27.5}]],
+ safes:[{x:9.5,y:3.5,w:2,h:2},{x:9.5,y:23.5,w:2,h:2}],stone:[],wood,woodHp:1,bush};};
+// 金庫の正面に箱。両脇の草から近づける。
+vault('station','集落駅前',['#dfbe8f','#d9b685','#ecd0a6','#e6c89b'],[...tiles('crate',foldV({x:9,y:8,w:3,h:1}),quadV({x:6,y:11,w:2,h:1})),...tiles('stone',quadV({x:5,y:5,w:1,h:2}),quadV({x:2,y:8,w:3,h:1}),quadV({x:0,y:12,w:2,h:1}),quadV({x:3,y:13,w:1,h:1}))],
+ [...quadV({x:0,y:8,w:2,h:3}),...quadV({x:5,y:8,w:3,h:2}),...quadV({x:4,y:13,w:3,h:1.5})]);
+// 縦の壁で左・中央・右の3本に分かれる。中央は見通しがよく、左右は回り込める。
+vault('harbor','港の市場',['#c9d3d6','#c0cbcf','#d8e0e2','#d0d9dc'],[...tiles('stone',quadV({x:6,y:7,w:1,h:3}),quadV({x:3,y:11,w:1,h:3}),quadV({x:2,y:5,w:2,h:1})),...tiles('crate',foldV({x:10,y:9,w:1,h:1}),quadV({x:7,y:12,w:2,h:1}),quadV({x:0,y:11,w:1,h:1}))],
+ [...quadV({x:0,y:6,w:2,h:4}),...quadV({x:4,y:11,w:2,h:3}),...quadV({x:7,y:7,w:1,h:2})]);
 /** 武器を持ち替えるキャラの、今の攻撃・射程・弾の回復。 */
 const ALTS=Object.fromEntries(Object.entries(CHARS).map(([id,c])=>[id,{...c,...c.alt}]));
 export const armOf=(id,alt)=>(alt?ALTS:CHARS)[id];

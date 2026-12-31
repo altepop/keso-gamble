@@ -9,7 +9,7 @@ const cleanName=v=>(String(v??'').replace(/[\p{C}<>]/gu,'').trim().slice(0,12))|
 export class Room{
  constructor(id,{seed=1,onEmpty=()=>{},onResult=()=>{},onStart=()=>{},onDone=()=>{}}={}){
   Object.assign(this,{id,seed,onEmpty,onResult,onStart,onDone,members:[],phase:'lobby',clock:0,serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
-   config:{mode:'ball',size:3,bell:true,level:'normal'},emptySince:null});
+   config:{mode:'ball',size:3,level:'normal'},emptySince:null});
  }
  get host(){return this.members.filter(m=>m.send).sort((a,b)=>a.joined-b.joined)[0]?.id??null;}
  /** token が一致すれば元の席へ戻る。 */
@@ -60,7 +60,6 @@ export class Room{
   if(msg.t==='config'&&this.phase!=='play'){
    if(Object.hasOwn(MODES,msg.mode??''))this.config.mode=msg.mode;
    if([1,2,3].includes(msg.size))this.config.size=msg.size;
-   if(typeof msg.bell==='boolean')this.config.bell=msg.bell;
    if(Object.hasOwn(LEVELS,msg.level??''))this.config.level=msg.level;
    this.lobby();
   }else if(msg.t==='start'&&this.phase!=='play')this.start();
@@ -97,7 +96,7 @@ export class Room{
  begin(seats,size,level){
   for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;m.busy=0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
-  this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
+  this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;

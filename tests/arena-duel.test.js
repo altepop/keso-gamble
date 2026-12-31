@@ -29,7 +29,7 @@ test('1人ならCPUの3人が相手になり、CPUレートが高いほど強い
  const r=new Duel('C',{seed:9,humans:1}),a=guest(r,{rate:1900}),d=a.last('draft');assert.equal(d.sides[1].cpu,true);assert.equal(new Set(d.sides[1].trio).size,3);a.say({t:'lead',i:0,lock:true});r.tick();assert.equal(r.match.players.filter(p=>p.cpu).length,5);
  const foe=r.match.players.find(p=>p.team===1).id;assert.equal(r.cpus[foe].react,LEVELS.hard.react);assert.equal(createCpu(1,0).error,LEVELS.easy.error);assert.ok(skillOf(1000)<skillOf(1300));assert.equal(skillOf(5000),1);
 });
-test('終わっても勝手に次へ進まず、全員が抜けた部屋は消える',()=>{let gone=0;const r=new Duel('E',{seed:9,mode:'vault',humans:1,onEmpty:()=>gone++}),a=guest(r);a.say({t:'lead',i:0,lock:true});r.tick();r.match.score=[99,0];r.tick();assert.equal(r.phase,'result');assert.ok(a.last('end'));spin(r,LIMITS.voteFor+5);assert.equal(r.phase,'result');r.drop(a.m,a.send);spin(r,LIMITS.lobbyGrace+5);assert.equal(gone>0,true);});
+test('終わっても勝手に次へ進まず、全員が抜けた部屋は消える',()=>{let gone=0;const r=new Duel('E',{seed:9,mode:'vault',humans:1,onEmpty:()=>gone++}),a=guest(r);a.say({t:'lead',i:0,lock:true});r.tick();r.match.hold=0;r.match.safes[1].hp=0;r.tick();assert.equal(r.phase,'result');assert.ok(a.last('end'));spin(r,LIMITS.voteFor+5);assert.equal(r.phase,'result');r.drop(a.m,a.send);spin(r,LIMITS.lobbyGrace+5);assert.equal(gone>0,true);});
 test('連れて行く3人は必ず重複なしの3人になる',()=>{for(const v of [null,['vdk','vdk'],['__proto__','kobe',3],Object.keys(CHARS)]){const t=cleanTrio(v);assert.equal(t.length,3);assert.equal(new Set(t).size,3);assert.ok(t.every(c=>Object.hasOwn(CHARS,c)));}assert.deepEqual(cleanTrio(['kobe','chiba','vdk']),['kobe','chiba','vdk']);});
 test('レートはモードごと、対人とCPUで別々に動く',()=>{
  const r=readRates(null),x=applyRate(r,'ball','cpu','win',START);assert.deepEqual([x.change.from,x.change.to],[1000,1015]);assert.equal(x.rates.ball.human.n,START);assert.equal(x.rates.vault.cpu.n,START);assert.equal(r.ball.cpu.n,START,'元の記録は変えない');
@@ -38,7 +38,7 @@ test('レートはモードごと、対人とCPUで別々に動く',()=>{
 });
 test('壊れた保存値は初期値にし、知らないモードの記録は残す',()=>{const r=readRates({ball:{cpu:{n:-3,best:'x',win:4}},old:{z:1}});assert.equal(r.ball.cpu.n,START);assert.equal(r.ball.cpu.win,4);assert.deepEqual(r.old,{z:1});for(const v of ['a',[],3])assert.equal(readRates(v).vault.human.n,START);});
 test('CPUだけの試合が、守りの空いたまま一瞬で終わらない',()=>{
- const time=[];for(let g=0;g<9;g++){const seats=[0,1].flatMap(t=>[0,1,2].map(i=>({id:t*10+i+1,name:'c',team:t,char:CHAR_IDS[(g*3+t*4+i*2)%9],cpu:true}))),s=createMatch({id:'x',mode:'ball',size:3,seats,seed:g*31+7,bell:false,map:['field','danchi','kasen'][g%3]}),meta=metaOf(s),cpus=Object.fromEntries(seats.map(q=>[q.id,createCpu(g*97+q.id,q.team?skillOf(START):1)]));
+ const time=[];for(let g=0;g<9;g++){const seats=[0,1].flatMap(t=>[0,1,2].map(i=>({id:t*10+i+1,name:'c',team:t,char:CHAR_IDS[(g*3+t*4+i*2)%9],cpu:true}))),s=createMatch({id:'x',mode:'ball',size:3,seats,seed:g*31+7,map:['field','danchi','kasen'][g%3]}),meta=metaOf(s),cpus=Object.fromEntries(seats.map(q=>[q.id,createCpu(g*97+q.id,q.team?skillOf(START):1)]));
   while(s.phase!=='end'){const i={};for(const p of s.players)i[p.id]=think(cpus[p.id],meta,viewFor(s,p.team,p.id),p.id);step(s,i);}time.push((s.tick-s.stopped)/30);}
  time.sort((a,b)=>a-b);assert.ok(time[4]>=80,'中央の長さ '+time[4]);
 });

@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {armOf,CHARS,WINDOW,BELL,TICK,TEAMS,AMMO,BALL,ticks} from '../shared/config.js';
+import {armOf,CHARS,TICK,TEAMS,AMMO,BALL,ticks,ruleOf} from '../shared/config.js';
 import {triangle} from '../shared/geometry.js';
 import {frameSpots,sharePlan} from '../shared/sim.js';
 import {part,character,horse,TEAM_COLORS} from './models.js';
@@ -8,11 +8,10 @@ const LIFT=1.02,FOV=Math.PI/6; // 見下ろす角度
 const P=(x,y,h=0)=>[x,h,-y];
 function floorTexture(map){
  const u=64,c=document.createElement('canvas');c.width=map.w*u;c.height=map.h*u;const g=c.getContext('2d'),Y=y=>(map.h-y)*u;
- g.fillStyle='#e6c79a';g.fillRect(0,0,c.width,c.height);
- for(let x=0;x<map.w;x++)for(let y=0;y<map.h;y++){g.fillStyle=(x+y)%2?'#ecd0a6':'#dfbe8f';g.fillRect(x*u+1,y*u+1,u-2,u-2);}
- g.fillStyle='#c98f5e';g.fillRect(0,Y(10.1),c.width,2.2*u);g.fillStyle='#d9a270';for(let x=0;x<map.w;x+=1.5)g.fillRect(x*u,Y(10.1)+6,1.4*u,2.2*u-12);
- for(const [t,s] of map.spawn.entries()){g.fillStyle=TEAM_COLORS[t]+'40';g.fillRect(6*u,Y(s.y+1),12*u,2*u);}
- g.fillStyle='#fffaf0';g.beginPath();g.arc(map.slip.x*u,Y(map.slip.y),1.5*u,0,7);g.fill();g.fillStyle='#d9a270';g.beginPath();g.arc(map.slip.x*u,Y(map.slip.y),1.3*u,0,7);g.fill();
+ const q=map.grass;for(let x=0;x<map.w;x++)for(let y=0;y<map.h;y++){g.fillStyle=q[(y%2?0:2)+(x+y)%2];g.fillRect(x*u,y*u,u,u);}
+ // 真ん中の線と、金庫のまわりの組の色。
+ g.fillStyle='#ffffff66';g.fillRect(0,Y(map.h/2)-4,c.width,8);
+ map.safes.forEach((r,t)=>{const x=(r.x+r.w/2)*u,y=Y(r.y+r.h/2);g.fillStyle=TEAM_COLORS[t]+'38';g.beginPath();g.arc(x,y,3.4*u,0,7);g.fill();g.strokeStyle=TEAM_COLORS[t]+'cc';g.lineWidth=7;g.setLineDash([26,16]);g.stroke();g.setLineDash([]);});
  return texture(c);
 }
 const texture=c=>{const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;};
@@ -51,9 +50,7 @@ export class Renderer{
   const blades=[];for(const b of map.bush)for(let x=b.x+.17;x<b.x+b.w;x+=.33)for(let y=b.y+.17;y<b.y+b.h;y+=.33)blades.push([x+Math.sin(x*37+y*11)*.08,y+Math.cos(x*13+y*29)*.08,.55+Math.abs(Math.sin(x*7+y*5))*.3]);
   const bush=own(new T.InstancedMesh(new T.ConeGeometry(.24,1,5),new T.MeshLambertMaterial({color:'#5b9a3c',transparent:true,opacity:.88}),blades.length)),m4=new T.Matrix4();
   blades.forEach(([x,y,h],i)=>{m4.makeScale(1,h,1);m4.setPosition(...P(x,y,h/2));bush.setMatrixAt(i,m4);bush.setColorAt(i,new T.Color(i%3?'#6aa844':'#4f8a35'));});bush.castShadow=!low;s.add(bush);
-  // 窓口とベル：当たり判定がない物は床と頭上だけに描く
-  this.windows=map.windows.map(w=>{const ring=this.flat(new T.RingGeometry(WINDOW.radius-.12,WINDOW.radius,48),'#fff',.03),fill=this.flat(new T.CircleGeometry(WINDOW.radius-.12,48),'#fff',.02);for(const m of [ring,fill]){m.position.x=w.x;m.position.z=-w.y;s.add(m);}return {ring,fill};});
-  this.bells=game.meta.bellOn?map.bells.map((b,t)=>{const g=new T.Group();g.add(part('tube',[.42,.5,.12],TEAM_COLORS[t],[0,.06,0]),part('ball',[.24],'#e8b93a',[0,1.5,0]),part('tube',[.26,.34,.16],'#e8b93a',[0,1.36,0]),part('ball',[.07],'#7a4a1c',[0,1.25,0]));const ring=this.flat(new T.RingGeometry(BELL.radius-.06,BELL.radius,40),TEAM_COLORS[t],.025);g.add(ring);g.position.set(...P(b.x,b.y));s.add(g);return g;}):[];
+  this.safes=(map.safes??[]).map((r,t)=>{const g=strongbox(t);g.position.set(...P(r.x+r.w/2,r.y+r.h/2));g.rotation.y=this.flip?Math.PI:0;s.add(g);return g;});
   this.actors=Object.fromEntries(game.meta.players.map(p=>{const m=character(p.char,p.team);const ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);s.add(m);return [p.id,m];}));
   this.pool=new Map();this.hatch??=hatch();
   this.aimFan=this.flat(new T.CircleGeometry(1,24,-.6,1.2),'#fff',.05,.45);s.add(this.aimFan);this.aimLine=this.flat(new T.PlaneGeometry(1,1),'#fff',.05,.45);this.aimDot=this.flat(new T.RingGeometry(.92,1,40),'#fff',.05,.9);this.aimArc=Array.from({length:14},()=>this.flat(new T.PlaneGeometry(1,.14),'#ffd84a',.05,.8));s.add(...this.aimArc);this.aimFrame=[0,1,2,3].map(()=>this.flat(new T.PlaneGeometry(1,1),'#ffd84a',.05,.8));s.add(...this.aimFrame);this.aimTri=this.flatLines(CHARS.chiba.super.size,.3,'#fff',.7);s.add(this.aimLine,this.aimDot,this.aimTri);
@@ -130,7 +127,6 @@ export class Renderer{
    const u=this.ball.userData;u.x??=x;u.y??=y;const far=Math.hypot(x-u.x,y-u.y)>4,k=far?1:1-Math.exp(-dt*28),nx=u.x+(x-u.x)*k,ny=u.y+(y-u.y)*k,mx=nx-u.x,my=ny-u.y;
    u.core.rotateOnWorldAxis(this.v.set(-my||1e-6,0,-mx).normalize(),far?0:-Math.hypot(mx,my)/.34);u.x=nx;u.y=ny;this.ball.position.set(...P(nx,ny));u.core.position.y=.36;u.ring.material.color.set(o?TEAM_COLORS[g.info[o.id].team]:'#ffffff');
   }
-  for(const o of v.slips){const m=this.keep('o'+o.id,()=>{const q=new T.Group();q.add(part('box',[.34,.05,.5],o.g?'#ffcf33':'#fffef5',[0,0,0]),part('box',[.22,.06,.05],'#d93a24',[0,.005,-.13]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.02]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.12]));q.scale.setScalar(o.g?1.7:1.15);return q;});m.position.set(...P(o.x,o.y,.42+Math.sin(now*.12+o.id)*.07));m.rotation.set(.5,now*.04+o.id,0);}
   for(const b of v.shots){
    const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='matsumoto'?part('ring',[.36,.08],'#ffd23f',[0,0,0],[0,Math.atan2(b.vy,b.vx)+Math.PI/2,0],{emissive:'#9a5fd0'}):c==='fujimura'?sushi(Math.atan2(b.vy,b.vx)):c==='ishihara'?part('box',[.6,.09,.09],'#fff3d0',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#9a5a1e'}):c==='mechael'?bills():c==='chiba'?part('box',[.24,.12,.17],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#2f8f57'}):c==='nagoya'?part('tube',[.16,.05,.3],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),Math.PI/2],{emissive:'#d9601a'}):c==='kobe'?part('box',[.9,.09,.09],'#fff6c9',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#d8a51e'}):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
    if(c==='kobe')m.rotation.y=Math.atan2(b.vy,b.vx);
@@ -158,8 +154,9 @@ export class Renderer{
    }
   }
   for(const [id,m] of this.pool)if(m.userData.used!==this.frame){this.scene.remove(m);m.traverse(o=>{if(o.userData.own){o.geometry.dispose();o.material.dispose();}});this.pool.delete(id);}
-  this.windows.forEach((w,i)=>{const on=this.open[i],soon=this.soon===i;w.ring.material.color.set(on?'#ffd84a':soon&&Math.floor(now/6)%2?'#ffffff':'#8b6f58');w.fill.material.color.set(on?'#ffd84a':'#5a4334');w.fill.material.opacity=on?.45+Math.sin(now*.15)*.12:.22;});
-  this.bells.forEach((b,t)=>{b.children.slice(1,4).forEach(m=>{m.visible=!v.be[t]||now<v.bu;});b.rotation.z=now<v.bu&&v.be[t]?Math.sin(now*1.5)*.12:0;});
+  // 金庫：当たると揺れて光り、減るほど傾いて煙が出る。0で扉が開く。
+  this.safes.forEach((m,t)=>{const u=m.userData,hp=v.safes[t],k=hp/ruleOf(g.meta).hp;u.hit=Math.max(0,(u.hit??0)-dt);this.light(m,u.hit>.07);const j=u.hit>0?Math.sin(now*4)*.07*u.hit/.16:0;m.scale.set(1+j,1-j,1+j);u.body.rotation.z=k<.25?.09:k<.5?.04:0;
+   u.open=Math.min(1,(u.open??0)+(hp<=0?dt*3:0));u.door.rotation.y=-u.open*2.1;if(k<.5&&hp>0&&Math.random()<dt*(k<.25?9:4)){const b=g.map.safes[t];this.bits.push({x:b.x+Math.random()*b.w,y:b.y+Math.random()*b.h,h:1.7,vx:0,vy:0,vh:2.4,life:.4,color:k<.25?'#ff7a3c':'#6b625c'});}});
   this.beams=(this.beams??[]).filter(b=>{b.t+=dt;b.g.children.forEach(m=>{m.scale.z=Math.max(.01,1-b.t/.4);});if(b.t<.4)return true;b.g.removeFromParent();b.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});return false;});
   this.rings=this.rings.filter(r=>{r.t+=dt;const t=r.t/r.time;if(t<1){r.m.scale.setScalar(r.size*(1-(1-t)**3)+.2);r.m.material.opacity=.95*(1-t);return true;}r.m.removeFromParent();r.m.geometry.dispose();r.m.material.dispose();return false;});
   this.drawAim(aim);
@@ -167,10 +164,10 @@ export class Renderer{
   this.gl.render(this.scene,this.cam);this.overlay(dt,now);
  }
  light(m,on){if(!!m.userData.white===on)return;m.userData.white=on;m.userData.body.traverse(o=>{if(!o.isMesh)return;if(on){o.userData.skin=o.material;o.material=this.white;}else if(o.userData.skin)o.material=o.userData.skin;});}
- drawBallHint(c,k){
-  // 球が画面外なら方向を矢印で示す。
-  const b=this.ball?.userData;if(b?.x===undefined)return;const p=this.screen(b.x,b.y,.4),m=26*k;if(p.x>m&&p.x<this.w-m&&p.y>m&&p.y<this.h-m)return;
-  const x=Math.min(this.w-m*2,Math.max(m*2,p.x)),y=Math.min(this.h-m*2,Math.max(m*2.6,p.y)),a=Math.atan2(p.y-y,p.x-x);c.save();c.translate(x,y);c.fillStyle='#fffdf6';c.strokeStyle='#2a1a12';c.lineWidth=3;c.beginPath();c.arc(0,0,13*k,0,7);c.fill();c.stroke();c.rotate(a);c.beginPath();c.moveTo(28*k,0);c.lineTo(17*k,-8*k);c.lineTo(17*k,8*k);c.closePath();c.fill();c.stroke();c.restore();
+ /** 球か、相手の金庫が画面外なら、方向を矢印で示す。 */
+ drawHint(c,k){
+  const g=this.game,r=g.map.safes?.[1-g.team],b=r?{x:r.x+r.w/2,y:r.y+r.h/2}:this.ball?.userData;if(b?.x===undefined)return;const p=this.screen(b.x,b.y,.4),m=26*k;if(p.x>m&&p.x<this.w-m&&p.y>m&&p.y<this.h-m)return;
+  const x=Math.min(this.w-m*2,Math.max(m*2,p.x)),y=Math.min(this.h-m*2,Math.max(m*2.6,p.y)),a=Math.atan2(p.y-y,p.x-x);c.save();c.translate(x,y);c.fillStyle='#fffdf6';c.strokeStyle='#2a1a12';c.lineWidth=3;c.beginPath();if(r){c.fillStyle=TEAM_COLORS[1-g.team];c.roundRect(-13*k,-13*k,26*k,26*k,4*k);}else c.arc(0,0,13*k,0,7);c.fill();c.stroke();if(r){c.fillStyle='#ffd84a';c.beginPath();c.arc(0,0,6*k,0,7);c.fill();c.stroke();c.fillStyle='#fffdf6';}c.rotate(a);c.beginPath();c.moveTo(28*k,0);c.lineTo(17*k,-8*k);c.lineTo(17*k,8*k);c.closePath();c.fill();c.stroke();c.restore();
  }
  drawAim(aim){
   const me=this.shown.find(p=>p.id===this.game.me&&p.x!==undefined&&p.alive),show=aim&&me;this.aimLine.visible=this.aimDot.visible=this.aimTri.visible=this.aimFan.visible=false;for(const m of [...this.aimFrame,...this.aimArc])m.visible=false;this.aimDot.material.color.set('#fff');if(!show)return;
@@ -198,8 +195,10 @@ export class Renderer{
  overlay(dt,now){
   const c=this.ctx,g=this.game,v=g.view,k=Math.min(this.w,this.h*16/9)/900,font=n=>`800 ${Math.max(10,n*k)}px "Kaso Round","Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif`;c.clearRect(0,0,this.w,this.h);c.textAlign='center';c.lineJoin='round';
   const text=(s,x,y,size,fill,line='#2a1a12')=>{c.font=font(size);c.lineWidth=Math.max(2.5,4*k);c.strokeStyle=line;c.strokeText(s,x,y);c.fillStyle=fill;c.fillText(s,x,y);};
-  g.map.windows.forEach((w,i)=>{const p=this.screen(w.x,w.y,2.3),on=this.open[i];c.fillStyle=on?'#ffd84a':'#5a4334';const W=86*k,H=26*k;c.beginPath();c.roundRect(p.x-W/2,p.y-H/2,W,H,6*k);c.fill();c.strokeStyle='#2a1a12';c.lineWidth=2;c.stroke();c.font=font(14);c.fillStyle=on?'#2a1a12':'#e8d9c6';c.fillText(w.name+(on?' 営業中':' 閉店'),p.x,p.y+5*k);});
   const mine0=p=>p.id===g.me;
+  // 金庫の残り。
+  g.map.safes?.forEach((b,t)=>{const u=this.safes[t].userData,hp=v.safes[t],max=ruleOf(g.meta).hp,s=this.screen(b.x+b.w/2,b.y+b.h/2,3.5),W=150*k,H=17*k,x=s.x-W/2,y=s.y;u.ghost=Math.max(hp,(u.ghost??hp)-max*.35*dt);if(hp<=0)return;
+   c.fillStyle='#22160f';c.fillRect(x-3,y-3,W+6,H+6);c.fillStyle='#5b4a40';c.fillRect(x,y,W,H);c.fillStyle='#fff';c.fillRect(x,y,W*u.ghost/max,H);c.fillStyle=hp<max*.25&&Math.floor(now/4)%2?'#ffe14a':TEAM_COLORS[t];c.fillRect(x,y,W*hp/max,H);c.fillStyle='#ffffff55';c.fillRect(x,y,W*hp/max,H*.36);text(String(hp),s.x,y+H-2*k,17,'#fff','#22160f');text(t===g.team?'守る金庫':'壊す金庫',s.x,y-8*k,14,t===g.team?'#fff':'#ffd84a');});
   for(const p of this.shown)if(p.alive&&p.x!==undefined){
    const i=g.info[p.id],max=CHARS[i.char].hp,s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),W=(mine0(p)?84:74)*k,H=13*k,x=s.x-W/2,y=s.y,mine=p.id===g.me;c.globalAlpha=p.bush?.6:1;
    text(TEAMS[i.team].mark+' '+i.name,s.x,y-7*k,11,mine?'#ffe98a':'#fff');
@@ -208,21 +207,27 @@ export class Renderer{
    const u=this.actors[p.id].userData;if(u.ghost===undefined||p.hp>u.ghost)u.ghost=p.hp;if(p.hp!==u.seen){if(p.hp<u.seen)u.wait=.28;u.seen=p.hp;}u.wait=Math.max(0,(u.wait??0)-dt);if(!u.wait)u.ghost=Math.max(p.hp,u.ghost-max*1.6*dt);const low=p.hp<max*.3;
    c.fillStyle='#22160f';c.fillRect(x-2.5,y-2.5,W+5,H+5);c.fillStyle='#5b4a40';c.fillRect(x,y,W,H);c.fillStyle='#fff';c.fillRect(x,y,W*Math.min(1,u.ghost/max),H);c.fillStyle=low&&Math.floor(now/4)%2?'#ffe14a':mine?'#5fd13f':i.team===g.team?'#4aa8ff':'#ff4b36';c.fillRect(x,y,W*Math.min(1,p.hp/max),H);c.fillStyle='#ffffff55';c.fillRect(x,y,W*Math.min(1,p.hp/max),H*.36);text(String(p.hp),s.x,y+H-1.5*k,15,'#fff','#22160f');
    if(mine)for(let a=0;a<AMMO;a++){const w=(W-4)/3;c.fillStyle='#2a1a12';c.fillRect(x+a*(w+2)-1,y+H+2,w+2,6*k);c.fillStyle='#ffb52e';c.fillRect(x+a*(w+2),y+H+3,w*Math.min(1,Math.max(0,p.ammo-a)),4*k);}
-   const tags=[p.fx&1&&['ダイヤ','#7fe6f5'],p.fx&2&&['減速','#8fd3f0'],p.fx&4&&!(p.fx&1)&&['加速','#b8f59a'],p.fx&16&&['引退中','#ddd'],p.fx&32&&['帰還まち','#ffd84a'],p.fx&256&&['幽閉中','#8fc7ff'],p.fx&512&&['温泉中','#ddd'],p.fx&4096&&['食事中','#b8f59a'],p.bs&&['偏り'+p.bs,'#ff9d7a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-(p.n?40:18)*k,10,f));
+   const tags=[p.fx&1&&['ダイヤ','#7fe6f5'],p.fx&2&&['減速','#8fd3f0'],p.fx&4&&!(p.fx&1)&&['加速','#b8f59a'],p.fx&16&&['引退中','#ddd'],p.fx&32&&['帰還まち','#ffd84a'],p.fx&256&&['幽閉中','#8fc7ff'],p.fx&512&&['温泉中','#ddd'],p.fx&4096&&['食事中','#b8f59a'],p.bs&&['偏り'+p.bs,'#ff9d7a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-18*k,10,f));
    // 段階は使いどころを考えるものなので、数字ではなく目盛りで見せる。
    if(mine&&CHARS[i.char].trait.type==='escalate')for(let a=0;a<5;a++){c.fillStyle='#2a1a12';c.fillRect(x+a*W/5,y+H+10*k,W/5-1,8*k);c.fillStyle=a<p.lv?'#ff5a3c':'#6b5443';c.fillRect(x+a*W/5+1,y+H+11*k,W/5-3,6*k);}
    if(mine&&p.sc)text('構えた',s.x,y+H+24*k,10,'#ffd84a');
-   for(let a=0;a<p.n;a++){c.fillStyle=v.ph==='overtime'?'#ffcf33':'#fffef5';c.strokeStyle='#2a1a12';c.lineWidth=2;c.beginPath();c.rect(s.x-(p.n*13*k)/2+a*13*k,y-36*k,11*k,15*k);c.fill();c.stroke();}
-   const bar=p.d?p.d/ticks(WINDOW.hold):p.b?p.b/ticks(BELL.hold):0;if(bar){const q=this.screen(p.x,p.y,.8);c.lineWidth=7*k;c.strokeStyle='#2a1a12';c.beginPath();c.arc(q.x,q.y,34*k,0,7);c.stroke();c.strokeStyle='#ffd84a';c.lineWidth=5*k;c.beginPath();c.arc(q.x,q.y,34*k,-Math.PI/2,-Math.PI/2+bar*Math.PI*2);c.stroke();}
    c.globalAlpha=1;
   }
   // 均等配分は発動前に、分け合った後のHPを示す。
   const me=this.shown.find(p=>p.id===g.me&&p.alive&&p.x!==undefined);if(me&&g.info[me.id].char==='matsumoto'&&me.sup>=CHARS.matsumoto.charge&&v.ball?.o!==me.id){
    const near=this.shown.filter(p=>p.alive&&p.x!==undefined&&g.info[p.id].team===g.team&&Math.hypot(p.x-me.x,p.y-me.y)<=CHARS.matsumoto.super.radius);sharePlan(near.map(p=>({hp:p.hp,max:CHARS[g.info[p.id].char].hp}))).forEach((h,i)=>{const p=near[i],s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),d=Math.round(Math.min(CHARS[g.info[p.id].char].hp,h+CHARS.matsumoto.super.heal)-p.hp);if(d)text((d>0?'＋':'−')+Math.abs(d),s.x+50*k,s.y+8*k,12,d>0?'#b8f59a':'#ffc2b3');});}
-  this.drawBallHint(c,k);
+  this.drawHint(c,k);
   this.nums=this.nums.filter(n=>{n.since+=dt;return (n.t+=dt)<(n.big?.85:.7);});for(const n of this.nums){const p=this.screen(n.x,n.y,1.3+n.t*1.6),end=n.big?.85:.7;c.globalAlpha=Math.min(1,(end-n.t)*4);text(n.text,p.x,p.y,n.big?(22+Math.min(12,n.sum/220))*(1+Math.max(0,.12-n.t)*5):19,n.color,n.big?'#22160f':undefined);}c.globalAlpha=1;
   // 倒した所に、判子が落ちてくる。
   this.stamps=this.stamps.filter(q=>(q.t+=dt)<1);for(const q of this.stamps){const p=this.screen(q.x,q.y,1.5+q.t*.7),z=(q.t<.12?2.4-q.t/.12*1.4:1)*(q.strong?1:.72),R=31*k*z;c.save();c.globalAlpha=Math.min(1,(1-q.t)*4,q.t/.05);c.translate(p.x,p.y);c.rotate(-.16);c.fillStyle='#fff8e8';c.strokeStyle='#22160f';c.lineWidth=4*k;c.beginPath();c.arc(0,0,R+5*k,0,7);c.fill();c.stroke();c.strokeStyle=q.color;c.lineWidth=4*k;c.beginPath();c.arc(0,0,R-1*k,0,7);c.stroke();c.fillStyle=q.color;c.textBaseline='middle';c.font=`900 ${24*k*z}px "Keso Kanban","Kaso Round",sans-serif`;c.fillText('撃破',0,1*k);c.restore();}
  }
+}
+/** 金庫。正面（+z）に丸い取っ手と扉。 */
+function strongbox(t){
+ const g=new T.Group(),body=new T.Group(),door=new T.Group(),c=TEAM_COLORS[t];
+ body.add(part('box',[1.9,1.7,1.75],'#4c5663',[0,.95,-.05]),part('box',[2,.2,2],c,[0,.1,0]),part('box',[2,.2,1.95],c,[0,1.85,-.02]),part('box',[1.5,1.3,.06],'#1d1a22',[0,.95,.82]));
+ for(const [x,y] of [[-.35,.6],[.1,.55],[.4,.65],[-.1,.85]])body.add(part('box',[.42,.2,.2],'#ffcf33',[x,y,.78],[0,0,0],{emissive:'#8a5a00'}));
+ door.position.set(-.75,.95,.86);door.add(part('box',[1.5,1.32,.14],'#76828f',[.75,0,.03]),part('ring',[.3,.06],'#ffd84a',[.75,0,.16]),part('ball',[.13],'#ffd84a',[.75,0,.16]));for(const a of [0,1,2])door.add(part('box',[.62,.07,.07],'#ffd84a',[.75,0,.17],[0,0,a*Math.PI/3]));
+ body.add(door,part('tube',[.62,.62,.08],'#ffd84a',[0,1.98,-.02]),part('tube',[.44,.44,.1],c,[0,1.99,-.02]),part('box',[.1,.12,.62],'#fffdf4',[0,2,-.02],[0,.6,0]));g.add(body);g.userData={body,door};return g;
 }
 function bills(){const q=new T.Group();q.add(part('box',[.36,.16,.22],'#8fd19a',[0,0,0],[0,0,0],{emissive:'#2d6b3c'}),part('box',[.08,.17,.23],'#fffdf4'));return q;}

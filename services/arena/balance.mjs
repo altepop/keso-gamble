@@ -12,8 +12,8 @@ for(let g=FROM;g<FROM+N;g++){
  const seats=sides.flatMap((cs,t)=>cs.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size,mode,map,seed:g*77+1}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(g*31+x.id*17,level)])),meta=metaOf(s);
  while(s.phase!=='end')step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));
  const r=resultOf(s);sec+=s.tick/30;if(r.winner===null)draws++;
- for(const p of r.players){const b=by[p.char]??={n:0,win:0,kills:0,deaths:0,damage:0,heal:0,goal:0,deposit:0};b.n++;b.win+=r.winner===null?.5:p.team===r.winner?1:0;for(const k of ['kills','deaths','damage','heal','goal','deposit'])b[k]+=p[k];}
+ for(const p of r.players){const b=by[p.char]??={n:0,win:0,kills:0,deaths:0,damage:0,heal:0,goal:0,safe:0};b.n++;b.win+=r.winner===null?.5:p.team===r.winner?1:0;for(const k of ['kills','deaths','damage','heal','goal','safe'])b[k]+=p[k];}
  if(size===1){const [a,b]=r.players;for(const [x,y] of [[a,b],[b,a]]){const v=(versus[x.char]??={})[y.char]??=[0,0];v[1]++;v[0]+=r.winner===null?.5:x.team===r.winner?1:0;}}
 }
 console.log(`${kind} ${level} ${N}試合 平均${(sec/N).toFixed(0)}秒 引き分け${draws}`);
-for(const c of CHAR_IDS){const b=by[c],f=(k,d=1)=>(b[k]/b.n).toFixed(d);console.log(CHARS[c].name.padEnd(7,'　'),`勝率${(b.win/b.n*100).toFixed(0)}%`,`撃破${f('kills')} デス${f('deaths')} 与ダメ${f('damage',0)} 回復${f('heal',0)} 得点${f('goal',2)} 入金${f('deposit')}`,size===1?Object.entries(versus[c]).map(([k,v])=>k+(v[0]/v[1]*100).toFixed(0)).join(' '):'');}
+for(const c of CHAR_IDS){const b=by[c],f=(k,d=1)=>(b[k]/b.n).toFixed(d);console.log(CHARS[c].name.padEnd(7,'　'),`勝率${(b.win/b.n*100).toFixed(0)}%`,`撃破${f('kills')} デス${f('deaths')} 与ダメ${f('damage',0)} 回復${f('heal',0)} 得点${f('goal',2)} 金庫${f('safe',0)}`,size===1?Object.entries(versus[c]).map(([k,v])=>k+(v[0]/v[1]*100).toFixed(0)).join(' '):'');}

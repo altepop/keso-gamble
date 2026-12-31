@@ -1,55 +1,41 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {createMatch,step,viewFor,eventsFor,openWindows,resultOf,cleanInput,isHidden,moveStep,wallsOf} from '../arena/shared/sim.js';
-import {CHARS,MAPS,MODES,ROTATE,mapAt,WINDOW,TICK,ticks,RADIUS,BALL} from '../arena/shared/config.js';
+import {createMatch,step,viewFor,eventsFor,resultOf,cleanInput,isHidden,moveStep,wallsOf} from '../arena/shared/sim.js';
+import {CHARS,MAPS,MODES,ROTATE,mapAt,RULES,ticks,RADIUS,BALL} from '../arena/shared/config.js';
 import {circleHitsRect,connected,dist,inRect} from '../arena/shared/geometry.js';
 import {createCpu,think,metaOf} from '../arena/shared/cpu.js';
+import {lab} from './arena-lab.js';
 
-const map=MAPS.station,still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,use:0,gad:0};
-// 1対1。伝票の生成と自動勝敗に邪魔されない位置から始める。
-function duel(a='vdk',b='vdk',opt={}){
- const s=createMatch({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b}],size:1,seed:3,...opt});s.first=0;
+const map=MAPS.lab,still={mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0};
+// 技の試験場での1対1。
+function duel(a='vdk',b='vdk'){
+ const s=lab({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b}],size:1,seed:3});
  return [s,...s.players];
 }
 const put=(p,x,y,extra={})=>Object.assign(p,{x,y},extra);
 const run=(s,n,inputs={})=>{const events=[];for(let i=0;i<n;i++){step(s,typeof inputs==='function'?inputs(i):inputs);events.push(...s.events);}return events;};
-const W=map.windows[0];
 
-test('地図は両陣営で対称、出現・窓口・ベルは壁に埋まらない',()=>{
- const flip=r=>({x:r.x,y:map.h-r.y-r.h,w:r.w,h:r.h}),same=(a,b)=>a.x===b.x&&a.y===b.y&&a.w===b.w&&a.h===b.h;
- for(const k of ['stone','wood','bush'])for(const r of map[k])assert.ok(map[k].some(q=>same(q,flip(r))),k);
- for(const p of [...map.spawn,...map.exits.flat(),...map.windows,...map.bells,map.slip])assert.ok(![...map.stone,...map.wood].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
- for(const w of map.windows)assert.ok(!map.bush.some(b=>circleHitsRect(w.x,w.y,1.3,b)),'窓口直近の草');
-});
-test('0.8秒とどまると全枚入金し、攻撃・移動・被弾で進捗を失う',()=>{
- const [s,p,e]=duel();put(e,20,16);put(p,W.x,W.y,{slips:3});run(s,23);assert.equal(s.score[0],0);assert.equal(p.dep,23);step(s);assert.equal(s.score[0],3);assert.equal(p.slips,0);
- put(p,W.x,W.y,{slips:1});run(s,10);step(s,{1:{...still,fire:1,ay:-5}});assert.equal(p.dep,0,'攻撃');
- run(s,20);assert.ok(p.dep>0);put(p,W.x,W.y-3);step(s);assert.equal(p.dep,0,'範囲外');
- put(p,W.x,W.y);run(s,5);s.shots.push({id:999,team:1,by:2,x:W.x+.5,y:W.y,vx:-11,vy:0,left:2,r:.12,damage:480,volley:1});
- const events=run(s,1);assert.equal(p.dep,0,'被弾');assert.ok(events.some(x=>x.type==='block'&&x.id===2));assert.equal(e.stats.block,1);
-});
-test('敵が同じ円にいる間は進捗が止まり、離れると続きから進む',()=>{
- const [s,p,e]=duel();put(p,W.x,W.y,{slips:1});put(e,20,16);run(s,10);put(e,W.x+1,W.y);run(s,30);assert.equal(p.dep,10);put(e,20,16);run(s,14);assert.equal(s.score[0],1);
-});
-test('窓口は25秒で交代し、閉じた窓口の進捗は消える',()=>{
- const [s,p,e]=duel();put(e,20,16);assert.deepEqual(openWindows(s,ticks(25)-1),[true,false]);assert.deepEqual(openWindows(s,ticks(25)),[false,true]);
- run(s,ticks(25)-10);put(p,W.x,W.y,{slips:1});run(s,9);assert.equal(p.dep,9);run(s,2);assert.equal(p.dep,0);assert.equal(s.score[0],0);
-});
-test('ベルは1秒長押しで両窓口を6秒開き、各陣営1回だけ使える',()=>{
- const [s,p,e]=duel(),b=map.bells[0];put(e,20,16);put(p,b.x,b.y);const use={1:{...still,use:1}};
- run(s,29,use);assert.equal(s.bells[0],0);p.bell=29;step(s,use);assert.ok(s.bells[0]);assert.deepEqual(openWindows(s),[true,true]);
- const until=s.bellUntil;assert.equal(until-s.tick,ticks(6));run(s,ticks(6));assert.deepEqual(openWindows(s),[true,false]);run(s,40,use);assert.equal(s.bellUntil,until,'2回目は不可');
- const [t,q,r]=duel();put(r,20,16);put(q,map.bells[1].x,map.bells[1].y);run(t,40,use);assert.equal(t.bells[0],0,'敵陣のベル');
- const [n,z]=duel('vdk','vdk',{bell:false});put(z,b.x,b.y);run(n,40,use);assert.equal(n.bells[0],0,'ベルなし設定');
-});
-test('撃破で全枚を落とし、0.4秒後から双方が拾え、4秒後に全回復で復活する',()=>{
- const [s,p,e]=duel('chiba','vdk');s.slips=[];put(p,2,13,{charge:3});put(e,2.2,13,{slips:3,hp:1});
+test('撃破ではゲージが増え、4秒後に全回復で復活し、攻撃すると無敵が消える',()=>{
+ const [s,p,e]=duel('chiba','vdk');put(p,2,13,{charge:3});put(e,2.2,13,{hp:1});
  s.hazards.push({id:900,type:'lob',team:0,by:1,x:2.2,y:13,fx:2,fy:13,r:1.1,damage:1200,start:0,at:1,volley:1});
- step(s);assert.equal(e.alive,false);assert.equal(s.slips.length,3);assert.equal(s.score[0],0,'撃破は得点にならない');assert.equal(p.charge,4);
- run(s,ticks(.4)-1);assert.equal(p.slips,0);run(s,1);assert.equal(p.slips,3);
- e.ammo=0;run(s,ticks(4)-ticks(.4)-1);assert.equal(e.alive,false);step(s);assert.equal(e.alive,true);assert.equal(e.hp,CHARS.vdk.hp);assert.equal(e.ammo,3);
+ step(s);assert.equal(e.alive,false);assert.equal(p.charge,4);
+ e.ammo=0;run(s,ticks(4)-1);assert.equal(e.alive,false);step(s);assert.equal(e.alive,true);assert.equal(e.hp,CHARS.vdk.hp);assert.equal(e.ammo,3);
  assert.ok(e.invulnUntil>s.tick);step(s,{2:{...still,fire:1,ay:-5}});assert.ok(e.invulnUntil<=s.tick,'攻撃で無敵解除');
 });
+// ---- 集落金庫破り ----
+const V=MAPS.station,mid=r=>({x:r.x+r.w/2,y:r.y+r.h/2}),heist=(a='vdk',b='vdk')=>{const s=createMatch({seats:[{id:1,name:'甲',team:0,char:a},{id:2,name:'乙',team:1,char:b}],size:1,seed:3,mode:'vault',map:'station'});s.hold=0;for(const w of s.wood)w.hp=0;const [p,e]=s.players;put(e,1,14.5);return [s,p,e];};
+test('敵の金庫だけを削れ、自分の金庫は自分の攻撃で減らない。当てるとゲージも増える',()=>{
+ const [s,p]=heist(),g=mid(V.safes[1]),h=mid(V.safes[0]),max=RULES[1].hp;put(p,g.x,V.safes[1].y-2);const ev=run(s,20,i=>i?{}:{1:{...still,fire:1,ay:4}});assert.equal(s.safes[1].hp,max-CHARS.vdk.attack.damage*3);assert.equal(p.charge,1);assert.equal(p.stats.safe,CHARS.vdk.attack.damage*3);assert.ok(ev.some(x=>x.type==='safe'));assert.ok(s.score[1]<100);
+ put(p,h.x,V.safes[0].y+4);p.ammo=3;run(s,20,i=>i?{}:{1:{...still,fire:1,ay:-4}});assert.equal(s.safes[0].hp,max);
+});
+test('短押しは、近くに敵がいなければ金庫をねらう',()=>{const [s,p]=heist('kobe'),g=mid(V.safes[1]);put(p,g.x+3,g.y-5);p.face=0;run(s,30,i=>i?{}:{1:{...still,fire:2}});assert.ok(s.safes[1].hp<RULES[1].hp);});
+test('どのキャラの攻撃も必殺も金庫に効き、必殺の1発で壊れたり何度も当たったりしない',()=>{for(const id of Object.keys(CHARS))for(const key of ['fire','sup']){const [s,p]=heist(id),g=V.safes[1],c=CHARS[id],near=c.super.type==='diamond'||c.super.type==='share'||c.super.type==='frame';if(key==='sup'&&near)continue;
+  put(p,g.x+1,g.y-1.2,{charge:c.charge});run(s,60,i=>i?{}:{1:{...still,[key]:1,ay:2.2}});const lost=RULES[1].hp-s.safes[1].hp,u=key==='sup'?c.super.damage*(c.super.count??1):Infinity;assert.ok(lost>0,id+key);assert.ok(lost<=u+c.attack.damage*2,id+key+lost);}});
+test('金庫を壊すとその場で勝ち、時間切れは残りの%が多い方、同じなら引き分け',()=>{
+ const [s,p]=heist(),g=V.safes[1];s.safes[1].hp=100;put(p,g.x+1,g.y-2);run(s,20,i=>i?{}:{1:{...still,fire:1,ay:3}});assert.deepEqual([s.phase,s.winner,s.reason,s.score],['end',0,'target',[100,0]]);assert.ok(resultOf(s).moments.at(-1).includes('金庫を破った'));
+ const late=(a,b)=>{const [t]=heist();t.safes[0].hp=RULES[1].hp*a;t.safes[1].hp=RULES[1].hp*b;t.stopped=t.tick-(ticks(RULES[1].time)-1);step(t);assert.equal(t.phase,'end');return t.winner;};assert.equal(late(.5,.4),0);assert.equal(late(.3,.4),1);assert.equal(late(.4,.4),null);
+});
+test('金庫はすり抜けられない',()=>{const [s,p]=heist(),g=V.safes[1];put(p,g.x+1,g.y-1);run(s,60,{1:{...still,my:1}});assert.ok(p.y<=g.y-RADIUS+1e-6);});
 test('同じ時刻の致命傷は相打ちになる',()=>{
  const [s,p,e]=duel();put(p,12,2,{hp:100});put(e,12,3,{hp:100});const b=(id,team,by,y,vy)=>({id,team,by,x:12,y,vx:0,vy,left:3,r:.12,damage:480,volley:id});
  s.shots.push(b(901,0,1,2,11),b(902,1,2,3,-11));run(s,2);assert.deepEqual([p.alive,e.alive,p.stats.kills,e.stats.kills],[false,false,1,1]);
@@ -73,34 +59,24 @@ test('聴牌は辺の上だけに当たり、中心は安全',()=>{
 test('草むらの敵の位置・HP・行動は相手へ送らず、接近か発射で見える',()=>{
  const [s,p,e]=duel(),b=map.bush[0];put(p,12,2);put(e,b.x+1,b.y+1);step(s);assert.ok(isHidden(s,e));
  const seen=viewFor(s,0,1).players.find(x=>x.id===2);assert.deepEqual(seen,{id:2,alive:true,hidden:true});assert.equal(viewFor(s,1,2).players.find(x=>x.id===2).bush,1);
- s.events=[{type:'pick',id:2}];assert.equal(eventsFor(s,0).length,0);assert.equal(eventsFor(s,1).length,1);
+ s.events=[{type:'dash',id:2}];assert.equal(eventsFor(s,0).length,0);assert.equal(eventsFor(s,1).length,1);
  put(p,e.x+1.9,e.y);assert.equal(isHidden(s,e),false);put(p,12,2);step(s,{2:{...still,fire:1,ay:-5}});assert.equal(isHidden(s,e),false);run(s,ticks(1)+8);assert.equal(isHidden(s,e),true);
  for(const k of ['ammo','sup'])assert.equal(viewFor(s,1,2).players[0][k],undefined,'敵の残弾とゲージ');
 });
-test('終了時刻ちょうどの入金は有効、同点なら金伝票の延長',()=>{
- const [s,p,e]=duel();s.first=0;const end=ticks(120);s.tick=end-ticks(.8);while(!openWindows(s,end)[0])s.first=1-s.first;put(e,20,16);put(p,W.x,W.y,{slips:1});run(s,ticks(.8));assert.equal(s.tick,end);assert.equal(s.phase,'end');assert.equal(s.winner,0);
- const [t,q,r]=duel();t.tick=end-1;q.slips=2;put(r,20,16);step(t);assert.equal(t.phase,'overtime');assert.deepEqual([q.slips,t.slips.length,t.slips[0].gold],[0,1,true]);assert.deepEqual(openWindows(t),[true,true]);
- put(q,W.x,W.y,{slips:1});run(t,24);assert.equal(t.winner,0);const [u]=duel();u.tick=end-1;run(u,1+ticks(30));assert.equal(u.phase,'end');assert.equal(u.winner,null);
-});
-test('同時入金は両軍を集計してから高得点側を勝ちとする',()=>{
- const [s,p,e]=duel();s.score=[7,7];s.bellUntil=9999;put(p,W.x,W.y,{slips:1});put(e,map.windows[1].x,map.windows[1].y,{slips:2});run(s,24);assert.deepEqual(s.score,[8,9]);assert.equal(s.winner,1);assert.deepEqual(resultOf(s).score,[8,9]);
-});
-test('未入金の伝票は上限を超えて生成しない',()=>{const [s,p,e]=duel();put(p,12,2);put(e,12,16);run(s,ticks(60));assert.ok(s.slips.length<=6);assert.equal(s.slips.length,6);});
 test('壊れた入力は無害な値に直す',()=>{
- assert.deepEqual(cleanInput(null),still);const i=cleanInput({mx:50,my:NaN,ax:Infinity,ay:'x',fire:7,sup:1,use:1,x:3});assert.deepEqual(i,{mx:1,my:0,ax:0,ay:0,fire:0,sup:1,use:1,gad:0});assert.ok(Math.hypot(cleanInput({mx:1,my:1}).mx,cleanInput({mx:1,my:1}).my)<=1.0001);
+ assert.deepEqual(cleanInput(null),still);const i=cleanInput({mx:50,my:NaN,ax:Infinity,ay:'x',fire:7,sup:1,x:3});assert.deepEqual(i,{mx:1,my:0,ax:0,ay:0,fire:0,sup:1,gad:0});assert.ok(Math.hypot(cleanInput({mx:1,my:1}).mx,cleanInput({mx:1,my:1}).my)<=1.0001);
 });
 function cpuMatch(seed){
- const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%Object.keys(CHARS).length]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
+ const chars=[0,1,2].map(i=>Object.keys(CHARS)[(i+seed)%Object.keys(CHARS).length]),seats=[0,1].flatMap(t=>chars.map((char,i)=>({id:t*10+i,name:char,team:t,char,cpu:true}))),s=createMatch({seats,size:3,seed,mode:'vault'}),cpu=Object.fromEntries(seats.map(x=>[x.id,createCpu(seed+x.id)])),meta=metaOf(s);
  while(s.phase!=='end'){
-  const held=s.slips.length+s.players.reduce((n,p)=>n+p.slips,0);assert.ok(held<=8);
-  for(const p of s.players){assert.ok(Number.isFinite(p.x+p.y+p.hp)&&p.x>=RADIUS-1e-6&&p.x<=map.w-RADIUS+1e-6);assert.ok(!map.stone.some(r=>inRect(p,r)),'壁の中');assert.ok(p.slips<=3);}
+  for(const p of s.players){assert.ok(Number.isFinite(p.x+p.y+p.hp)&&p.x>=RADIUS-1e-6&&p.x<=V.w-RADIUS+1e-6);assert.ok(!V.safes.some(r=>inRect(p,r)),'金庫の中');}
   step(s,Object.fromEntries(seats.map(x=>[x.id,think(cpu[x.id],meta,viewFor(s,x.team,x.id),x.id)])));assert.ok(s.tick<=ticks(180));
  }
  return s;
 }
 test('CPU戦は必ず決着し、同じ種なら同じ結果になる',()=>{
  const a=resultOf(cpuMatch(11));assert.deepEqual(resultOf(cpuMatch(11)),a);for(const seed of [21,31,41])cpuMatch(seed);
- assert.equal(a.players.reduce((n,p)=>n+p.deposit,0),a.score[0]+a.score[1]);
+ assert.ok(a.players.some(p=>p.safe>0),'金庫を攻めている');
 });
 
 // ---- ケソストライカー ----
@@ -112,7 +88,7 @@ test('グラウンドは対称で、開始・復活位置と球が壁に埋ま�
  for(const p of [...F.spawn.flatMap(p=>[-2,0,2].map(o=>({x:p.x+o,y:p.y}))),...F.exits.flat(),F.ball])assert.ok(![...F.stone,...F.wood,...F.posts].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
 });
 test('ゴールは3マスで、箱が壊れても広がらない',()=>{const open=rects=>Array.from({length:F.w},(_,x)=>x+.5).filter(x=>!rects.some(r=>x>r.x&&x<r.x+r.w&&1>r.y&&1<r.y+r.h)&&x>F.goals[0].x&&x<F.goals[0].x+F.goals[0].w).length;assert.equal(open(F.posts),3);for(const x of [F.goals[0].x-.5,F.goals[0].x+3.5])assert.ok(F.posts.some(r=>x>r.x&&x<r.x+r.w),'両脇は壊れない柱');});
-test('倒されると、自分のゴールのくぼみの中から復活する',()=>{const [s,p,e]=soccer('kobe','vdk');put(p,10.5,14);put(e,10.5,18,{hp:1});step(s,{1:{...still,fire:1,ay:5}});for(let i=0;i<ticks(5)&&!e.stats.deaths;i++)step(s);assert.equal(e.stats.deaths,1);for(let i=0;i<ticks(5)&&!e.alive;i++)step(s);assert.ok(e.alive&&e.x>9&&e.x<12&&e.y>31,`${e.x},${e.y}`);});
+test('倒されると、自分のゴールのくぼみの中から復活する',()=>{const [s,p,e]=soccer('kobe','vdk');put(p,10.5,14);put(e,10.5,18,{hp:1});step(s,{1:{...still,fire:1,ay:5}});for(let i=0;i<ticks(5)&&!e.stats.deaths;i++)step(s);assert.equal(e.stats.deaths,1);for(let i=0;i<ticks(BALL.respawn)&&!e.alive;i++)step(s);assert.ok(e.alive&&e.x>9&&e.x<12&&e.y>31,`${e.x},${e.y}`);});
 test('開始前は動けず、その間は時計も進まない',()=>{const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode:'ball'}),p=s.players[0],x=p.x;run(s,59,{1:{...still,mx:1}});assert.equal(p.x,x);assert.equal(s.tick-s.stopped,0);run(s,2,{1:{...still,mx:1}});assert.ok(p.x>x);});
 test('触れると持ち、持っている間は攻撃せず弾1発でシュートする',()=>{
  const [s,p,e]=soccer();put(e,2,30);put(p,10.5,16);step(s);assert.equal(s.ball.owner,1);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.shots.length,0);assert.equal(p.ammo,2);assert.equal(s.ball.owner,null);assert.ok(s.ball.vy>10);
@@ -143,9 +119,9 @@ test('サッカーのCPU戦も必ず終わり、球と選手は場内に残る',
 });
 
 test('マップは30分ごとに順番に変わり、全モードのマップが実在する',()=>{for(const [mode,m] of Object.entries(MODES)){assert.ok(m.maps.length>1);const at=1000*ROTATE;assert.equal(mapAt(mode,at),mapAt(mode,at+ROTATE-1));assert.notEqual(mapAt(mode,at),mapAt(mode,at+ROTATE));assert.equal(new Set(m.maps.map((_,i)=>mapAt(mode,at+i*ROTATE))).size,m.maps.length);for(const id of m.maps){assert.equal(MAPS[id].id,id);const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode,map:id});assert.equal(s.mapId,id);}}});
-test('どのマップも左右上下が対称で、大事な場所が壁に埋まらず、壁を壊さなくても全部つながっている',()=>{for(const m of Object.values(MAPS)){const walls=[...m.posts??[],...m.stone,...m.wood],key=r=>[r.x,r.y,r.w,r.h].map(v=>+v.toFixed(3)).join();
+test('どのマップも左右上下が対称で、大事な場所が壁に埋まらず、壁を壊さなくても全部つながっている',()=>{for(const m of Object.values(MAPS)){if(m.id==='lab')continue;const walls=[...m.posts??[],...m.stone,...m.wood,...m.safes??[]],key=r=>[r.x,r.y,r.w,r.h].map(v=>+v.toFixed(3)).join();
  for(const list of [walls,m.bush]){const set=new Set(list.map(key));assert.equal(set.size,list.length,m.id+' 重なり');for(const r of list){assert.ok(set.has(key({...r,y:m.h-r.y-r.h})),m.id+key(r));assert.ok(set.has(key({...r,x:m.w-r.x-r.w})),m.id+key(r));}}
- const spots=[...m.spawn.flatMap(p=>[-2,0,2].map(d=>({x:p.x+d,y:p.y}))),...m.exits.flat(),...m.windows,...m.bells,...(m.ball?[m.ball]:[]),...(m.goals??[]).map(g=>({x:g.x+g.w/2,y:g.y?m.h-.6:.6}))];
+ const spots=[...m.spawn.flatMap(p=>[-2,0,2].map(d=>({x:p.x+d,y:p.y}))),...m.exits.flat(),...(m.ball?[m.ball]:[]),...(m.goals??[]).map(g=>({x:g.x+g.w/2,y:g.y?m.h-.6:.6}))];
  for(const p of spots)assert.ok(!walls.some(r=>circleHitsRect(p.x,p.y,RADIUS,r)),m.id+JSON.stringify(p));assert.ok(connected(m,walls,spots,RADIUS),m.id);}});
 
 test('画面の書体に、使っている文字がすべて入っている（足りない時は docs/KESO_ARENA.md の手順で作り直す）',async()=>{const {readFile,readdir}=await import('node:fs/promises'),root=new URL('../arena/',import.meta.url),have=new Set(await readFile(new URL('../services/arena/round-chars.txt',import.meta.url),'utf8'));
