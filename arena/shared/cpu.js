@@ -129,6 +129,16 @@ export function think(cpu,meta,view,meId){
   if(me.ammo>=1&&me.cool<=0&&(char.attack.type!=='snipe'||me.sc||shot.d<3.5)&&random(cpu)<cpu.rate*.35)out.fire=1;
   if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
  }
+ // カーブショット：まっすぐ通らない敵へ、弧が壁に触れない側へ動きながら撃つ。上級だけが使う。
+ if(char.attack.type==='snipe'&&!shot&&cpu.rate>=1&&me.ammo>=1&&me.cool<=0&&!out.use&&!inWindow&&!me.n&&view.ball?.o!==me.id){
+  const a=char.attack,R=d=>d/2/Math.sin(a.open);
+  find:for(const f of foes)if(f.ready&&f.d>a.cross&&f.d<char.range)for(const k of [cpu.strafe,-cpu.strafe]){
+   const t=a.open*f.d/Math.sin(a.open)/a.speed,x=f.ox+f.vx*(t*.9+cpu.react)-me.x,y=f.oy+f.vy*(t*.9+cpu.react)-me.y,d=Math.hypot(x,y),h=Math.atan2(y,x);if(d<a.cross||d>char.range)continue;
+   const at=i=>{const w=a.open*(1-i/4),u=d/2-R(d)*Math.sin(w),v=k*R(d)*(Math.cos(w)-Math.cos(a.open));return {x:me.x+Math.cos(h)*u-Math.sin(h)*v,y:me.y+Math.sin(h)*u+Math.cos(h)*v};};
+   if(!Array.from({length:8},(_,i)=>i).every(i=>lineClear(at(i),at(i+1),rects,a.radius)))continue;
+   const e=()=>(random(cpu)-.5)*2*cpu.error*d;Object.assign(out,{mx:-Math.sin(h)*k,my:Math.cos(h)*k,ax:x+e(),ay:y+e(),fire:1});break find;
+  }
+ }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.35&&all.reduce((n,p)=>n+ratio(p),0)/all.length>.5)out.sup=2;}
