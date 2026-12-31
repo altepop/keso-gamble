@@ -1,5 +1,5 @@
 import * as T from '../vendor/three.module.min.js';
-import {CHARS,WINDOW,BELL,TICK,TEAMS,AMMO,BALL,ticks} from '../shared/config.js';
+import {armOf,CHARS,WINDOW,BELL,TICK,TEAMS,AMMO,BALL,ticks} from '../shared/config.js';
 import {triangle} from '../shared/geometry.js';
 import {frameSpots,sharePlan} from '../shared/sim.js';
 import {part,character,horse,TEAM_COLORS} from './models.js';
@@ -55,7 +55,7 @@ export class Renderer{
   this.bells=game.meta.bellOn?map.bells.map((b,t)=>{const g=new T.Group();g.add(part('tube',[.42,.5,.12],TEAM_COLORS[t],[0,.06,0]),part('ball',[.24],'#e8b93a',[0,1.5,0]),part('tube',[.26,.34,.16],'#e8b93a',[0,1.36,0]),part('ball',[.07],'#7a4a1c',[0,1.25,0]));const ring=this.flat(new T.RingGeometry(BELL.radius-.06,BELL.radius,40),TEAM_COLORS[t],.025);g.add(ring);g.position.set(...P(b.x,b.y));s.add(g);return g;}):[];
   this.actors=Object.fromEntries(game.meta.players.map(p=>{const m=character(p.char,p.team);const ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);s.add(m);return [p.id,m];}));
   this.pool=new Map();this.hatch??=hatch();
-  this.aimFan=this.flat(new T.CircleGeometry(1,24,-CHARS.sasaki.attack.arc/2,CHARS.sasaki.attack.arc),'#fff',.05,.45);s.add(this.aimFan);this.aimLine=this.flat(new T.PlaneGeometry(1,1),'#fff',.05,.45);this.aimDot=this.flat(new T.RingGeometry(.92,1,40),'#fff',.05,.9);this.aimFrame=[0,1,2,3].map(()=>this.flat(new T.PlaneGeometry(1,1),'#ffd84a',.05,.8));s.add(...this.aimFrame);this.aimTri=this.flatLines(CHARS.chiba.super.size,.3,'#fff',.7);s.add(this.aimLine,this.aimDot,this.aimTri);
+  this.aimFan=this.flat(new T.CircleGeometry(1,24,-.6,1.2),'#fff',.05,.45);s.add(this.aimFan);this.aimLine=this.flat(new T.PlaneGeometry(1,1),'#fff',.05,.45);this.aimDot=this.flat(new T.RingGeometry(.92,1,40),'#fff',.05,.9);this.aimArc=Array.from({length:14},()=>this.flat(new T.PlaneGeometry(1,.14),'#ffd84a',.05,.8));s.add(...this.aimArc);this.aimFrame=[0,1,2,3].map(()=>this.flat(new T.PlaneGeometry(1,1),'#ffd84a',.05,.8));s.add(...this.aimFrame);this.aimTri=this.flatLines(CHARS.chiba.super.size,.3,'#fff',.7);s.add(this.aimLine,this.aimDot,this.aimTri);
   this.spark=own(new T.InstancedMesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial(),160));this.spark.frustumCulled=false;s.add(this.spark);this.bits=[];
   this.resize();
  }
@@ -103,7 +103,7 @@ export class Renderer{
   for(const p of this.shown){
    const m=this.actors[p.id];m.visible=p.alive&&p.x!==undefined;if(!m.visible)continue;const u=m.userData,moved=u.x===undefined?0:Math.hypot(p.x-u.x,p.y-u.y);u.x=p.x;u.y=p.y;
    m.position.set(...P(p.x,p.y));u.phase+=moved*7;const walk=Math.min(1,moved/dt/2);u.legs.forEach((l,i)=>{l.position.x=Math.sin(u.phase+i*Math.PI)*.14*walk;});u.body.position.y=Math.abs(Math.sin(u.phase))*.06*walk;
-   let d=p.f-(u.face??p.f);d=Math.atan2(Math.sin(d),Math.cos(d));u.face=(u.face??p.f)+d*Math.min(1,dt*18);if(u.tank)u.tank.visible=!!(p.fx&2048);u.body.rotation.y=u.face+(p.fx&1024?now*.9:0);
+   let d=p.f-(u.face??p.f);d=Math.atan2(Math.sin(d),Math.cos(d));u.face=(u.face??p.f)+d*Math.min(1,dt*18);if(u.tank)u.tank.visible=!!(p.fx&2048);if(u.arms)u.arms.forEach((q,i)=>{q.visible=!!(p.fx&8192)===(i===1);});u.body.rotation.y=u.face+(p.fx&1024?now*.9:0);
    const s=(p.inv&&Math.floor(now/3)%2?.92:1)*(p.fx&(16|512)?.55:p.fx&1?1.14:1);u.body.scale.set(s*(p.dash?1.35:1),s*(p.dash?.85:1),s);
   }
   if(v.ball){
@@ -113,7 +113,8 @@ export class Renderer{
   }
   for(const o of v.slips){const m=this.keep('o'+o.id,()=>{const q=new T.Group();q.add(part('box',[.34,.05,.5],o.g?'#ffcf33':'#fffef5',[0,0,0]),part('box',[.22,.06,.05],'#d93a24',[0,.005,-.13]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.02]),part('box',[.22,.06,.03],'#7a6a5a',[0,.005,.12]));q.scale.setScalar(o.g?1.7:1.15);return q;});m.position.set(...P(o.x,o.y,.42+Math.sin(now*.12+o.id)*.07));m.rotation.set(.5,now*.04+o.id,0);}
   for(const b of v.shots){
-   const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='matsumoto'?part('ring',[.36,.08],'#ffd23f',[0,0,0],[0,Math.atan2(b.vy,b.vx)+Math.PI/2,0],{emissive:'#7a4bb0'}):c==='fujimura'?sushi(Math.atan2(b.vy,b.vx)):c==='ishihara'?part('box',[.3,.05,.24],'#fff3d0',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#9a5a1e'}):c==='mechael'?bills():c==='chiba'?part('box',[.24,.12,.17],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#2f8f57'}):c==='nagoya'?part('tube',[.16,.05,.3],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),Math.PI/2],{emissive:'#d9601a'}):c==='kobe'?(Math.hypot(b.vx,b.vy)>15?part('box',[.9,.07,.07],'#fff6c9',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#d8a51e'}):part('ball',[.15],'#ffd23f',[0,0,0],[0,0,0],{emissive:'#a3193f'})):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
+   const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='matsumoto'?part('ring',[.36,.08],'#ffd23f',[0,0,0],[0,Math.atan2(b.vy,b.vx)+Math.PI/2,0],{emissive:'#7a4bb0'}):c==='fujimura'?sushi(Math.atan2(b.vy,b.vx)):c==='ishihara'?part('box',[.6,.09,.09],'#fff3d0',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#9a5a1e'}):c==='mechael'?bills():c==='chiba'?part('box',[.24,.12,.17],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#2f8f57'}):c==='nagoya'?part('tube',[.16,.05,.3],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),Math.PI/2],{emissive:'#d9601a'}):c==='kobe'?(Math.hypot(b.vx,b.vy)>15?part('box',[.9,.07,.07],'#fff6c9',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#d8a51e'}):part('ball',[.15],'#ffd23f',[0,0,0],[0,0,0],{emissive:'#a3193f'})):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
+   if(c==='kobe')m.rotation.y=Math.atan2(b.vy,b.vx);
    if(!m.userData.halo){m.userData.halo=this.flat(new T.CircleGeometry(.26,16),TEAM_COLORS[b.t],-.5,.55);m.add(m.userData.halo);}
    const t=Math.min(late,b.l/Math.hypot(b.vx,b.vy));m.position.set(...P(b.x+b.vx*t,b.y+b.vy*t,.55));
   }
@@ -145,8 +146,8 @@ export class Renderer{
   const x=Math.min(this.w-m*2,Math.max(m*2,p.x)),y=Math.min(this.h-m*2,Math.max(m*2.6,p.y)),a=Math.atan2(p.y-y,p.x-x);c.save();c.translate(x,y);c.fillStyle='#fffdf6';c.strokeStyle='#2a1a12';c.lineWidth=3;c.beginPath();c.arc(0,0,13*k,0,7);c.fill();c.stroke();c.rotate(a);c.beginPath();c.moveTo(28*k,0);c.lineTo(17*k,-8*k);c.lineTo(17*k,8*k);c.closePath();c.fill();c.stroke();c.restore();
  }
  drawAim(aim){
-  const me=this.shown.find(p=>p.id===this.game.me&&p.x!==undefined&&p.alive),show=aim&&me;this.aimLine.visible=this.aimDot.visible=this.aimTri.visible=this.aimFan.visible=false;for(const m of this.aimFrame)m.visible=false;this.aimDot.material.color.set('#fff');if(!show)return;
-  const c=CHARS[this.game.info[me.id].char],shot=this.game.view.ball?.o===me.id?(aim.key==='sup'?BALL.power:BALL.kick):null,kind=shot?{type:'kick'}:aim.key==='sup'?c.super:c.attack,range=shot?shot.distance:aim.key==='sup'?c.super.range:c.range,len=Math.min(range,Math.hypot(aim.x,aim.y)),a=Math.atan2(aim.y,aim.x);
+  const me=this.shown.find(p=>p.id===this.game.me&&p.x!==undefined&&p.alive),show=aim&&me;this.aimLine.visible=this.aimDot.visible=this.aimTri.visible=this.aimFan.visible=false;for(const m of [...this.aimFrame,...this.aimArc])m.visible=false;this.aimDot.material.color.set('#fff');if(!show)return;
+  const c=armOf(this.game.info[me.id].char,me.fx&8192),shot=this.game.view.ball?.o===me.id?(aim.key==='sup'?BALL.power:BALL.kick):null,kind=shot?{type:'kick'}:aim.key==='sup'?c.super:c.attack,range=shot?shot.distance:aim.key==='sup'?c.super.range:c.range,len=Math.min(range,Math.hypot(aim.x,aim.y)),a=Math.atan2(aim.y,aim.x);
   if(kind.type==='share'){this.aimDot.visible=true;this.aimDot.scale.setScalar(range);this.aimDot.position.set(...P(me.x,me.y,.05));return;}
   if(kind.type==='frame'){
    // サーバーと同じ条件で置ける辺を調べ、囲めないときは赤い輪で示す。
@@ -154,7 +155,14 @@ export class Renderer{
    if(!spots){this.aimDot.visible=true;this.aimDot.material.color.set('#ff3b20');this.aimDot.scale.setScalar(kind.side/2);this.aimDot.position.set(...P(at.x,at.y,.05));return;}
    spots.forEach((r,i)=>{const m=this.aimFrame[i];m.visible=true;m.scale.set(r.w,1,r.h);m.position.set(...P(r.x+r.w/2,r.y+r.h/2,.05));});return;}
   if(kind.type==='lob'||kind.type==='triangle'){const m=kind.type==='lob'?this.aimDot:this.aimTri;m.visible=true;if(kind.type==='lob')m.scale.setScalar(kind.radius);m.position.set(...P(me.x+Math.cos(a)*len,me.y+Math.sin(a)*len,.05));return;}
-  if(kind.type==='slash'){this.aimFan.visible=true;this.aimFan.scale.setScalar(range);this.aimFan.rotation.y=a;this.aimFan.position.set(...P(me.x,me.y,.05));return;}
+  if(kind.type==='slash'){this.aimFan.visible=true;this.aimFan.scale.set(range,1,range*Math.tan(kind.arc/2)/Math.tan(.6));this.aimFan.rotation.y=a;this.aimFan.position.set(...P(me.x,me.y,.05));return;}
+  // カーブショット：サーバーと同じ弧を描いて、戻ってくる所を輪で示す。
+  const side=kind.type==='snipe'&&me.sc===0?-aim.mx*Math.sin(a)+aim.my*Math.cos(a):0;
+  if(Math.abs(side)>.5){
+   const cross=Math.max(kind.cross,len),n=this.aimArc.length,R=cross/2/Math.sin(kind.open),k=Math.sign(side);
+   this.aimArc.forEach((m,i)=>{const t=kind.open*(1-2*(i+.5)/n),along=cross/2-R*Math.sin(t),off=k*R*(Math.cos(t)-Math.cos(kind.open)),h=a+k*t;m.visible=true;m.scale.set(R*2*kind.open/n*.7,1,1);m.rotation.y=h;m.position.set(...P(me.x+Math.cos(a)*along-Math.sin(a)*off,me.y+Math.sin(a)*along+Math.cos(a)*off,.05));});
+   this.aimDot.visible=true;this.aimDot.material.color.set('#ffd84a');this.aimDot.scale.setScalar(.45);this.aimDot.position.set(...P(me.x+Math.cos(a)*cross,me.y+Math.sin(a)*cross,.05));return;
+  }
   const ring=(d,r)=>{this.aimDot.visible=true;this.aimDot.scale.setScalar(r);this.aimDot.position.set(...P(me.x+Math.cos(a)*d,me.y+Math.sin(a)*d,.05));};
   if(kind.type==='spin'){ring(0,range);return;}if(kind.type==='cash'){ring(len,kind.spread+kind.radius);return;}
   if(kind.type==='taunt')ring(Math.max(1.5,len),kind.radius);if(kind.type==='blast')ring(len,kind.blast);

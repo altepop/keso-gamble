@@ -36,10 +36,11 @@ export class Input{
  release(key){const p=this.pads[key];p.classList.remove('held');p.style.translate='';p.querySelector('i').style.translate='';}
  setDevice(d){if(this.device===d&&this.el.classList.contains('mouse')===(d==='mouse'))return;this.device=d;this.el.classList.toggle('mouse',d==='mouse');}
  reset(){this.keys.clear();this.mouse.down=false;this.use=false;this.move={x:0,y:0};this.aim=null;this.once={...IDLE};for(const s of this.sticks.values())this.release(s.key);this.sticks.clear();}
+ /** 今の移動の向き。画面から見た向きで、長さは1まで。 */
+ walk(){const has=(...c)=>c.some(x=>this.keys.has(x))?1:0,x=this.move.x+has('KeyD','ArrowRight')-has('KeyA','ArrowLeft'),y=this.move.y+has('KeyW','ArrowUp')-has('KeyS','ArrowDown'),m=Math.max(1,Math.hypot(x,y));return {x:x/m,y:y/m};}
  /** pointer: マウス位置の戦場座標、flip: 藍組は画面が180度回る。ranges: 引き切ったときの長さ */
  read({pointer,self,flip,ranges}){
-  const k=this.keys,s=flip?-1:1,has=(...c)=>c.some(x=>k.has(x))?1:0;
-  let mx=this.move.x+has('KeyD','ArrowRight')-has('KeyA','ArrowLeft'),my=this.move.y+has('KeyW','ArrowUp')-has('KeyS','ArrowDown');const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m;}
+  const k=this.keys,s=flip?-1:1,{x:mx,y:my}=this.walk();
   const o=this.once,out={mx:mx*s,my:my*s,ax:0,ay:0,fire:0,sup:0,gad:o.gad,use:this.use||k.has('KeyE')?1:0};
   if(this.device==='mouse'&&pointer&&self){out.ax=pointer.x-self.x;out.ay=pointer.y-self.y;out.fire=this.mouse.down?1:0;if(o.sup===3)out.sup=1;}
   for(const key of ['fire','sup'])if(o[key]===1||o[key]===2){out[key]=o[key];if(o[key]===1){out.ax=o.x*s*ranges[key];out.ay=o.y*s*ranges[key];}}

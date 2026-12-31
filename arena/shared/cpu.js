@@ -1,5 +1,5 @@
 // CPU。viewFor が返す「そのチームに見えている情報」だけを使い、人間と同じ入力を返す。
-import {CHARS,MAPS,DT,ticks,WINDOW,BELL,SLIP,BALL} from './config.js';
+import {armOf,CHARS,MAPS,DT,ticks,WINDOW,BELL,SLIP,BALL} from './config.js';
 import {dist,lineClear,random,circleHitsRect} from './geometry.js';
 import {openWindows,matchTicks,solidOf,NO_INPUT} from './sim.js';
 
@@ -60,7 +60,7 @@ function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now}){
 /** meta: {size,bellOn,first,players:[{id,team,char}]}、view: viewFor(state,team,me) */
 export function think(cpu,meta,view,meId){
  const me=view.players.find(p=>p.id===meId);if(!me?.alive||view.ph==='end'||view.k<view.h)return NO_INPUT;
- const map=MAPS[meta.mapId],soccer=!!view.ball,info=Object.fromEntries(meta.players.map(p=>[p.id,p])),team=info[meId].team,char=CHARS[info[meId].char];
+ const map=MAPS[meta.mapId],soccer=!!view.ball,info=Object.fromEntries(meta.players.map(p=>[p.id,p])),team=info[meId].team,me0=view.players.find(p=>p.id===meId),char=armOf(info[meId].char,me0?.fx&8192);
  const wood=map.wood.filter((_,i)=>view.wood[i]>0),cleared=soccer&&view.ph==='overtime',rects=[...solidOf(meta.mapId,cleared),...wood,...view.walls],key=view.wood.map(h=>h>0?1:0).join('')+cleared+view.walls.map(w=>w.id).join();
  const now=view.k,go=to=>steer(map,rects,key,me,to);
  // 反応の遅れ：見えた敵の位置を遅らせて参照し、見え始めた直後は撃たない。
@@ -139,7 +139,9 @@ export function think(cpu,meta,view,meId){
  if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}
  if(chance&&ready){
   const thief=close&&(view.ball?.o===close.id||close.n>0);
-  if(gad==='reroll'&&(me.ammo<1.5||ratio(me)<.7||me.sup<char.charge)||gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
+  // 近接で段階をためてから、離れた相手には銃へ替えて使う。
+  if(gad==='reroll'){const gun=me.fx&8192;if(close&&(gun?close.d<3.2||me.lv===0&&close.d<5:me.lv>=2&&close.d>3.8&&close.d<8))out.gad=1;}
+  if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
    ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
  }

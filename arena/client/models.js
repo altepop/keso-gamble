@@ -11,7 +11,7 @@ export function part(kind,size,color,at=[0,0,0],rot=[0,0,0],extra){
 export const TEAM_COLORS=['#d93a24','#1d4fa8'];
 /** 正面は +X。 */
 export function character(char,team){
- const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];let tank=null;g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
+ const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];let tank=null,arms=null;g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
  const legs=[-1,1].map(s=>{const l=part('box',[.16,.3,.16],'#33241c',[0,.15,s*.13]);body.add(l);return l;});
  if(char==='vdk'){
   add('cap',[.25,.24],'#e9eef2',[0,.55,0]);add('box',[.12,.34,.42],'#5cc3d6',[.17,.55,0]);
@@ -20,7 +20,9 @@ export function character(char,team){
  }else if(char==='ishihara'){
   add('cap',[.34,.2],'#f7f3e6',[0,.58,0]);for(const z of [-.18,0,.18])add('box',[.7,.12,.09],'#2d8a57',[0,.6,z]);
   add('ball',[.27],'#e8b58c',[0,1.08,0]);add('ball',[.285],'#ffd23f',[-.03,1.16,0]);add('box',[.26,.04,.34],'#ffd23f',[.27,1.12,0]);
-  for(const z of [-.1,.1])add('box',[.03,.1,.14],'#1f1a18',[.26,1.07,z]);add('box',[.3,.2,.22],'#dff2d8',[.42,.6,.22]);add('box',[.31,.05,.23],'#2d8a57',[.42,.6,.22]);
+  for(const z of [-.1,.1])add('box',[.03,.1,.14],'#1f1a18',[.26,1.07,z]);
+  // 近接はグローブ、銃に替えると銃。
+  arms=[new T.Group(),new T.Group()];for(const z of [-.27,.27])arms[0].add(part('ball',[.17],'#d93a24',[.4,.6,z]));arms[1].add(part('box',[.7,.11,.1],'#2d8a57',[.5,.62,.22]),part('box',[.1,.2,.09],'#1f1a18',[.32,.52,.22]));arms[1].visible=false;body.add(...arms);
  }else if(char==='matsumoto'){
   add('cap',[.27,.24],'#8a5bb0',[0,.56,0]);add('box',[.06,.3,.34],'#fffdf4',[.25,.6,0]);for(const y of [.54,.66])add('box',[.03,.04,.2],'#2a1a12',[.29,y,0]);
   add('ball',[.26],'#eebd95',[0,1.05,0]);add('ball',[.27],'#5a3a24',[-.06,1.12,0]);for(const z of [-.29,.29])add('tube',[.1,.1,.08],'#ffd23f',[0,1.05,z],[Math.PI/2,0,0]);add('ring',[.28,.035],'#ffd23f',[0,1.08,0],[0,Math.PI/2,0]);
@@ -46,9 +48,10 @@ export function character(char,team){
   for(let i=0;i<4;i++)add('box',[.09,.18,.05],'#6b3fa0',[-.16+i*.1,1.38,0],[0,0,-.3]);add('box',[.03,.12,.08],'#ff6f7d',[.25,.9,0]);
   add('tube',[.17,.13,.2],'#c98a4b',[.36,.5,-.26]);add('tube',[.2,.06,.3],'#fffdf4',[.44,.64,.22],[0,0,Math.PI/2]);add('tube',[.21,.21,.05],'#d93a24',[.6,.64,.22],[0,0,Math.PI/2]);
  }else if(char==='sasaki'){
-  // 腕を後ろに組んだ、額の大きいキーパー
+  // 額の大きい、素手で殴るレスラー
   add('cap',[.33,.22],'#ffd23f',[0,.57,0]);add('box',[.05,.26,.24],'#1f1a18',[.31,.6,0]);add('box',[.12,.14,.5],'#ffd23f',[-.34,.56,0]);
   add('ball',[.32],'#e8b58c',[0,1.12,0]);add('ball',[.29],'#1f1a18',[-.1,1.16,0]);add('ring',[.3,.04],'#fffdf4',[0,1.24,0],[Math.PI/2,0,0]);
+  for(const z of [-.36,.36])add('ball',[.17],'#e8b58c',[.34,.58,z]);
   // 必殺の間だけ出る戦車
   tank=new T.Group();tank.add(part('box',[1.3,.34,.95],'#5d6b3a',[0,.34,0]),part('box',[1.4,.26,.22],'#2f3426',[0,.2,.45]),part('box',[1.4,.26,.22],'#2f3426',[0,.2,-.45]),part('tube',[.34,.38,.26],'#6f7f46',[0,.62,0]),part('tube',[.07,.07,.9],'#3f4a2a',[.7,.64,0],[0,0,Math.PI/2]));tank.visible=false;body.add(tank);
  }else{
@@ -58,7 +61,7 @@ export function character(char,team){
  }
  for(const z of [-.09,.09])if(char!=='chiba')add('ball',[.035],'#1c1412',[char==='sasaki'?.31:.235,1.05,z]);
  const scarf=add('ring',[.23,.07],c,[0,.84,0],[Math.PI/2,0,0]);scarf.castShadow=false;
- g.userData={body,legs,tank,phase:0};return g;
+ g.userData={body,legs,tank,arms,phase:0};return g;
 }
 export function horse(){
  const g=new T.Group(),a=(...x)=>g.add(part(...x));
