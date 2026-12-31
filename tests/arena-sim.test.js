@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createMatch,step,viewFor,eventsFor,openWindows,resultOf,cleanInput,isHidden,moveStep,wallsOf} from '../arena/shared/sim.js';
-import {CHARS,MAPS,MODES,ROTATE,mapAt,WINDOW,TICK,ticks,RADIUS} from '../arena/shared/config.js';
+import {CHARS,MAPS,MODES,ROTATE,mapAt,WINDOW,TICK,ticks,RADIUS,BALL} from '../arena/shared/config.js';
 import {circleHitsRect,connected,dist,inRect} from '../arena/shared/geometry.js';
 import {createCpu,think,metaOf} from '../arena/shared/cpu.js';
 
@@ -120,7 +120,7 @@ test('触れると持ち、持っている間は攻撃せず弾1発でシュー�
 });
 test('必殺シュートは通常より遠くへ飛び、ゲージだけを使う',()=>{
  const far=(key)=>{const [s,p,e]=soccer();for(const w of s.wood)w.hp=0;put(e,2,30);put(p,7.5,14,{charge:5});give(s,p);step(s,{1:{...still,[key]:1,ay:-5}});const y=s.ball.y,ammo=p.ammo,charge=p.charge;put(p,2,20);run(s,90);return [y-s.ball.y,ammo,charge];};
- const a=far('fire'),b=far('sup');assert.ok(a[0]>7&&a[0]<=8.1,String(a));assert.ok(b[0]>a[0]+2,String(b));assert.deepEqual([a[1],a[2],b[1],b[2]],[2,5,3,0]);
+ const a=far('fire'),b=far('sup');const d=BALL.kick.distance;assert.ok(a[0]>d-1&&a[0]<=d+.1,String(a));assert.ok(b[0]>a[0]+2,String(b));assert.deepEqual([a[1],a[2],b[1],b[2]],[2,5,3,0]);
 });
 test('ドリブルでもシュートでも得点し、全員が開始位置へ戻って再開する',()=>{
  const [s,p,e]=soccer();put(e,2,20,{hp:10});put(p,10.5,31.7);give(s,p);let ev=run(s,3,{1:{...still,my:1}});assert.ok(ev.some(x=>x.type==='goal'&&x.team===0));assert.deepEqual(s.score,[1,0]);
