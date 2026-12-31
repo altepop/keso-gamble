@@ -67,7 +67,7 @@ test('競走馬は0.7秒後に走り、1,200ダメージと2マスの押し出�
  const [t,q,r]=duel('ishihara','ishihara');put(q,9,4.8,{charge:5});put(r,9,9);step(t,{1:{...still,sup:1,ay:5}});run(t,60);assert.equal(r.hp,CHARS.ishihara.hp);
 });
 test('聴牌は辺の上だけに当たり、中心は安全',()=>{
- const at=(x,y)=>{const [s,p,e]=duel('chiba','vdk');put(p,12,2,{charge:4});put(e,12+x,5+y,{});step(s,{1:{...still,sup:1,ay:3}});e.x=12+x;e.y=5+y;run(s,30);return CHARS.vdk.hp-e.hp;};
+ const at=(x,y)=>{const [s,p,e]=duel('chiba','vdk');put(p,12,2,{charge:CHARS.chiba.charge});put(e,12+x,5+y,{});step(s,{1:{...still,sup:1,ay:3}});e.x=12+x;e.y=5+y;run(s,30);return CHARS.vdk.hp-e.hp;};
  assert.equal(at(0,0),0);assert.equal(at(0,-1.2),2000);
 });
 test('草むらの敵の位置・HP・行動は相手へ送らず、接近か発射で見える',()=>{

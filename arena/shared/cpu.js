@@ -110,9 +110,12 @@ export function think(cpu,meta,view,meId){
   if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
   if(h.type==='horse'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
  }
+ const pool=view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
  const centered=inWindow&&map.windows.some(w=>dist(me,w)<WINDOW.radius-.4);
  if(inWindow){if(centered)m={x:0,y:0,d:0};}
  if(target===bell&&dist(me,bell)<BELL.radius-.2){m={x:0,y:0,d:0};out.use=1;}
+ // 狙撃役は、射線が通った離れた敵を見つけたら足を止めて構える。
+ if(char.attack.type==='snipe'&&me.ammo>=1&&view.ball?.o!==me.id&&!me.n&&foes.some(f=>f.ready&&f.d>3.5&&f.d<char.range*.95&&lineClear(me,f,rects,.1)))m={x:0,y:0,d:0};
  const len=Math.hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
  out.mx=m.x;out.my=m.y;
  if(plan?.own){Object.assign(out,plan.act);return out;}
@@ -123,9 +126,8 @@ export function think(cpu,meta,view,meId){
   const travel=arc?char.attack.delay:shot.d/(char.attack.speed??99),e=()=>(random(cpu)-.5)*2*cpu.error*Math.max(1,shot.d);
   const lead=Math.min(cpu.rate,1)*.9;
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
-  if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)out.fire=1;
+  if(me.ammo>=1&&me.cool<=0&&(char.attack.type!=='snipe'||me.sc||shot.d<3.5)&&random(cpu)<cpu.rate*.35)out.fire=1;
   if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
-
  }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
@@ -141,7 +143,6 @@ export function think(cpu,meta,view,meId){
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&!me.n&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
    ||gad==='return'&&!me.n&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
  }
-
  return out;
 }
 export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,bellOn:s.bellOn,first:s.first,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});
