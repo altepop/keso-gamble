@@ -56,7 +56,7 @@ export class Renderer{
   this.actors=Object.fromEntries(game.meta.players.map(p=>{const m=character(p.char,p.team);const ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);s.add(m);return [p.id,m];}));
   this.pool=new Map();this.hatch??=hatch();
   this.aimFan=this.flat(new T.CircleGeometry(1,24,-.6,1.2),'#fff',.05,.45);s.add(this.aimFan);this.aimLine=this.flat(new T.PlaneGeometry(1,1),'#fff',.05,.45);this.aimDot=this.flat(new T.RingGeometry(.92,1,40),'#fff',.05,.9);this.aimArc=Array.from({length:14},()=>this.flat(new T.PlaneGeometry(1,.14),'#ffd84a',.05,.8));s.add(...this.aimArc);this.aimFrame=[0,1,2,3].map(()=>this.flat(new T.PlaneGeometry(1,1),'#ffd84a',.05,.8));s.add(...this.aimFrame);this.aimTri=this.flatLines(CHARS.chiba.super.size,.3,'#fff',.7);s.add(this.aimLine,this.aimDot,this.aimTri);
-  this.spark=own(new T.InstancedMesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial(),160));this.spark.frustumCulled=false;s.add(this.spark);this.bits=[];
+  this.spark=own(new T.InstancedMesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial(),320));this.spark.frustumCulled=false;s.add(this.spark);this.bits=[];this.rings=[];this.stamps=[];this.punch=0;this.white=new T.MeshBasicMaterial({color:'#fff'});
   this.resize();
  }
  nets(s,map){
@@ -90,25 +90,39 @@ export class Renderer{
   else if(this.game.me===null&&this.game.view?.ball){tx=this.game.view.ball.x;ty=this.game.view.ball.y;}
   tx=map.w/2+Math.max(-1,Math.min(1,(tx-map.w/2)*.12));const lead=this.flip?-1.5:1.5;ty=Math.min(map.h-4.3,Math.max(4.3,ty+lead));
   if(!this.focus)this.focus={x:tx,y:ty};const k=1-Math.exp(-dt*(this.game.me===null?3.5:10));this.focus.x+=(tx-this.focus.x)*k;this.focus.y+=(ty-this.focus.y)*k;
-  const d=(map.w+2)/2/Math.tan(FOV/2)*9/16,a=LIFT,s=this.flip?-1:1;this.shake*=Math.exp(-dt*9);const j=()=>(Math.random()-.5)*this.shake;
+  this.punch=(this.punch??0)*Math.exp(-dt*7);const d=(map.w+2)/2/Math.tan(FOV/2)*9/16*(1-.07*this.punch),a=LIFT,s=this.flip?-1:1;this.shake*=Math.exp(-dt*9);const j=()=>(Math.random()-.5)*this.shake;
   this.cam.position.set(this.focus.x+j(),Math.sin(a)*d,-this.focus.y+Math.cos(a)*d*s);this.cam.lookAt(this.focus.x+j()*.3,.3,-this.focus.y);this.cam.updateMatrixWorld();
  }
  pointer(cx,cy){const r=this.canvas.getBoundingClientRect();this.ray.setFromCamera(new T.Vector2((cx-r.left)/r.width*2-1,1-(cy-r.top)/r.height*2),this.cam);const hit=this.ray.ray.intersectPlane(this.plane,this.v);return hit?{x:hit.x,y:-hit.z}:null;}
  screen(x,y,h){this.v.set(x,h,-y).project(this.cam);return {x:(this.v.x+1)/2*this.w,y:(1-this.v.y)/2*this.h};}
  /** 賭けの一発。太い光の帯が一瞬だけ残る。 */
  beam(e){const g=new T.Group();for(const [w,c,o] of [[1.5,'#a3193f',.7],[.8,'#ffd84a',.95],[.3,'#ffffff',1]])g.add(this.flat(new T.PlaneGeometry(e.l,w),c,.5+w*-.05,o));g.rotation.y=Math.atan2(e.dy,e.dx);g.position.set(...P(e.x+e.dx*e.l/2,e.y+e.dy*e.l/2,.1));this.scene.add(g);(this.beams??=[]).push({g,t:0});for(let i=1;i<e.l;i++)this.burst(e.x+e.dx*i,e.y+e.dy*i,i%2?'#d93a24':'#2a1a12',3,4);}
- burst(x,y,color,n=8,speed=3){for(let i=0;i<n&&this.bits.length<160;i++){const a=Math.random()*7,v=speed*(.4+Math.random());this.bits.push({x,y,h:.6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vh:1+Math.random()*3,life:.45,color});}}
+ burst(x,y,color,n=8,speed=3){for(let i=0;i<n&&this.bits.length<320;i++){const a=Math.random()*7,v=speed*(.4+Math.random());this.bits.push({x,y,h:.6,vx:Math.cos(a)*v,vy:Math.sin(a)*v,vh:1+Math.random()*3,life:.45,color});}}
  number(x,y,text,color){this.nums.push({x:x+(Math.random()-.5)*.4,y,text,color,t:0});}
+ /** 同じ相手に続けて当たったダメージは、1つの数字に足して大きくする。 */
+ damage(id,x,y,n,color,note=''){const old=this.nums.find(q=>q.id===id&&q.color===color&&q.since<.45);if(old){Object.assign(old,{x,y,sum:old.sum+n,t:0,since:0});old.text=old.sum+note;}else this.nums.push({id,x,y,text:n+note,sum:n,color,t:0,since:0,big:1});}
+ /** 地面を広がる輪。 */
+ ring(x,y,color,size=1.6,time=.35){if(this.rings.length>24)return;const m=this.flat(new T.RingGeometry(.78,1,40),color,.07,.95);m.position.set(...P(x,y,.07));m.scale.setScalar(.2);this.scene.add(m);this.rings.push({m,size,time,t:0});}
+ /** 当たった瞬間だけ体を白く光らせて縮める。 */
+ flash(id){const u=this.actors[id]?.userData;if(u)u.lit=.09;}
+ /** 撃破：体が回りながら飛び、足元に衝撃波、頭上に判子。 */
+ ko(e,from,color,strong){
+  const m=this.actors[e.id],u=m.userData,a=from?.x===undefined?Math.random()*7:Math.atan2(e.y-from.y,e.x-from.x);u.ko={x:e.x,y:e.y,a,t:0};
+  this.ring(e.x,e.y,'#ffffff',strong?3.4:2.3,.4);this.ring(e.x,e.y,color,strong?2.5:1.7,.55);this.burst(e.x,e.y,'#ffffff',strong?26:14,7);this.burst(e.x,e.y,CHARS[this.game.info[e.id].char].color,strong?34:18,5);this.stamps.push({x:e.x,y:e.y,color,strong,t:0});
+ }
  keep(id,make){let m=this.pool.get(id);if(!m){m=make();this.scene.add(m);this.pool.set(id,m);}m.userData.used=this.frame;return m;}
  draw(dt,aim){
   const g=this.game,v=g.view;if(!v)return;this.frame=(this.frame??0)+1;this.shown=g.players();this.camera(dt,aim);const now=g.clock,late=Math.max(0,now-v.k)/TICK;
   if(g.meta.mode==='ball'&&v.ot!==null)for(const m of this.stones)m.visible=false;
   v.wood.forEach((h,i)=>{this.wood[i].visible=h>0;});
   for(const p of this.shown){
-   const m=this.actors[p.id];m.visible=p.alive&&p.x!==undefined;if(!m.visible)continue;const u=m.userData,moved=u.x===undefined?0:Math.hypot(p.x-u.x,p.y-u.y);u.x=p.x;u.y=p.y;
+   const m=this.actors[p.id],u=m.userData;m.visible=p.alive&&p.x!==undefined;
+   if(p.alive){if(u.ko||u.gone){u.born=0;u.ko=null;u.gone=false;m.rotation.set(0,0,0);m.scale.setScalar(1.18);}}else u.gone=true;
+   if(u.ko&&(u.ko.t+=dt)<.55){const q=u.ko,t=q.t/.55;m.visible=true;m.position.set(...P(q.x+Math.cos(q.a)*t*2.4,q.y+Math.sin(q.a)*t*2.4,Math.sin(t*Math.PI)*1.9+.1));m.rotation.set(0,t*9,t*7);m.scale.setScalar(1.18*(1-t*t*.85));this.light(m,q.t<.1);continue;}
+   if(!m.visible)continue;u.lit=Math.max(0,(u.lit??0)-dt);this.light(m,u.lit>0);u.born=Math.min(1,(u.born??1)+dt*3.2);const moved=u.x===undefined?0:Math.hypot(p.x-u.x,p.y-u.y);u.x=p.x;u.y=p.y;
    m.position.set(...P(p.x,p.y));u.phase+=moved*7;const walk=Math.min(1,moved/dt/2);u.legs.forEach((l,i)=>{l.position.x=Math.sin(u.phase+i*Math.PI)*.14*walk;});u.body.position.y=Math.abs(Math.sin(u.phase))*.06*walk;
    let d=p.f-(u.face??p.f);d=Math.atan2(Math.sin(d),Math.cos(d));u.face=(u.face??p.f)+d*Math.min(1,dt*18);if(u.tank)u.tank.visible=!!(p.fx&2048);if(u.arms)u.arms.forEach((q,i)=>{q.visible=!!(p.fx&8192)===(i===1);});u.body.rotation.y=u.face;
-   const s=(p.inv&&Math.floor(now/3)%2?.92:1)*(p.fx&(16|512)?.55:p.fx&1?1.14:1);u.body.scale.set(u.w*s*(p.dash?1.35:1),u.h*s*(p.dash?.85:1),u.w*s);
+   const s=(u.born<1?1+Math.sin(u.born*Math.PI)*.45-(1-u.born)*.8:u.lit>0?.9:1)*(p.inv&&Math.floor(now/3)%2?.92:1)*(p.fx&(16|512)?.55:p.fx&1?1.14:1);u.body.scale.set(u.w*s*(p.dash?1.35:1),u.h*s*(p.dash?.85:1),u.w*s);
   }
   if(v.ball){
    const b=v.ball,o=b.o!==null&&this.shown.find(p=>p.id===b.o&&p.x!==undefined);let x=b.x+b.vx*Math.min(late,.1),y=b.y+b.vy*Math.min(late,.1);if(o){const f=this.actors[o.id].userData.face;x=o.x+Math.cos(f)*.6;y=o.y+Math.sin(f)*.6;}
@@ -146,10 +160,12 @@ export class Renderer{
   this.windows.forEach((w,i)=>{const on=this.open[i],soon=this.soon===i;w.ring.material.color.set(on?'#ffd84a':soon&&Math.floor(now/6)%2?'#ffffff':'#8b6f58');w.fill.material.color.set(on?'#ffd84a':'#5a4334');w.fill.material.opacity=on?.45+Math.sin(now*.15)*.12:.22;});
   this.bells.forEach((b,t)=>{b.children.slice(1,4).forEach(m=>{m.visible=!v.be[t]||now<v.bu;});b.rotation.z=now<v.bu&&v.be[t]?Math.sin(now*1.5)*.12:0;});
   this.beams=(this.beams??[]).filter(b=>{b.t+=dt;b.g.children.forEach(m=>{m.scale.z=Math.max(.01,1-b.t/.4);});if(b.t<.4)return true;b.g.removeFromParent();b.g.children.forEach(m=>{m.geometry.dispose();m.material.dispose();});return false;});
+  this.rings=this.rings.filter(r=>{r.t+=dt;const t=r.t/r.time;if(t<1){r.m.scale.setScalar(r.size*(1-(1-t)**3)+.2);r.m.material.opacity=.95*(1-t);return true;}r.m.removeFromParent();r.m.geometry.dispose();r.m.material.dispose();return false;});
   this.drawAim(aim);
   const mm=new T.Matrix4(),col=new T.Color();this.bits=this.bits.filter(b=>(b.life-=dt)>0);this.bits.forEach((b,i)=>{b.x+=b.vx*dt;b.y+=b.vy*dt;b.vh-=12*dt;b.h=Math.max(.05,b.h+b.vh*dt);const s=b.life*2.2;mm.makeScale(s,s,s);mm.setPosition(...P(b.x,b.y,b.h));this.spark.setMatrixAt(i,mm);this.spark.setColorAt(i,col.set(b.color));});this.spark.count=this.bits.length;this.spark.instanceMatrix.needsUpdate=true;if(this.spark.instanceColor)this.spark.instanceColor.needsUpdate=true;
   this.gl.render(this.scene,this.cam);this.overlay(dt,now);
  }
+ light(m,on){if(!!m.userData.white===on)return;m.userData.white=on;m.userData.body.traverse(o=>{if(!o.isMesh)return;if(on){o.userData.skin=o.material;o.material=this.white;}else if(o.userData.skin)o.material=o.userData.skin;});}
  drawBallHint(c,k){
   // 球が画面外なら方向を矢印で示す。
   const b=this.ball?.userData;if(b?.x===undefined)return;const p=this.screen(b.x,b.y,.4),m=26*k;if(p.x>m&&p.x<this.w-m&&p.y>m&&p.y<this.h-m)return;
@@ -182,11 +198,14 @@ export class Renderer{
   const c=this.ctx,g=this.game,v=g.view,k=Math.min(this.w,this.h*16/9)/900,font=n=>`800 ${Math.max(10,n*k)}px "Kaso Round","Hiragino Sans","BIZ UDPGothic","Noto Sans JP",sans-serif`;c.clearRect(0,0,this.w,this.h);c.textAlign='center';c.lineJoin='round';
   const text=(s,x,y,size,fill,line='#2a1a12')=>{c.font=font(size);c.lineWidth=Math.max(2.5,4*k);c.strokeStyle=line;c.strokeText(s,x,y);c.fillStyle=fill;c.fillText(s,x,y);};
   g.map.windows.forEach((w,i)=>{const p=this.screen(w.x,w.y,2.3),on=this.open[i];c.fillStyle=on?'#ffd84a':'#5a4334';const W=86*k,H=26*k;c.beginPath();c.roundRect(p.x-W/2,p.y-H/2,W,H,6*k);c.fill();c.strokeStyle='#2a1a12';c.lineWidth=2;c.stroke();c.font=font(14);c.fillStyle=on?'#2a1a12':'#e8d9c6';c.fillText(w.name+(on?' 営業中':' 閉店'),p.x,p.y+5*k);});
+  const mine0=p=>p.id===g.me;
   for(const p of this.shown)if(p.alive&&p.x!==undefined){
-   const i=g.info[p.id],max=CHARS[i.char].hp,s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),W=62*k,H=8*k,x=s.x-W/2,y=s.y,mine=p.id===g.me;c.globalAlpha=p.bush?.6:1;
-   text(TEAMS[i.team].mark+' '+i.name,s.x,y-4*k,11,mine?'#ffe98a':'#fff');
+   const i=g.info[p.id],max=CHARS[i.char].hp,s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),W=(mine0(p)?84:74)*k,H=13*k,x=s.x-W/2,y=s.y,mine=p.id===g.me;c.globalAlpha=p.bush?.6:1;
+   text(TEAMS[i.team].mark+' '+i.name,s.x,y-7*k,11,mine?'#ffe98a':'#fff');
    // 始まってすぐは、全員の武器と役割を頭上に出す。
-   if(v.k<ticks(6))text(CHARS[i.char].attack.mend?'回復役':CHARS[i.char].weapon,s.x,y-22*k,13,CHARS[i.char].kind==='回復'?'#b8f59a':'#ffd84a');c.fillStyle='#2a1a12';c.fillRect(x-2,y-1,W+4,H+3);c.fillStyle=mine?'#7ed957':i.team===g.team?'#8fc7ff':'#ff8a70';c.fillRect(x,y+.5,W*p.hp/max,H);
+   if(v.k<ticks(6))text(CHARS[i.char].attack.mend?'回復役':CHARS[i.char].weapon,s.x,y-25*k,13,CHARS[i.char].kind==='回復'?'#b8f59a':'#ffd84a');// 減った分は白く残り、少し遅れて削れる。残りが少ないと点滅する。
+   const u=this.actors[p.id].userData;if(u.ghost===undefined||p.hp>u.ghost)u.ghost=p.hp;if(p.hp!==u.seen){if(p.hp<u.seen)u.wait=.28;u.seen=p.hp;}u.wait=Math.max(0,(u.wait??0)-dt);if(!u.wait)u.ghost=Math.max(p.hp,u.ghost-max*1.6*dt);const low=p.hp<max*.3;
+   c.fillStyle='#22160f';c.fillRect(x-2.5,y-2.5,W+5,H+5);c.fillStyle='#5b4a40';c.fillRect(x,y,W,H);c.fillStyle='#fff';c.fillRect(x,y,W*Math.min(1,u.ghost/max),H);c.fillStyle=low&&Math.floor(now/4)%2?'#ffe14a':mine?'#5fd13f':i.team===g.team?'#4aa8ff':'#ff4b36';c.fillRect(x,y,W*Math.min(1,p.hp/max),H);c.fillStyle='#ffffff55';c.fillRect(x,y,W*Math.min(1,p.hp/max),H*.36);text(String(p.hp),s.x,y+H-1.5*k,15,'#fff','#22160f');
    if(mine)for(let a=0;a<AMMO;a++){const w=(W-4)/3;c.fillStyle='#2a1a12';c.fillRect(x+a*(w+2)-1,y+H+2,w+2,6*k);c.fillStyle='#ffb52e';c.fillRect(x+a*(w+2),y+H+3,w*Math.min(1,Math.max(0,p.ammo-a)),4*k);}
    const tags=[p.fx&1&&['ダイヤ','#7fe6f5'],p.fx&2&&['減速','#8fd3f0'],p.fx&4&&!(p.fx&1)&&['加速','#b8f59a'],p.fx&16&&['引退中','#ddd'],p.fx&32&&['帰還まち','#ffd84a'],p.fx&256&&['幽閉中','#8fc7ff'],p.fx&512&&['温泉中','#ddd'],p.fx&4096&&['食事中','#b8f59a'],p.bs&&['偏り'+p.bs,'#ff9d7a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-(p.n?40:18)*k,10,f));
    // 段階は使いどころを考えるものなので、数字ではなく目盛りで見せる。
@@ -200,7 +219,9 @@ export class Renderer{
   const me=this.shown.find(p=>p.id===g.me&&p.alive&&p.x!==undefined);if(me&&g.info[me.id].char==='matsumoto'&&me.sup>=CHARS.matsumoto.charge&&v.ball?.o!==me.id){
    const near=this.shown.filter(p=>p.alive&&p.x!==undefined&&g.info[p.id].team===g.team&&Math.hypot(p.x-me.x,p.y-me.y)<=CHARS.matsumoto.super.radius);sharePlan(near.map(p=>({hp:p.hp,max:CHARS[g.info[p.id].char].hp}))).forEach((h,i)=>{const p=near[i],s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),d=Math.round(Math.min(CHARS[g.info[p.id].char].hp,h+CHARS.matsumoto.super.heal)-p.hp);if(d)text((d>0?'＋':'−')+Math.abs(d),s.x+50*k,s.y+8*k,12,d>0?'#b8f59a':'#ffc2b3');});}
   this.drawBallHint(c,k);
-  this.nums=this.nums.filter(n=>(n.t+=dt)<.7);for(const n of this.nums){const p=this.screen(n.x,n.y,1.3+n.t*1.6);c.globalAlpha=Math.min(1,(0.7-n.t)*4);text(n.text,p.x,p.y,19,n.color);}c.globalAlpha=1;
+  this.nums=this.nums.filter(n=>{n.since+=dt;return (n.t+=dt)<(n.big?.85:.7);});for(const n of this.nums){const p=this.screen(n.x,n.y,1.3+n.t*1.6),end=n.big?.85:.7;c.globalAlpha=Math.min(1,(end-n.t)*4);text(n.text,p.x,p.y,n.big?(22+Math.min(12,n.sum/220))*(1+Math.max(0,.12-n.t)*5):19,n.color,n.big?'#22160f':undefined);}c.globalAlpha=1;
+  // 倒した所に、判子が落ちてくる。
+  this.stamps=this.stamps.filter(q=>(q.t+=dt)<1);for(const q of this.stamps){const p=this.screen(q.x,q.y,1.5+q.t*.7),z=(q.t<.12?2.4-q.t/.12*1.4:1)*(q.strong?1:.72),R=31*k*z;c.save();c.globalAlpha=Math.min(1,(1-q.t)*4,q.t/.05);c.translate(p.x,p.y);c.rotate(-.16);c.fillStyle='#fff8e8';c.strokeStyle='#22160f';c.lineWidth=4*k;c.beginPath();c.arc(0,0,R+5*k,0,7);c.fill();c.stroke();c.strokeStyle=q.color;c.lineWidth=4*k;c.beginPath();c.arc(0,0,R-1*k,0,7);c.stroke();c.fillStyle=q.color;c.textBaseline='middle';c.font=`900 ${24*k*z}px "Keso Kanban","Kaso Round",sans-serif`;c.fillText('撃破',0,1*k);c.restore();}
  }
 }
 function bills(){const q=new T.Group();q.add(part('box',[.36,.16,.22],'#8fd19a',[0,0,0],[0,0,0],{emissive:'#2d6b3c'}),part('box',[.08,.17,.23],'#fffdf4'));return q;}

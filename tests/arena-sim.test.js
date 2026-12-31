@@ -111,7 +111,7 @@ test('グラウンドは対称で、開始・復活位置と球が壁に埋ま�
  const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.w===b.w&&a.h===b.h;for(const k of ['stone','wood','bush','posts'])for(const r of F[k]){assert.ok(F[k].some(q=>same(q,{...r,y:F.h-r.y-r.h})));assert.ok(F[k].some(q=>same(q,{...r,x:F.w-r.x-r.w})));}
  for(const p of [...F.spawn.flatMap(p=>[-2,0,2].map(o=>({x:p.x+o,y:p.y}))),...F.exits.flat(),F.ball])assert.ok(![...F.stone,...F.wood,...F.posts].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
 });
-test('ゴールの入口は箱にはさまれた3マスで、箱が壊れると5マスになる',()=>{const open=(rects,y)=>Array.from({length:F.w},(_,x)=>x+.5).filter(x=>!rects.some(r=>x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)&&x>F.goals[0].x&&x<F.goals[0].x+F.goals[0].w).length;assert.equal(open(F.wood,2.5),3);assert.equal(open([],2.5),5);assert.equal(open(F.posts,1),5);});
+test('ゴールは3マスで、箱が壊れても広がらない',()=>{const open=rects=>Array.from({length:F.w},(_,x)=>x+.5).filter(x=>!rects.some(r=>x>r.x&&x<r.x+r.w&&1>r.y&&1<r.y+r.h)&&x>F.goals[0].x&&x<F.goals[0].x+F.goals[0].w).length;assert.equal(open(F.posts),3);for(const x of [F.goals[0].x-.5,F.goals[0].x+3.5])assert.ok(F.posts.some(r=>x>r.x&&x<r.x+r.w),'両脇は壊れない柱');});
 test('開始前は動けず、その間は時計も進まない',()=>{const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode:'ball'}),p=s.players[0],x=p.x;run(s,59,{1:{...still,mx:1}});assert.equal(p.x,x);assert.equal(s.tick-s.stopped,0);run(s,2,{1:{...still,mx:1}});assert.ok(p.x>x);});
 test('触れると持ち、持っている間は攻撃せず弾1発でシュートする',()=>{
  const [s,p,e]=soccer();put(e,2,30);put(p,10.5,16);step(s);assert.equal(s.ball.owner,1);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.shots.length,0);assert.equal(p.ammo,2);assert.equal(s.ball.owner,null);assert.ok(s.ball.vy>10);

@@ -251,9 +251,10 @@ function applyDamage(s,list){
  for(const [p,by,n] of blame){const d=Math.min(n,by.hp-1);if(d<=0||!by.alive||s.tick<by.invulnUntil||isAway(s,by))continue;by.hp-=d;by.combatAt=s.tick;p.stats.damage+=d;emit(s,'hit',{id:by.id,by:p.id,x:by.x,y:by.y,damage:Math.round(d),blame:1});}
  // HP は全弾を適用してから判定するので相打ちが成立する。
  for(const p of s.players)if(p.alive&&p.hp<=0){
+  const help=Object.keys(p.hitBy).map(Number).filter(id=>id!==p.killer.id&&s.tick-p.hitBy[id]<=ticks(5));
   p.alive=false;p.hp=0;p.respawnAt=s.tick+ticks(COMBAT.respawn);p.stats.deaths++;p.killer.stats.kills++;rise(s,p.killer,CHARS[p.killer.char].trait.kill);
   Object.assign(p,{...FRESH(),burst:null,dash:null,push:null,want:null,dep:0,bell:0});
-  emit(s,'down',{id:p.id,by:p.killer.id,x:p.x,y:p.y,slips:p.slips});drop(s,p);if(s.ball?.owner===p.id)loose(s,p);
+  emit(s,'down',{id:p.id,by:p.killer.id,help,x:p.x,y:p.y,slips:p.slips});drop(s,p);if(s.ball?.owner===p.id)loose(s,p);
  }
  for(const p of s.players)delete p.killer;
 }

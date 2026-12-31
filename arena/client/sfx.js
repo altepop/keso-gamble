@@ -28,6 +28,10 @@ const last={},SOUNDS={
  shot_fujimura:()=>{hiss(.28,500,.45);tone(120,260,.25,{type:'sawtooth',gain:.14});},shot_mechael:()=>{hiss(.12,2600,.25);tone(260,120,.12,{type:'triangle',gain:.3});},shot_nagoya:()=>{tone(300,700,.2,{type:'sine',gain:.3});},shot_ishihara:()=>{hiss(.12,1300,.45);tone(600,90,.12,{gain:.16});},
  rail:()=>{hiss(.5,400,.7);tone(90,30,.6,{type:'sawtooth',gain:.4});tone(1400,200,.35,{gain:.14});},smash:()=>{hiss(.2,700,.4);tone(160,60,.18,{type:'square',gain:.2});},
  swing:()=>hiss(.12,900,.35),snipe:()=>{hiss(.3,700,.5);tone(180,45,.3,{type:'sawtooth',gain:.25});},
+ // 自分が倒した時。続けて倒すほど音が高くなる。
+ ko:(n=1)=>{hiss(.16,500,.6);tone(170,45,.2,{type:'sine',gain:.6});const k=2**(Math.min(n-1,5)*2/12);[0,.07,.14].forEach((at,i)=>tone([660,880,1320][i]*k,[660,880,1320][i]*k,i===2?.34:.1,{type:'square',gain:.13,at:at+.05}));},
+ dead:()=>{hiss(.3,300,.5);[0,.13,.26].forEach((at,i)=>tone([330,247,165][i],[320,235,110][i],.24,{type:'sawtooth',gain:.2,at}));},assist:()=>[0,.08].forEach((at,i)=>tone([660,990][i],[660,990][i],.12,{type:'triangle',gain:.24,at})),
+ count:()=>tone(880,870,.09,{type:'square',gain:.12}),spawn:()=>tone(330,990,.22,{type:'triangle',gain:.22}),
  charged:()=>tone(660,1320,.2,{type:'triangle',gain:.2}),end:()=>[0,.15,.3,.45].forEach((at,i)=>tone([523,659,784,1047][i],[523,659,784,1047][i],.3,{type:'triangle',gain:.3,at})),
 };
-export function play(name,gap=40){if(!ctx||ctx.state!=='running'||volume<=0)return;const n=performance.now();if(n-(last[name]??-1e9)<gap)return;last[name]=n;SOUNDS[name]?.();}
+export function play(name,gap=40,arg){if(!ctx||ctx.state!=='running'||volume<=0)return;const n=performance.now();if(n-(last[name]??-1e9)<gap)return;last[name]=n;SOUNDS[name]?.(arg);}
