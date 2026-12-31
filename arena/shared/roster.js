@@ -4,6 +4,7 @@ import {CHAR_IDS,CHARS} from './config.js';
 export const STARTERS=['vdk','sasaki','matsumoto'];
 export const ROAD=[...STARTERS,...CHAR_IDS.filter(id=>!STARTERS.includes(id))];
 /** 何人目の仲間かだけで決まるワイルド点。強さが透けないよう、誰でも同じにする（オーナー指定）。最初の1人は無料。 */
+// 今いる9人のための階段。これから足すキャラの解放方法は別に決める（オーナー指定）。
 export const STEPS=[0,6,9,12,15,18];
 /** 1試合でもらえるコイン。負けても進む。途中でやめた試合は0。 */
 export const EARN={win:30,draw:20,lose:10,quit:0};

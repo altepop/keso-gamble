@@ -11,7 +11,7 @@ import {cleanTrio} from '../shared/duel.js';
 import {Input} from './input.js';
 import {Renderer} from './render.js';
 import {portraits} from './models.js';
-import {ROAD,costOf,isFirst,canRecruit,SPIN,PRIZES,spin,STARTERS,readRoster,applyScout,aimAt,recruit,cleanOpen} from '../shared/roster.js';
+import {ROAD,costOf,STEPS,isFirst,canRecruit,SPIN,PRIZES,spin,STARTERS,readRoster,applyScout,aimAt,recruit,cleanOpen} from '../shared/roster.js';
 import * as sfx from './sfx.js';
 import {TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
@@ -120,7 +120,9 @@ const change=f=>{if(roster.ok)roster.load();const had=roster.value.open.length;r
 function scoutBox(id){
  if(isOpen(id))return [];const r=roster.value,cost=costOf(r),box=el('div',undefined,'scout'),full=canRecruit(r),b=el('button',full?'仲間にする':r.goal===id?'ねらっています':'この人をねらう','go');b.type='button';b.id='aim';b.disabled=!full&&(r.goal===id||isFirst(r));if(b.disabled&&isFirst(r))b.textContent='1試合やると選べる';
  b.onclick=async()=>{if(purse.on){b.disabled=true;const n=roster.value.open.length;await purse.aim(id);if(roster.value.open.length>n)sfx.play('promote');return;}change(q=>{const a=aimAt(q,id);return full?recruit(a):a;});};
- box.append(el('b','まだ仲間ではない'),gauge(r.pt,cost),el('span',`スカウト ${Math.min(r.pt,cost)}/${cost}`),b);return [box];
+ // 仲間が増えるほど、次に必要な点が上がる。先まで見せておく。
+ const at=roster.value.open.filter(x=>ROAD.includes(x)).length-STARTERS.length,steps=el('ol',undefined,'steps');steps.setAttribute('aria-label','仲間に必要な点');STEPS.forEach((n,i)=>{const li=el('li',undefined,i<at?'done':i===at?'now':'');li.append(el('small',`${i+1}人目`),el('b',i<at?'済':n?String(n):'無料'));steps.append(li);});
+ box.append(el('b','まだ仲間ではない'),steps,gauge(r.pt,cost),el('span',`スカウト ${Math.min(r.pt,cost)}/${cost}`),b);return [box];
 }
 function road(){
  const r=roster.value,box=$('road');box.hidden=!r.goal;if(!r.goal)return;const go=canRecruit(r);
