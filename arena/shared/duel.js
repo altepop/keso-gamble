@@ -5,7 +5,7 @@ import {createCpu} from './cpu.js';
 import {START,skillOf,cpuRate} from './rating.js';
 import {ROAD} from './roster.js';
 /** 味方のCPUは、相手の強さに関係なくいつも頼れる強さにする。レートに合わせて変わるのは相手だけ。 */
-export const PICK=15,MATE_SKILL=.85;
+export const PICK=15,MATE_SKILL=1;
 /** 知らないキャラと重複を除き、足りない分を埋めて必ず3人にする。 */
 export function cleanTrio(v){const t=[...new Set(Array.isArray(v)?v:[])].filter(c=>typeof c==='string'&&Object.hasOwn(CHARS,c)).slice(0,3);for(const c of ROAD)if(t.length<3&&!t.includes(c))t.push(c);return t;}
 export const cleanRate=v=>Number.isSafeInteger(v)&&v>=0&&v<=9999?v:START;

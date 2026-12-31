@@ -27,3 +27,12 @@ export const ICONS={
  sasaki:['<path d="M15 12h15l3 5h13v5H33l2 5H10z"/><rect x="3" y="26" width="38" height="16" rx="8"/>'+dot(11,34,3)+dot(22,34,3)+dot(33,34,3),line('M12 7v34M24 7v34M36 7v34')+'<rect x="4" y="4" width="40" height="7" rx="2"/><rect x="4" y="37" width="40" height="7" rx="2"/>'],
 };
 export const icon=s=>`<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
+/** メニューのロゴ。 */
+export const UI={
+ chars:'<path d="M12 8h24v6H12z"/><circle cx="24" cy="20" r="11"/><path d="M8 44c0-9 6-13 16-13s16 4 16 13z"/>'+dot(20,21,2)+dot(28,21,2),
+ gacha:'<circle cx="24" cy="26" r="18"/>'+ink('M24 8v36M8 17l32 18M40 17L8 35',2.5)+'<circle cx="24" cy="26" r="5"/><path d="M17 3h14l-7 11z"/>',
+ friends:'<circle cx="33" cy="16" r="7.500"/><path d="M22 41c0-10 4-14 11-14s12 4 12 14z"/><circle cx="16" cy="18" r="9"/><path d="M3 44c0-10 5-14 13-14s13 4 13 14z"/>',
+ gear:'<path d="M20 4h8l1 6 5 2 5-3 5 6-4 5 1 4 5 3-3 8-6-1-4 4 1 6h-9l-2-5h-3l-4 4-7-4 1-6-3-4-6-1v-8l6-2 2-5-3-5 6-6 5 3 4-2z"/>'+'<circle class="k" cx="24" cy="24" r="7"/>',
+ full:line('M6 17V6h11M31 6h11v11M42 31v11H31M17 42H6V31',5),
+ exit:line('M12 12l24 24M36 12L12 36',6),
+};

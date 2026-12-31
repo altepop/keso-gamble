@@ -472,7 +472,7 @@ export function step(s,inputs={}){
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 /** 1チームに見せてよい情報だけの写し。隠れた敵の座標・HP・残弾は含めない。 */
 export function viewFor(s,team,me=null){
- return {k:s.tick,h:s.hold,st:s.stopped,...(s.ball&&{ball:{x:r2(s.ball.x),y:r2(s.ball.y),vx:r2(s.ball.vx),vy:r2(s.ball.vy),o:s.ball.owner}}),ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,bu:s.bellUntil,be:s.bells,wood:s.wood.map(w=>Math.max(0,w.hp)),walls:s.walls.map(w=>({id:w.id,x:w.x,y:w.y,w:w.w,h:w.h,hp:w.hp,t:w.team,u:w.until})),zones:s.zones.map(z=>({id:z.id,x:r2(z.x),y:r2(z.y),r:r2(z.r),t:z.team,u:z.until})),
+ return {k:s.tick,h:s.hold,st:s.stopped,...(s.ball&&{ball:{x:r2(s.ball.x),y:r2(s.ball.y),vx:r2(s.ball.vx),vy:r2(s.ball.vy),o:s.ball.owner,team:s.ball.team}}),ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,bu:s.bellUntil,be:s.bells,wood:s.wood.map(w=>Math.max(0,w.hp)),walls:s.walls.map(w=>({id:w.id,x:w.x,y:w.y,w:w.w,h:w.h,hp:w.hp,t:w.team,u:w.until})),zones:s.zones.map(z=>({id:z.id,x:r2(z.x),y:r2(z.y),r:r2(z.r),t:z.team,u:z.until})),
   slips:s.slips.map(o=>({id:o.id,x:r2(o.x),y:r2(o.y),g:o.gold?1:0})),
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
@@ -496,7 +496,8 @@ export function eventsFor(s,team){
 export function resultOf(s){
  const names=Object.fromEntries(s.players.map(p=>[p.id,p.name])),ball=s.mode==='ball',end=matchTicks(s);
  const left=t=>t<=end?Math.max(0,(end-t)/TICK):Math.max(0,(s.overtimeAt+ticks(ball?BALL.overtime:OVERTIME)-t)/TICK);
- const at=t=>(t>end?'延長 ':'')+'残り'+left(t).toFixed(1)+'秒',deps=s.log.filter(e=>e.type==='deposit'),moments=[];
+ const clock=n=>`${Math.floor(Math.ceil(n)/60)}:${String(Math.ceil(n)%60).padStart(2,'0')}`;
+ const at=t=>(t>end?'延長 ':'')+'残り'+clock(left(t)),deps=s.log.filter(e=>e.type==='deposit'),moments=[];
  let lead=null,flip=null;
  for(const d of deps){const l=d.score[0]>d.score[1]?0:d.score[1]>d.score[0]?1:null;if(l!==null&&lead!==null&&l!==lead)flip=d;if(l!==null)lead=l;}
  const say=d=>`${names[d.id]}が${d.n}枚入金（${d.score[0]}対${d.score[1]}）`;

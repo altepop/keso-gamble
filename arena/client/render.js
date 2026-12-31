@@ -88,7 +88,7 @@ export class Renderer{
    const far=aim?.key==='fire'&&CHARS[this.game.info[p.id].char].range>8&&this.game.view.ball?.o!==p.id;if(far)ty+=aim.y/(Math.hypot(aim.x,aim.y)||1)*4;}else if(this.focus&&this.game.me!==null){tx=this.focus.x;ty=this.focus.y;}
   // 観戦中はボールを追う。
   else if(this.game.me===null&&this.game.view?.ball){tx=this.game.view.ball.x;ty=this.game.view.ball.y;}
-  tx=map.w/2+Math.max(-1,Math.min(1,(tx-map.w/2)*.12));const lead=this.flip?-.6:.6;ty=Math.min(map.h-4.3,Math.max(4.3,ty+lead));
+  tx=map.w/2+Math.max(-1,Math.min(1,(tx-map.w/2)*.12));const lead=this.flip?-1.5:1.5;ty=Math.min(map.h-4.3,Math.max(4.3,ty+lead));
   if(!this.focus)this.focus={x:tx,y:ty};const k=1-Math.exp(-dt*(this.game.me===null?3.5:10));this.focus.x+=(tx-this.focus.x)*k;this.focus.y+=(ty-this.focus.y)*k;
   const d=(map.w+2)/2/Math.tan(FOV/2)*9/16,a=LIFT,s=this.flip?-1:1;this.shake*=Math.exp(-dt*9);const j=()=>(Math.random()-.5)*this.shake;
   this.cam.position.set(this.focus.x+j(),Math.sin(a)*d,-this.focus.y+Math.cos(a)*d*s);this.cam.lookAt(this.focus.x+j()*.3,.3,-this.focus.y);this.cam.updateMatrixWorld();

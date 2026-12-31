@@ -12,7 +12,7 @@ import {ACTIVE,SUDDEN} from '../../arena/shared/pay.js';
 import {createKp} from './kp.mjs';
 
 const ROOT=resolve(fileURLToPath(new URL('../../arena/',import.meta.url)));
-const TYPES={'.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const CODE='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** origins: 許可する接続元。空なら同じホストからの接続だけを許可する。 */

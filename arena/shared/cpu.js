@@ -41,7 +41,7 @@ function steer(map,rects,key,from,to){
  return {x:(goal.x-from.x)/m,y:(goal.y-from.y)/m,d:Number.isFinite(score)?score:d};
 }
 /** サッカーの役割分担。持っていれば「撃つ・渡す・かわす」、いなければ「追う・道をあける・前で待つ・守る」。人が操作する味方も同じ1人として数える。 */
-function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now,go}){
+function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
  const b=view.ball,goal=map.goals[1-team],home=map.goals[team],dir=team?-1:1,mouth=g=>({x:g.x+g.w/2,y:g.y?g.y-.6:.6}),into=p=>({x:Math.min(map.w-1.5,Math.max(1.5,p.x)),y:Math.min(map.h-2.5,Math.max(2.5,p.y))});
  // 線の上に立ちふさがる敵の数と、その場所の空き具合。
  const inLane=(a,c,w=1)=>{const d=dist(a,c)||1;return foes.filter(f=>{const t=((f.x-a.x)*(c.x-a.x)+(f.y-a.y)*(c.y-a.y))/d;return t>.4&&t<d+.5&&Math.abs((f.x-a.x)*(c.y-a.y)-(f.y-a.y)*(c.x-a.x))/d<w;}).length;},space=p=>foes.reduce((n,f)=>Math.min(n,dist(f,p)),6);
@@ -70,6 +70,18 @@ function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now,go}){
  const chase=team3.filter(p=>p.id!==b.o).sort((p,q)=>dist(p,land)-dist(q,land)||p.id-q.id),rank=chase.findIndex(p=>p.id===me.id);
  if(me.hp<char.hp*(cpu.back?.6:.3)&&near&&near.d<8&&!(rank===0&&dist(me,land)<2.5)){cpu.back=true;return {to:into({x:me.x+(me.x-near.x)/near.d*4,y:me.y+(me.y-near.y)/near.d*2-dir*3}),fight:false};}
  cpu.back=false;
+ // 飛んでくる球は、ゴールに入る前に届く所で止める。
+ const v=Math.hypot(b.vx,b.vy),shot=b.o===null&&b.team!==team&&b.vy*dir<-3;
+ const cut=()=>{for(let t=.1;t<1.3;t+=.1){const p={x:b.x+b.vx*t*.93,y:b.y+b.vy*t*.93};if((p.y-home.line)*dir<0)break;if(dist(me,p)-BALL.pick<char.speed*Math.max(0,t-cpu.react*.5))return p;}return null;};
+ if(shot&&v>4){const p=cut();if(p)return {to:p,fight:false};}
+ // 守り役（弱いCPUほど戻るのが遅い）：ゴールに一番近いCPUが1人、必ず球とゴールの間に残る。人には任せない。
+ const g0={x:home.x+home.w/2,y:home.line},lost=b.o!==null&&!owner,keepers=team3.filter(p=>info[p.id].cpu&&p.id!==b.o).sort((p,q)=>dist(p,g0)-dist(q,g0)||p.id-q.id);
+ if(team3.length>1&&keepers[0]?.id===me.id&&(shot||deep<(cpu.rate-.75)*22)&&!(rank===0&&b.o===null)){
+  const d=dist(b,g0)||1,out=deep<-4?Math.min(d*.5,3.2):Math.min(d*.45,7),to={x:g0.x+(b.x-g0.x)/d*out,y:g0.y+(b.y-g0.y)/d*out};
+  // 目の前まで来たら、待たずに体を寄せて撃つ。
+  if(lost&&dist(me,b)<3.2&&(me.y-b.y)*dir<.5)return {to:{x:b.x+(g0.x-b.x)/d*.8,y:b.y+(g0.y-b.y)/d*.8},fight:false,hold:true};
+  return {to,fight:false,hold:true};
+ }
  if(owner){
   // 1人は前の空いた場所でパスを待ち、もう1人は持っている人に近づく敵を止める。
   const others=team3.filter(p=>p.id!==owner.id).sort((p,q)=>(q.y-p.y)*dir||p.id-q.id),runner=others[0].id===me.id;
@@ -79,7 +91,11 @@ function planBall(cpu,{view,map,me,team,foes,mates,char,rects,now,go}){
   }
   const danger=[...foes].sort((p,q)=>dist(p,owner)-dist(q,owner))[0];return danger&&dist(danger,owner)<8?{to:danger,fight:true}:{to:into({x:owner.x+(me.x<owner.x?-2:2),y:owner.y-dir*1.5}),fight};
  }
- if(rank===0)return b.o===null?{to:land,fight:false}:{to:{x:b.x,y:b.y},fight:true};
+ if(rank===0){
+  if(b.o===null)return {to:land,fight:false};
+  // 後ろから追うだけでは追いつけない。先に球とゴールの間へ回り込む。
+  const d=dist(b,g0)||1;return (me.y-b.y)*dir>.5?{to:into({x:b.x+(g0.x-b.x)/d*3,y:b.y+(g0.y-b.y)/d*3}),fight:false}:{to:{x:b.x,y:b.y},fight:true};
+ }
  if(rank===1&&!(rank===chase.length-1&&deep<-2)){
   // 2人目：敵が持っていれば一緒に囲み、転がっていれば近くの敵をどかす。
   if(b.o!==null)return {to:{x:b.x+(home.x+home.w/2-b.x)*.12,y:b.y-dir*1.5},fight:true};
@@ -118,7 +134,7 @@ export function think(cpu,meta,view,meId){
  const bell=map.bells[team],canBell=meta.bellOn&&!view.be[team]&&view.ph==='play'&&now>=view.bu;
  const loaded=[me,...mates].reduce((n,p)=>n+(p.n??0),0);
  let target,charge=false;
- const plan=soccer&&planBall(cpu,{view,map,me,team,foes,mates,char,rects,now,go});
+ const plan=soccer&&planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go});
  if(plan){target=plan.to;charge=plan.fight;}
  else if(canBell&&me.n===0&&loaded>=2&&dist(me,bell)<5&&(!threat||threat.d>5)&&trips.every(t=>!t.usable||t.s.d>5))target=bell;
  else if(enough&&me.n)target=trip.w;

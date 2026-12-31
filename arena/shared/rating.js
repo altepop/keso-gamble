@@ -1,6 +1,6 @@
 // 相手選びとCPUの強さに使う、画面には出さない目安。対人とCPUを別々に持つ。計算だけを行い、保存先を知らない。数値はすべて仮。
 import {MODES} from './config.js';
-export const START=1000,CPU_RANGE=[700,1700];
+export const START=1000,CPU_RANGE=[900,1900];
 export const KINDS_OF={human:'対人',cpu:'CPU'};
 const whole=(v,d)=>Number.isSafeInteger(v)&&v>=0?v:d;
 export const blankRate=()=>({n:START,best:START,win:0,lose:0});
