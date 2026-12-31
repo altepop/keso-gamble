@@ -15,7 +15,7 @@ export const RULES={
 };
 // 3対3のサッカー。確認できた規則：2点先取、所持中は攻撃不可、シュートは弾1発、必殺シュートは遠くへ飛びゲージを消費、
 // 撃破・ノックバックで落とす、同点なら障害物が消える1分の延長、なお同点なら引き分け。飛距離・速さ・拾える距離は仮。
-export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:8,speed:13},power:{distance:14,speed:18},bounce:.6};
+export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:6,speed:10.5},power:{distance:10,speed:15},bounce:.6};
 // モードはここへ1行足せば、選ぶ画面のカード・トロフィー・レートの枠が増える。maps の順に30分ごとで入れ替わる。
 export const MODES={
  ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',color:'#24905a',maps:['field','danchi','kasen']},
