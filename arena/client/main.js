@@ -91,7 +91,13 @@ const paint=(cv,id)=>{const src=heroes.get(id);cv.width=400;cv.height=460;if(src
 /** ロビーの真ん中に立つ3人。押すと先頭に来て、先頭の人を押すとその人の画面へ。 */
 function stand(){
  const T=prefs.trio,lead=T.includes(prefs.char)?prefs.char:T[0],rest=T.filter(id=>id!==lead);
- $('stand').replaceChildren(...[rest[0],lead,rest[1]].filter(Boolean).map(id=>{const b=el('button',undefined,id===lead?'hero lead':'hero'),cv=el('canvas'),n=book.value[id][prefs.mode].n,p=el('span',undefined,'plate'),t=el('em');b.type='button';b.style.setProperty('--look',CHARS[id].color);t.append(cup(tierOf(n)),String(n));p.append(el('b',CHARS[id].name),t);if(purse.on&&!purse.firsts.includes(id))b.append(el('small',`初勝利 +${FIRST.toLocaleString()}`,'first'));paint(cv,id);b.append(cv,p);b.onclick=()=>{sfx.play('pick');if(id===lead){pick();show('roster');}else{prefs.char=id;save();pick();}};return b;}));
+ $('stand').replaceChildren(...[rest[0],lead,rest[1]].filter(Boolean).map(id=>{const b=el('button',undefined,id===lead?'hero lead':'hero'),cv=el('canvas'),n=book.value[id][prefs.mode].n,p=el('span',undefined,'plate'),t=el('em');b.type='button';b.style.setProperty('--look',CHARS[id].color);t.append(cup(tierOf(n)),String(n));p.append(el('b',CHARS[id].name),t);paint(cv,id);b.append(cv,p);b.onclick=()=>{sfx.play('pick');if(id===lead){pick();show('roster');}else{prefs.char=id;save();pick();}};return b;}));
+}
+/** 左のボタンの絵。仲間の顔をそのまま切り抜いて使う。 */
+function faces(){
+ for(const id of ['seek','play']){const b=$(id);b.querySelector('.first')?.remove();if(purse.on&&prefs.trio.some(x=>!purse.firsts.includes(x)))b.append(el('small',`初勝利 +${FIRST.toLocaleString()}`,'first'));}
+ const T=prefs.trio,draw=(b,ids)=>{const cv=b.querySelector('canvas')??b.insertBefore(el('canvas'),b.firstChild);cv.width=ids.length*96+44;cv.height=150;const c=cv.getContext('2d');ids.forEach((id,i)=>{const src=heroes.get(id);if(src.width===400)c.drawImage(src,60,40,280,280,i*96-10,i%2?0:10,150,150);});};
+ draw($('tochars'),[T[1]??T[0],T[0]]);draw($('tofriends'),[T[2]??T[0],T[1]??T[0]]);
 }
 function detail(){
  const c=CHARS[prefs.char],kit=el('dl');
@@ -119,6 +125,7 @@ function drawPurse(){
  const box=$('purse');box.hidden=!purse.on&&!purse.note;if(box.hidden)return;if(!purse.on){box.replaceChildren(el('span',purse.note));return;}
  const left=roster.value.open.filter(id=>!purse.firsts.includes(id)).length;box.replaceChildren(el('b',`${purse.balance.toLocaleString()} KP`),el('span',!paying()?'準備中で、今は増えません':left?`初勝利 あと${left}人`:'今日の初勝利コンプリート！'));
 }
+const WHEEL='<svg class="disc" viewBox="0 0 60 60" aria-hidden="true"><circle cx="30" cy="32" r="26" fill="#fff6dc"/><path fill="#3fa9f5" d="M30 32V6a26 26 0 0 1 24 16z"/><path fill="#e2452c" d="M30 32l24-10a26 26 0 0 1-8 30z"/><path fill="#ffcf1f" d="M30 32l16 20a26 26 0 0 1-32 0z"/><path fill="#38b871" d="M30 32L14 52A26 26 0 0 1 6 22z"/><path fill="#a66cf0" d="M30 32L6 22A26 26 0 0 1 30 6z"/><circle cx="30" cy="32" r="26" fill="none" stroke="#22160f" stroke-width="5"/><circle cx="30" cy="32" r="6" fill="#fff" stroke="#22160f" stroke-width="4"/><path d="M21 2h18l-9 15z" fill="#fff" stroke="#22160f" stroke-width="4" stroke-linejoin="round"/></svg>';
 let turn=0,spinning=false,lastWon=0;
 /** マップの見取り図。形のデータからそのまま描くので、マップを足しても絵を用意しなくてよい。横向きに寝かせる。 */
 function sketch(cv,m){
@@ -134,14 +141,14 @@ let slot=null;function drawMaps(){
  if(slot!==null&&s!==slot){slot=s;pick();}slot=s;
 }
 setInterval(drawMaps,5000);
-const pick=()=>{road();drawGacha();drawPurse();stand();$('myname').textContent=prefs.name.trim()||'あなた';{const x=el('span');x.append(cup(1),` ${total(book.value,prefs.mode)}`);const cv=el('canvas'),d=el('div');sketch(cv,MAPS[mapAt(prefs.mode,Date.now())]);d.append(el('b',MODES[prefs.mode].name),el('small',MAPS[mapAt(prefs.mode,Date.now())].name),x);$('mode').style.setProperty('--mode',MODES[prefs.mode].color);$('mode').replaceChildren(cv,d);}for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id][prefs.mode].n)),el('em',String(book.value[id][prefs.mode].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren(cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length/2))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){b.querySelector('.rate').replaceChildren(cup(1),el('em',String(total(book.value,b.dataset.mode))));}
+const pick=()=>{faces();road();drawGacha();drawPurse();stand();$('myname').textContent=prefs.name.trim()||'あなた';{const x=el('span');x.append(cup(1),` ${total(book.value,prefs.mode)}`);const cv=el('canvas'),d=el('div');sketch(cv,MAPS[mapAt(prefs.mode,Date.now())]);d.append(el('b',MODES[prefs.mode].name),el('small',MAPS[mapAt(prefs.mode,Date.now())].name),x);const u=el('i',`あと${Math.ceil((ROTATE-Date.now()%ROTATE)/60e3)}分`,'until');d.append(u);$('mode').style.setProperty('--mode',MODES[prefs.mode].color);$('mode').replaceChildren(cv,d);}for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id][prefs.mode].n)),el('em',String(book.value[id][prefs.mode].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren(cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length/2))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){b.querySelector('.rate').replaceChildren(cup(1),el('em',String(total(book.value,b.dataset.mode))));}
  const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:`${roster.value.open.length}/${CHAR_IDS.length}`;$('pickhint').textContent=`連れて行く3人：${prefs.trio.map(id=>CHARS[id].name).join('・')}`;$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};
 
 const near=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
 const server=window.ARENA_SERVER||(near&&location.port&&location.port!=='8000'?`${location.protocol==='https:'?'wss':'ws'}://${location.host}/arena-ws`:'');
 $('tofriends').hidden=$('seek').hidden=!server;$('play').hidden=!!server;
 portraits(cards.map(([id,,cv])=>[id,cv]));portraits([...heroes],true);pick();drawMaps();purse.enter();
-for(const [b,s] of [['tochars',UI.chars],['togacha',UI.gacha],['tofriends',UI.friends]])$(b).querySelector('.logo').innerHTML=icon(s);
+$('togacha').querySelector('.logo').innerHTML=WHEEL;
 for(const [b,s] of [['gear',UI.gear],['full',UI.full],['leave',UI.exit]])$(b).innerHTML=icon(s);
 $('full').onclick=async()=>{sfx.play('pick');if(document.documentElement.requestFullscreen){await wide();if(document.fullscreenElement)return;}show('wider');};
 for(const [b,to] of [['tomenu','menu'],['gear','menu'],['tochars','roster'],['tofriends','friends'],['mode','modesel']])$(b).onclick=()=>{sfx.unlock();sfx.play('pick');show(to);};
