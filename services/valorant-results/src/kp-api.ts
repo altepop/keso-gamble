@@ -53,6 +53,7 @@ import {NORMAL_CONSUMABLES,useNormalConsumable} from './relic-consumables.ts';
 import {STEAM_RELIC_PROOF_SQL,STEAM_RELIC_LIST_SQL,steamRelicListParams,STEAM_RELIC_COMMIT_GUARD,steamRelicDay,requireSteamRelicEligibility,type SteamRelicEvidence} from './steam-relic-eligibility.ts';
 import {relicCollection,type RelicCollection,type RelicItem} from './relics.ts';
 import {ensureQuizKp,receiveQuizKp,isKpParticipant,quizKpRates,quizKpLimits} from './quiz-kp.ts';
+import {arenaApi,arenaTicket} from './arena-kp.ts';
 import {activityAuthAvailable,createActivityChallenge,authenticateActivity}from './discord-activity-auth.ts';
 import { initializeKp, exchangeKpCode, kpSession, revokeKpSession, kpHash } from './kp.ts';
 import type { KpEnv, KpMapping } from './kp.ts';
@@ -506,6 +507,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   if(path.startsWith('/api/kp/voice/'))return voiceControl(request,env);
   if(request.method==='POST'&&path==='/api/kp/loop/reward')return receiveLoopKp(request,env,mapping);
   if(request.method==='POST'&&path==='/api/kp/quiz/reward')return receiveQuizKp(request,env,mapping);
+  if(path.startsWith('/api/kp/arena/')&&path!=='/api/kp/arena/ticket')return await arenaApi(request,env,mapping,path,response);
   if(request.method==='GET'&&path==='/api/kp/market'){const market=await prepareStocks(env,mapping.guildId);return response({...await stockView(env,market),prices:market.prices,history:market.history});}
   if(request.method==='GET'&&path==='/api/kp/status') {
     const linked=await env.DB.prepare('SELECT COUNT(*) AS n FROM kp_accounts WHERE guild=?').bind(mapping.guildId).first<{n:number}>();
@@ -532,6 +534,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
   const owner=token?await kpSession(env,token):null;
   if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant(env,mapping,owner.user))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
+  if(request.method==='POST'&&path==='/api/kp/arena/ticket'){const t=await arenaTicket(env,owner);return t?response(t):response({error:'アリーナのKPは準備中です。'},503);}
   if(mahjongEast)return await mahjongEastApi(request,env,owner,response);
   if(path==='/api/kp/pachinko')return pachinkoApi(request,env,owner,response);
   if(pachinkoRecords)return await pachinkoRecordsApi(request,env,owner,response);

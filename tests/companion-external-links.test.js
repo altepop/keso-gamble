@@ -60,3 +60,9 @@ test('Discord cancellation and unsupported origin provide errors without navigat
  await assert.rejects(openCompanionGame('loop',{host:'bad.discordsays.com',sdkFactory:async()=>sdk}),/Discordの接続/);
  await assert.rejects(openCompanionGame('loop',{host:'example.org',open:()=>null}),/新しいウィンドウ/);
 });
+
+test('arena ticket is added only to the arena link, only in the fragment, and only when well formed',async()=>{
+ const seen=[],open=url=>{seen.push(url);return {};},ticket='ab'.repeat(24);
+ for(const [game,t] of [['arena',ticket],['arena','x&y'],['quiz',ticket]])await openCompanionGame(game,{ticket:t,host:'altepop.github.io',open});
+ assert.deepEqual(seen,[destinations.arena+'#t='+ticket,destinations.arena,destinations.quiz]);
+});

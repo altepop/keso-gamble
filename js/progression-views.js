@@ -1,13 +1,13 @@
-import {ORDER_NOTE,ORDER_SHORT,directiveBoard,orderTimeline,targetPicker} from './directive-view.js?v=web-027f60229785869c';
-import {homeBody} from './home-view.js?v=web-027f60229785869c';
-import {earnGuide,earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-027f60229785869c';
-import {unitePanel} from './unite-view.js?v=web-027f60229785869c';
-import {escalationRankPanel} from './escalation-rank-view.js?v=web-027f60229785869c';
-import {hoyoPanel} from './hoyo-view.js?v=web-027f60229785869c';
-import {steamPanel} from './steam-view.js?v=web-027f60229785869c';
-import {stockPrice} from './stock-view.js?v=web-027f60229785869c';
-import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-027f60229785869c';
-import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-027f60229785869c';
+import {ORDER_NOTE,ORDER_SHORT,directiveBoard,orderTimeline,targetPicker} from './directive-view.js?v=web-7a3ba09a7b654b94';
+import {homeBody} from './home-view.js?v=web-7a3ba09a7b654b94';
+import {earnGuide,earnTodayPanel,earnStatsPanel} from './earn-view.js?v=web-7a3ba09a7b654b94';
+import {unitePanel} from './unite-view.js?v=web-7a3ba09a7b654b94';
+import {escalationRankPanel} from './escalation-rank-view.js?v=web-7a3ba09a7b654b94';
+import {hoyoPanel} from './hoyo-view.js?v=web-7a3ba09a7b654b94';
+import {steamPanel} from './steam-view.js?v=web-7a3ba09a7b654b94';
+import {stockPrice} from './stock-view.js?v=web-7a3ba09a7b654b94';
+import { ACTIVITIES, MEMBERS, ORDERS } from './progression.js?v=web-7a3ba09a7b654b94';
+import {exchangeRemaining,DAILY_EXCHANGES} from './racing.js?v=web-7a3ba09a7b654b94';
 export const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>n.toLocaleString('ja-JP')+' KP';
 // A history amount with its own sign: +1,200 KP / −2,000 KP / ±0 KP.
@@ -28,7 +28,7 @@ const quizNames={DAILY:'デイリー',SOLO:'ソロ',RANKED:'ランクマッチ',
 const modeNames={skirmish:'スカーミッシュ',voice:'通話報酬',deathmatch:'デスマッチ',competitive:'コンペ',unrated:'アンレ',swiftplay:'スイフト',spikerush:'スパイクラッシュ',teamdeathmatch:'チームデスマッチ',escalation:'エスカレーション',replication:'レプリケーション'};
 function voiceRewards(state){const v=state.voiceRewards;if(!v)return '';return `<div class="panel"><div class="card-body"><h2 class="panel-title">通話で稼ぐ</h2><p>5分ごとに${v.amount??15} KP · 1日${(v.dailyCap??720).toLocaleString('ja-JP')} KPまで</p><details class="rules more"><summary>くわしく</summary><p class="helper">朝9時（日本時間）更新。Activityを閉じていても対象サーバーの通常VCで加算。ミュート・1人の滞在も対象、Bot・AFK・ステージは対象外です。</p></details><div class="asset-line"><span>今日の受取</span><strong>${v.earned??0} / ${(v.dailyCap??720).toLocaleString('ja-JP')} KP</strong></div><p role="status">${!v.enabled?'接続準備中':!v.connected?'監視の再接続を確認中':v.eligible?'通話を計測中':'対象VCへの入室待ち'}</p></div></div>`;}
 function quizRewards(state){return !state.quizRates?'':`<div class="panel"><div class="card-body"><h2 class="panel-title">VCT QUIZで稼ぐ</h2><details class="rules more"><summary>くわしく</summary><p class="helper">ランクマッチは1日10回、他のモードは1日1回。朝9時（日本時間）に更新。ログインして最後までプレイすると自動入金。途中退出・フレンドの問題の再挑戦は対象外です。</p></details>${Object.entries(state.quizRates).map(([mode,amount])=>`<div class="asset-line"><span>${quizNames[mode]||escapeHTML(mode)}</span><strong>${mode==='RANKED'?`${kp(amount)} · ${state.quizCounts?.[mode]??0}/${state.quizLimits?.[mode]??10}回${state.quizCompleted?.includes(mode)?'（受取済み）':''}`:state.quizCompleted?.includes(mode)?'受取済み':kp(amount)}</strong></div>`).join('')}<button type="button" class="action-btn primary" data-companion="quiz">VCT QUIZへ ↗</button></div></div>`;}
-function arenaPanel(){return `<div class="panel"><div class="card-body"><h2 class="panel-title">KESO ARENAで遊ぶ</h2><p>集落のみんなで3対3。自分で動かす試合と、配置を決めて見守るCPUリーグ。</p><p class="helper">KPの受け取りは準備中です。今は遊んでもKPは増減しません。スマホは横画面で遊びます。</p><button type="button" class="action-btn primary" data-companion="arena">KESO ARENAを開く ↗</button></div></div>`;}
+function arenaPanel(){return `<div class="panel"><div class="card-body"><h2 class="panel-title">KESO ARENAで遊ぶ</h2><p>集落のみんなで3対3。1試合 <strong>+100 KP</strong>、勝てば <strong>+200 KP</strong>。何回でも。</p><p>キャラごとに、今日の初勝利 <strong>+1,000 KP</strong></p><details class="rules more"><summary>くわしく</summary><p class="helper">まれに10倍・100倍マッチが起きます（初勝利の分には掛かりません）。CPUリーグは、最後まで観戦すると同じ額がもらえます。途中でやめた試合と、操作しなかった試合は対象外。初勝利は朝9時に戻ります。スマホは横画面で遊びます。</p><p class="helper">KPは、KESO PLAYに接続してこのボタンから開いた時だけ増えます。準備中の間は、KPなしで遊べます。</p></details><button type="button" class="action-btn primary" data-companion="arena">KESO ARENAを開く ↗</button></div></div>`;}
 function loopRewards(){return `<div class="panel"><div class="card-body"><h2 class="panel-title">KESO LOOPで稼ぐ</h2><p>最初の通常周回で第1ステージ突破 <strong>+1,000 KP</strong>（初回限定）</p><p>第一章の初クリア <strong>+50,000 KP</strong>／第二章の初クリア <strong>+300,000 KP</strong></p><details class="rules more"><summary>くわしく</summary><p class="helper">各章につきDiscordアカウントごとに1回。KESO LOOPの「セーブデータ → KP報酬」からDiscordに接続し、「KP対象の進行で遊ぶ」を選んでください。端末内の通常セーブは支給対象外です。</p><p class="helper">入金の有効化・達成記録・入金状況はKESO LOOP側の「KP報酬」で確認できます。接続中でも自動入金が準備中の場合があります。</p></details><button type="button" class="action-btn primary" data-companion="loop">KESO LOOPを開く ↗</button></div></div>`;}
 function escalationRewards(state){
  const ratingPanel=escalationRankPanel(state);

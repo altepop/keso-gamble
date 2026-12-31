@@ -112,3 +112,11 @@ details{background:var(--paper);border-radius:12px;padding:10px 14px}summary{fon
 .short #lgbox{gap:10px}.short .cell{min-height:62px}.short .mini .cell{min-height:44px}
 @media(max-width:620px){body:not(.turned) #lgbox{grid-template-columns:1fr}}
 .short #league header{display:flex;align-items:baseline;gap:16px}.short #league header p{margin:0}.short #league{gap:7px}.short #lgbox section{gap:5px}.short #lgpitch .cell{min-height:58px}.short #lgpitch .cell .pickme canvas{aspect-ratio:2/1}.short #lgbox .opt{min-height:40px}.short #lgbox select{min-height:40px}.short #lgbox label{display:flex;align-items:center;white-space:nowrap;gap:8px}.short #league .go{min-height:46px}
+
+/* KP */
+#purse,#paid{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;background:#143d2b;color:#fff;border-radius:12px;padding:7px 14px;font-size:14px}#purse b,#paid b{font-size:19px;font-weight:900;font-variant-numeric:tabular-nums}#purse strong,#paid strong{color:#ffd84a;font-weight:900}
+#paid b{font-size:28px;line-height:1.2}#paid.big{background:#ffd84a;color:var(--ink);animation:pop .45s ease-out}#paid.big b{font-size:40px}#paid.big strong{color:#8f2113}
+.char.bonus::after{content:"初勝利+1000";position:absolute;top:6px;right:6px;background:#143d2b;color:#ffd84a;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:900}.short .char.bonus::after{content:"+1000";top:3px;right:3px;padding:0 4px}
+#boost{position:absolute;top:calc(max(6px,env(safe-area-inset-top)) + 52px);left:50%;transform:translateX(-50%);background:#ffd84a;color:var(--ink);border-radius:99px;padding:1px 14px;font-weight:900}#lgkp{margin:0;font-size:13px;font-weight:700}
+@media(prefers-reduced-motion:reduce){#paid.big{animation:none}}
+.short #purse{margin-top:-40px;padding:5px 12px 5px 222px;gap:0 12px;font-size:12px;min-height:32px;background:linear-gradient(#143d2b,#143d2b) 210px 0/100% 100% no-repeat}.short #purse b{font-size:16px}

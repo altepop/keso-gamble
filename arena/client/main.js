@@ -3,6 +3,8 @@ import {openWindows} from '../shared/sim.js';
 import {dist} from '../shared/geometry.js';
 import {localLink,socketLink,showLink} from './link.js';
 import {createLeague} from './league.js';
+import {createPurse} from './purse.js';
+import {PAY,FIRST} from '../shared/pay.js';
 import {Game} from './game.js';
 import {readRates,applyRate,skillOf,KINDS_OF} from '../shared/rating.js';
 import {cleanTrio} from '../shared/duel.js';
@@ -26,10 +28,12 @@ const haptic=n=>{if(prefs.buzz)try{navigator.vibrate?.(n);}catch{}};
 function vault(key,read){const v={value:read(null),ok:true,load(){try{const t=localStorage.getItem(key);v.value=read(t===null?null:JSON.parse(t));v.ok=true;}catch{v.ok=false;}},save(x){v.value=x;if(v.ok)try{localStorage.setItem(key,JSON.stringify(x));}catch{v.ok=false;}}};v.load();return v;}
 const book=vault('keso-arena-trophies-v1',readBook),rates=vault('keso-arena-rates-v1',readRates),roster=vault('keso-arena-roster-v1',raw=>readRoster(raw,book.value));
 prefs.trio=cleanOpen(prefs.trio,roster.value.open);let cup6=null;
+// KPつきで遊ぶ間、仲間はサーバーの記録を使う。端末の記録には触れない。
+const purse=createPurse(()=>{if(purse.on&&purse.roster){Object.assign(roster,{value:purse.roster,ok:true,load(){},save(){}});prefs.trio=cleanOpen(prefs.trio,roster.value.open);}pick();}),paying=()=>purse.on&&!!server;
 /** 1試合に1回だけ数える。別の画面で増えた分を消さないよう、直前に読み直す。 */
 function score(outcome,quit=false){
  if(!game||game.scored||game.me===null)return null;game.scored=true;for(const v of [book,rates,roster])if(v.ok)v.load();
- const t=applyMatch(book.value,game.info[game.me].char,outcome,versusOf(game.team));book.save(t.book);const x=applyScout(roster.value,quit?'quit':outcome);roster.save(x.roster);let rate=null;
+ const t=applyMatch(book.value,game.info[game.me].char,outcome,versusOf(game.team));book.save(t.book);const x=purse.on?{change:null}:applyScout(roster.value,quit?'quit':outcome);if(!purse.on)roster.save(x.roster);let rate=null;
  if(bout){const x=applyRate(rates.value,bout.mode,bout.kind,outcome,bout.foe);rates.save(x.rates);rate=x.change;}
  pick();return {...t.change,rate,scout:x.change};
 }
@@ -92,19 +96,23 @@ const gauge=(pt,cost)=>{const i=el('i',undefined,'ladder');i.style.setProperty('
 const change=f=>{if(roster.ok)roster.load();const had=roster.value.open.length;roster.save(f(roster.value));if(roster.value.open.length>had)sfx.play('promote');pick();};
 function scoutBox(id){
  if(isOpen(id))return [];const r=roster.value,cost=costOf(r),box=el('div',undefined,'scout'),full=r.pt>=cost,b=el('button',full?'仲間にする':r.goal===id?'ねらっています':'この人をねらう','go');b.type='button';b.id='aim';b.disabled=!full&&(r.goal===id||isFirst(r));if(b.disabled&&isFirst(r))b.textContent='1試合やると選べる';
- b.onclick=()=>change(q=>{const a=aimAt(q,id);return full?recruit(a):a;});
+ b.onclick=async()=>{if(purse.on){b.disabled=true;const n=roster.value.open.length;await purse.aim(id);if(roster.value.open.length>n)sfx.play('promote');return;}change(q=>{const a=aimAt(q,id);return full?recruit(a):a;});};
  box.append(el('b','まだ仲間ではない'),gauge(r.pt,cost),el('span',`スカウト ${Math.min(r.pt,cost)}/${cost}`),b);return [box];
 }
 function road(){
  const r=roster.value,box=$('road');box.hidden=!r.goal;if(!r.goal)return;const left=Math.max(0,costOf(r)-r.pt);
  box.replaceChildren(el('b',isFirst(r)?'最初の仲間：好きな1人':`次の仲間：${CHARS[r.goal].name}`),gauge(r.pt,costOf(r)),el('strong',left?isFirst(r)?'1試合やると選べる':`あと${left}`:isFirst(r)?'キャラを押して選ぼう！':'仲間にできる！'),el('span',`勝ち＋${EARN.win}　引き分け＋${EARN.draw}　負け＋${EARN.lose}`));
 }
-const pick=()=>{road();for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id].n)),el('em',String(book.value[id].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){const q=rates.value[b.dataset.mode];b.lastChild.replaceChildren(...Object.entries(KINDS_OF).map(([k,name])=>{const x=el('span',name+'レート ');x.append(el('em',String(q[k].n)));return x;}));}
+function drawPurse(){
+ const box=$('purse');box.hidden=!purse.on&&!purse.note;if(box.hidden)return;if(!purse.on){box.replaceChildren(el('span',purse.note));return;}
+ const left=roster.value.open.filter(id=>!purse.firsts.includes(id)).length;box.replaceChildren(el('b',`${purse.balance.toLocaleString()} KP`),el('span',`1試合 ${PAY.play}・勝てば ${PAY.win}`),el('strong',left?`今日の初勝利 ＋${FIRST.toLocaleString()}：あと${left}人`:'今日の初勝利はコンプリート！'),el('span',paying()?'まれに10倍・100倍マッチ':'対戦サーバーの準備中で、今はKPが増えません'));
+}
+const pick=()=>{road();drawPurse();for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id].n)),el('em',String(book.value[id].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){const q=rates.value[b.dataset.mode];b.lastChild.replaceChildren(...Object.entries(KINDS_OF).map(([k,name])=>{const x=el('span',name+'レート ');x.append(el('em',String(q[k].n)));return x;}));}
  const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:'そろいました';$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};pick();portraits(cards.map(([id,,cv])=>[id,cv]));
 
 const near=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
 const server=window.ARENA_SERVER||(near&&location.port&&location.port!=='8000'?`${location.protocol==='https:'?'wss':'ws'}://${location.host}/arena-ws`:'');
-$('online').hidden=!server;
+$('online').hidden=!server;purse.enter();
 
 const ERRORS={'no-room':'その部屋は見つかりません。コードを確認してください。','room-full':'部屋が満員です。',full:'いまは新しい部屋を作れません。少し待ってください。',crashed:'試合を続けられなくなりました。もう一度部屋を作ってください。'};
 function leave(text=''){cup6?.stop();clearInterval(ticker);link?.close();link=null;game=null;room=null;bout=null;rtt=null;input.reset();$('message').textContent=text;show('title');}
@@ -112,18 +120,23 @@ function receive(m){
  if(m.t==='welcome'){me=m.id;link?.send({t:'seat',char:seat(),device:input.device});}
  else if(m.t==='draft')drawDraft(m);
  else if(m.t==='lobby'){room=m;if(!link?.local)drawLobby();drawVotes();}
- else if(m.t==='start'){clearInterval(ticker);game=new Game(m,link);voted=null;show('game');
+ else if(m.t==='start'){clearInterval(ticker);game=new Game(m,link);voted=null;$('boost').hidden=true;show('game');
   try{renderer??=new Renderer($('stage'),$('view'),$('over'));renderer.open=openWindows({phase:'play',bellUntil:0,first:game.meta.first},0);renderer.load(game,prefs.low);}catch(e){console.error(e);leave('この端末では3D表示を開始できませんでした。');return;}
   $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];banner(c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'伝票を窓口へ'}`:cup6?.on?`${TEAMS[0].mark} 自分のチーム　対　${cup6.foe}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
  else if(m.t==='snap')game?.snap(m);
+ else if(m.t==='kp'){if(!game)return;if(m.error){game.kp='off';$('boost').hidden=true;banner({session:'KPの接続が切れました。この試合はKPなし',char:'仲間にしていないキャラなのでKPなし'}[m.error]??'KPを確認できません。この試合はKPなし',3);return;}game.kp='on';game.mult=m.mult;$('boost').hidden=m.mult===1;$('boost').textContent=`KP ${m.mult}倍`;if(m.mult>1){sfx.play('promote');haptic([80,50,80,50,200]);banner(`${m.mult}倍マッチ！　勝てば ${(PAY.win*m.mult).toLocaleString()}KP`,4);}}
+ else if(m.t==='paid'){if(!m.error)purse.take(m);if(game){game.paid=m;if(!$('result').hidden)drawPaid();}}
  else if(m.t==='pong')rtt=performance.now()-m.c;
  else if(m.t==='end'){if(cup6?.on)cup6.done(m.result);sfx.play('end');const g=game,r=m.result,change=r.void?null:score(r.winner===null?'draw':r.winner===g?.team?'win':'lose');setTimeout(()=>{if(link&&game===g)drawResult(r,change);},link?.local||m.result.void?600:900);}
  else if(m.t==='error')leave(ERRORS[m.code]??'接続できませんでした。');
 }
 // レート戦。相手をさがし、見つからなければCPU戦へ切り替える。
 const SEARCH=12;let ticker=0,want='cpu';
-const entry=kind=>({mode:prefs.mode,name:prefs.name.trim()||'あなた',trio:[...prefs.trio],rate:rates.value[prefs.mode][kind].n});
-function cpuBout(note=''){clearInterval(ticker);link?.close();bout={mode:prefs.mode,kind:'cpu',foe:0,note};link=localLink(receive,entry('cpu'));}
+const entry=kind=>({mode:prefs.mode,name:prefs.name.trim()||'あなた',trio:[...prefs.trio],rate:rates.value[prefs.mode][kind].n,...(paying()&&{session:purse.session})});
+function cpuBout(note='',local=false){clearInterval(ticker);link?.close();bout={mode:prefs.mode,kind:'cpu',foe:0,note};
+ // KPの付くCPU戦はサーバーで動かす。つながらなければ、KPなしと知らせて端末内で遊ぶ。
+ if(paying()&&!local){link=socketLink(server,{t:'solo',...entry('cpu')},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open')banner('',0);if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed'){if(game||bout?.sides)leave('サーバーとの接続が切れました。');else cpuBout('サーバーにつながらないので、KPなしのCPU戦です。',true);}});return;}
+ link=localLink(receive,entry('cpu'));}
 function seek(){
  want='human';game=null;room=null;link?.close();
  if(!server){cpuBout('対戦サーバーがまだ動いていないので、CPU戦になります。');return;}
@@ -151,7 +164,7 @@ $('online').querySelector('form').onsubmit=e=>{e.preventDefault();sfx.unlock();w
  link=socketLink(server,{t:'join',name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
 $('quit').onclick=()=>leave();
 // CPUリーグ。動かすのは全部CPUなので、トロフィー・レート・スカウトは増えない。
-cup6=createLeague({$,el,show,vault,face:(id,tag)=>face(id,tag),open:()=>roster.value.open,receive,setLink:l=>{link?.close();link=l;bout=null;room=null;},getGame:()=>game,clearGame:()=>{game=null;input.reset();},play:n=>sfx.play(n)});
+cup6=createLeague({$,el,show,vault,face:(id,tag)=>face(id,tag),open:()=>roster.value.open,receive,setLink:l=>{link?.close();link=l;bout=null;room=null;},getGame:()=>game,paying,purse,server,clearGame:()=>{game=null;input.reset();},play:n=>sfx.play(n)});
 $('toleague').onclick=ready(()=>cup6.enter());
 // 途中でやめて負けを避けられないよう、負けとして数える。
 $('leave').onclick=()=>{if(cup6.on){cup6.skip();return;}const c=score('lose',true);leave(c?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}${c.rate?`、${KINDS_OF[c.rate.kind]}レート ${signed(c.rate.to-c.rate.from)}`:''}）`:'');};
@@ -185,14 +198,21 @@ function drawScout(c){
  const box=$('scouted');box.hidden=!c;if(!c)return;const src=cards.find(x=>x[0]===c.id)[2],cv=el('canvas');cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);
  box.className=c.opened?'opened':'';box.style.setProperty('--look',CHARS[c.id].color);
  if(c.choose&&isFirst(roster.value)){
-  const list=el('div',undefined,'choose');for(const id of ROAD.filter(id=>!isOpen(id))){const b=face(id);b.type='button';b.onclick=()=>{change(q=>recruit(aimAt(q,id)));if(isOpen(id))drawScout({...c,choose:false,id,opened:true,next:roster.value.goal});};list.append(b);}
+  const list=el('div',undefined,'choose');for(const id of ROAD.filter(id=>!isOpen(id))){const b=face(id);b.type='button';b.onclick=async()=>{if(purse.on)await purse.aim(id);else change(q=>recruit(aimAt(q,id)));if(isOpen(id))drawScout({...c,choose:false,id,opened:true,next:roster.value.goal});};list.append(b);}
   box.className='opened';box.replaceChildren(el('b','好きな1人を仲間にできる！'),list);return;}
  if(!c.opened){box.replaceChildren(cv,el('span',`スカウト：${CHARS[c.id].name}`),el('em','＋'+c.got),gauge(c.pt,c.cost),el('span',`${c.pt}/${c.cost}`));return;}
  const b=el('button','3人を選び直す','plain');b.type='button';b.onclick=()=>{prefs.char=c.id;save();leave();pick();};
  const d=el('div');d.append(el('b',`${CHARS[c.id].name}が仲間になった！`),el('span',CHARS[c.id].play),el('small',c.next?`次は${CHARS[c.next].name}。ねらう人はキャラを押すと変えられる。`:'これで全員そろった！'));box.replaceChildren(cv,d,b);setTimeout(()=>sfx.play('goal'),500);haptic([60,40,120]);
 }
+function drawPaid(){
+ const box=$('paid'),m=game?.paid;box.hidden=game?.kp!=='on';if(box.hidden)return;box.className='';if(!m){box.replaceChildren(el('span','KPを確認しています…'));return;}
+ if(m.error){box.replaceChildren(el('span','KPの反映が遅れています。少したってからKESO PLAYの履歴で確かめてください。'));return;}
+ const sum=m.amount+m.first;if(!sum){box.replaceChildren(el('b','＋0 KP'),el('span',m.outcome==='idle'?(cup6?.on?'観戦した時間が足りませんでした。':'操作が少なかったので対象外です。'):'途中で抜けたので対象外です。'));return;}
+ if(m.mult>1)box.className='big';box.replaceChildren(el('b',`＋${sum.toLocaleString()} KP`),el('span',`${m.outcome==='win'?'勝ち':m.outcome==='draw'?'引き分け':'参加'} ${m.amount.toLocaleString()}${m.mult>1?`（${m.mult}倍マッチ）`:''}`),...(m.first?[el('strong',`${CHARS[m.char].name}の今日の初勝利 ＋${m.first.toLocaleString()}`)]:[]),el('span',`残高 ${m.balance.toLocaleString()} KP`));
+ sfx.play('deposit');if(m.scout)drawScout(m.scout);
+}
 function drawResult(r,change=null){
- show('result');input.reset();drawGain(change);drawRate(change?.rate);drawScout(change?.scout);const lg=!!cup6?.on;$('again').hidden=!bout||lg;$('revote').hidden=!!bout||lg;$('lgnext').hidden=!lg;$('next').textContent=want==='human'?'次の相手をさがす':'もう一度CPUと戦う';
+ show('result');input.reset();drawGain(change);drawRate(change?.rate);drawScout(change?.scout);drawPaid();const lg=!!cup6?.on;$('again').hidden=!bout||lg;$('revote').hidden=!!bout||lg;$('lgnext').hidden=!lg;$('next').textContent=want==='human'?'次の相手をさがす':'もう一度CPUと戦う';
  if(r.void){$('rtitle').textContent='試合は無効になりました';$('rsub').textContent='全員の接続が切れたためです。';$('moments').replaceChildren();$('rows').replaceChildren();return;}
  const team=game?.team,win=r.winner===null?'引き分け':game?.me===null&&!lg?`${TEAMS[r.winner].name}の勝ち`:r.winner===team?'勝ち':'負け';$('rtitle').textContent=`${win}　${r.score[0]}対${r.score[1]}`;
  $('rsub').textContent=`${TEAMS[0].mark}${TEAMS[0].name} ${r.score[0]}　${TEAMS[1].mark}${TEAMS[1].name} ${r.score[1]}`;

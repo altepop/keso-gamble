@@ -12,6 +12,7 @@
 <main id="app">
  <section id="title" class="screen">
   <header><h1>KESO ARENA</h1></header>
+  <div id="purse" role="status" hidden></div>
   <h2 class="cap" id="modecap">モード</h2>
   <div id="modes" role="radiogroup" aria-labelledby="modecap"></div>
   <h2 class="cap">連れて行く3人<span id="triocount" role="status"></span><span id="total"></span></h2>
@@ -50,6 +51,7 @@
    <section id="lgfoe"></section>
   </div>
   <div class="row"><button id="lgwatch" class="go">試合を見る</button><button id="lgskip" class="go alt">結果だけ見る</button><button id="lgback" class="plain">戻る</button></div>
+  <p id="lgkp" hidden></p>
   <div id="lglast" role="status" hidden></div>
   <div class="scroll"><table><thead><tr><th>順位</th><th>試合</th><th>勝</th><th>分</th><th>負</th><th>得失点</th><th>勝ち点</th></tr></thead><tbody id="lgrows"></tbody></table></div>
  </section>
@@ -77,6 +79,7 @@
    <div id="gates"></div>
    <div id="banner" role="status"></div>
    <button id="leave" class="plain">やめる</button>
+   <b id="boost" hidden></b>
    <div id="speed" role="radiogroup" aria-label="再生の速さ" hidden></div>
    <small id="net"></small>
   </div>
@@ -90,6 +93,7 @@
  </section>
  <section id="result" class="screen" hidden>
   <header><h1 id="rtitle"></h1><p id="rsub"></p></header>
+  <div id="paid" role="status" hidden></div>
   <div id="gain" role="status" hidden></div>
   <div id="rated" role="status" hidden></div>
   <div id="scouted" role="status" hidden></div>

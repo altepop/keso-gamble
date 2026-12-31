@@ -1,11 +1,11 @@
-import {pageBoard} from './page-board.js?v=web-027f60229785869c';
-import {topTaunt} from './mahjong-east/taunts.js?v=web-027f60229785869c';
-import {tileClack,present,finishClock,stopVoices,sayLine} from './mahjong-east/table-controls.js?v=web-027f60229785869c';
-import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-027f60229785869c';
-import {statsView} from './mahjong-east/stats-view.js?v=web-027f60229785869c';
-import {habitView} from './mahjong-east/habit-view.js?v=web-027f60229785869c';
-import {savePref} from './mahjong-east/prefs.js?v=web-027f60229785869c';
-import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-027f60229785869c';
+import {pageBoard} from './page-board.js?v=web-7a3ba09a7b654b94';
+import {topTaunt} from './mahjong-east/taunts.js?v=web-7a3ba09a7b654b94';
+import {tileClack,present,finishClock,stopVoices,sayLine} from './mahjong-east/table-controls.js?v=web-7a3ba09a7b654b94';
+import {newControls,boardHtml,resultBoard} from './mahjong-east/board.js?v=web-7a3ba09a7b654b94';
+import {statsView} from './mahjong-east/stats-view.js?v=web-7a3ba09a7b654b94';
+import {habitView} from './mahjong-east/habit-view.js?v=web-7a3ba09a7b654b94';
+import {savePref} from './mahjong-east/prefs.js?v=web-7a3ba09a7b654b94';
+import {EAST_ENTRIES,HANCHAN_ENTRIES,isHanchan,ENTRY_OPTIONS,payoutFor,TERMS_VERSION} from './mahjong-east/terms.js?v=web-7a3ba09a7b654b94';
 const RETRY_WAITS=[500,1500,3000];
 // Only the authenticated table: every deal, move and payout is the server's. Never compute a live payout here.
 export function createMahjongPanel({render,wallet,context=()=>({live:false}),refreshWallet=async()=>{}}){
@@ -53,7 +53,7 @@ export function createMahjongPanel({render,wallet,context=()=>({live:false}),ref
  }
  const format=n=>n.toLocaleString('ja-JP');
  async function loadTiles(){
-  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-027f60229785869c');
+  const {kindJa,kindOf,isRed}=await import('./mahjong-east/vendor/src/modeb/tiles.js?v=web-7a3ba09a7b654b94');
   tileLabel=id=>kindJa(kindOf(id),isRed(id));
  }
  // The text stays selectable: inside Discord a page may not be allowed to write to the clipboard.

@@ -7,8 +7,8 @@ export const LIMITS={members:10,queue:5,cpuAfter:ticks(3),voidAfter:ticks(30),vo
 const cleanName=v=>(String(v??'').replace(/[\p{C}<>]/gu,'').trim().slice(0,12))||'ゲスト';
 
 export class Room{
- constructor(id,{seed=1,onEmpty=()=>{},onResult=()=>{}}={}){
-  Object.assign(this,{id,seed,onEmpty,onResult,members:[],phase:'lobby',clock:0,serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
+ constructor(id,{seed=1,onEmpty=()=>{},onResult=()=>{},onStart=()=>{},onDone=()=>{}}={}){
+  Object.assign(this,{id,seed,onEmpty,onResult,onStart,onDone,members:[],phase:'lobby',clock:0,serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
    config:{mode:'ball',size:3,bell:true,level:'normal'},emptySince:null});
  }
  get host(){return this.members.filter(m=>m.send).sort((a,b)=>a.joined-b.joined)[0]?.id??null;}
@@ -95,12 +95,12 @@ export class Room{
  }
  /** 決まった席で試合を始める。 */
  begin(seats,size,level){
-  for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;}
+  for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;m.busy=0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
   this.match=createMatch({seats,size,mode:this.config.mode,seed,bell:this.config.bell,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
-  this.lobby();for(const m of this.members)this.sendStart(m);return true;
+  this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;
  }
  teamOf(m){return this.match.players.find(p=>p.id===m.id)?.team??0;}
  sendStart(m){m.send?.({t:'start',meta:this.meta,team:this.teamOf(m),me:m.inMatch?m.id:null});this.snap(m,true);}
@@ -120,7 +120,7 @@ export class Room{
    if(!m||m.gone!==null&&this.clock-m.gone>=LIMITS.cpuAfter){inputs[p.id]=think(this.cpus[p.id],this.meta,viewFor(s,p.team,p.id),p.id);continue;}
    const q=m.queue.shift();
    // 届かなかった1回は移動だけ続け、射撃は繰り返さない。
-   if(q){m.last=q.input;m.ack=q.s;inputs[p.id]=q.input;}else inputs[p.id]={...m.last,fire:0,sup:0,gad:0};
+   if(q){const i=q.input;m.last=i;m.ack=q.s;inputs[p.id]=i;if(i.mx||i.my||i.fire||i.sup||i.gad)m.busy++;}else inputs[p.id]={...m.last,fire:0,sup:0,gad:0};
   }
   step(s,inputs);
   if(this.members.some(m=>m.inMatch&&m.send))this.lastHuman=this.clock;
@@ -130,6 +130,7 @@ export class Room{
   if(s.phase==='end')this.finish(resultOf(s));
  }
  finish(result){
+  this.onDone(this,result);
   this.phase='result';this.result=result;this.voteEnd=this.clock+LIMITS.voteFor;this.votes={};
   // CPU 混成と引き分けは勝率に含めない。
   if(!result.void&&result.winner!==null&&result.players.every(p=>!p.cpu))for(const p of result.players){const r=this.records[p.id]??={n:0,w:0};r.n++;r.w+=p.team===result.winner?1:0;}

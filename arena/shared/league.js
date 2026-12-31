@@ -1,5 +1,5 @@
 // CPUリーグ。3人の配置・役目・間合いを決め、動かすのは全部CPU。6チームの総当たり5試合で順位を競う。
-import {CHARS} from './config.js';
+import {CHARS,ticks} from './config.js';
 import {Room} from './room.js';
 import {JOBS,GAPS,brief,createCpu} from './cpu.js';
 import {ROAD} from './roster.js';
@@ -51,14 +51,18 @@ export function applyRound(league,scores){
 const line=(plan,team)=>{const [l,m,r]=[...plan].sort((a,b)=>a.x-b.x||a.y-b.y);return team?[m,r,l]:[m,l,r];};
 /** 全員CPUの1試合。同じ種と作戦なら、見ても飛ばしても同じ結果になる。 */
 export class Show extends Room{
- constructor(plans,seed,skills=[SKILL,SKILL]){super('SHOW',{seed});Object.assign(this,{plans,skills});}
+ constructor(plans,seed,skills=[SKILL,SKILL],o={}){super(o.id??'SHOW',{...o,seed});Object.assign(this,{plans,skills});}
  lobby(){}
- receive(){}
+ /** 画面が開いている間だけ届く合図。見ていた時間を数えるのに使う。 */
+ receive(m,msg){if(msg?.t==='watch')m.seen=this.clock;}
+ join(...a){const m=super.join(...a);if(m)m.watched??=0;return m;}
+ // 電波が切れても席を残し、同じ合言葉で戻れるようにする。
+ drop(m,send){if(m.send===send){m.send=null;m.gone=this.clock;if(this.phase!=='play')this.remove(m);}}
  open(){
   const orders={},seats=this.plans.flatMap((plan,team)=>line(plan,team).map((p,i)=>{const id=1000+team*10+i;orders[id]=p;return {id,name:CHARS[p.char].name,team,char:p.char,cpu:true};}));
   this.begin(seats,3,SKILL);for(const s of seats)this.cpus[s.id]=createCpu((this.seed*7919+s.id*7907)|0,this.skills[s.team]);brief(this.cpus,seats,orders);return this;
  }
- tick(){this.lastHuman=this.clock;super.tick();}
+ tick(){this.lastHuman=this.clock;for(const m of this.members)if(m.send&&this.clock-(m.seen??-999)<=ticks(2.5))m.watched++;super.tick();}
  finish(result){super.finish(result);this.voteEnd=null;}
  /** 最後まで計算する。画面が固まらないよう、少しずつ区切って進める。 */
  async run(pause=()=>new Promise(r=>setTimeout(r)),slice=12){let t=performance.now();while(this.phase==='play'){this.tick();if(performance.now()-t>slice){await pause();t=performance.now();}}return this.result;}
