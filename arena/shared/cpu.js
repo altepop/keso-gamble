@@ -10,11 +10,13 @@ const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;retu
 const tune=v=>typeof v==='number'?Object.fromEntries(Object.keys(LEVELS.easy).map(k=>[k,LEVELS.easy[k]+(LEVELS.hard[k]-LEVELS.easy[k])*Math.min(1,Math.max(0,v))])):LEVELS[v]??LEVELS.normal;
 export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...tune(level),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
 
-const fields=new Map();
+const fields=new Map(),grids=new Map();
 // 目的地からの歩数表。壁の並びが同じ間は使い回す。
 function field(map,rects,key,tx,ty){
  const id=`${map.id}|${key}|${tx}|${ty}`;let f=fields.get(id);if(f)return f;
- const solid=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||rects.some(r=>circleHitsRect(x+.5,y+.5,.35,r));
+ const g=`${map.id}|${key}`;let grid=grids.get(g);
+ if(!grid){grid=Uint8Array.from({length:map.w*map.h},(_,i)=>+rects.some(r=>circleHitsRect(i%map.w+.5,Math.floor(i/map.w)+.5,.35,r)));if(grids.size>300)grids.clear();grids.set(g,grid);}
+ const solid=(x,y)=>x<0||y<0||x>=map.w||y>=map.h||grid[y*map.w+x]===1;
  f=new Float32Array(map.w*map.h).fill(Infinity);f[ty*map.w+tx]=0;const q=[[tx,ty]];
  // 距離は1と√2の2種だけなので、改善した升を入れ直す単純な探索で足りる。
  for(let i=0;i<q.length;i++){const [x,y]=q[i],d=f[y*map.w+x];
@@ -110,7 +112,7 @@ export function think(cpu,meta,view,meId){
  for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
   if(h.type==='lob'&&dist(me,h)<h.r+.5){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
   if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
-  if(h.type==='horse'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
+  if(h.type==='horse'||h.type==='rail'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
  }
  const pool=view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
  const centered=inWindow&&map.windows.some(w=>dist(me,w)<WINDOW.radius-.4);
@@ -143,9 +145,13 @@ export function think(cpu,meta,view,meId){
  }
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
- if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.35&&all.reduce((n,p)=>n+ratio(p),0)/all.length>.5)out.sup=2;}
+ if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.45||Math.min(...all.map(ratio))<.3)out.sup=2;}
  if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=Math.atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=Math.cos(a)*2;out.ay=Math.sin(a)*2;}
- if(chance&&full&&sup.type==='spin'&&close&&close.d<3.8)out.sup=2;
+ // 賭けの一発は壁を抜けるので、射線がなくても見えている敵を狙う。
+ const mark=foes.find(f=>f.ready&&f.d>2.5&&f.d<sup.range-1);
+ if(chance&&full&&sup.type==='rail'&&mark){const t=sup.delay+cpu.react,e=()=>(random(cpu)-.5)*2*cpu.error*mark.d;out.sup=1;out.fire=0;out.ax=mark.ox+mark.vx*t*Math.min(cpu.rate,1)*.7-me.x+e();out.ay=mark.oy+mark.vy*t*Math.min(cpu.rate,1)*.7-me.y+e();}
+ // 回復役は、撃つ相手がいなければ傷ついた味方へ音波を届ける。
+ if(char.attack.mend&&!out.fire&&!out.use&&me.ammo>=1&&me.cool<=0&&!me.n&&view.ball?.o!==me.id){const m=mates.filter(m=>ratio(m)<.85&&dist(m,me)<char.range*.95&&lineClear(me,m,rects,.1)).sort((p,q)=>ratio(p)-ratio(q))[0];if(m&&random(cpu)<cpu.rate*.2){out.fire=1;out.ax=m.x-me.x;out.ay=m.y-me.y;}}
  if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<4)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
  const holder=foes.find(f=>f.ready&&(view.ball?.o===f.id||f.n>1)&&f.d<6),cage=holder??(close&&ratio(close)<.6?close:null);
  if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}

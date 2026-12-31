@@ -23,6 +23,10 @@ const last={},SOUNDS={
  goal:()=>{hiss(.9,900,.35);[0,.1,.2,.3,.45].forEach((at,i)=>tone([523,659,784,1047,1319][i],[523,659,784,1047,1319][i],.3,{type:'triangle',gain:.3,at}));},
  heal:()=>[0,.07].forEach((at,i)=>tone([740,988][i],[740,988][i],.14,{type:'sine',gain:.22,at})),gadget:()=>{tone(520,1040,.12,{type:'triangle',gain:.28});},deny:()=>tone(180,120,.12,{gain:.15}),
  promote:()=>[0,.12,.24,.4].forEach((at,i)=>tone([523,784,1047,1568][i],[523,784,1047,1568][i],i===3?.6:.2,{type:'triangle',gain:.32,at})),
+ // 武器ごとの発射音。
+ shot_vdk:()=>{tone(1100,500,.05,{gain:.12});hiss(.04,3200,.18);},shot_chiba:()=>{for(const at of [0,.02,.04])tone(1500,1100,.03,{type:'triangle',gain:.2,at});},shot_matsumoto:()=>{tone(300,420,.22,{type:'sine',gain:.35});tone(303,430,.22,{type:'sine',gain:.25});},
+ shot_fujimura:()=>{hiss(.28,500,.45);tone(120,260,.25,{type:'sawtooth',gain:.14});},shot_mechael:()=>{hiss(.12,2600,.25);tone(260,120,.12,{type:'triangle',gain:.3});},shot_nagoya:()=>{tone(300,700,.2,{type:'sine',gain:.3});},shot_ishihara:()=>{hiss(.12,1300,.45);tone(600,90,.12,{gain:.16});},
+ rail:()=>{hiss(.5,400,.7);tone(90,30,.6,{type:'sawtooth',gain:.4});tone(1400,200,.35,{gain:.14});},smash:()=>{hiss(.2,700,.4);tone(160,60,.18,{type:'square',gain:.2});},
  swing:()=>hiss(.12,900,.35),snipe:()=>{hiss(.3,700,.5);tone(180,45,.3,{type:'sawtooth',gain:.25});},
  charged:()=>tone(660,1320,.2,{type:'triangle',gain:.2}),end:()=>[0,.15,.3,.45].forEach((at,i)=>tone([523,659,784,1047][i],[523,659,784,1047][i],.3,{type:'triangle',gain:.3,at})),
 };

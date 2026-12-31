@@ -62,13 +62,13 @@ test('1回の発射で増えるゲージは1、散弾を全部当てても同じ
  const [s,p,e]=duel('chiba','ishihara');put(p,12,2);put(e,12,3);step(s,{1:{...still,fire:1,ay:3}});run(s,14);assert.equal(p.charge,1);assert.ok(CHARS.ishihara.hp-e.hp>=CHARS.chiba.attack.damage*3);
 });
 test('突進の途中でも壁を抜けない',()=>{const q={x:6.5,y:9,dash:{vx:14,vy:0,left:30},push:null};for(let i=0;i<30;i++)moveStep(q,still,map.stone,map);assert.ok(q.x<=7-RADIUS+1e-6);});
-test('競走馬は0.7秒後に走り、1,200ダメージと2マスの押し出し、石壁で止まる',()=>{
- const [s,p,e]=duel('ishihara','ishihara');put(p,12,1,{charge:5});put(e,12,4);step(s,{1:{...still,sup:1,ay:5}});run(s,ticks(.7)-1);assert.equal(e.hp,CHARS.ishihara.hp);run(s,30);assert.equal(e.stats.deaths,0);assert.ok(Math.abs(e.y-6)<.05,String(e.y));assert.equal(p.stats.damage,1200);assert.equal(p.charge,0,'必殺で再充填しない');
+test('競走馬は0.7秒後に走り、ダメージと2マスの押し出し、石壁で止まる',()=>{
+ const [s,p,e]=duel('ishihara','ishihara');put(p,12,1,{charge:5});put(e,12,4);step(s,{1:{...still,sup:1,ay:5}});run(s,ticks(.7)-1);assert.equal(e.hp,CHARS.ishihara.hp);run(s,30);assert.equal(e.stats.deaths,0);assert.ok(Math.abs(e.y-6)<.05,String(e.y));assert.equal(p.stats.damage,CHARS.ishihara.super.damage);assert.equal(p.charge,0,'必殺で再充填しない');
  const [t,q,r]=duel('ishihara','ishihara');put(q,9,4.8,{charge:5});put(r,9,9);step(t,{1:{...still,sup:1,ay:5}});run(t,60);assert.equal(r.hp,CHARS.ishihara.hp);
 });
 test('聴牌は辺の上だけに当たり、中心は安全',()=>{
  const at=(x,y)=>{const [s,p,e]=duel('chiba','vdk');put(p,12,2,{charge:CHARS.chiba.charge});put(e,12+x,5+y,{});step(s,{1:{...still,sup:1,ay:3}});e.x=12+x;e.y=5+y;run(s,30);return CHARS.vdk.hp-e.hp;};
- assert.equal(at(0,0),0);assert.equal(at(0,-1.2),2000);
+ assert.equal(at(0,0),0);assert.equal(at(0,-1.2),CHARS.chiba.super.damage);
 });
 test('草むらの敵の位置・HP・行動は相手へ送らず、接近か発射で見える',()=>{
  const [s,p,e]=duel(),b=map.bush[0];put(p,12,2);put(e,b.x+1,b.y+1);step(s);assert.ok(isHidden(s,e));
@@ -111,6 +111,7 @@ test('グラウンドは対称で、開始・復活位置と球が壁に埋ま�
  const same=(a,b)=>a.x===b.x&&a.y===b.y&&a.w===b.w&&a.h===b.h;for(const k of ['stone','wood','bush','posts'])for(const r of F[k]){assert.ok(F[k].some(q=>same(q,{...r,y:F.h-r.y-r.h})));assert.ok(F[k].some(q=>same(q,{...r,x:F.w-r.x-r.w})));}
  for(const p of [...F.spawn.flatMap(p=>[-2,0,2].map(o=>({x:p.x+o,y:p.y}))),...F.exits.flat(),F.ball])assert.ok(![...F.stone,...F.wood,...F.posts].some(r=>circleHitsRect(p.x,p.y,RADIUS,r)));
 });
+test('ゴールの入口は箱にはさまれた3マスで、箱が壊れると5マスになる',()=>{const open=(rects,y)=>Array.from({length:F.w},(_,x)=>x+.5).filter(x=>!rects.some(r=>x>r.x&&x<r.x+r.w&&y>r.y&&y<r.y+r.h)&&x>F.goals[0].x&&x<F.goals[0].x+F.goals[0].w).length;assert.equal(open(F.wood,2.5),3);assert.equal(open([],2.5),5);assert.equal(open(F.posts,1),5);});
 test('開始前は動けず、その間は時計も進まない',()=>{const s=createMatch({seats:[{id:1,name:'a',team:0,char:'vdk'},{id:2,name:'b',team:1,char:'vdk'}],size:1,mode:'ball'}),p=s.players[0],x=p.x;run(s,59,{1:{...still,mx:1}});assert.equal(p.x,x);assert.equal(s.tick-s.stopped,0);run(s,2,{1:{...still,mx:1}});assert.ok(p.x>x);});
 test('触れると持ち、持っている間は攻撃せず弾1発でシュートする',()=>{
  const [s,p,e]=soccer();put(e,2,30);put(p,10.5,16);step(s);assert.equal(s.ball.owner,1);step(s,{1:{...still,fire:1,ay:5}});assert.equal(s.shots.length,0);assert.equal(p.ammo,2);assert.equal(s.ball.owner,null);assert.ok(s.ball.vy>10);
@@ -122,7 +123,7 @@ test('必殺シュートは通常より遠くへ飛び、ゲージだけを使�
 });
 test('ドリブルでもシュートでも得点し、全員が開始位置へ戻って再開する',()=>{
  const [s,p,e]=soccer();put(e,2,20,{hp:10});put(p,10.5,31.7);give(s,p);let ev=run(s,3,{1:{...still,my:1}});assert.ok(ev.some(x=>x.type==='goal'&&x.team===0));assert.deepEqual(s.score,[1,0]);
- const played=s.tick-s.stopped;run(s,ticks(3)-1);assert.equal(s.tick-s.stopped,played);assert.deepEqual([p.y,e.y,e.hp,s.ball.y,s.ball.owner],[3,30,CHARS.vdk.hp,16.5,null]);run(s,3);
+ const played=s.tick-s.stopped;run(s,ticks(3)-1);assert.equal(s.tick-s.stopped,played);assert.deepEqual([p.y,e.y,e.hp,s.ball.y,s.ball.owner],[F.spawn[0].y,F.spawn[1].y,CHARS.vdk.hp,16.5,null]);run(s,3);
  put(e,2,20);put(p,10.5,28);give(s,p);step(s,{1:{...still,fire:2}});run(s,20);assert.deepEqual(s.score,[2,0]);assert.equal(s.winner,0);assert.equal(resultOf(s).moments.length,2);
 });
 test('自分のゴールへ蹴っても自殺点にならない',()=>{const [s,p,e]=soccer();put(e,2,30);put(p,10.5,3);give(s,p);step(s,{1:{...still,fire:1,ay:-5}});put(p,2,10);run(s,60);assert.deepEqual(s.score,[0,0]);assert.ok(s.ball.y>1);});

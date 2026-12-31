@@ -60,8 +60,14 @@ function apply(){sfx.setVolume(prefs.volume/100);const r=document.documentElemen
 for(const k of ['volume','padsize','padlift','name','lefty','shake','buzz','low']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
 apply();
 
-// キャラ選択
-const cards=CHAR_IDS.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';const cv=el('canvas'),tr=el('div',undefined,'tr');b.append(cv,el('b',c.name),el('small',c.kind,'kind'),el('span',c.weapon),tr);b.onclick=()=>{const T=prefs.trio,i=T.indexOf(id);prefs.char=id;if(i>=0)T.splice(i,1);else if(T.length<3)T.push(id);save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
+// キャラ選択。攻撃の形を小さな図で見せる。左が自分、右が相手。
+const SHAPES={
+ burst:'<circle cx="30" cy="14" r="3.5"/><circle cx="45" cy="14" r="3.5"/><circle cx="60" cy="14" r="3.5"/>',fan:'<path d="M14 14 66 2V26Z" opacity=".35"/><circle cx="60" cy="5" r="3"/><circle cx="62" cy="14" r="3"/><circle cx="60" cy="23" r="3"/>',
+ slash:'<path d="M14 14 32 2A22 22 0 0 1 32 26Z"/>',dual:'<path d="M14 14 28 4A17 17 0 0 1 28 24Z"/><path d="M40 12h26v4H40Z"/>',wave:'<path d="M24 5q8 9 0 18M38 4q9 10 0 20M52 3q10 11 0 22" fill="none" stroke-width="4"/><path d="M68 9v10M63 14h10" stroke-width="3"/>',
+ single:'<path d="M14 13h38v2H14Z"/><circle cx="62" cy="14" r="9" opacity=".4"/><circle cx="62" cy="14" r="4"/>',blast:'<circle cx="54" cy="14" r="12" opacity=".4"/><circle cx="54" cy="14" r="5"/>',
+ lob:'<path d="M14 18Q36 -8 58 18" fill="none" stroke-width="2.5" stroke-dasharray="4 3"/><ellipse cx="60" cy="20" rx="13" ry="6" opacity=".6"/><path d="M34 14h5v12h-5Z"/>',snipe:'<path d="M14 20h60v3H14Z"/><path d="M14 20Q42 -8 72 19" fill="none" stroke-width="2.5"/>'};
+const shape=c=>{const s=document.createElement('div');s.className='shape';s.setAttribute('aria-hidden','true');s.innerHTML=`<svg viewBox="0 0 80 28"><circle cx="8" cy="14" r="5"/>${SHAPES[c.alt?'dual':c.attack.fan?'fan':c.attack.type]}</svg>`;return s;};
+const cards=CHAR_IDS.map(id=>{const c=CHARS[id],b=el('button',undefined,'char');b.type='button';const cv=el('canvas'),tr=el('div',undefined,'tr');b.style.setProperty('--look',c.color);b.append(cv,el('b',c.name),el('small',c.kind,'kind'),shape(c),el('span',c.weapon),tr);b.onclick=()=>{const T=prefs.trio,i=T.indexOf(id);prefs.char=id;if(i>=0)T.splice(i,1);else if(T.length<3)T.push(id);save();pick();};$('chars').append(b);$('mychar').append(new Option(c.name,id));return [id,b,cv,tr];});
 for(const [id,m] of Object.entries(MODES)){const b=el('button');b.type='button';b.setAttribute('role','radio');b.dataset.mode=id;b.append(el('b',m.name),el('span',m.lead),el('small',undefined,'rate'));b.onclick=()=>{prefs.mode=id;save();pick();};$('modes').append(b);$('rmode').append(new Option(m.name,id));}
 if(!MODES[prefs.mode])prefs.mode='ball';
 // 性能画面。数値は規則の定義からそのまま作るので、調整しても表示がずれない。
@@ -74,7 +80,7 @@ function detail(){
  const h=el('h2',`${c.name}　${c.title}`),kind=el('p',`${c.kind}：${KINDS[c.kind]}　武器：${c.weapon}　難しさ${c.hard}/3`,'about'),b=book.value[prefs.char],t=tierOf(b.n),tr=el('div',undefined,'mine'),names=el('ul');
  tr.append(cup(t),el('b',b.n.toLocaleString()),el('strong',TIERS[t].name),...ladder(b.n),el('small',`最高${b.best}　${b.win}勝${b.lose}敗${b.streak>1?`　${b.streak}連勝中`:''}`));
  TITLES[prefs.char].forEach((name,i)=>{const at=TITLE_AT[i],got=b.best>=at;names.append(el('li',got?name:`${at}で称号`,got?'got':''));});tr.append(names);
- $('detail').replaceChildren(h,kind,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr,bars,kit);
+ $('detail').style.setProperty('--look',c.color);$('detail').replaceChildren(h,el('p',c.play,'play'),kind,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr,bars,kit);
 }
 const pick=()=>{for(const [id,,,tr] of cards)tr.replaceChildren(cup(tierOf(book.value[id].n)),el('em',String(book.value[id].n)));const all=el('em',String(total(book.value)));$('total').replaceChildren('合計',cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length))),all,...(book.ok&&rates.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){const q=rates.value[b.dataset.mode];b.lastChild.replaceChildren(...Object.entries(KINDS_OF).map(([k,name])=>{const x=el('span',name+'レート ');x.append(el('em',String(q[k].n)));return x;}));}
  const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:'そろいました';$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=prefs.char;};pick();portraits(cards.map(([id,,cv])=>[id,cv]));
@@ -113,7 +119,7 @@ const ready=f=>()=>{sfx.unlock();wide();f();};
 const again=()=>{game=null;if(want==='human')seek();else cpuBout();};
 $('seek').onclick=ready(seek);$('play').onclick=ready(()=>{want='cpu';game=null;cpuBout();});$('next').onclick=ready(again);$('home').onclick=()=>leave();
 $('cancel').onclick=()=>leave();
-function face(id,tag='button'){const c=CHARS[id],b=el(tag,undefined,'pickme'),cv=el('canvas'),src=cards.find(x=>x[0]===id)[2];cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);b.append(cv,el('b',c.name),el('span',`${c.weapon}・${c.kind}`));return b;}
+function face(id,tag='button'){const c=CHARS[id],b=el(tag,undefined,'pickme'),cv=el('canvas'),src=cards.find(x=>x[0]===id)[2];cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);b.style.setProperty('--look',c.color);b.append(cv,shape(c),el('b',c.name),el('span',`${c.weapon}・${c.kind}`));return b;}
 function drawDraft(m){
  clearInterval(ticker);const me=m.sides[m.team],foe=m.sides[1-m.team],fresh=!bout.sides;Object.assign(bout,{mode:m.mode,foe:foe.rate,sides:m.sides,until:performance.now()+m.left*1000});
  $('match').classList.add('drafting');show('match');$('draftmode').textContent=`${MODES[m.mode].name}　${bout.kind==='cpu'?'CPU戦':'対人戦'}${bout.note?'　'+bout.note:''}`;
@@ -187,7 +193,7 @@ function hud(){
 function events(){
  for(const e of game.events.splice(0)){
   const mine=e.id===game.me,team=e.team===game.team,name=game.info[e.id]?.name;
-  if(e.type==='fire'){const type=CHARS[game.info[e.id]?.char]?.attack.type;if(type==='snipe')sfx.play('snipe',60);else if(!mine&&type!=='slash')sfx.play('far',90);}
+  if(e.type==='fire'){const type=CHARS[game.info[e.id]?.char]?.attack.type;const who=game.info[e.id]?.char,gun=type!=='slash'||game.view.players.find(p=>p.id===e.id)?.fx&8192;if(type==='snipe')sfx.play('snipe',60);else if(gun)sfx.play('shot_'+who,60);}
   else if(e.type==='swing'){sfx.play('swing',60);const reach=CHARS[game.info[e.id].char].range*.9;for(let i=-2;i<3;i++)renderer.burst(e.x+Math.cos(e.a+i*.25)*reach,e.y+Math.sin(e.a+i*.25)*reach,'#fffdf4',2,1);}
   else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');if(mine||by)renderer.number(e.x,e.y,String(e.damage)+(e.far&&mine?'　この距離で':e.blame?'　お前のせい':''),mine?'#ff8a70':'#fff');renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',5);if(mine){haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
   else if(e.type==='gadget'){sfx.play('gadget');renderer.number(e.x,e.y,e.name,'#b8f59a');if(e.r)renderer.burst(e.x,e.y,'#b8f59a',20,5);}
@@ -202,8 +208,9 @@ function events(){
   else if(e.type==='block'){sfx.play('block');renderer.number(e.x,e.y,'阻止','#fff');}
   else if(e.type==='bell'){sfx.play('bell');banner(`${TEAMS[e.team].mark} ${name}がベル！ 両窓口が開いた`,1.8);}
   else if(e.type==='window')sfx.play('window');else if(e.type==='boom'||e.type==='tri'){sfx.play('boom');renderer.burst(e.x,e.y,e.type==='tri'?'#ffd84a':'#fffdf4',14,4);}
-  else if(e.type==='break'){sfx.play('boom');renderer.burst(e.x,e.y,'#a56834',14,4);}
-  else if(e.type==='dash')sfx.play('dash');else if(e.type==='super'){sfx.play('super');renderer.number(e.x,e.y,e.name,'#ffd84a');}
+  else if(e.type==='break'){sfx.play('smash',60);renderer.burst(e.x,e.y,'#e39a3b',10,4);}
+  else if(e.type==='rail'){sfx.play('rail');renderer.beam(e);if(prefs.shake)renderer.shake=.45;if(e.n)renderer.number(e.x,e.y,'払い戻し！','#ffd84a');}
+  else if(e.type==='dash')sfx.play('dash');else if(e.type==='super'){sfx.play('super');renderer.number(e.x,e.y,e.name,'#ffd84a');renderer.burst(e.x,e.y,CHARS[game.info[e.id].char].color,26,6);if(mine&&prefs.shake)renderer.shake=Math.max(renderer.shake,.22);}
   else if(e.type==='charged'&&mine)sfx.play('charged');else if(e.type==='down'){sfx.play('down');renderer.burst(e.x,e.y,'#fff',22,5);}
   else if(e.type==='overtime')banner(game.meta.mode==='ball'?'延長　壁が消えた！ 次の1点で決まる':'延長　金の伝票を先に届けろ',2.8);
   else if(e.type==='kick'){sfx.play('kick');renderer.burst(e.x,e.y,e.power?'#ffd84a':'#e9f7d5',e.power?16:6,e.power?5:3);if(e.power&&prefs.shake)renderer.shake=.2;}
@@ -214,7 +221,7 @@ function events(){
 function read(){
  const self=game.players().find(p=>p.id===game.me&&p.x!==undefined),c=armOf(game.info[game.me].char,self?.fx&8192),i=input.read({pointer:input.device==='mouse'&&renderer.focus?renderer.pointer(input.mouse.x,input.mouse.y):null,self,flip:game.team===1,ranges:{fire:c.range,sup:c.super.range}}),holding=game.view.ball?.o===game.me;
  // 発射音だけは確定を待たずに鳴らす。命中はサーバーの結果で鳴らす。
- const p=game.self();if(i.fire&&p?.alive){if(holding||game.frozen){}else if(p.ammo>=1&&p.cool<=2){sfx.play('fire',250);}else if(p.ammo<1)sfx.play('empty',300);}return i;
+ const p=game.self();if(i.fire&&p?.alive){if(holding||game.frozen){}else if(p.ammo>=1&&p.cool<=2){}else if(p.ammo<1)sfx.play('empty',300);}return i;
 }
 function aim(){
  const q=renderer.shown?.find(x=>x.id===game.me&&x.x!==undefined),s=game.team===1?-1:1,walk=input.walk(),go={mx:walk.x*s,my:walk.y*s};
