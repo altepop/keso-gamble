@@ -11,7 +11,7 @@ function floorTexture(map){
  const q=map.grass;for(let x=0;x<map.w;x++)for(let y=0;y<map.h;y++){g.fillStyle=q[(y%2?0:2)+(x+y)%2];g.fillRect(x*u,y*u,u,u);}
  // 真ん中の線と、金庫のまわりの組の色。
  g.fillStyle='#ffffff66';g.fillRect(0,Y(map.h/2)-4,c.width,8);
- map.safes.forEach((r,t)=>{const x=(r.x+r.w/2)*u,y=Y(r.y+r.h/2);g.fillStyle=TEAM_COLORS[t]+'38';g.beginPath();g.arc(x,y,3.4*u,0,7);g.fill();g.strokeStyle=TEAM_COLORS[t]+'cc';g.lineWidth=7;g.setLineDash([26,16]);g.stroke();g.setLineDash([]);});
+ map.safes?.forEach((r,t)=>{const x=(r.x+r.w/2)*u,y=Y(r.y+r.h/2);g.fillStyle=TEAM_COLORS[t]+'38';g.beginPath();g.arc(x,y,3.4*u,0,7);g.fill();g.strokeStyle=TEAM_COLORS[t]+'cc';g.lineWidth=7;g.setLineDash([26,16]);g.stroke();g.setLineDash([]);});
  return texture(c);
 }
 const texture=c=>{const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=4;return t;};
@@ -212,7 +212,7 @@ export class Renderer{
    const i=g.info[p.id],max=CHARS[i.char].hp,s=this.screen(p.x,p.y,2.05+.55*this.actors[p.id].userData.h),W=(mine0(p)?84:74)*k,H=13*k,x=s.x-W/2,y=s.y,mine=p.id===g.me;c.globalAlpha=p.bush?.6:1;
    text(TEAMS[i.team].mark+' '+i.name,s.x,y-7*k,11,mine?'#ffe98a':'#fff');
    // 始まってすぐは、全員の武器と役割を頭上に出す。
-   if(v.k<ticks(6))text(CHARS[i.char].attack.mend?'回復役':CHARS[i.char].weapon,s.x,y-25*k,13,CHARS[i.char].kind==='回復'?'#b8f59a':'#ffd84a');// 減った分は白く残り、少し遅れて削れる。残りが少ないと点滅する。
+   if(v.k<ticks(6)&&!g.meta.drill)text(CHARS[i.char].attack.mend?'回復役':CHARS[i.char].weapon,s.x,y-25*k,13,CHARS[i.char].kind==='回復'?'#b8f59a':'#ffd84a');// 減った分は白く残り、少し遅れて削れる。残りが少ないと点滅する。
    const u=this.actors[p.id].userData;if(u.ghost===undefined||p.hp>u.ghost)u.ghost=p.hp;if(p.hp!==u.seen){if(p.hp<u.seen)u.wait=.28;u.seen=p.hp;}u.wait=Math.max(0,(u.wait??0)-dt);if(!u.wait)u.ghost=Math.max(p.hp,u.ghost-max*1.6*dt);const low=p.hp<max*.3;
    c.fillStyle='#22160f';c.fillRect(x-2.5,y-2.5,W+5,H+5);c.fillStyle='#5b4a40';c.fillRect(x,y,W,H);c.fillStyle='#fff';c.fillRect(x,y,W*Math.min(1,u.ghost/max),H);c.fillStyle=low&&Math.floor(now/4)%2?'#ffe14a':mine?'#5fd13f':i.team===g.team?'#4aa8ff':'#ff4b36';c.fillRect(x,y,W*Math.min(1,p.hp/max),H);c.fillStyle='#ffffff55';c.fillRect(x,y,W*Math.min(1,p.hp/max),H*.36);text(String(p.hp),s.x,y+H-1.5*k,15,'#fff','#22160f');
    if(mine)for(let a=0;a<AMMO;a++){const w=(W-4)/3;c.fillStyle='#2a1a12';c.fillRect(x+a*(w+2)-1,y+H+2,w+2,6*k);c.fillStyle='#ffb52e';c.fillRect(x+a*(w+2),y+H+3,w*Math.min(1,Math.max(0,p.ammo-a)),4*k);}

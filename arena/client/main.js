@@ -111,7 +111,8 @@ function detail(){
  tr.append(el('span',MODES[prefs.mode].name),cup(t),el('b',b.n.toLocaleString()),el('strong',TIERS[t].name),...ladder(b.n),el('small',`最高${b.best}　${b.win}勝${b.lose}敗${b.streak>1?`　${b.streak}連勝中`:''}`));
  TITLES[prefs.char].forEach((name,i)=>{const at=TITLE_AT[i],got=bestIn(rec)>=at;names.append(el('li',got?name:`${at}で称号`,got?'got':''));});tr.append(names);
  $('detail').style.setProperty('--look',c.color);for(const m of Object.keys(MODES))if(m!==prefs.mode){const o=el('p',undefined,'other');o.append(`${MODES[m].name}　`,cup(tierOf(rec[m].n)),` ${rec[m].n}`);tr.append(o);}
- $('detail').replaceChildren(h,el('p',c.play,'play'),...trioButton(prefs.char),...scoutBox(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);
+ const go=el('button','訓練場でためす','go alt');go.type='button';go.id='try';go.onclick=()=>drill(prefs.char);
+ $('detail').replaceChildren(h,el('p',c.play,'play'),go,...trioButton(prefs.char),...scoutBox(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);
 }
 // 解放の道。ねらう人を1人決め、試合でたまった点で仲間にする。
 const gauge=(pt,cost)=>{const i=el('i',undefined,'ladder');i.style.setProperty('--v',Math.min(100,pt/cost*100)+'%');return i;};
@@ -167,10 +168,11 @@ function receive(m){
  if(m.t==='welcome'){me=m.id;link?.send({t:'seat',char:seat(),device:input.device});}
  else if(m.t==='draft')drawDraft(m);
  else if(m.t==='lobby'){room=m;if(!link?.local)drawLobby();drawVotes();}
- else if(m.t==='start'){clearInterval(ticker);game=new Game(m,link);if(game.info[game.me]&&!prefs.name.trim())game.info[game.me].name='あなた';voted=null;$('boost').hidden=true;$('ask').hidden=true;$('hud').classList.remove('x10','x100','dead');$('kills').replaceChildren();$('pop').hidden=$('call').hidden=true;$('pain').className='';show('game');
+ else if(m.t==='start'){clearInterval(ticker);const stay=game?.meta.drill;game=new Game(m,link);if(game.info[game.me]&&!prefs.name.trim())game.info[game.me].name='あなた';voted=null;$('boost').hidden=true;$('ask').hidden=true;$('hud').classList.remove('x10','x100','dead');$('kills').replaceChildren();$('pop').hidden=$('call').hidden=true;$('pain').className='';show('game');
   try{renderer??=new Renderer($('stage'),$('view'),$('over'));renderer.load(game,prefs.low);}catch(e){console.error(e);leave('この端末では3D表示を開始できませんでした。');return;}
-  $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];banner(c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'敵の金庫を先に壊せ！'}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
+  $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];$('game').classList.toggle('drill',!!game.meta.drill);if(stay)banner('',0);else banner(game.meta.drill?'訓練場　すきなだけためせる':c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'敵の金庫を先に壊せ！'}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
  else if(m.t==='snap')game?.snap(m);
+ else if(m.t==='drill'){if(game)drawDrill(m);}
  else if(m.t==='kp'){if(!game)return;if(m.error){game.kp='off';$('boost').hidden=true;banner({session:'KPの接続が切れました。この試合はKPなし',char:'仲間にしていないキャラなのでKPなし'}[m.error]??'KPを確認できません。この試合はKPなし',3);return;}game.kp='on';}
  // 倍率は試合の途中で突然始まる。始まるまでサーバーは何も送らない。
  else if(m.t==='boost'){if(!game)return;game.mult=m.mult;$('boost').hidden=false;$('boost').textContent=`×${m.mult}`;$('hud').classList.add(m.mult>=100?'x100':'x10');const f=$('flash');f.className=m.mult>=100?'super':'';f.replaceChildren(el('small',m.mult>=100?'激レア':'速報'),el('b',`${m.mult}倍マッチ突入！`),el('span',`この試合に勝てば ${(PAY.win*m.mult).toLocaleString()} KP`));f.hidden=false;setTimeout(()=>{f.hidden=true;},2200);sfx.play('bell');setTimeout(()=>sfx.play('promote'),250);haptic([80,50,80,50,200]);if(prefs.shake&&renderer)renderer.shake=.5;}
@@ -178,6 +180,15 @@ function receive(m){
  else if(m.t==='pong')rtt=performance.now()-m.c;
  else if(m.t==='end'){sfx.play('end');const g=game,r=m.result,change=r.void?null:score(r.winner===null?'draw':r.winner===g?.team?'win':'lose');setTimeout(()=>{if(link&&game===g)drawResult(r,change);},m.result.void?600:1900);if(!r.void&&g&&$('call').hidden)call('試合終了','',null,null,1900);}
  else if(m.t==='error')leave(ERRORS[m.code]??'接続できませんでした。');
+}
+// 訓練場。仲間にする前のキャラも使える。
+function drill(char){sfx.unlock();wide();link?.close();bout=null;game=null;link=localLink(receive,{mode:'drill',name:prefs.name.trim()||'あなた',char});}
+const nextChar=n=>{const i=CHAR_IDS.indexOf(game?.drill?.char);link?.send({t:'pick',char:CHAR_IDS[(i+n+CHAR_IDS.length)%CHAR_IDS.length]});};
+$('drillprev').onclick=()=>nextChar(-1);$('drillnext').onclick=()=>nextChar(1);$('todrill').onclick=()=>drill(prefs.char);
+function drawDrill(m){
+ const old=game.drill,all=m.tasks.every(t=>t.done);game.drill=m;$('drillname').textContent=CHARS[m.char].name;
+ $('tasks').replaceChildren(...m.tasks.map((t,i)=>{const li=el('li',t.text,t.done?'done':'');if(t.done&&old&&old.char===m.char&&!old.tasks[i].done)li.classList.add('fresh');return li;}));
+ if(old&&old.char===m.char){sfx.play(all?'promote':'deposit');haptic(30);if(all)call('ぜんぶできた！',`${CHARS[m.char].name}の技はこれで全部`,null,m.char,2200);}
 }
 // 相手をさがし、見つからなければCPU戦へ切り替える。
 const SEARCH=12;let ticker=0,want='cpu';
@@ -213,7 +224,7 @@ $('friends').querySelector('form').onsubmit=e=>{e.preventDefault();sfx.unlock();
  link=socketLink(server,{t:'join',name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
 $('quit').onclick=()=>leave();
 // 途中でやめて負けを避けられないよう、負けとして数える。
-$('leave').onclick=()=>{$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
+$('leave').onclick=()=>{if(game?.meta.drill)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
 $('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:'');};
 addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
 

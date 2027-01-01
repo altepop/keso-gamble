@@ -128,3 +128,12 @@
 ## 検証
 
 `node --test tests/arena-*.test.js`（規則・部屋。`npm test` にも含まれる）、`npm --prefix services/arena test`（実通信）、公開前に `node services/arena/load.mjs soak 100` と `node services/arena/load.mjs rooms 3 10 30`。プレイ中の計測値は開発者ツールで `kesoArena.stats()`。
+
+## 訓練場（arena-0.23）
+
+- 入口は2つ。ロビー右上の「訓練場」と、キャラ画面の「訓練場でためす」。仲間にしていないキャラも試せる。
+- 端末の中だけで動く（`arena/shared/drill.js` の `Drill`、`localLink` の `mode:'drill'`）。サーバーは受け付けず、トロフィー・スカウト点・KPは動かない。
+- 時間切れも勝敗もない。ウルトは2秒、ガジェットは長くても2秒でまた使える。倒れると1.5秒で戻る。弾の回復は試合と同じ。
+- 相手は「うごかない的」「あるく的」「撃ってくる相手」（5マス以内に近づいた時だけ撃つ）。味方が1人いて、回復を試せるようHPが少し減っている。
+- 左上に、そのキャラの技を覚える課題が3〜4個出る（`TASKS`）。達成すると印が付く。ごほうびはない。◀▶でその場でキャラを替えられる。
+- 地図 `MAPS.drill` は専用で、どのモードの順番にも入らない。技の仕組みを変えたら `TASKS` と `tests/arena-drill.test.js` も直す。

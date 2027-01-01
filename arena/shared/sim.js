@@ -16,10 +16,11 @@ export function cleanInput(i){
 
 /** seats: [{id,name,team,char,cpu}] */
 export function createMatch({seats,size=3,seed=1,mode='vault',map:chosen,id='local'}){
- const mapId=MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
+ const drill=chosen==='drill';
+ const mapId=drill?'drill':MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
  const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],
   walls:[],zones:[],plates:[],piles:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
-  wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null,safes:mode==='vault'?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
+  wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null,drill,safes:mode==='vault'&&!drill?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
  if(s.safes.length)s.score=[100,100];
  const counts=[0,0];
  for(const seat of seats){
@@ -377,7 +378,7 @@ function respawn(s,p){
 }
 const finish=(s,winner,reason)=>{s.phase='end';s.winner=winner;s.reason=reason;emit(s,'end',{winner});};
 function judge(s){
- if(s.mode==='ball')return judgeBall(s);
+ if(s.drill)return;if(s.mode==='ball')return judgeBall(s);
  // 表示する%と勝敗が食い違わないよう、残りは%で比べる。
  s.score=s.safes.map(w=>Math.ceil(w.hp/w.max*100));const [a,b]=s.score,broken=!a||!b;if(!broken&&s.tick-s.stopped<matchTicks(s))return;
  finish(s,a===b?null:a>b?0:1,a===b?'draw':broken?'target':'time');

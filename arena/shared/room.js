@@ -101,6 +101,9 @@ export class Room{
   this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;
  }
+ cpuInput(p){return think(this.cpus[p.id],this.meta,viewFor(this.match,p.team,p.id),p.id);}
+ /** 1コマ進めた直後に呼ぶ。訓練場だけが使う。 */
+ after(){}
  teamOf(m){return this.match.players.find(p=>p.id===m.id)?.team??0;}
  sendStart(m){m.send?.({t:'start',meta:this.meta,team:this.teamOf(m),me:m.inMatch?m.id:null});this.snap(m,true);}
  snap(m,full=false){if(!m.send||!this.match)return;const team=this.teamOf(m),e=full?[]:this.pending.flatMap(x=>x[team]);
@@ -116,12 +119,12 @@ export class Room{
   const s=this.match,inputs={};
   for(const p of s.players){
    const m=this.members.find(x=>x.id===p.id&&x.inMatch);
-   if(!m||m.gone!==null&&this.clock-m.gone>=LIMITS.cpuAfter){inputs[p.id]=think(this.cpus[p.id],this.meta,viewFor(s,p.team,p.id),p.id);continue;}
+   if(!m||m.gone!==null&&this.clock-m.gone>=LIMITS.cpuAfter){inputs[p.id]=this.cpuInput(p);continue;}
    const q=m.queue.shift();
    // 届かなかった1回は移動だけ続け、射撃は繰り返さない。
    if(q){const i=q.input;m.last=i;m.ack=q.s;inputs[p.id]=i;if(i.mx||i.my||i.fire||i.sup||i.gad)m.busy++;}else inputs[p.id]={...m.last,fire:0,sup:0,gad:0};
   }
-  step(s,inputs);
+  step(s,inputs);this.after();
   if(this.members.some(m=>m.inMatch&&m.send))this.lastHuman=this.clock;
   if(s.events.length)this.pending.push([eventsFor(s,0),eventsFor(s,1)]);
   if(s.tick%2===0||s.phase==='end'){for(const m of this.members)this.snap(m);this.pending=[];}

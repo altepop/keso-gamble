@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.22';
+export const RULE_VERSION='arena-0.23';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -79,7 +79,7 @@ export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];
 
 // 左下原点。壁は整数マスに揃え、CPU の経路探索と衝突判定で同じ矩形を使う。
 const symmetry=(W,H)=>{const mirror=r=>[r,{...r,y:H-r.y-r.h}];return [mirror,r=>[r,{...r,x:W-r.x-r.w}].flatMap(mirror)];};
-const [fold,quad]=symmetry(21,33),[foldV,quadV]=symmetry(21,29);
+const [fold,quad]=symmetry(21,33),[foldV,quadV]=symmetry(21,29),[,quadD]=symmetry(21,21);
 const tiles=(look,...lists)=>lists.flat().flatMap(r=>Array.from({length:r.w*r.h},(_,i)=>({x:r.x+i%r.w,y:r.y+Math.floor(i/r.w),w:1,h:1,hard:1,look})));
 export const MAPS={field:{
  id:'field',name:'商店街グラウンド',w:21,h:33,
@@ -116,6 +116,8 @@ vault('station','集落駅前',['#dfbe8f','#d9b685','#ecd0a6','#e6c89b'],[...til
 // 縦の壁で左・中央・右の3本に分かれる。中央は見通しがよく、左右は回り込める。
 vault('harbor','港の市場',['#c9d3d6','#c0cbcf','#d8e0e2','#d0d9dc'],[...tiles('stone',quadV({x:6,y:7,w:1,h:3}),quadV({x:3,y:11,w:1,h:3}),quadV({x:2,y:5,w:2,h:1})),...tiles('crate',foldV({x:10,y:9,w:1,h:1}),quadV({x:7,y:12,w:2,h:1}),quadV({x:0,y:11,w:1,h:1}))],
  [...quadV({x:0,y:6,w:2,h:4}),...quadV({x:4,y:11,w:2,h:3}),...quadV({x:7,y:7,w:1,h:2})]);
+// 訓練場。どのモードの順番にも入れない。
+MAPS.drill={id:'drill',name:'訓練場',w:21,h:21,grass:['#b9c7a0','#b2c098','#c6d3ae','#bfcca7'],spawn:[{x:10.5,y:3},{x:10.5,y:18}],exits:[[{x:8,y:3},{x:13,y:3}],[{x:8,y:18},{x:13,y:18}]],stone:[],wood:tiles('stone',quadD({x:2,y:5,w:3,h:1}),quadD({x:7,y:5,w:1,h:1})),woodHp:1,bush:[...quadD({x:0,y:4,w:2,h:3})]};
 /** 武器を持ち替えるキャラの、今の攻撃・射程・弾の回復。 */
 const ALTS=Object.fromEntries(Object.entries(CHARS).map(([id,c])=>[id,{...c,...c.alt}]));
 export const armOf=(id,alt)=>(alt?ALTS:CHARS)[id];

@@ -209,4 +209,4 @@ export function think(cpu,meta,view,meId){
  }
  return out;
 }
-export const metaOf=s=>({id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});
+export const metaOf=s=>({...(s.drill&&{drill:1}),id:s.id,mode:s.mode,size:s.size,mapId:s.mapId,players:s.players.map(p=>({id:p.id,name:p.name,team:p.team,char:p.char,cpu:p.cpu}))});
