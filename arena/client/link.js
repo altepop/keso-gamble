@@ -1,10 +1,11 @@
 // 通信対戦と端末内 CPU 戦を同じ形にする。
 import {Duel} from '../shared/duel.js';
 import {Drill} from '../shared/drill.js';
+import {Demo} from '../shared/demo.js';
 import {TICK} from '../shared/config.js';
-/** CPUとのレート戦か訓練場を端末内で動かす。join: {name, trio, rate} か {name, char} */
+/** CPUとのレート戦・訓練場・お手本を端末内で動かす。join: {name, trio, rate} か {name, char, done} か {name, char, key} */
 export function localLink(onMessage,{mode,...join}){
- const seed=(Math.random()*2**30)|0,room=mode==='drill'?new Drill('LOCAL',{seed}):new Duel('LOCAL',{mode,humans:1,seed});let next=performance.now();
+ const seed=(Math.random()*2**30)|0,room=mode==='demo'?new Demo('LOCAL'):mode==='drill'?new Drill('LOCAL',{seed}):new Duel('LOCAL',{mode,humans:1,seed});let next=performance.now();
  // 通信と同じく文字列を経由し、サーバー側の状態を画面が直接書き換えられないようにする。
  const member=room.join(m=>{const t=JSON.stringify(m);queueMicrotask(()=>onMessage(JSON.parse(t)));},{...join,newToken:'local'});
  const timer=setInterval(()=>{const now=performance.now();if(now-next>400)next=now;while(next<=now){room.tick();next+=1000/TICK;}},4);

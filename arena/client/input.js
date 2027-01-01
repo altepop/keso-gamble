@@ -5,13 +5,13 @@ export class Input{
  constructor(el,{haptic,local,lefty,superReady}){
   Object.assign(this,{el,local,lefty,superReady,keys:new Set(),mouse:{x:0,y:0,down:false},move:{x:0,y:0},aim:null,once:{...IDLE},sticks:new Map(),device:matchMedia('(pointer:coarse)').matches?'touch':'mouse'});
   const $=id=>el.querySelector(id),on=(t,k,f)=>t.addEventListener(k,f);this.pads={move:$('#move'),fire:$('#attack'),sup:$('#super')};
-  on(window,'keydown',e=>{if(el.hidden||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if((e.code==='KeyE'||e.code==='ShiftLeft')&&!e.repeat)this.once={...this.once,gad:1};if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:3};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
+  on(window,'keydown',e=>{if(el.hidden||el.classList.contains('demo')||e.target.matches?.('input,select'))return;this.keys.add(e.code);if(/^(Arrow|Space)/.test(e.code))e.preventDefault();if((e.code==='KeyE'||e.code==='ShiftLeft')&&!e.repeat)this.once={...this.once,gad:1};if(e.code==='KeyQ'&&!e.repeat)this.once={...this.once,sup:3};if(e.code==='Space'&&!e.repeat)this.once={...this.once,fire:2};this.setDevice('mouse');});
   on(window,'keyup',e=>this.keys.delete(e.code));
   // 焦点が外れただけなら、触っている指はそのまま使える。画面が隠れた時は全部離したことにする。
   on(window,'blur',()=>{this.keys.clear();this.mouse.down=false;});on(document,'visibilitychange',()=>{if(document.hidden)this.reset();});on(window,'pagehide',()=>this.reset());
   on(el,'contextmenu',e=>e.preventDefault());
   on(el,'pointerdown',e=>{
-   if(e.target.closest('button'))return;
+   if(e.target.closest('button')||el.classList.contains('demo'))return;
    if(e.pointerType==='mouse'){this.setDevice('mouse');Object.assign(this.mouse,{x:e.clientX,y:e.clientY});if(e.button===0)this.mouse.down=true;if(e.button===2)this.once={...this.once,sup:3};return;}
    this.setDevice('touch');e.preventDefault();try{el.setPointerCapture(e.pointerId);}catch{}
    const p=this.local(e),left=p.x<el.clientWidth/2!==this.lefty();let key=left?'move':'fire';

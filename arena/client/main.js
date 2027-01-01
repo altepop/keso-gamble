@@ -6,6 +6,7 @@ import {ACTIONS,ICONS,UI,icon} from './icons.js';
 import {PAY,FIRST} from '../shared/pay.js';
 import {Game} from './game.js';
 import {readRates,applyRate,skillOf} from '../shared/rating.js';
+import {DEMOS,demoName,handAt} from '../shared/demo.js';
 import {cleanTrio} from '../shared/duel.js';
 import {Input} from './input.js';
 import {Renderer} from './render.js';
@@ -21,7 +22,7 @@ if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
 const show=id=>{for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
-const haptic=n=>{if(prefs.buzz)try{navigator.vibrate?.(n);}catch{}};
+const haptic=n=>{if(prefs.buzz&&!game?.meta.demo)try{navigator.vibrate?.(n);}catch{}};
 
 // トロフィーとレートはこの端末だけの記録。読めなかった時は、元の記録を上書きしない。
 function vault(key,read){const v={value:read(null),ok:true,load(){try{const t=localStorage.getItem(key);v.value=read(t===null?null:JSON.parse(t));v.ok=true;}catch{v.ok=false;}},save(x){v.value=x;if(v.ok)try{localStorage.setItem(key,JSON.stringify(x));}catch{v.ok=false;}}};v.load();return v;}
@@ -106,13 +107,13 @@ function faces(){
 }
 function detail(){
  const c=CHARS[prefs.char],kit=el('dl');
- for(const [kind,k,note] of [[c.alt?'近接':'攻撃',c.attack,''],...(c.alt?[[c.alt.weapon,c.alt.attack,'']]:[]),['ウルト',c.super,`命中${c.charge}回`],['ガジェット',c.gadget,`${c.gadget.cool}秒`],['特性',c.trait,'']]){const d=el('div');d.innerHTML=icon(kind==='ウルト'||kind==='ガジェット'?ICONS[prefs.char][+(kind==='ガジェット')]:kind==='特性'?UI.chars:ACTIONS.aim);d.className=kind==='ウルト'?'u':kind==='ガジェット'?'g':kind==='特性'?'p':'a';d.append(el('dt',`${kind}　${k.name}${note?`（${note}）`:''}`),el('dd',k.text));kit.append(d);}
+ for(const [kind,k,note] of [[c.alt?'近接':'攻撃',c.attack,''],...(c.alt?[[c.alt.weapon,c.alt.attack,'']]:[]),['ウルト',c.super,`命中${c.charge}回`],['ガジェット',c.gadget,`${c.gadget.cool}秒`],['特性',c.trait,'']]){const d=el('div'),key=k===c.attack?'attack':k===c.alt?.attack?'alt':kind==='ウルト'?'super':kind==='ガジェット'?'gadget':'trait';d.innerHTML=icon(kind==='ウルト'||kind==='ガジェット'?ICONS[prefs.char][+(kind==='ガジェット')]:kind==='特性'?UI.chars:ACTIONS.aim);d.className=kind==='ウルト'?'u':kind==='ガジェット'?'g':kind==='特性'?'p':'a';d.append(el('dt',`${kind}　${k.name}${note?`（${note}）`:''}`),el('dd',k.text));{const b=el('button','▶ お手本','show');b.type='button';b.setAttribute('aria-label',`${k.name}のお手本を見る`);d.append(b);d.onclick=()=>demo(prefs.char,key);}kit.append(d);}
  const h=el('h2',`${c.name}　${c.title}`),kind=el('p',`武器：${c.weapon}　難しさ ${'★'.repeat(c.hard)}${'☆'.repeat(3-c.hard)}`,'about'),rec=book.value[prefs.char],b=rec[prefs.mode],t=tierOf(b.n),tr=el('div',undefined,'mine'),names=el('ul');
  tr.append(el('span',MODES[prefs.mode].name),cup(t),el('b',b.n.toLocaleString()),el('strong',TIERS[t].name),...ladder(b.n),el('small',`最高${b.best}　${b.win}勝${b.lose}敗${b.streak>1?`　${b.streak}連勝中`:''}`));
  TITLES[prefs.char].forEach((name,i)=>{const at=TITLE_AT[i],got=bestIn(rec)>=at;names.append(el('li',got?name:`${at}で称号`,got?'got':''));});tr.append(names);
  $('detail').style.setProperty('--look',c.color);for(const m of Object.keys(MODES))if(m!==prefs.mode){const o=el('p',undefined,'other');o.append(`${MODES[m].name}　`,cup(tierOf(rec[m].n)),` ${rec[m].n}`);tr.append(o);}
- const go=el('button','訓練場でためす','go alt');go.type='button';go.id='try';go.onclick=()=>drill(prefs.char);
- $('detail').replaceChildren(h,el('p',c.play,'play'),go,...trioButton(prefs.char),...scoutBox(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);
+ const go=el('button','訓練場でためす','go alt');go.type='button';go.id='try';go.onclick=()=>drill(prefs.char);const look=el('button','お手本を見る','go alt'),tries=el('div',undefined,'tries');look.type='button';look.id='look';look.onclick=()=>demo(prefs.char,'attack');tries.append(look,go);
+ $('detail').replaceChildren(h,el('p',c.play,'play'),tries,...trioButton(prefs.char),...scoutBox(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);
 }
 // 解放の道。ねらう人を1人決め、試合でたまった点で仲間にする。
 const gauge=(pt,cost)=>{const i=el('i',undefined,'ladder');i.style.setProperty('--v',Math.min(100,pt/cost*100)+'%');return i;};
@@ -170,7 +171,7 @@ function receive(m){
  else if(m.t==='lobby'){room=m;if(!link?.local)drawLobby();drawVotes();}
  else if(m.t==='start'){clearInterval(ticker);const stay=game?.meta.drill;game=new Game(m,link);if(game.info[game.me]&&!prefs.name.trim())game.info[game.me].name='あなた';voted=null;$('boost').hidden=true;$('ask').hidden=true;$('hud').classList.remove('x10','x100','dead');$('kills').replaceChildren();$('pop').hidden=$('call').hidden=true;$('pain').className='';show('game');
   try{renderer??=new Renderer($('stage'),$('view'),$('over'));renderer.load(game,prefs.low);}catch(e){console.error(e);leave('この端末では3D表示を開始できませんでした。');return;}
-  $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];$('game').classList.toggle('drill',!!game.meta.drill);if(stay)banner('',0);else banner(game.meta.drill?'訓練場　すきなだけためせる':c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'敵の金庫を先に壊せ！'}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
+  $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];$('game').classList.toggle('demo',!!game.meta.demo);$('game').classList.toggle('drill',!!game.meta.drill&&!game.meta.demo);if(game.meta.demo)drawDemo();else{$('stage').style.opacity='';for(const id of ['thumb','finger'])$(id).hidden=true;set('keys','');for(const id of ['move','attack','super']){$(id).classList.remove('held');$(id).querySelector('i').style.translate='';}}if(stay||game.meta.demo)banner('',0);else banner(game.meta.drill?'訓練場　すきなだけためせる':c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'敵の金庫を先に壊せ！'}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
  else if(m.t==='snap')game?.snap(m);
  else if(m.t==='drill'){if(game)drawDrill(m);}
  else if(m.t==='kp'){if(!game)return;if(m.error){game.kp='off';$('boost').hidden=true;banner({session:'KPの接続が切れました。この試合はKPなし',char:'仲間にしていないキャラなのでKPなし'}[m.error]??'KPを確認できません。この試合はKPなし',3);return;}game.kp='on';}
@@ -182,12 +183,42 @@ function receive(m){
  else if(m.t==='error')leave(ERRORS[m.code]??'接続できませんでした。');
 }
 // 訓練場。仲間にする前のキャラも使える。
-function drill(char){sfx.unlock();wide();link?.close();bout=null;game=null;link=localLink(receive,{mode:'drill',name:prefs.name.trim()||'あなた',char});}
+function drill(char,done){sfx.unlock();wide();link?.close();bout=null;game=null;input.reset();link=localLink(receive,{mode:'drill',name:prefs.name.trim()||'あなた',char,done});}
+// 技のお手本。back は閉じた時に戻る訓練場。なければキャラ画面へ戻る。
+let demoBack=null;
+function demo(char,key,back=null){sfx.unlock();wide();link?.close();bout=null;game=null;input.reset();demoBack=back;link=localLink(receive,{mode:'demo',name:prefs.name.trim()||'あなた',char,key});}
+function closeDemo(){if(demoBack)drill(demoBack.char,demoBack.done);else{leave();show('roster');}}
+$('demotry').onclick=()=>{const c=game?.meta.demo?.char;if(c)drill(c,demoBack?.char===c?demoBack.done:undefined);};
+const KINDS={attack:'攻撃',alt:'銃',curve:'カーブ',super:'ウルト',gadget:'ガジェット',trait:'特性'};
+function drawDemo(){
+ const {char,key}=game.meta.demo;$('demoname').textContent=`${CHARS[char].name}　${demoName(char,key)}`;
+ $('demotabs').replaceChildren(...Object.keys(KINDS).filter(k=>DEMOS[char][k]).map(k=>{const b=el('button',k==='attack'&&CHARS[char].alt?'近接':KINDS[k]);b.type='button';b.setAttribute('aria-pressed',k===key);b.onclick=()=>{sfx.play('pick');link?.send({t:'pick',char,key:k});};return b;}));
+}
+/** 台本の今の秒に合わせて、説明・指・ボタンを動かす。 */
+function playDemo(){
+ const {char,key}=game.meta.demo,d=DEMOS[char][key],t=Math.max(0,(game.clock-game.view.st)/TICK),h=handAt(d,t),mouse=input.device==='mouse',G=$('game'),words=[];set('demosay',d.say.findLast(([at])=>t>=at)?.[1]??'');
+ $('stage').style.opacity=Math.max(.15,Math.min(1,(d.time-t)/.25,t/.2));
+ const put=(e,x,y,down)=>{e.hidden=false;e.style.translate=`${x}px ${y}px`;e.classList.toggle('down',down);},mid=p=>({x:p.offsetLeft+p.offsetWidth/2,y:p.offsetTop+p.offsetHeight/2,r:p.offsetWidth/2});
+ const stick=(id,x,y,on)=>{const p=$(id);p.classList.toggle('held',on);p.querySelector('i').style.translate=on?`${x*70}% ${-y*70}%`:'';};
+ for(const id of ['thumb','finger'])$(id).hidden=true;
+ const g=h.go??[0,0];stick('move',g[0],g[1],!!h.go);
+ if(h.go){if(mouse)words.push((g[1]>.5?'W':g[1]<-.5?'S':'')+(g[0]>.5?'D':g[0]<-.5?'A':''));else{const c=mid($('move'));put($('thumb'),c.x+g[0]*c.r,c.y-g[1]*c.r,true);}}
+ const c=armOf(char,game.self()?.fx&8192),far=h.pad==='sup'?c.super.range:c.range,k=h.pull*Math.min(1,Math.hypot(h.x,h.y)/far)/(Math.hypot(h.x,h.y)||1),id={fire:'attack',sup:'super',gad:'gadget'}[h.pad];
+ for(const [n,key] of [['attack','fire'],['super','sup']])stick(n,h.x*k,h.y*k,h.pad===key);$('gadget').classList.toggle('press',h.pad==='gad');
+ if(h.pad){
+  const q=renderer.shown?.find(x=>x.id===game.me&&x.x!==undefined);
+  if(mouse){words.push({fire:'左クリック',sup:'Q',gad:'E'}[h.pad]);if(!h.tap&&q){const s=renderer.screen(q.x+h.x,q.y+h.y,.3),o=$('stage');put($('finger'),s.x+o.offsetLeft,s.y+o.offsetTop,h.pull>=1);}}
+  else{const c=mid($(id));put($('finger'),c.x+h.x*k*c.r,c.y-h.y*k*c.r,true);}
+ }
+ set('keys',words.join('＋'));
+}
+/** お手本のねらいの線。指を引いている間だけ出す。 */
+function demoAim(){const {char,key}=game.meta.demo,h=handAt(DEMOS[char][key],(game.clock-game.view.st)/TICK);return (h.pad==='fire'||h.pad==='sup')&&(h.pull>.2||h.tap)?{x:h.x,y:h.y,key:h.pad,mx:h.go?.[0]??0,my:h.go?.[1]??0}:null;}
 const nextChar=n=>{const i=CHAR_IDS.indexOf(game?.drill?.char);link?.send({t:'pick',char:CHAR_IDS[(i+n+CHAR_IDS.length)%CHAR_IDS.length]});};
 $('drillprev').onclick=()=>nextChar(-1);$('drillnext').onclick=()=>nextChar(1);$('todrill').onclick=()=>drill(prefs.char);
 function drawDrill(m){
  const old=game.drill,all=m.tasks.every(t=>t.done);game.drill=m;$('drillname').textContent=CHARS[m.char].name;
- $('tasks').replaceChildren(...m.tasks.map((t,i)=>{const li=el('li',t.text,t.done?'done':'');if(t.done&&old&&old.char===m.char&&!old.tasks[i].done)li.classList.add('fresh');return li;}));
+ $('tasks').replaceChildren(...m.tasks.map((t,i)=>{const li=el('li',undefined,t.done?'done':''),b=el('button',t.text);b.type='button';b.append(el('em','▶'));b.setAttribute('aria-label',t.text+'。お手本を見る');b.onclick=()=>demo(m.char,t.show,{char:m.char,done:m.tasks.map(x=>x.done)});li.append(b);if(t.done&&old&&old.char===m.char&&!old.tasks[i].done)li.classList.add('fresh');return li;}));
  if(old&&old.char===m.char){sfx.play(all?'promote':'deposit');haptic(30);if(all)call('ぜんぶできた！',`${CHARS[m.char].name}の技はこれで全部`,null,m.char,2200);}
 }
 // 相手をさがし、見つからなければCPU戦へ切り替える。
@@ -224,7 +255,7 @@ $('friends').querySelector('form').onsubmit=e=>{e.preventDefault();sfx.unlock();
  link=socketLink(server,{t:'join',name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
 $('quit').onclick=()=>leave();
 // 途中でやめて負けを避けられないよう、負けとして数える。
-$('leave').onclick=()=>{if(game?.meta.drill)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
+$('leave').onclick=()=>{if(game?.meta.demo)return closeDemo();if(game?.meta.drill)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
 $('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:'');};
 addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
 
@@ -390,7 +421,7 @@ function aim(){
 function frame(now){
  requestAnimationFrame(frame);const dt=Math.min(.1,Math.max(.001,(now-lastFrame)/1000));frames.push(now-lastFrame);if(frames.length>1800)frames.shift();lastFrame=now;
  if(!game||$('game').hidden||!game.view)return;
- game.update(dt,read);hud();renderer.draw(dt,aim());events();
+ game.update(dt,read);hud();if(game.meta.demo)playDemo();renderer.draw(dt,game.meta.demo?demoAim():aim());events();
 }
 requestAnimationFrame(frame);
 // 記録票に書く計測値を開発者ツールから読むための入口。

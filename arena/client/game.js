@@ -13,7 +13,7 @@ export class Game{
   const v=m.v;if(this.view&&v.k<=this.view.k)return;this.snaps.push(v);if(this.snaps.length>20)this.snaps.shift();this.events.push(...m.e);
   const gap=v.k-this.clock;if(Math.abs(gap)>8)this.clock=v.k;else this.clock+=gap*.1;
   this.pending=this.pending.filter(i=>i.s>m.ack);const p=this.self();
-  if(!p?.alive){this.pred=this.prev=null;this.off={x:0,y:0};return;}
+  if(!p?.alive||this.meta.demo){this.pred=this.prev=null;this.off={x:0,y:0};return;}
   const q={x:p.x,y:p.y,dash:p.mv.dash&&{...p.mv.dash},push:p.mv.push&&{...p.mv.push},spd:p.mv.spd},walls=this.walls(),old=this.pred;let before={...q};
   if(!this.frozen)for(const i of this.pending){before={x:q.x,y:q.y};moveStep(q,i,walls,this.map);}
   if(old){const dx=old.x-q.x,dy=old.y-q.y,d=Math.hypot(dx,dy);this.corrections.push(d);if(this.corrections.length>900)this.corrections.shift();
@@ -22,7 +22,7 @@ export class Game{
  }
  update(dt,read){
   if(!this.view)return;this.clock+=dt*TICK*this.rate;this.acc=Math.min(this.acc+dt,.2);const k=Math.exp(-dt*14);this.off.x*=k;this.off.y*=k;
-  while(this.acc>=DT){this.acc-=DT;if(this.me===null||this.view.ph==='end')continue;
+  while(this.acc>=DT){this.acc-=DT;if(this.me===null||this.meta.demo||this.view.ph==='end')continue;
    const input=read(),i={...input,s:++this.seq};this.link.send({t:'in',...i});
    if(this.pred&&!this.frozen){this.pending.push(i);if(this.pending.length>60)this.pending.shift();this.prev={x:this.pred.x,y:this.pred.y};moveStep(this.pred,i,this.walls(),this.map);}}
  }

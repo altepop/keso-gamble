@@ -16,11 +16,13 @@ export const TASKS={
  nagoya:[['敵にお湯を当てる',HIT],['お湯の中の敵にもう1杯当てて、のぼせさせる',(d,e)=>e.type==='stun'],SUPER],
  sasaki:[['撃ってくる相手に近づいて、腹にためる',(d,e,p)=>p.grit>=600],['ガジェットでこもり、まわりの敵に返す',(d,e)=>HIT(d,e)&&d.ventAt===d.now],SUPER],
 };
+/** 課題ごとに見せるお手本（demo.js の名前）。最後の「ウルトを使う」は全員同じ。 */
+export const SHOWS={vdk:['attack','trait'],ishihara:['attack','gadget'],chiba:['trait','attack'],matsumoto:['attack','attack'],fujimura:['attack','gadget','trait'],kobe:['attack','curve'],mechael:['gadget','gadget'],nagoya:['attack','trait'],sasaki:['trait','gadget']};
 const SEATS=[['うごかない的','ishihara'],['動き回る的','chiba'],['撃ってくる相手','vdk']];
 const HOME={11:{x:10.5,y:10.5},10:{x:11.5,y:14},12:{x:16.5,y:13.5},20:{x:13.5,y:7.5}};
 export class Drill extends Room{
  constructor(id,o={}){super(id,o);this.config.mode='vault';this.mapId='drill';this.done=[];}
- join(send,o){const m=super.join(send,o);m.inMatch=true;this.me=m;this.pick(o.char);return m;}
+ join(send,o){const m=super.join(send,o);m.inMatch=true;this.me=m;this.pick(o.char);if(Array.isArray(o.done)){this.done=this.todo.map((_,i)=>o.done[i]===true);this.tell();}return m;}
  lobby(){}
  pick(char){
   if(!Object.hasOwn(CHARS,char??''))char=CHAR_IDS[0];const m=this.me;m.char=char;this.id0=m.id;this.todo=TASKS[char];this.done=this.todo.map(()=>false);this.d={id:m.id,now:0,fireAt:-999,ventAt:-1};
@@ -28,7 +30,7 @@ export class Drill extends Room{
   const s=this.match;s.hold=0;for(const p of s.players)if(HOME[p.id])Object.assign(p,HOME[p.id]);const p=this.self();p.charge=CHARS[char].charge;this.tell();
  }
  self(){return this.match.players.find(p=>p.id===this.me.id);}
- tell(){this.me.send?.({t:'drill',char:this.me.char,tasks:this.todo.map(([text],i)=>({text,done:this.done[i]}))});}
+ tell(){this.me.send?.({t:'drill',char:this.me.char,tasks:this.todo.map(([text],i)=>({text,done:this.done[i],show:SHOWS[this.me.char][i]??'super'}))});}
  receive(m,msg){if(msg?.t==='pick')this.pick(msg.char);else if(msg?.t==='in'||msg?.t==='ping')super.receive(m,msg);}
  /** 的の動き。元の場所へ戻り、「動き回る的」は左右に往復し、「撃ってくる相手」は近くに来た時だけ撃つ。 */
  drive(p){

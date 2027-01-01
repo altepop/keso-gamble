@@ -184,7 +184,7 @@ export class Renderer{
   if(kind.type==='share'){this.aimDot.visible=true;this.aimDot.scale.setScalar(range);this.aimDot.position.set(...P(me.x,me.y,.05));return;}
   if(kind.type==='frame'){
    // サーバーと同じ条件で置ける辺を調べ、囲めないときは赤い輪で示す。
-   const v=this.game.view,at={x:me.x+Math.cos(a)*len,y:me.y+Math.sin(a)*len},spots=frameSpots({mode:this.game.meta.mode,mapId:this.game.meta.mapId,overtimeAt:v.ot,wood:this.game.map.wood.map((w,i)=>({...w,hp:v.wood[i]})),walls:v.walls,ball:v.ball,players:this.shown.filter(p=>p.x!==undefined)},me,{x:Math.cos(a),y:Math.sin(a),len});
+   const v=this.game.view,at={x:me.x+Math.cos(a)*len,y:me.y+Math.sin(a)*len},spots=frameSpots({safes:this.game.map.safes??[],mode:this.game.meta.mode,mapId:this.game.meta.mapId,overtimeAt:v.ot,wood:this.game.map.wood.map((w,i)=>({...w,hp:v.wood[i]})),walls:v.walls,ball:v.ball,players:this.shown.filter(p=>p.x!==undefined)},me,{x:Math.cos(a),y:Math.sin(a),len});
    if(!spots){this.aimDot.visible=true;this.aimDot.material.color.set('#ff3b20');this.aimDot.scale.setScalar(kind.side/2);this.aimDot.position.set(...P(at.x,at.y,.05));return;}
    spots.forEach((r,i)=>{const m=this.aimFrame[i];m.visible=true;m.scale.set(r.w,1,r.h);m.position.set(...P(r.x+r.w/2,r.y+r.h/2,.05));});return;}
   if(kind.type==='lob'||kind.type==='triangle'){const m=kind.type==='lob'?this.aimDot:this.aimTri;m.visible=true;if(kind.type==='lob')m.scale.setScalar(kind.radius);m.position.set(...P(me.x+Math.cos(a)*len,me.y+Math.sin(a)*len,.05));return;}
