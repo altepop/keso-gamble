@@ -12,6 +12,9 @@ export function readRates(raw){
 }
 /** CPUレートに見合うCPUの強さ。0が「やさしい」、1が「強い」。 */
 export const skillOf=n=>Math.min(1,Math.max(0,(n-CPU_RANGE[0])/(CPU_RANGE[1]-CPU_RANGE[0])));
+/** 操作するキャラのトロフィーがこの数に届くと、相手のCPUが本気になる（1を超える強さ）。1000でいちばん強い。 */
+export const SERIOUS=500;
+export const foeSkill=(rate,cup=0)=>cup>=SERIOUS?1.5+Math.min(.5,(cup-SERIOUS)/1000):skillOf(rate);
 /** 自分と同じ強さのCPUが出る。上限より上では強さが頭打ちなので、勝っても増えにくくなる。 */
 export const cpuRate=n=>Math.min(CPU_RANGE[1],Math.max(CPU_RANGE[0],n));
 /** 1試合ぶん。対人は勝ちと負けで同じ幅、CPU戦は勝ちを大きめにする。outcome: win / lose / draw */

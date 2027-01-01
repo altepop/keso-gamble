@@ -6,7 +6,7 @@ import {NO_INPUT} from './sim.js';
 export const STEPS=['move','hit','super','grab','goal'],SPOT={x:10.5,y:12.5},NEED=2;
 const ME={x:10.5,y:9.5},FOE={x:10.5,y:16},BALL_AT={x:10.5,y:19};
 export class Tutorial extends Room{
- constructor(id,o={}){super(id,o);this.config.mode='ball';this.mapId='field';this.chatty=false;this.now=0;this.hits=0;}
+ constructor(id,o={}){super(id,o);this.config.mode='ball';this.mapId='kasen';this.chatty=false;this.now=0;this.hits=0;}
  lobby(){}
  join(send,o){
   const m=super.join(send,o),char=Object.hasOwn(CHARS,o.char??'')?o.char:CHAR_IDS[0];m.inMatch=true;this.me=m;

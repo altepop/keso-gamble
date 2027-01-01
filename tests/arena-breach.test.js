@@ -11,7 +11,7 @@ function ask(char,{level='hard',at={x:10.5,y:15},foe={x:1,y:1},hp=1}={}){
  const cpu=createCpu(3,level),meta=metaOf(s);for(let i=0;i<200;i++){s.tick++;const o=think(cpu,meta,viewFor(s,1,0),0);if(o.sup)return {o,me};}return null;
 }
 test('上手いCPUは、相手ゴール前の壁をウルトで壊しに行く',()=>{
- for(const char of ['kobe','ishihara','mechael','sasaki']){const at=char==='kobe'?{x:10.5,y:15}:{x:10.5,y:12},r=ask(char,{at,hp:0});assert.ok(r,char);assert.ok(r.o.ay<0,char+' は相手ゴールの方へ撃つ');
+ for(const char of ['kobe','ishihara','mechael','sasaki']){const at=char==='kobe'?{x:10.5,y:15}:char==='sasaki'?{x:10.5,y:8}:{x:10.5,y:10.5},r=ask(char,{at,hp:0});assert.ok(r,char);assert.ok(r.o.ay<0,char+' は相手ゴールの方へ撃つ');
   if(char==='kobe'){const d=Math.hypot(r.o.ax,r.o.ay),hit=MAPS.field.wood.filter(w=>segRect(r.me.x,r.me.y,r.me.x+r.o.ax/d*14,r.me.y+r.o.ay/d*14,w,.5)<=1&&w.y<9);assert.ok(hit.length>0);}}
 });
 test('壁を壊せないキャラと、狙いが下手なCPUは、壁のためにウルトを使わない',()=>{

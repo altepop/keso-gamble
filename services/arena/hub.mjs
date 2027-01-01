@@ -38,7 +38,7 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
   const job=(async()=>{try{await p.started;}catch{return;}try{say(m,{t:'paid',...await kp.finish({id:p.id,outcome,...about})});}catch{say(m,{t:'paid',error:'late'});}})();
   ending.set(m.session,job);job.then(()=>{if(ending.get(m.session)===job)ending.delete(m.session);});return job;};
  /** トロフィーの増え方に使う、相手の強さ。 */
- const foeOf=(room,m)=>{const team=room.teamOf(m);if(room.match.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!room.sides)return room.config.level;const k=skillOf(room.sides[1-team].rate);return k<.34?'easy':k<.8?'normal':'hard';};
+ const foeOf=(room,m)=>{const team=room.teamOf(m);if(room.match.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!room.sides)return room.config.level;if(room.sides[1].cpu&&room.foeSkill()>1)return 'hard';const k=skillOf(room.sides[1-team].rate);return k<.34?'easy':k<.8?'normal':'hard';};
  const onStart=room=>{room.boosted=0;room.boostAt=null;const match=newMatch();if(kp)for(const m of room.members)if(m.session&&m.inMatch)begin(room,m,room.match.players.find(p=>p.id===m.id).char,match).catch(()=>{});else if(m.look&&m.inMatch){const meta=room.meta;kp.look({session:m.look}).then(r=>{if(room.meta===meta)dress(room,m,r.wear);},()=>{});}};
  const onDone=(room,r)=>{for(const m of room.members)if(m.kp){
   if(room.odd)log('solo mismatch',room.id);const len=room.match.tick,team=room.teamOf(m),here=!room.left&&(!!m.send||room.clock-m.gone<ticks(10));
@@ -53,7 +53,7 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
    // 受信が追いつかない端末には古い状態を積まず、その回の写しを飛ばす。
    if(msg.t==='snap'&&ws.backlog()>65536)return;const text=JSON.stringify(msg);stats.bytes+=text.length;ws.send(text);};
   const timer=setTimeout(()=>{if(!member)ws.close(4000,'join timeout');},10000);
-  const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
+  const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,cups:msg.cups,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
    // 同じ席への二重接続は後から来た方を残す。
    room=to;member=m;if(kp&&typeof msg.session==='string')m.session=msg.session;if(kp?.look&&typeof msg.look==='string')m.look=msg.look;m.replaced=()=>ws.close(4001,'replaced');if(m.kp?.mult&&!m.kp.done){send({t:'kp'});if(to.boosted)send({t:'boost',mult:to.boosted});}return true;};
   const quit=()=>{const i=waiting.indexOf(ticket);if(i>=0)waiting.splice(i,1);ticket=null;};

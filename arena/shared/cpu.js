@@ -1,14 +1,18 @@
 // CPU。viewFor が返す「そのチームに見えている情報」だけを使い、人間と同じ入力を返す。
 import {hypot,sin,cos,atan2} from './math.js';
 import {armOf,CHARS,MAPS,DT,ticks,BALL} from './config.js';
-import {dist,lineClear,random,circleHitsRect,segRect} from './geometry.js';
+import {dist,lineClear,random,circleHitsRect,segRect,triangle} from './geometry.js';
 import {solidOf,NO_INPUT,edgeOf} from './sim.js';
 
-export const LEVELS={easy:{react:.45,error:.22,rate:.45},normal:{react:.25,error:.1,rate:.8},hard:{react:.18,error:.045,rate:1}};
+export const LEVELS={easy:{react:.45,error:.22,rate:.45},normal:{react:.25,error:.1,rate:.8},hard:{react:.18,error:.045,rate:1},
+ // 本気。トロフィー500以上の人の相手に出る。よく当て、味方のスキルに自分のスキルを重ね、弾とウルトを避ける。
+ pro:{react:.09,error:.012,rate:1.25}};
+/** 本気の度合い。「強い」までは0、本気で1。 */
+const edgeUp=cpu=>Math.max(0,Math.min(1,(cpu.rate-1)*4));
 // 予告攻撃は一定割合で見落とす。同じ攻撃に対する判断は途中で変えない。
-const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;return (n>>>0)%100<cpu.rate*(h.type==='lob'?35:55);};
-// 強さは名前のほか、0（やさしい）から1（強い）の数でも渡せる。
-const tune=v=>typeof v==='number'?Object.fromEntries(Object.keys(LEVELS.easy).map(k=>[k,LEVELS.easy[k]+(LEVELS.hard[k]-LEVELS.easy[k])*Math.min(1,Math.max(0,v))])):LEVELS[v]??LEVELS.normal;
+const notices=(cpu,h)=>{let n=Math.imul(h.id^cpu.salt,2654435761);n^=n>>>15;const pro=edgeUp(cpu);return (n>>>0)%100<cpu.rate*(h.type==='lob'?35+25*pro:55+19*pro);};
+// 強さは名前のほか、0（やさしい）から1（強い）、2（本気）までの数でも渡せる。
+const tune=v=>typeof v==='number'?v>1?Object.fromEntries(Object.keys(LEVELS.hard).map(k=>[k,LEVELS.hard[k]+(LEVELS.pro[k]-LEVELS.hard[k])*Math.min(1,v-1)])):Object.fromEntries(Object.keys(LEVELS.easy).map(k=>[k,LEVELS.easy[k]+(LEVELS.hard[k]-LEVELS.easy[k])*Math.min(1,Math.max(0,v))])):LEVELS[v]??LEVELS.normal;
 export const createCpu=(seed,level='normal')=>({rng:seed|0,salt:seed|0,...tune(level),seen:{},memory:[],strafe:1,strafeAt:0,wander:null,wanderAt:0});
 
 const fields=new Map(),grids=new Map();
@@ -177,6 +181,9 @@ export function think(cpu,meta,view,meId){
  const lag=ticks(cpu.react);while(cpu.memory.length>1&&cpu.memory[1].t<=now-lag)cpu.memory.shift();
  const old=cpu.memory[0],foes=visible.map(p=>{const o=old.at[p.id]??p,dt=Math.max(1,now-old.t)*DT;
   return {...p,vx:(p.x-o.x)/dt,vy:(p.y-o.y)/dt,ox:o.x,oy:o.y,d:dist(me,p),ready:now-cpu.seen[p.id]>=lag};}).sort((a,b)=>a.d-b.d);
+ const pro=edgeUp(cpu),caught=f=>f.fx&(64|128)||f.fx&2&&f.d<5;
+ /** 味方のスキルにかかっている敵。足止め・気絶・減速・囲い・落ちてくる技の中。ここへ自分のスキルを重ねる。 */
+ const setup=f=>!!(f.fx&(2|64|128))||view.haz.some(h=>h.t===team&&h.by!==meId&&h.at-now<12&&(['lob','triangle'].includes(h.type)?dist(f,h)<h.r+.4:((f.x-h.x)*h.dx+(f.y-h.y)*h.dy)>0&&Math.abs((f.x-h.x)*-h.dy+(f.y-h.y)*h.dx)<1))||view.walls.filter(w=>w.t===team&&dist(f,{x:w.x+w.w/2,y:w.y+w.h/2})<2.6).length>=3;
  const out={...NO_INPUT};
  const threat=foes[0];
  const mates=view.players.filter(p=>p.alive&&!p.hidden&&info[p.id].team===team&&p.id!==meId);
@@ -194,19 +201,24 @@ export function think(cpu,meta,view,meId){
   if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
   if(h.type==='horse'||h.type==='rail'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
  }
+ // 本気のCPUは、自分に当たる弾を横へよける。
+ if(pro&&view.ball?.o!==me.id){let soon=.45;for(const b of view.shots)if(b.t!==team){const v=hypot(b.vx,b.vy)||1,x=b.vx/v,y=b.vy/v,t=((me.x-b.x)*x+(me.y-b.y)*y)/v,side=(me.x-b.x)*-y+(me.y-b.y)*x;if(t>.05&&t<soon&&Math.abs(side)<.75&&notices(cpu,b)){soon=t;const k=side<0?-1:1;m={x:-y*k,y:x*k,d:1};}}}
  const pool=view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
  // 狙撃役は、射線が通った離れた敵を見つけたら足を止めて構える。
  if(char.attack.type==='snipe'&&me.ammo>=1&&view.ball?.o!==me.id&&foes.some(f=>f.ready&&f.d>3.5&&f.d<char.range*.95&&lineClear(me,f,rects,.1)))m={x:0,y:0,d:0};
  const len=hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
  out.mx=m.x;out.my=m.y;
  if(plan.own){Object.assign(out,plan.act);return out;}
- const arc=char.attack.type==='lob',worth=f=>(view.ball?.o===f.id?-6:0)+f.hp/1000*.7+f.d*.6,shot=foes.filter(f=>f.ready&&f.d<char.range*.95&&(arc||lineClear(me,f,rects,.1))).sort((p,q)=>worth(p)-worth(q))[0]; // ボールを持つ敵、弱った敵、近い敵の順にねらう
+ const arc=char.attack.type==='lob',worth=f=>(pro&&caught(f)?-5*pro:0)+(view.ball?.o===f.id?-6:0)+f.hp/1000*.7+f.d*.6,shot=foes.filter(f=>f.ready&&f.d<char.range*.95&&(arc||lineClear(me,f,rects,.1))).sort((p,q)=>worth(p)-worth(q))[0]; // ボールを持つ敵、弱った敵、近い敵の順にねらう
  if(shot&&!(plan.hit&&shot.d>4)){
   const travel=arc?char.attack.delay:shot.d/(char.attack.speed??99),e=()=>(random(cpu)-.5)*2*cpu.error*Math.max(1,shot.d);
   const lead=Math.min(cpu.rate,1)*.9;
   out.ax=shot.ox+shot.vx*(travel*lead+cpu.react)-me.x+e();out.ay=shot.oy+shot.vy*(travel*lead+cpu.react)-me.y+e();
-  if(me.ammo>=1&&me.cool<=0&&(char.attack.type!=='snipe'||me.sc||shot.d<3.5)&&random(cpu)<cpu.rate*.35)out.fire=1;
-  if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<.12)out.sup=1;
+  if(me.ammo>=1&&me.cool<=0&&(char.attack.type!=='snipe'||me.sc||shot.d<3.5)&&random(cpu)<cpu.rate*(.35+.3*pro))out.fire=1;
+  // 本気のCPUは、味方のスキルに重ねられる時か、倒しきれる時までウルトを取っておく。
+  if(me.sup>=char.charge&&['horse','triangle','cash'].includes(char.super.type)&&random(cpu)<(pro?setup(shot)||shot.hp<=char.super.damage?.5:.12-.08*pro:.12)){out.sup=1;
+   // 三角形は辺だけが痛い。中心ではなく、辺の真ん中に敵を置く。
+   if(pro&&char.super.type==='triangle'){const [p,q]=triangle(0,0,char.super.size);out.ax-=(p.x+q.x)/2;out.ay-=(p.y+q.y)/2;}}
  }
  // 金庫を撃てて、すぐそばに敵がいなければ金庫を撃つ。必殺も惜しまない。
  if(plan.hit&&!out.fire&&!(shot&&shot.d<=4)){
@@ -231,8 +243,8 @@ export function think(cpu,meta,view,meId){
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.45||Math.min(...all.map(ratio))<.3)out.sup=2;}
  if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=cos(a)*2;out.ay=sin(a)*2;}
  // 賭けの一発は壁を抜けるので、射線がなくても見えている敵を狙う。
- const mark=foes.find(f=>f.ready&&f.d>2.5&&f.d<sup.range-1);
- if(chance&&full&&sup.type==='rail'&&mark){const t=sup.delay+cpu.react,e=()=>(random(cpu)-.5)*2*cpu.error*mark.d;out.sup=1;out.fire=0;out.ax=mark.ox+mark.vx*t*Math.min(cpu.rate,1)*.7-me.x+e();out.ay=mark.oy+mark.vy*t*Math.min(cpu.rate,1)*.7-me.y+e();}
+ const inReach=f=>f.ready&&f.d>2.5&&f.d<sup.range-1,mark=pro&&foes.find(f=>inReach(f)&&setup(f))||foes.find(inReach);
+ if(chance&&full&&sup.type==='rail'&&mark&&(!pro||setup(mark)||mark.hp<=sup.damage||random(cpu)<.3)){const t=sup.delay+cpu.react,e=()=>(random(cpu)-.5)*2*cpu.error*mark.d;out.sup=1;out.fire=0;out.ax=mark.ox+mark.vx*t*Math.min(cpu.rate,1)*.7-me.x+e();out.ay=mark.oy+mark.vy*t*Math.min(cpu.rate,1)*.7-me.y+e();}
  // 回復役は、撃つ相手がいなければ傷ついた味方へ音波を届ける。
  if(char.attack.mend&&!out.fire&&me.ammo>=1&&me.cool<=0&&view.ball?.o!==me.id){const m=mates.filter(m=>ratio(m)<.85&&dist(m,me)<char.range*.95&&lineClear(me,m,rects,.1)).sort((p,q)=>ratio(p)-ratio(q))[0];if(m&&random(cpu)<cpu.rate*.2){out.fire=1;out.ax=m.x-me.x;out.ay=m.y-me.y;}}
  if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<4)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
@@ -245,6 +257,8 @@ export function think(cpu,meta,view,meId){
  }
  const holder=foes.find(f=>f.ready&&view.ball?.o===f.id&&f.d<6),cage=holder??(close&&ratio(close)<.6?close:null);
  if(chance&&full&&sup.type==='frame'&&cage&&cage.d<6&&cage.d>2.4){out.sup=1;out.fire=0;const k=Math.min(1,sup.range/cage.d);out.ax=(cage.x-me.x)*k;out.ay=(cage.y-me.y)*k;}
+ // 本気のCPUは、よけきれないウルトに防御のガジェットを合わせる。
+ if(pro&&ready&&['guard','retire'].includes(gad)&&random(cpu)<pro*.8&&view.haz.some(h=>h.t!==team&&h.at-now<9&&h.at>=now&&(['lob','triangle'].includes(h.type)?dist(me,h)<h.r+.3:((me.x-h.x)*h.dx+(me.y-h.y)*h.dy)>0&&Math.abs((me.x-h.x)*-h.dy+(me.y-h.y)*h.dx)<h.r+.4)))out.gad=1;
  if(chance&&ready){
   const thief=close&&view.ball?.o===close.id;
   // 近接で段階をためてから、離れた相手には銃へ替えて使う。

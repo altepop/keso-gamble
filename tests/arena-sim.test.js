@@ -101,7 +101,7 @@ test('必殺シュートは通常より遠くへ飛び、ゲージだけを使�
 test('ドリブルでもシュートでも得点し、全員が開始位置へ戻って再開する',()=>{
  const [s,p,e]=soccer();put(e,2,20,{hp:10});put(p,10.5,31.7);give(s,p);let ev=run(s,3,{1:{...still,my:1}});assert.ok(ev.some(x=>x.type==='goal'&&x.team===0));assert.deepEqual(s.score,[1,0]);
  const played=s.tick-s.stopped;run(s,ticks(3)-1);assert.equal(s.tick-s.stopped,played);assert.deepEqual([p.y,e.y,e.hp,s.ball.y,s.ball.owner],[F.spawn[0].y,F.spawn[1].y,CHARS.vdk.hp,16.5,null]);run(s,3);
- put(e,2,20);put(p,10.5,28);give(s,p);step(s,{1:{...still,fire:2}});run(s,20);assert.deepEqual(s.score,[2,0]);assert.equal(s.winner,0);assert.equal(resultOf(s).moments.length,2);
+ put(e,2,20);put(p,10.5,29.8);give(s,p);step(s,{1:{...still,fire:2}});run(s,20);assert.deepEqual(s.score,[2,0]);assert.equal(s.winner,0);assert.equal(resultOf(s).moments.length,2);
 });
 test('自分のゴールへ蹴っても自殺点にならない',()=>{const [s,p,e]=soccer();put(e,2,30);put(p,10.5,3);give(s,p);step(s,{1:{...still,fire:1,ay:-5}});put(p,2,10);run(s,60);assert.deepEqual(s.score,[0,0]);assert.ok(s.ball.y>1);});
 test('撃破と押し出しで落とし、奪った側の記録になる',()=>{

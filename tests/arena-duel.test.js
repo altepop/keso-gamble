@@ -42,3 +42,10 @@ test('CPUだけの試合が、守りの空いたまま一瞬で終わらない',
   while(s.phase!=='end'){const i={};for(const p of s.players)i[p.id]=think(cpus[p.id],meta,viewFor(s,p.team,p.id),p.id);step(s,i);}time.push((s.tick-s.stopped)/30);}
  time.sort((a,b)=>a-b);assert.ok(time[4]>=80,'中央の長さ '+time[4]);
 });
+
+test('操作するキャラのトロフィーが500に届くと、相手のCPUが本気になり、味方も少し強くなる',async()=>{
+ const {foeSkill,SERIOUS}=await import('../arena/shared/rating.js');assert.equal(SERIOUS,500);assert.equal(foeSkill(900,499),0);assert.equal(foeSkill(900,500),1.5);assert.equal(foeSkill(900,9999),2);
+ const run=cups=>{const d=new Duel('T',{humans:1,seed:9}),m=d.join(()=>{},{name:'人',trio:['vdk','kobe','chiba'],rate:900,cups,newToken:'t'});d.receive(m,{t:'lead',i:1,lock:true});d.tick();return {foe:d.cpus[1010].rate,mate:d.cpus[1001].rate};};
+ const low=run({vdk:900,kobe:499}),high=run({kobe:1000});assert.ok(low.foe<.5);assert.equal(low.mate,1);assert.equal(high.foe,1.25);assert.ok(high.mate>1&&high.mate<1.25);
+ for(const bad of [null,'x',{kobe:'900'},{kobe:-5},{kobe:1e99}])assert.ok(run(bad).foe<.5);
+});

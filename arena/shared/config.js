@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.32';
+export const RULE_VERSION='arena-0.33';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -15,8 +15,8 @@ export const RULES={
 export const BALL={target:2,time:150,overtime:60,radius:.3,pick:.7,regrab:.35,carry:.5,start:2,pause:3,kick:{distance:6,speed:10.5},power:{distance:10,speed:15},bounce:.6,respawn:7}; // 復活が早いと、倒しても攻めきる前にゴールをふさがれて引き分けが増える（模擬試合80回で、4秒は22回・7秒は6回）
 // モードはここへ1行足せば、選ぶ画面のカード・トロフィー・レートの枠が増える。maps の順に30分ごとで入れ替わる。
 export const MODES={
- ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',color:'#24905a',maps:['field','danchi','kasen']},
- vault:{name:'集落金庫破り',lead:'敵の金庫を先に壊せば勝ち。',color:'#e07a1c',maps:['station','harbor']},
+ ball:{name:'ケソストライカー',lead:'ボールを奪って、相手ゴールへ2点先取。',color:'#24905a',maps:['field','danchi','kasen','yabu']},
+ vault:{name:'集落金庫破り',lead:'敵の金庫を先に壊せば勝ち。',color:'#e07a1c',maps:['station','depot','harbor','take']},
 };
 /** 30分ごとの入れ替え。毎時0分と30分に、全員同時に変わる。遊んでいる試合の途中では変わらない。 */
 export const ROTATE=30*60e3;
@@ -81,6 +81,7 @@ export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];
 const symmetry=(W,H)=>{const mirror=r=>[r,{...r,y:H-r.y-r.h}];return [mirror,r=>[r,{...r,x:W-r.x-r.w}].flatMap(mirror)];};
 const [fold,quad]=symmetry(21,33),[foldV,quadV]=symmetry(21,29),[,quadD]=symmetry(21,21);
 const tiles=(look,...lists)=>lists.flat().flatMap(r=>Array.from({length:r.w*r.h},(_,i)=>({x:r.x+i%r.w,y:r.y+Math.floor(i/r.w),w:1,h:1,hard:1,look})));
+// マップごとに、有利な戦い方を変える（オーナー指定）。どれが何に向くかは画面に出さず、遊ぶ人が気づくようにする（オーナー指定）。
 export const MAPS={field:{
  id:'field',name:'商店街グラウンド',w:21,h:33,
  // 本家のサッカー用マップ6枚を見て決めた寸法：入口は箱にはさまれた3マス、開始位置は中央寄り、壁は必殺で壊れる、通路は3マス幅。
@@ -94,28 +95,38 @@ export const MAPS={field:{
  // コートの端は y=2。ゴールはそこから外へ出っ張った、幅3・奥行き2のくぼみ。左右は場外で、必殺でも壊れない。
  posts:quad({x:0,y:0,w:9,h:2}),stone:[],
  // hard は通常攻撃では壊れず、必殺だけで1マスずつ壊れる壁。look は見た目だけ。
- wood:[...tiles('crate',fold({x:8,y:7,w:5,h:1}),quad({x:6,y:15,w:1,h:1})),
-  ...tiles('stone',quad({x:3,y:5,w:2,h:1}),quad({x:3,y:4,w:1,h:1}),quad({x:5,y:11,w:4,h:1}),quad({x:0,y:10,w:2,h:1}),quad({x:2,y:14,w:1,h:2}),quad({x:3,y:15,w:1,h:1}))],
+ // ゴールのすぐ前に長い壁。壊さなければ両脇へ回るしかなく、壊すと正面からシュートが通る。
+ wood:[...tiles('crate',fold({x:7,y:4,w:7,h:1}),quad({x:7,y:11,w:2,h:1})),
+  ...tiles('stone',quad({x:4,y:3,w:1,h:4}),quad({x:2,y:9,w:3,h:1}),quad({x:0,y:13,w:3,h:1}),quad({x:5,y:14,w:1,h:2}))],
  woodHp:1,
- bush:[...quad({x:5,y:6,w:3,h:2}),...quad({x:0,y:11,w:2,h:3}),...quad({x:5,y:12,w:3,h:2}),...quad({x:3,y:16,w:3,h:.5}),...quad({x:0,y:3,w:2,h:2})],
+ bush:[...quad({x:0,y:7,w:2,h:3}),...quad({x:5,y:10,w:2,h:2}),...fold({x:9,y:8,w:3,h:2}),...quad({x:3,y:14,w:2,h:2})],
 }};
 // 同じ広さ・ゴール・開始位置のまま、壁と草だけを変えたコート。
 const pitch=(id,name,grass,wood,bush)=>{MAPS[id]={...MAPS.field,id,name,grass,wood,bush};};
-// 壁が縦に並ぶ。通路の奥から回り込める。
-pitch('danchi','団地うら広場',['#d9b777','#d2ae6c','#e2c285','#dcba7b'],[...tiles('stone',quad({x:5,y:6,w:1,h:3}),quad({x:2,y:9,w:1,h:3}),quad({x:7,y:12,w:1,h:3}),quad({x:4,y:14,w:1,h:2})),...tiles('crate',fold({x:9,y:12,w:3,h:1}),quad({x:0,y:14,w:2,h:1}))],
- [...quad({x:0,y:6,w:2,h:3}),...quad({x:3,y:9,w:2,h:3}),...fold({x:9,y:5,w:3,h:2}),...quad({x:8,y:13,w:1,h:2})]);
-// 壁が少なく見通しがよい。隠れる場所は両端の草。
-pitch('kasen','河川敷コート',['#9cc45a','#95bd52','#a8ce66','#a1c85e'],[...tiles('stone',quad({x:3,y:9,w:3,h:1}),quad({x:6,y:13,w:2,h:1}),quad({x:3,y:4,w:1,h:2})),...tiles('crate',fold({x:9,y:6,w:3,h:1}),quad({x:0,y:13,w:2,h:1}))],
- [...quad({x:0,y:5,w:2,h:5}),...quad({x:2,y:15,w:4,h:1.5}),...quad({x:6,y:10,w:2,h:1})]);
+// 横に長い壁が何本も並ぶ。まっすぐな弾は止まり、壁を越える攻撃だけが届く。
+pitch('danchi','団地うら広場',['#d9b777','#d2ae6c','#e2c285','#dcba7b'],[...tiles('stone',quad({x:3,y:14,w:6,h:1}),quad({x:1,y:11,w:4,h:1}),quad({x:5,y:8,w:4,h:1})),...tiles('crate',fold({x:7,y:11,w:7,h:1}),quad({x:0,y:14,w:1,h:1}),quad({x:1,y:8,w:2,h:1}),quad({x:4,y:5,w:3,h:1}))],
+ [...quad({x:0,y:12,w:2,h:2}),...quad({x:6,y:9,w:2,h:2})]);
+// 壁も草も少なく、端から端まで見通せる。
+pitch('kasen','河川敷コート',['#9cc45a','#95bd52','#a8ce66','#a1c85e'],[...tiles('stone',quad({x:4,y:8,w:2,h:1}),quad({x:2,y:13,w:1,h:2})),...tiles('crate',quad({x:7,y:12,w:1,h:1}))],
+ [...quad({x:0,y:4,w:2,h:3})]);
+// 草むらだらけ。短い壁に隠れながら、すぐそばまで近づける。
+pitch('yabu','神社の裏庭',['#8fa65a','#879e52','#9ab166','#93aa5f'],[...tiles('stone',quad({x:3,y:5,w:1,h:2}),quad({x:6,y:7,w:2,h:1}),quad({x:2,y:9,w:2,h:1}),quad({x:8,y:10,w:1,h:2}),quad({x:5,y:11,w:1,h:2}),quad({x:2,y:13,w:1,h:2}),quad({x:7,y:14,w:2,h:1}),quad({x:4,y:15,w:1,h:1})),...tiles('crate',fold({x:10,y:8,w:1,h:1}),fold({x:10,y:13,w:1,h:1}),quad({x:0,y:11,w:1,h:1}))],
+ [...quad({x:4,y:4,w:3,h:3}),...quad({x:0,y:6,w:2,h:5}),...quad({x:4,y:8,w:4,h:3}),...quad({x:0,y:12,w:2,h:4}),...quad({x:5,y:13,w:2,h:3.5}),...fold({x:9,y:9,w:3,h:4})]);
 // 金庫破りの地図。金庫 safes[t] は t 組が守る2×2マス。開始と復活は金庫の後ろ。壁は必殺だけで壊れる。
 const vault=(id,name,grass,wood,bush)=>{MAPS[id]={id,name,w:21,h:29,grass,spawn:[{x:10.5,y:1.5},{x:10.5,y:27.5}],exits:[[{x:7,y:1.5},{x:14,y:1.5}],[{x:7,y:27.5},{x:14,y:27.5}]],
  safes:[{x:9.5,y:3.5,w:2,h:2},{x:9.5,y:23.5,w:2,h:2}],stone:[],wood,woodHp:1,bush};};
-// 金庫の正面に箱。両脇の草から近づける。
-vault('station','集落駅前',['#dfbe8f','#d9b685','#ecd0a6','#e6c89b'],[...tiles('crate',foldV({x:9,y:8,w:3,h:1}),quadV({x:6,y:11,w:2,h:1})),...tiles('stone',quadV({x:5,y:5,w:1,h:2}),quadV({x:2,y:8,w:3,h:1}),quadV({x:0,y:12,w:2,h:1}),quadV({x:3,y:13,w:1,h:1}))],
- [...quadV({x:0,y:8,w:2,h:3}),...quadV({x:5,y:8,w:3,h:2}),...quadV({x:4,y:13,w:3,h:1.5})]);
-// 縦の壁で左・中央・右の3本に分かれる。中央は見通しがよく、左右は回り込める。
-vault('harbor','港の市場',['#c9d3d6','#c0cbcf','#d8e0e2','#d0d9dc'],[...tiles('stone',quadV({x:6,y:7,w:1,h:3}),quadV({x:3,y:11,w:1,h:3}),quadV({x:2,y:5,w:2,h:1})),...tiles('crate',foldV({x:10,y:9,w:1,h:1}),quadV({x:7,y:12,w:2,h:1}),quadV({x:0,y:11,w:1,h:1}))],
- [...quadV({x:0,y:6,w:2,h:4}),...quadV({x:4,y:11,w:2,h:3}),...quadV({x:7,y:7,w:1,h:2})]);
+// 金庫が壁に囲まれている。壊さなければ、すぐ横まで回り込まないと撃てない。
+vault('station','集落駅前',['#dfbe8f','#d9b685','#ecd0a6','#e6c89b'],[...tiles('crate',foldV({x:8,y:7,w:5,h:1}),quadV({x:6,y:11,w:2,h:1})),...tiles('stone',quadV({x:7,y:3,w:1,h:3}),quadV({x:2,y:8,w:2,h:1}),quadV({x:0,y:12,w:2,h:1}),quadV({x:3,y:13,w:1,h:1}))],
+ [...quadV({x:0,y:8,w:2,h:3}),...foldV({x:9,y:9,w:3,h:2}),...quadV({x:4,y:13,w:3,h:1.5})]);
+// 横に長い棚が並ぶ。壁を越える攻撃だけが、向こう側と金庫に届く。
+vault('depot','倉庫どおり',['#c8b9a6','#c0b09c','#d4c6b4','#cdbeab'],[...tiles('stone',quadV({x:3,y:12,w:6,h:1}),quadV({x:1,y:9,w:3,h:1}),quadV({x:5,y:9,w:4,h:1})),...tiles('crate',foldV({x:8,y:7,w:5,h:1}),quadV({x:0,y:12,w:1,h:1}),quadV({x:4,y:6,w:3,h:1}))],
+ [...quadV({x:0,y:10,w:2,h:2}),...quadV({x:6,y:10,w:2,h:2})]);
+// 広くて見通しがよい。遠くから金庫も敵もねらえる。
+vault('harbor','港の市場',['#c9d3d6','#c0cbcf','#d8e0e2','#d0d9dc'],[...tiles('stone',quadV({x:3,y:10,w:2,h:1}),quadV({x:1,y:6,w:1,h:2})),...tiles('crate',quadV({x:7,y:12,w:1,h:1}))],
+ [...quadV({x:0,y:11,w:2,h:2})]);
+// 竹やぶの中を進み、金庫のそばまで見つからずに近づける。
+vault('take','竹やぶの蔵',['#a9b26a','#a1aa62','#b5be77','#adb66f'],[...tiles('stone',quadV({x:3,y:5,w:1,h:2}),quadV({x:6,y:6,w:1,h:2}),quadV({x:2,y:9,w:2,h:1}),quadV({x:5,y:10,w:1,h:2}),quadV({x:8,y:9,w:1,h:2}),quadV({x:2,y:12,w:1,h:2}),quadV({x:7,y:13,w:2,h:1})),...tiles('crate',foldV({x:10,y:8,w:1,h:1}),foldV({x:10,y:12,w:1,h:1}),quadV({x:0,y:7,w:1,h:1}))],
+ [...quadV({x:4,y:4,w:2,h:5}),...quadV({x:0,y:8,w:2,h:6}),...quadV({x:6,y:8,w:2,h:4}),...quadV({x:3,y:10,w:2,h:4.5}),...foldV({x:9,y:9,w:3,h:3})]);
 // 訓練場。どのモードの順番にも入れない。
 MAPS.drill={id:'drill',name:'訓練場',w:21,h:21,grass:['#b9c7a0','#b2c098','#c6d3ae','#bfcca7'],spawn:[{x:10.5,y:3},{x:10.5,y:18}],exits:[[{x:8,y:3},{x:13,y:3}],[{x:8,y:18},{x:13,y:18}]],stone:[],wood:tiles('stone',quadD({x:2,y:5,w:3,h:1}),quadD({x:7,y:5,w:1,h:1})),woodHp:1,bush:[...quadD({x:0,y:4,w:2,h:3})]};
 /** 武器を持ち替えるキャラの、今の攻撃・射程・弾の回復。 */

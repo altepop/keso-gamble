@@ -7,7 +7,7 @@ import {ACTIONS,ICONS,STAMPS,UI,icon} from './icons.js';
 import {lineFor} from './lines.js';
 import {PAY,FIRST} from '../shared/pay.js';
 import {Game} from './game.js';
-import {readRates,applyRate,skillOf} from '../shared/rating.js';
+import {readRates,applyRate,skillOf,SERIOUS} from '../shared/rating.js';
 import {DEMOS,demoName,handAt} from '../shared/demo.js';
 import {cleanTrio} from '../shared/duel.js';
 import {Input} from './input.js';
@@ -42,7 +42,7 @@ function score(outcome,quit=false){
  if(bout){const x=applyRate(rates.value,bout.mode,bout.kind,outcome,bout.foe);rates.save(x.rates);rate=x.change;}
  pick();return {...t.change,rate,scout:x.change};
 }
-const versusOf=team=>{if(game.meta.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!bout)return room?.config.level??'easy';const k=skillOf(bout.foe);return k<.34?'easy':k<.8?'normal':'hard';};
+const versusOf=team=>{if(game.meta.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!bout)return room?.config.level??'easy';if(bout.kind==='cpu'&&game.info[game.me]&&book.value[game.info[game.me].char][game.meta.mode].n>=SERIOUS)return 'hard';const k=skillOf(bout.foe);return k<.34?'easy':k<.8?'normal':'hard';};
 function cup(tier){
  const N='http://www.w3.org/2000/svg',s=document.createElementNS(N,'svg');s.setAttribute('viewBox','0 0 24 24');s.setAttribute('class','cup');s.setAttribute('aria-hidden','true');
  for(const d of ['M6 5H2.5c0 4 1.8 6 4.8 6M18 5h3.500c0 4-1.8 6-4.800 6','M6 3h12v6a6 6 0 0 1-12 0zM10.500 15h3v3h-3zM7 18h10v3H7z']){const p=document.createElementNS(N,'path');p.setAttribute('d',d);s.append(p);}
@@ -304,7 +304,7 @@ function drawDrill(m){
 }
 // 相手をさがし、見つからなければCPU戦へ切り替える。
 const SEARCH=12;let ticker=0,want='cpu';
-const entry=kind=>({mode:prefs.mode,name:prefs.name.trim()||(kind==='cpu'?'あなた':'ゲスト'),trio:[...prefs.trio],rate:rates.value[prefs.mode][kind].n,...(paying()&&{session:purse.session})});
+const entry=kind=>({mode:prefs.mode,name:prefs.name.trim()||(kind==='cpu'?'あなた':'ゲスト'),trio:[...prefs.trio],cups:Object.fromEntries(prefs.trio.map(id=>[id,book.value[id][prefs.mode].n])),rate:rates.value[prefs.mode][kind].n,...(paying()&&{session:purse.session})});
 function cpuBout(note='',local=false){clearInterval(ticker);link?.close();bout={mode:prefs.mode,kind:'cpu',foe:0,note};
  // KPの付くCPU戦はサーバーで動かす。つながらなければ、KPなしと知らせて端末内で遊ぶ。
  if(paying()&&!local){link=soloLink(server,entry('cpu'),receive,s=>{if(s==='away'||s==='back'){if(game)game.away=s==='away';return;}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed'){if(game||bout?.sides)leave('サーバーとの接続が切れました。');else cpuBout('サーバーにつながらないので、KPなしのCPU戦です。',true);}});return;}
