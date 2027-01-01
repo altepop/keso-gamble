@@ -183,6 +183,8 @@ export function think(cpu,meta,view,meId){
    const e=()=>(random(cpu)-.5)*2*cpu.error*d;Object.assign(out,{mx:-Math.sin(h)*k,my:Math.cos(h)*k,ax:x+e(),ay:y+e(),fire:1});break find;
   }
  }
+ // 札束の山のそばに敵がいれば、敵より山をねらう。
+ if(char.gadget.type==='pile'&&me.ammo>=1&&me.cool<=0&&view.ball?.o!==me.id&&random(cpu)<cpu.rate*.3){const q=view.piles.find(q=>q.by===me.id&&dist(q,me)>1&&dist(q,me)<char.range&&foes.some(f=>f.ready&&dist(f,q)<char.gadget.radius)&&lineClear(me,q,rects,.1));if(q)Object.assign(out,{fire:1,ax:q.x-me.x,ay:q.y-me.y});}
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.45||Math.min(...all.map(ratio))<.3)out.sup=2;}
@@ -199,7 +201,7 @@ export function think(cpu,meta,view,meId){
   const thief=close&&view.ball?.o===close.id;
   // 近接で段階をためてから、離れた相手には銃へ替えて使う。
   if(gad==='reroll'){const gun=me.fx&8192;if(close&&(gun?close.d<3.2||cpu.rate<1&&me.lv===0&&close.d<5:(me.lv>=2||cpu.rate>=1)&&close.d>3.8&&close.d<8))out.gad=1;}
-  if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
+  if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<2.6&&((me.gr??0)>1100||ratio(me)<.4&&me.gr>500)||gad==='pile'&&close&&close.d<5.5&&close.d>1.5&&ratio(me)>.35&&!view.piles.some(q=>q.by===me.id&&dist(q,me)<1.6))out.gad=1;
   if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2)))out.gad=1;
   // 残した皿と自分を結ぶ線に、敵か金庫が乗った時に呼び戻す。上手いほど枚数を待つ。
   if(gad==='recall'){const mine=view.plates.filter(q=>q.by===me.id&&!q.b),on=p=>mine.filter(q=>{const d=dist(q,me)||1,t=((p.x-me.x)*(q.x-me.x)+(p.y-me.y)*(q.y-me.y))/d;return t>0&&t<d+.3&&Math.abs((p.x-me.x)*(q.y-me.y)-(p.y-me.y)*(q.x-me.x))/d<.6;}).length,g=map.safes?.[1-team],need=cpu.rate>.8?2:1;

@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.20';
+export const RULE_VERSION='arena-0.21';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -27,11 +27,11 @@ export const ruleOf=m=>m.mode==='ball'?BALL:RULES[m.size];
 // 役割の方針（オーナー指定）。無難＝素直で誰でも使える。尖り＝難しいが、決まれば一番強い。回復＝味方を治す役。渋い＝普段は地味で、刺さる場面では強い。
 export const KINDS={無難:'素直で使いやすい',尖り:'くせが強く、練習がいる',回復:'味方のHPを回復して支える',渋い:'地味だけど、はまる場面がある'};
 export const CHARS={
- vdk:{color:'#35b6d8',play:'味方が当てた敵に、連射で乗っかる',name:'VDK',kind:'無難',hard:1,weapon:'連射銃',title:'実力でプラチナ',role:'2番手の火力',hp:4900,speed:2.9,reload:1.4,charge:5,range:6.5,
+ vdk:{color:'#35b6d8',play:'味方と同じ敵を撃って、印をはじけさせる',name:'VDK',kind:'無難',hard:1,weapon:'連射銃',title:'実力でプラチナ',role:'2番手の火力',hp:4900,speed:2.9,reload:1.4,charge:5,range:6.5,
   attack:{type:'burst',name:'プラチナチナチナ',damage:450,count:3,gap:.09,speed:11,radius:.12,text:'まっすぐ飛ぶ3連射。全部当てると強い。'},
   super:{type:'diamond',name:'ダイヤに戻るだけ',distance:2.4,time:.2,range:2.4,last:4,count:6,haste:1.2,after:2,slow:.85,text:'弾を満タンにして踏み込み、4秒だけダイヤに戻る。3連射が6連射の爆盛りになり、足も速い。切れると降格して2秒遅くなる。'},
   gadget:{type:'relist',name:'倒産・新規上場',cool:18,heal:.3,text:'残りの弾をすべて手放して上場し直す。HPを30%回復し、降格も帳消し。'},
-  trait:{type:'second',name:'2番手',last:2,bonus:.18,text:'味方が先に当てた敵か、先に自分へ当ててきた敵には、2秒間ダメージ18%増。自分から1番手で行くと普通。'}},
+  trait:{type:'mark',name:'2番手',need:4,last:4,damage:800,text:'VDKが当てた敵に印が付く。続けて味方かVDKが当てるたびに増え、4つたまるとはじけて800ダメージ。味方と同じ敵を撃つほど早い。'}},
  ishihara:{color:'#7ed03c',play:'殴ってためて、銃に替えて撃ち抜く',name:'石原',kind:'尖り',hard:3,weapon:'近接＋銃',skill:'スタック管理。近接でためた段階を、銃に替えて使う',title:'リセマラ中のアセンダント',role:'殴ってためて撃つ',hp:5500,speed:2.85,reload:1.15,charge:5,range:2.4,
   attack:{type:'slash',name:'職場ぎらいパンチ',damage:700,arc:.8,text:'狭い範囲を殴るので、しっかり狙う必要がある。最初はとても弱いが、当てるたびにエスカレーションが1段階上がって強くなる。'},
   alt:{weapon:'銃',range:7.5,reload:1.2,attack:{type:'single',name:'アセンダント撃ち',damage:850,spend:.8,speed:17,radius:.13,text:'リセマラで銃に替えた時の攻撃。遠くまで届く1発。段階を1つ使って威力が80%増える。段階がないと弱い。'}},
@@ -42,9 +42,9 @@ export const CHARS={
   attack:{type:'burst',name:'文句打牌',damage:335,count:3,fan:3,arc:.62,gap:.16,speed:10,radius:.13,text:'文句と一緒に、牌を扇形に3枚ずつ3回続けて投げる。遠くでは広がり、近いほどまとめて当たる。'},
   super:{type:'triangle',name:'聴牌',damage:2400,size:2.4,edge:.25,delay:.9,range:7,text:'三角形の「辺」だけが痛い。中心は安全。'},
   gadget:{type:'retire',name:'引退します',cool:16,time:1.2,ammo:1,text:'1.2秒だけ引退する。姿が消えて攻撃も受けないが、何もできない。すぐ復帰して弾が1発戻る。'},
-  trait:{type:'blame',name:'他責',back:.2,text:'受けたダメージの20%を「お前のせい」にして、撃ってきた相手へ返す。これで倒すことはない。'}},
- matsumoto:{color:'#9a5fd0',play:'味方ごと撃って、味方だけ回復させる',name:'松本等しい',kind:'回復',hard:2,weapon:'貫通波',title:'しばかれない男',role:'回復役',hp:4800,speed:2.75,reload:1.4,charge:5,range:6,
-  attack:{type:'wave',name:'うおw',damage:850,mend:400,speed:8.5,radius:.42,text:'全員を貫通する太い音波。敵にはダメージ、味方にはHP400の回復。並んだ相手にまとめて届く。'},
+  trait:{type:'tiles',name:'白發中',bonus:.3,heal:.3,slow:.65,last:1.2,text:'投げる牌が、白・發・中の順に変わる。白は30%痛い。發は与えたダメージの30%を回復。中は敵を1.2秒遅くする。次の牌は頭の上に出る。'}},
+ matsumoto:{color:'#9a5fd0',play:'声を敵と味方の間で跳ね返らせる',name:'松本等しい',kind:'回復',hard:2,weapon:'跳ね返る声',title:'しばかれない男',role:'回復役',hp:4800,speed:2.75,reload:1.4,charge:5,range:6,
+  attack:{type:'wave',name:'うおw',damage:850,mend:450,speed:9.5,radius:.32,bounce:2,leap:4.5,text:'声が、敵と味方の間を2回まで跳ね返る。敵にはダメージ、味方（自分も）にはHP450の回復。味方に先に当ててもいい。'},
   super:{type:'share',name:'均等配分',radius:4.5,range:4.5,heal:950,text:'半径4.5マスの味方とHPを割合で等しく分け合い、そのうえで全員のHPを950回復する。瀕死の味方を救う。'},
   gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールも落とす。'},
   trait:{type:'distance',name:'良かったこの距離で',far:4,cut:.25,radius:3,text:'4マス以上離れた敵からの攻撃は、離れているおかげで25%減る。3マス以内の味方にも同じように効く。'}},
@@ -58,21 +58,21 @@ export const CHARS={
   super:{type:'rail',name:'ルーレット',damage:3200,delay:.75,width:1,range:14,text:'0.75秒かまえて、赤黒の特大の一発に全部賭ける。14マス先まで全部の壁と敵を貫き、壊せる壁は壊す。1人でも当たると、払い戻しでオペの弾が満タンになる。撃つ線は相手にも見える。'},
   gadget:{type:'meal',name:'大盛り完食',cool:16,time:2,heal:.4,slow:.6,text:'2秒かけて食べ、HPを40%回復する。食べている間は足がさらに遅い。'},
   trait:{type:'geo',name:'ジオゲッサー',radius:6,kick:1.3,text:'6マス以内なら、草むらに隠れた敵の居場所を当てる。パワー系なのでシュートも30%遠くへ飛ぶ。足は遅い。'}},
- mechael:{color:'#2f62c9',play:'固まった敵を、爆弾でまとめて吹き飛ばす',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:5.5,
+ mechael:{color:'#2f62c9',play:'札束の山を並べて、まとめて爆発させる',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:5.5,
   attack:{type:'blast',name:'札束',damage:1250,blast:1.15,speed:9.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
   super:{type:'cash',name:'数十万課金',count:5,gap:.18,delay:.55,spread:1.7,radius:1.2,damage:950,range:6.5,text:'急に札束を5つ投げ込む。壁を越えて次々に破裂し、まわりの壁も壊す。'},
-  gadget:{type:'pay',name:'急な課金',cool:15,cost:.2,charge:2,text:'HPを20%払って、ウルトゲージを2回ぶん増やす。'},
+  gadget:{type:'pile',name:'急な課金',cool:4,cost:.06,max:3,time:12,radius:1.8,damage:1300,link:3.4,text:'HPを6%払って、足元に札束の山を置く（3つまで、12秒）。自分の札束を当てると大爆発し、近くの山にもつながって爆発する。'},
   trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
- nagoya:{color:'#f0902e',play:'壁の裏へ熱湯を投げて、通れなくする',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
-  attack:{type:'lob',name:'熱湯どうぞ',damage:850,radius:1.6,delay:.75,linger:2,every:.6,burn:330,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
+ nagoya:{color:'#f0902e',play:'お湯につけて、もう1杯でのぼせさせる',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
+  attack:{type:'lob',name:'熱湯どうぞ',damage:950,radius:1.6,delay:.75,linger:2,every:.6,burn:380,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
   super:{type:'taunt',name:'煽り散らかす',distance:5,time:.35,range:5,radius:2.6,damage:1300,slow:.55,last:2.5,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵に大ダメージ。2.5秒遅くして、足元に熱湯も残す。1.5秒後に元の場所へ帰る。'},
   gadget:{type:'cloak',name:'一人で温泉',cool:16,time:2,heal:.2,text:'2秒間、離れた敵から見えなくなり、マッサージでHPが20%回復する。撃つか近づくとばれる。'},
-  trait:{type:'bully',name:'弱い者いじめ',under:.5,bonus:.25,text:'HPが半分以下の敵へのダメージが25%増える。元気な相手には普通。'}},
- sasaki:{color:'#ffd023',play:'殴られながら突っ込んで、殴り返す',name:'佐々木',kind:'渋い',hard:2,weapon:'近接',title:'青森に幽閉された男',role:'突っ込む壁役',hp:6500,speed:2.75,reload:1.35,charge:5,range:2.3,
+  trait:{type:'boil',name:'弱い者いじめ',stun:1,guard:4,text:'自分のお湯につかっている敵に、もう1杯当てるとのぼせて、1秒何もできなくなる。同じ敵には4秒に1回まで。'}},
+ sasaki:{color:'#ffd023',play:'殴られた分を腹にためて、まとめて返す',name:'佐々木',kind:'渋い',hard:2,weapon:'近接',title:'青森に幽閉された男',role:'突っ込む壁役',hp:6500,speed:2.75,reload:1.35,charge:5,range:2.3,
   attack:{type:'slash',name:'ガチャ押し',damage:305,count:4,gap:.12,wobble:.3,arc:1.2,text:'目の前へ素早く4連打。ゲームが下手なのでボタンを適当に押していて、向きが毎回少しぶれる。'},
   super:{type:'dive',name:'西府の戦車',distance:5,time:.55,range:5,width:.85,damage:1300,push:1.8,text:'地元の戦車で5マス突き進む。触れた敵を突き飛ばし、ボールを前へ飛ばし、壁も踏みつぶして道を開く。'},
-  gadget:{type:'guard',name:'青森に幽閉',cool:17,time:2,cut:.8,text:'2秒間その場から動けない代わりに、受けるダメージを80%減らす。攻撃はできる。'},
-  trait:{type:'sushi',name:'まるでお寿司を食べていた',every:5,heal:.04,text:'戦いの最中でも、5秒ごとに1貫食べてHPを4%回復する。'}},
+  gadget:{type:'guard',name:'青森に幽閉',cool:12,time:1.2,cut:.6,radius:2.8,damage:400,push:1.2,text:'1.2秒こもって、受けるダメージを60%減らす。出てくる時に、腹にためたダメージをまとめて、まわりの敵へ返す。'},
+  trait:{type:'grit',name:'まるでお寿司を食べていた',store:.5,max:2600,last:6,text:'殴られても、受けたダメージの半分を腹にためる（2600まで）。6秒殴られないと消える。「青森に幽閉」で返す。'}},
 };
 export const CHAR_IDS=Object.keys(CHARS);
 export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];

@@ -4,7 +4,7 @@ import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToS
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
-const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,sushiAt:0,mockUntil:0,mock:1,dive:null,taunt:null});
+const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,grit:0,gritUntil:0,tile:0,kind:null,mark:null,stunUntil:0,stunFree:0,mockUntil:0,mock:1,dive:null,taunt:null});
 export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
 /** 端末から来た値を安全な範囲に揃える。fire/sup は 0=なし 1=照準あり 2=自動照準。 */
@@ -18,7 +18,7 @@ export function cleanInput(i){
 export function createMatch({seats,size=3,seed=1,mode='vault',map:chosen,id='local'}){
  const mapId=MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
  const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],
-  walls:[],zones:[],plates:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
+  walls:[],zones:[],plates:[],piles:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
   wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null,safes:mode==='vault'?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
  if(s.safes.length)s.score=[100,100];
  const counts=[0,0];
@@ -81,12 +81,12 @@ function acted(s,p,attack=true){
  p.attacked=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);
 }
 function bullet(s,p,ang,a,range,volley,extra={}){
- s.shots.push({...extra,id:s.nextId++,team:p.team,by:p.id,x:p.x,y:p.y,vx:Math.cos(ang)*a.speed,vy:Math.sin(ang)*a.speed,left:range,r:a.radius,damage:a.damage,volley});
+ s.shots.push({...extra,id:s.nextId++,team:p.team,by:p.id,x:p.x,y:p.y,vx:Math.cos(ang)*a.speed,vy:Math.sin(ang)*a.speed,left:range,range,r:a.radius,damage:a.damage,volley});
 }
 /** 連射の1回ぶん。扇撃ちは1回で複数枚になる。 */
 function volleyShot(s,p,ang,volley,walls){
  const c=armOf(p.char,p.alt),a=c.attack,n=a.fan??1;if(a.type==='slash')return strike(s,p,ang+(a.count?(random(s)*2-1)*a.wobble:0),volley,walls);
- for(let i=0;i<n;i++)bullet(s,p,ang+(n>1?(i/(n-1)-.5)*a.arc:0),a,c.range,volley);
+ for(let i=0;i<n;i++)bullet(s,p,ang+(n>1?(i/(n-1)-.5)*a.arc:0),p.kind===0?{...a,damage:a.damage*(1+c.trait.bonus)}:a,c.range,volley,p.kind===null?{}:{kind:p.kind});
 }
 /** 近接。目の前の扇形にいる敵と木柵をまとめて殴る。 */
 function strike(s,p,ang,volley,walls){
@@ -108,13 +108,13 @@ function snipe(s,p,input,aim,a,range,volley){
 const steady=(s,p)=>s.tick-p.movedAt>=ticks(CHARS[p.char].attack.still);
 function fire(s,p,input,mode,walls){
  const c=armOf(p.char,p.alt),a=c.attack,aim=aimOf(s,p,input,mode,c.range,walls,a.type==='lob'),volley=s.nextId++;
- p.ammo-=1;p.cool=ticks(COMBAT.interval);p.face=aim.ang;acted(s,p);emit(s,'fire',{id:p.id,x:p.x,y:p.y,a:r2(aim.ang)});
+ p.ammo-=1;if(CHARS[p.char].trait.type==='tiles'){p.kind=p.tile;p.tile=(p.tile+1)%3;}p.cool=ticks(COMBAT.interval);p.face=aim.ang;acted(s,p);emit(s,'fire',{id:p.id,x:p.x,y:p.y,a:r2(aim.ang)});
  if(a.type==='burst'){const n=s.tick<p.diamondUntil?c.super.count:a.count;p.burst={left:n-1,ang:aim.ang,next:s.tick+ticks(a.gap),volley};p.cool=Math.max(p.cool,ticks(a.gap)*n);volleyShot(s,p,aim.ang,volley);}
  else if(a.type==='slash'){if(a.count){p.burst={left:a.count-1,ang:aim.ang,next:s.tick+ticks(a.gap),volley};p.cool=Math.max(p.cool,ticks(a.gap)*a.count);}volleyShot(s,p,aim.ang,volley,walls);}
  else if(a.type==='spread'){
   const n=a.count;for(let i=0;i<n;i++)bullet(s,p,aim.ang+(i/(n-1)-.5)*a.arc,a,c.range,volley);
  }
- else if(a.type==='wave')bullet(s,p,aim.ang,a,c.range,volley,{pierce:[],mend:a.mend});
+ else if(a.type==='wave')bullet(s,p,aim.ang,a,c.range,volley,{mend:a.mend,bounce:a.bounce,leap:a.leap,seen:[]});
  else if(a.type==='single'){const use=a.spend&&p.level>0;bullet(s,p,aim.ang,use?{...a,damage:a.damage*(1+a.spend)}:a,c.range,volley,a.plate?{plate:a.plate,pierce:[]}:{});if(use)p.level--;}
  else if(a.type==='blast')bullet(s,p,aim.ang,a,aim.len,volley,{blast:a.blast});
  else if(a.type==='snipe')snipe(s,p,input,aim,a,c.range,volley);
@@ -163,7 +163,7 @@ function useGadget(s,p){
   acted(s,p,false);emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:to+'　'+{ammo:'当たり！ 弾',hp:'当たり！ 回復',charge:'当たり！ ウルト',miss:'抽選ははずれ'}[k],r:0});return;
  }
  else if(g.type==='retire'){p.awayUntil=s.tick+ticks(g.time);p.want=null;}
- else if(g.type==='pay'){if(p.charge>=c.charge||p.hp<=c.hp*g.cost+1)return emit(s,'empty',{id:p.id});p.hp-=c.hp*g.cost;p.charge=Math.min(c.charge,p.charge+g.charge);if(p.charge===c.charge)emit(s,'charged',{id:p.id});}
+ else if(g.type==='pile'){if(p.hp<=c.hp*g.cost+1)return emit(s,'empty',{id:p.id});p.hp-=c.hp*g.cost;const mine=s.piles.filter(q=>q.by===p.id&&!q.chain);if(mine.length>=g.max)s.piles.splice(s.piles.indexOf(mine[0]),1);s.piles.push({id:s.nextId++,by:p.id,team:p.team,x:p.x,y:p.y,until:s.tick+ticks(g.time),chain:null,at:0});}
  else if(g.type==='guard')p.guardUntil=s.tick+ticks(g.time);
  else if(g.type==='cloak'){p.cloakUntil=s.tick+ticks(g.time);p.revealUntil=0;p.gadgetAt=s.tick+ticks(g.cool);p.invulnUntil=0;emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:0});return;}
  else if(g.type==='meal'){if(p.hp>=c.hp)return emit(s,'empty',{id:p.id});p.mealUntil=s.tick+ticks(g.time);}
@@ -183,7 +183,7 @@ function pace(s,p){
  if(s.tick<p.mealUntil)down=Math.min(down,c.gadget.slow);
  for(const e of s.players){const q=CHARS[e.char].trait;if(q.type==='scary'&&e.alive&&e.team!==p.team&&dist(e,p)<=q.radius&&!isHidden(s,e))down=Math.min(down,q.slow);}
  if(s.tick<p.mockUntil)down=Math.min(down,p.mock);
- if(s.tick<Math.max(p.guardUntil,p.rootUntil))down=0; // 幽閉中と足止め中は動けない
+ if(s.tick<Math.max(p.guardUntil,p.rootUntil,p.stunUntil))down=0; // 幽閉中と足止め中は動けない
  return c.speed*up*down;
 }
 /** 技の途中に毎回進めるもの：食事・温泉・寿司の回復、戦車、煽りの着地。 */
@@ -191,7 +191,13 @@ function stepMoves(s,p){
  const c=CHARS[p.char],u=c.super,g=c.gadget,t=c.trait,eat=n=>{const h=Math.min(c.hp-p.hp,n);p.hp+=h;p.stats.heal+=h;};
  // 隠れている間の回復で居場所がばれないよう、出来事は送らない。
  if(s.tick<=Math.max(p.mealUntil,g.type==='cloak'?p.cloakUntil:0))eat(c.hp*g.heal/ticks(g.time));
- if(t.type==='sushi'){if(p.hp>=c.hp)p.sushiAt=0;else if(!p.sushiAt)p.sushiAt=s.tick+ticks(t.every);else if(s.tick>=p.sushiAt){p.sushiAt=0;eat(c.hp*t.heal);}}
+ if(p.grit&&s.tick>=Math.max(p.gritUntil,p.guardUntil))p.grit=0;
+ // 幽閉明け：腹にためた分を、まわりの敵と金庫へ返す。
+ if(g.type==='guard'&&s.tick===p.guardUntil-1){
+  const n=g.damage+p.grit;p.grit=0;emit(s,'vent',{id:p.id,x:p.x,y:p.y,r:g.radius,n:Math.round(n)});
+  for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=g.radius+RADIUS){const d=dist(e,p)||1;s.melee.push({target:e,by:p.id,damage:n,push:{x:(e.x-p.x)/d,y:(e.y-p.y)/d,distance:g.push}});}
+  for(const w of s.safes)if(circleHitsRect(p.x,p.y,g.radius,w))chip(s,w,p,n);
+ }
  if(p.dive){
   for(const e of s.players)if(e.alive&&e.team!==p.team&&!p.dive.hit.includes(e.id)&&dist(e,p)<=u.width+RADIUS){p.dive.hit.push(e.id);s.melee.push({target:e,by:p.id,damage:u.damage,push:{x:p.dive.x,y:p.dive.y,distance:u.push}});}
   for(const w of breakables(s))if(w.team!==p.team&&circleHitsRect(p.x,p.y,u.width,w)){if(w.safe){if(p.dive.hit.includes('safe'))continue;p.dive.hit.push('safe');}chip(s,w,p,u.damage,1);}
@@ -218,11 +224,17 @@ function useSuper(s,p,input,mode,walls){
  else s.hazards.push({...base,type:'triangle',x:p.x+aim.x*aim.len,y:p.y+aim.y*aim.len,r:u.size});
  return true;
 }
-/** 攻めた側の特性による倍率。弱い者いじめ・2番手・エスカレーション。 */
-function edge(s,by,p){
- const t=CHARS[by.char].trait,near=k=>s.tick-(k??-999)<=ticks(t.last);
- if(t.type==='bully')return p.hp<=CHARS[p.char].hp*t.under?1+t.bonus:1;
- if(t.type==='second')return near(by.hitBy[p.id])||s.players.some(q=>q!==by&&q.team===by.team&&near(p.hitBy[q.id]))?1+t.bonus:1;
+/** VDKの印。VDKが付け、味方の攻撃でも1回の攻撃につき1つ増える。たまるとはじける。 */
+function stamp(s,by,p,h,extra){
+ const t=CHARS.vdk.trait;if(h.volley===undefined)return;if(p.mark&&(s.tick>=p.mark.until||p.mark.team!==by.team))p.mark=null;
+ if(!p.mark){if(by.char!=='vdk')return;p.mark={team:by.team,by:by.id,n:0,until:0,seen:[]};}
+ if(p.mark.seen.includes(h.volley))return;p.mark.seen.push(h.volley);p.mark.until=s.tick+ticks(t.last);if(++p.mark.n<t.need)return;
+ extra.push({target:p,by:p.mark.by,damage:t.damage,pop:1});p.mark.n=0;
+}
+function stun(s,p,time,guard){if(s.tick<p.stunFree)return;p.stunUntil=s.tick+ticks(time);p.stunFree=s.tick+ticks(guard);p.want=p.burst=p.dash=null;if(s.ball?.owner===p.id)loose(s,p);emit(s,'stun',{id:p.id,x:p.x,y:p.y});}
+/** 攻めた側の特性による倍率。 */
+function edge(by){
+ const t=CHARS[by.char].trait;
  if(t.type==='escalate')return 1+t.damage*by.level;
  return 1;
 }
@@ -235,21 +247,23 @@ function credit(s,by,volley){
  const need=CHARS[by.char].charge;if(by.charge<need&&++by.charge===need)emit(s,'charged',{id:by.id});return true;
 }
 function applyDamage(s,list){
- const blame=[];
- for(const h of list){
-  const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))continue;
-  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(s,by,p)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='blame')blame.push([p,by,Math.round(real*c.trait.back)]);
-  emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(guard<1&&{far:1})});
+ const extra=[];
+ const deal=h=>{
+  const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))return;
+  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(by)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='grit'){p.grit=Math.min(c.trait.max,p.grit+real*c.trait.store);p.gritUntil=s.tick+ticks(c.trait.last);}
+  emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(guard<1&&{far:1}),...(h.pop&&{pop:1})});
   by.stats.damage+=real;
   if(s.tick-p.threatAt<=ticks(3)){by.stats.guard++;p.threatAt=-999;}
   if(carrying(s,p))by.threatAt=s.tick;
   if(h.volley!==undefined&&credit(s,by,h.volley)&&h.fist)rise(s,by,1);
+  if(h.kind===1&&by.alive){const n=Math.min(CHARS[by.char].hp-by.hp,real*CHARS.chiba.trait.heal);by.hp+=n;by.stats.heal+=n;}
+  if(h.kind===2)h.mock=CHARS.chiba.trait;
+  if(h.stun)stun(s,p,h.stun.stun,h.stun.guard);stamp(s,by,p,h,extra);
   if(h.mock){p.mockUntil=s.tick+ticks(h.mock.last);p.mock=h.mock.slow;}
   if(h.plate&&++h.plate[p.id]===CHARS[by.char].trait.need){p.rootUntil=s.tick+ticks(CHARS[by.char].trait.root);emit(s,'root',{id:p.id,x:p.x,y:p.y});}
   if(h.push){const v=h.push.distance/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;if(s.ball?.owner===p.id)loose(s,p);}
- }
- // 他責：返す分では倒さず、返された分をさらに返すこともない。
- for(const [p,by,n] of blame){const d=Math.min(n,by.hp-1);if(d<=0||!by.alive||s.tick<by.invulnUntil||isAway(s,by))continue;by.hp-=d;by.combatAt=s.tick;p.stats.damage+=d;emit(s,'hit',{id:by.id,by:p.id,x:by.x,y:by.y,damage:Math.round(d),blame:1});}
+ };
+ for(const h of list)deal(h);while(extra.length)deal(extra.shift());
  // HP は全弾を適用してから判定するので相打ちが成立する。
  for(const p of s.players)if(p.alive&&p.hp<=0){
   const help=Object.keys(p.hitBy).map(Number).filter(id=>id!==p.killer.id&&s.tick-p.hitBy[id]<=ticks(5));
@@ -259,7 +273,27 @@ function applyDamage(s,list){
  }
  for(const p of s.players)delete p.killer;
 }
-function pop(s,b,x,y,hits){for(const p of s.players)if(p.alive&&p.team!==b.team&&Math.hypot(p.x-x,p.y-y)<=b.blast+RADIUS)hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});emit(s,'boom',{x,y,r:b.blast});}
+function pop(s,b,x,y,hits){for(const p of s.players)if(p.alive&&p.team!==b.team&&Math.hypot(p.x-x,p.y-y)<=b.blast+RADIUS)hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});emit(s,'boom',{x,y,r:b.blast});ignite(s,b.by,x,y,b.blast);}
+/** メカエルの札束の山。自分の爆発が触れると火が付き、近くの自分の山へ順に燃え移る。1回の連鎖で同じ敵に当たるのは1度だけ。 */
+function ignite(s,by,x,y,r,chain,wait=0){for(const q of s.piles)if(q.by===by&&!q.chain&&Math.hypot(q.x-x,q.y-y)<=r){q.chain=chain??={hit:[],volley:s.nextId++};q.at=s.tick+wait;q.until=s.tick+99;}}
+function stepPiles(s,hits){
+ const g=CHARS.mechael.gadget;
+ for(const q of s.piles.filter(q=>q.chain&&s.tick>=q.at)){
+  for(const e of s.players)if(e.alive&&e.team!==q.team&&!q.chain.hit.includes(e.id)&&dist(e,q)<=g.radius+RADIUS){q.chain.hit.push(e.id);hits.push({target:e,by:q.by,damage:g.damage,volley:q.chain.volley});}
+  for(const w of s.safes)if(!q.chain.hit.includes('safe')&&w.team!==q.team&&circleHitsRect(q.x,q.y,g.radius,w)){q.chain.hit.push('safe');chip(s,w,s.players.find(p=>p.id===q.by),g.damage,0,q.chain.volley);}
+  q.done=1;emit(s,'boom',{x:q.x,y:q.y,r:g.radius});ignite(s,q.by,q.x,q.y,g.link,q.chain,4);
+ }
+ s.piles=s.piles.filter(q=>!q.done&&s.tick<q.until);
+}
+/** 松本の声が p に届いた時。味方は回復、敵はダメージ。まだ当たっていない反対側の人へ跳ね返る。 */
+function echo(s,b,p,hits,stone){
+ const by=s.players.find(q=>q.id===b.by);b.seen.push(p.id);
+ if(p.team!==b.team)hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});
+ else{const n=Math.min(CHARS[p.char].hp-p.hp,b.mend);if(n>0){p.hp+=n;by.stats.heal+=n;credit(s,by,b.volley);emit(s,'heal',{id:p.id,x:p.x,y:p.y,n:Math.round(n)});}}
+ if(b.bounce--<=0)return false;
+ const to=s.players.filter(q=>q.alive&&q.team!==p.team&&!b.seen.includes(q.id)&&!isAway(s,q)&&!(q.team!==b.team&&isHidden(s,q))&&dist(p,q)<=b.leap&&lineClear(p,q,stone)).sort((x,y)=>dist(p,x)-dist(p,y))[0];
+ if(!to)return false;const v=Math.hypot(b.vx,b.vy),d=dist(p,to)||1;Object.assign(b,{to:to.id,x:p.x,y:p.y,left:d,vx:(to.x-p.x)/d*v,vy:(to.y-p.y)/d*v});return true;
+}
 function stepShots(s,walls,hits){
  const stone=stoneOf(s),map=MAPS[s.mapId];
  s.shots=s.shots.filter(b=>{
@@ -270,16 +304,18 @@ function stepShots(s,walls,hits){
   const pad=Math.min(b.r,.14);
   for(const r of stone){const q=segRect(b.x,b.y,nx,ny,r,pad);t=Math.min(t,q);}
   for(const r of breakables(s)){const q=segRect(b.x,b.y,nx,ny,r,pad);if(q<t){t=q;wood=r;}}
-  if(b.mend)for(const p of s.players)if(p.alive&&p.team===b.team&&p.id!==b.by&&!b.pierce.includes(p.id)&&!isAway(s,p)&&segCircle(b.x,b.y,nx,ny,p.x,p.y,RADIUS+b.r)<=Math.min(t,1)){
-   b.pierce.push(p.id);const n=Math.min(CHARS[p.char].hp-p.hp,b.mend),by=s.players.find(q=>q.id===b.by);if(n>0){p.hp+=n;by.stats.heal+=n;credit(s,by,b.volley);emit(s,'heal',{id:p.id,x:p.x,y:p.y,n:Math.round(n)});}}
+  if(b.to){const p=s.players.find(q=>q.id===b.to);if(!p.alive||isAway(s,p))return false;const d=dist(b,p)||1,m=v*DT;if(d<=m+RADIUS)return echo(s,b,p,hits,stone);b.vx=(p.x-b.x)/d*v;b.vy=(p.y-b.y)/d*v;b.x+=b.vx*DT;b.y+=b.vy*DT;b.left=d-m;return true;}
+  // 山のある所を通った札束は、そこで破裂する。撃った直後の足元の山だけは越える。
+  if(b.blast)for(const q of s.piles)if(q.by===b.by&&!q.chain&&b.range-b.left>.9){const k=segCircle(b.x,b.y,nx,ny,q.x,q.y,.5);if(k<t){t=k;wood=null;}}
   if(b.pierce){for(const p of s.players)if(p.alive&&p.team!==b.team&&!b.pierce.includes(p.id)&&!isAway(s,p)){
    const q=segCircle(b.x,b.y,nx,ny,p.x,p.y,RADIUS+b.r);if(q>Math.min(t,1))continue;
    // 距離は撃った場所から当たった相手まで。撃った後に自分が動いても変わらない。
    b.pierce.push(p.id);hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});}}
-  else for(const p of s.players)if(p.alive&&p.team!==b.team&&!isAway(s,p)){const q=segCircle(b.x,b.y,nx,ny,p.x,p.y,RADIUS+b.r);if(q<t){t=q;who=p;wood=null;}}
+  else for(const p of s.players)if(p.alive&&(p.team!==b.team||b.mend&&p.id!==b.by)&&!isAway(s,p)){const q=segCircle(b.x,b.y,nx,ny,p.x,p.y,RADIUS+b.r);if(q<t){t=q;who=p;wood=null;}}
   if(t<=1){
    if(b.blast){if(wood&&!who&&wood.team!==b.team)chip(s,wood,by(),b.damage,0,b.volley);const k=Math.max(0,t-.02);pop(s,b,b.x+(nx-b.x)*k,b.y+(ny-b.y)*k,hits);}
-   else if(who)hits.push({target:who,by:b.by,damage:b.damage,volley:b.volley});
+   else if(who&&b.mend)return echo(s,b,who,hits,stone);
+   else if(who)hits.push({target:who,by:b.by,damage:b.damage,volley:b.volley,kind:b.kind});
    else if(wood&&wood.team!==b.team)chip(s,wood,by(),b.damage,0,b.volley);
    if(b.plate)dish(s,b,b.x+(nx-b.x)*Math.max(0,t-.15),b.y+(ny-b.y)*Math.max(0,t-.15));
    return false;
@@ -308,7 +344,8 @@ function stepHazards(s,hits){
   if(s.tick<h.at)return true;
   const foes=s.players.filter(p=>p.alive&&p.team!==h.team),by=s.players.find(p=>p.id===h.by);
   if(h.type==='lob'){
-   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage,volley:h.volley});
+   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage,volley:h.volley,...(by.char==='nagoya'&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
+   if(h.smash)ignite(s,h.by,h.x,h.y,h.r+.3);
    for(const w of h.smash?breakables(s):s.safes)if(w.team!==h.team&&circleHitsRect(h.x,h.y,h.r,w))chip(s,w,by,h.damage,1,h.volley);
    puddle(s,s.players.find(p=>p.id===h.by),h);emit(s,'boom',{x:h.x,y:h.y,r:h.r});return false;
   }
@@ -346,7 +383,7 @@ function judge(s){
  finish(s,a===b?null:a>b?0:1,a===b?'draw':broken?'target':'time');
 }
 function kickoff(s,wait,raw=false){
- const map=MAPS[s.mapId],n=[0,0];if(!raw)s.hold=s.tick+ticks(wait);s.kickoffAt=null;s.shots=[];s.hazards=[];s.walls=[];s.zones=[];s.plates=[];
+ const map=MAPS[s.mapId],n=[0,0];if(!raw)s.hold=s.tick+ticks(wait);s.kickoffAt=null;s.shots=[];s.hazards=[];s.walls=[];s.zones=[];s.plates=[];s.piles=[];
  for(const p of s.players){
   Object.assign(p,{x:map.spawn[p.team].x+[0,-2,2][n[p.team]++],y:map.spawn[p.team].y,face:p.team?-Math.PI/2:Math.PI/2,hp:CHARS[p.char].hp,ammo:AMMO,cool:0,alive:true,respawnAt:0,invulnUntil:0,revealUntil:0,combatAt:-999,burst:null,dash:null,push:null,want:null,...FRESH()});
  }
@@ -419,6 +456,7 @@ export function step(s,inputs={}){
   if(p.cool>0)p.cool--;
   if(p.ammo<AMMO)p.ammo=Math.min(AMMO,p.ammo+DT/armOf(p.char,p.alt).reload);
   if(isAway(s,p)){p.want=null;if(s.tick===p.awayUntil-1){p.ammo=Math.min(AMMO,p.ammo+c.gadget.ammo);emit(s,'back',{id:p.id,x:p.x,y:p.y});}continue;}
+  if(s.tick<p.stunUntil){p.want=null;continue;}
   const holder=s.ball?.owner===p.id;
   if(holder){if(i.sup&&p.charge>=c.charge)kick(s,p,i,i.sup,true,walls);}
   else if(i.sup)useSuper(s,p,i,i.sup,walls);
@@ -431,7 +469,7 @@ export function step(s,inputs={}){
   if(p.burst&&s.tick>=p.burst.next){acted(s,p);volleyShot(s,p,p.burst.ang,p.burst.volley,walls);p.burst.next+=ticks(c.attack.gap);if(--p.burst.left<=0)p.burst=null;}
   if(s.tick-p.combatAt>=ticks(COMBAT.regenDelay)&&p.hp<c.hp){const h=Math.min(c.hp-p.hp,c.hp*COMBAT.regenRate*DT);p.hp+=h;p.stats.heal+=h;}
  }
- hits.push(...s.melee);stepShots(s,walls,hits);stepPlates(s,hits);stepHazards(s,hits);applyDamage(s,hits);
+ hits.push(...s.melee);stepShots(s,walls,hits);stepPlates(s,hits);stepHazards(s,hits);stepPiles(s,hits);applyDamage(s,hits);
  if(s.ball)stepBall(s);judge(s);return s;
 }
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
@@ -441,14 +479,16 @@ export function viewFor(s,team,me=null){
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
    if(p.team!==team&&isHidden(s,p))return {...base,hidden:true};
-   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(s.tick<p.rootUntil?64:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.dive?2048:0)|(s.tick<p.mealUntil?4096:0)|(p.alt?8192:0)};
+   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(s.tick<p.rootUntil?64:0)|(s.tick<p.stunUntil?128:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.dive?2048:0)|(s.tick<p.mealUntil?4096:0)|(p.alt?8192:0)};
+   if(p.mark&&s.tick<p.mark.until)q.mk=p.mark.n;if(p.grit)q.gr=Math.round(p.grit);
    if(p.team===team)q.sup=p.charge;
    if(p.team===team&&isHidden(s,p))q.bush=1;
-   if(p.id===me)Object.assign(q,{x:p.x,y:p.y,ammo:r2(p.ammo),cool:p.cool,mv:{dash:p.dash,push:p.push,spd:p.spd},g:p.gadgetAt,lv:p.level,sc:CHARS[p.char].attack.type==='snipe'&&steady(s,p)?1:0,rt:p.home,ro:p.rollAt});
+   if(p.id===me)Object.assign(q,{x:p.x,y:p.y,ammo:r2(p.ammo),cool:p.cool,mv:{dash:p.dash,push:p.push,spd:p.spd},g:p.gadgetAt,lv:p.level,tl:p.tile,sc:CHARS[p.char].attack.type==='snipe'&&steady(s,p)?1:0,rt:p.home,ro:p.rollAt});
    return q;
   }),
+  piles:s.piles.map(q=>({id:q.id,t:q.team,by:q.by,x:r2(q.x),y:r2(q.y),u:q.until})),
   plates:s.plates.map(q=>({id:q.id,t:q.team,by:q.by,x:r2(q.x),y:r2(q.y),b:q.back?1:0,u:q.until})),
-  shots:s.shots.map(b=>({id:b.id,t:b.team,by:b.by,x:r2(b.x),y:r2(b.y),vx:r2(b.vx),vy:r2(b.vy),l:r2(b.left)})),
+  shots:s.shots.map(b=>({id:b.id,t:b.team,by:b.by,x:r2(b.x),y:r2(b.y),vx:r2(b.vx),vy:r2(b.vy),l:r2(b.left),...(b.kind!==undefined&&{k:b.kind})})),
   haz:s.hazards.map(h=>({id:h.id,type:h.type,t:h.team,by:h.by,x:r2(h.x),y:r2(h.y),fx:r2(h.fx??h.x),fy:r2(h.fy??h.y),dx:r3(h.dx??0),dy:r3(h.dy??0),r:h.r,l:r2(h.left??0),s:h.start,at:h.at}))};
 }
 /** イベントも視点ごとに絞る。草むらに入った敵の動きを漏らさない。 */
