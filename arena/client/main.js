@@ -1,3 +1,4 @@
+import {tapButtons} from './tap.js';
 import {armOf,CHARS,CHAR_IDS,MODES,MAPS,ROTATE,mapAt,BALL,COMBAT,ruleOf,TEAMS,TICK,ticks} from '../shared/config.js';
 import {dist} from '../shared/geometry.js';
 import {localLink,socketLink} from './link.js';
@@ -292,9 +293,12 @@ function playDemo(){
 /** お手本のねらいの線。指を引いている間だけ出す。 */
 function demoAim(){const {char,key}=game.meta.demo,h=handAt(DEMOS[char][key],(game.clock-game.view.st)/TICK);return (h.pad==='fire'||h.pad==='sup')&&(h.pull>.2||h.tap)?{x:h.x,y:h.y,key:h.pad,mx:h.go?.[0]??0,my:h.go?.[1]??0}:null;}
 const nextChar=n=>{const i=CHAR_IDS.indexOf(game?.drill?.char);link?.send({t:'pick',char:CHAR_IDS[(i+n+CHAR_IDS.length)%CHAR_IDS.length]});};
+const openTasks=on=>{$('tasks').hidden=!on;$('tasktoggle').setAttribute('aria-expanded',on);};
+$('tasktoggle').onclick=()=>openTasks($('tasks').hidden);
 $('drillprev').onclick=()=>nextChar(-1);$('drillnext').onclick=()=>nextChar(1);$('todrill').onclick=()=>drill(prefs.char);
 function drawDrill(m){
- const old=game.drill,all=m.tasks.every(t=>t.done);game.drill=m;$('drillname').textContent=CHARS[m.char].name;
+ const old=game.drill,all=m.tasks.every(t=>t.done);game.drill=m;$('drillname').textContent=CHARS[m.char].name;if(!old||old.char!==m.char)openTasks(false);
+ {const left=m.tasks.find(t=>!t.done);set('tasknow',left?left.text:'ぜんぶできた！');set('taskcount',`${m.tasks.filter(t=>t.done).length}/${m.tasks.length}`);}
  $('tasks').replaceChildren(...m.tasks.map((t,i)=>{const li=el('li',undefined,t.done?'done':''),b=el('button',t.text);b.type='button';b.append(el('em','▶'));b.setAttribute('aria-label',t.text+'。お手本を見る');b.onclick=()=>demo(m.char,t.show,{char:m.char,done:m.tasks.map(x=>x.done)});li.append(b);if(t.done&&old&&old.char===m.char&&!old.tasks[i].done)li.classList.add('fresh');return li;}));
  if(old&&old.char===m.char){sfx.play(all?'promote':'deposit');haptic(30);if(all)call('ぜんぶできた！',`${CHARS[m.char].name}の技はこれで全部`,null,m.char,2200);}
 }
@@ -332,6 +336,7 @@ $('friends').querySelector('form').onsubmit=e=>{e.preventDefault();sfx.unlock();
  link=socketLink(server,{t:'join',...(paying()&&{look:purse.session}),name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
 $('quit').onclick=()=>leave();
 // 途中でやめて負けを避けられないよう、負けとして数える。
+tapButtons($('game'),b=>b.id==='gadget');
 $('leave').onclick=()=>{if(game?.meta.demo)return closeDemo();if(game?.meta.drill||game?.meta.lesson)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
 $('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?.id?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:c?'途中でやめたので負けになります。':'');};
 addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
