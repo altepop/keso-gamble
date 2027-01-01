@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {secureEastGame} from '../js/mahjong-east/table-events.js';
+import {secureEastGame,wallCode} from '../js/mahjong-east/table-events.js';
+import {createEastSession,baselineEastCpu} from '../services/valorant-results/src/mahjong-east-session.js';
 import {deal} from '../js/mahjong-east/vendor/src/modeb/wall.js';
 import {shanten} from '../js/mahjong-east/vendor/src/modeb/shanten.js';
 import {kindOf,toCounts} from '../js/mahjong-east/vendor/src/modeb/tiles.js';
@@ -28,4 +29,15 @@ test('Kishin improves every CPU mean while preserving human deal and entire draw
   console.log(s,n,before[s]/n,(before[s]-sum[s])/n,sum[s]/n);
   assert.ok(sum[s]/n>=.5);
  }
+});
+test('a new match deals to all four alike, and one begun with the adjustment keeps its own deal',async()=>{
+ const seed=(7777).toString(16).padStart(64,'0'),start=(checkpoint=null)=>createEastSession({seed,entry:10000,checkpoint,chooseCpu:baselineEastCpu()});
+ const hands=async boost=>{const g=await secureEastGame(seed,boost);return deal(g.wallForRound(0),0).hands.map(h=>h.slice().sort((a,b)=>a-b));};
+ const plain=await hands(false),raised=await hands(true);assert.notDeepEqual(plain,raised);
+ const s=await start(),now=s.exportCheckpoint();assert.equal(now.dealVersion,0);
+ // The hash of the wall tells which deal is on the table.
+ const code=x=>x.snapshot().proof.code,fair=await secureEastGame(seed),old=await secureEastGame(seed,true);fair.wallForRound(0);old.wallForRound(0);
+ assert.equal(code(s),await wallCode(fair.wallOrder(0)));
+ const before=await start({...now,dealVersion:1,seq:0,journal:[],last:null});
+ assert.equal(code(before),await wallCode(old.wallOrder(0)));assert.equal(before.exportCheckpoint().dealVersion,1);
 });
