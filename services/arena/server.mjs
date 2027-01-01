@@ -8,7 +8,7 @@ import {createHub} from './hub.mjs';
 import {createKp} from './kp.mjs';
 
 const ROOT=resolve(fileURLToPath(new URL('../../arena/',import.meta.url)));
-const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 
 /** guard: 入ってよい接続かを決める。なければ誰でも入れる。
  * origins: 許可する接続元。空なら同じホストからの接続だけを許可する。own: originsがあっても、同じホストは許可する。 */

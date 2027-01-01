@@ -10,7 +10,7 @@ import speed from '../speed.html';
 import files,{VERSION} from '../dist/files.js';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store','referrer-policy':'no-referrer'};
-const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 // 中身が変わると住所も変わるので、2回目からは読み直さずに端末の控えを使える。
 const BASE=`/v/${VERSION}`,PRELOAD=Object.keys(files).filter(f=>f.endsWith('.js')&&!f.endsWith('/env.js')).map(f=>`<link rel="modulepreload" href="${BASE}${f}">`).join('');
 const MAX_SOCKETS=60,MAX_TEXT=2048;
