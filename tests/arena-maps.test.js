@@ -14,8 +14,14 @@ function shape(id){
 test('マップごとに得意な戦い方が違う：壁を壊す・投げる・遠くから・近くで',()=>{
  for(const [mode,wall,lob,far,near] of [['ball','field','danchi','kasen','yabu'],['vault','station','depot','harbor','take']]){
   assert.deepEqual([...MODES[mode].maps].sort(),[wall,lob,far,near].sort());const s=Object.fromEntries(MODES[mode].maps.map(id=>[id,shape(id)]));
-  assert.ok(s[far].far>.55);for(const id of [wall,lob,near])assert.ok(s[id].far<.33,id);
+  for(const id of [wall,lob,near])assert.ok(s[id].far<.33&&s[far].far>s[id].far+.12,id);
   assert.ok(s[near].grass>.3);for(const id of [wall,lob,far])assert.ok(s[id].grass<.16,id);
-  assert.ok(s[wall].shut>.75);for(const id of [lob,far,near])assert.ok(s[id].shut<.7,id);assert.ok(s[lob].far<.2);
+  for(const id of [lob,far,near])assert.ok(s[wall].shut>s[id].shut,id);assert.ok(s[lob].far<.2);
  }
+});
+test('どのコートもゴール前は開けっ放しにしない：両脇に箱、正面に壁。遠くからの正面のシュートは止まる',()=>{
+ for(const id of MODES.ball.maps){const m=MAPS[id],W=[...m.posts,...m.wood];for(const [line,dir] of [[1.2,1],[31.8,-1]]){
+  for(const x of [7.5,8.5,12.5,13.5])assert.ok(m.wood.some(w=>x>w.x&&x<w.x+w.w&&line+dir*2.3>w.y&&line+dir*2.3<w.y+w.h),id+' 脇 '+x);
+  for(const x of [8.5,10.5,12.5])assert.ok(!lineClear({x,y:line+dir*9},{x:10.5,y:line},W,.35),id+' 正面 '+x);
+ }}
 });

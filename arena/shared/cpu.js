@@ -50,16 +50,18 @@ function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
  const b=view.ball,goal=map.goals[1-team],home=map.goals[team],dir=team?-1:1,mouth=g=>({x:g.x+g.w/2,y:g.y?g.y-.6:.6}),into=p=>({x:Math.min(map.w-1.5,Math.max(1.5,p.x)),y:Math.min(map.h-2.5,Math.max(2.5,p.y))});
  // 線の上に立ちふさがる敵の数と、その場所の空き具合。
  const inLane=(a,c,w=1)=>{const d=dist(a,c)||1;return foes.filter(f=>{const t=((f.x-a.x)*(c.x-a.x)+(f.y-a.y)*(c.y-a.y))/d;return t>.4&&t<d+.5&&Math.abs((f.x-a.x)*(c.y-a.y)-(f.y-a.y)*(c.x-a.x))/d<w;}).length;},space=p=>foes.reduce((n,f)=>Math.min(n,dist(f,p)),6);
+ // 上手いCPUは盤面を見る。倒した敵が戻るまでは人数で勝っていて、一気に攻める時。
+ const smart=cpu.rate>.7,them=view.players.filter(p=>info[p.id].team!==team),down=them.filter(p=>!p.alive),up=mates.length+1-them.length+down.length,push=smart&&(up>0||down.length===them.length);
  if(b.o===me.id){
   cpu.heldAt??=now;const held=(now-cpu.heldAt)*DT,act={},threat=foes[0],pressed=!!threat&&threat.d<4.5;
-  const spots=[.2,.5,.8].map(k=>({x:goal.x+goal.w*k,y:goal.line})).filter(p=>lineClear(me,p,rects,BALL.radius+.05)).map(p=>({p,d:dist(me,p),block:inLane(me,p)})).sort((x,y)=>x.block-y.block||x.d-y.d);
+  const spots=(smart?[.12,.3,.5,.7,.88]:[.2,.5,.8]).map(k=>({x:goal.x+goal.w*k,y:goal.line})).filter(p=>lineClear(me,p,rects,BALL.radius+.05)).map(p=>({p,d:dist(me,p),block:inLane(me,p,smart?.8:1)})).sort((x,y)=>x.block-y.block||x.d-y.d);
   const kick=(p,key)=>{const e=(random(cpu)-.5)*cpu.error*dist(me,p);act[key]=1;act.ax=p.x-me.x+e;act.ay=p.y-me.y+e;},think=random(cpu)<cpu.rate*.3,s=spots[0];
-  if(think&&s){if(me.ammo>=1&&s.d<BALL.kick.distance-1&&(!s.block||s.d<2.5))kick(s.p,'fire');else if(me.sup>=char.charge&&s.d<BALL.power.distance-1&&!s.block)kick(s.p,'sup');}
+  if(think&&s){if(me.ammo>=1&&s.d<BALL.kick.distance-(smart?.3:1)&&(!s.block||s.d<2.5))kick(s.p,'fire');else if(me.sup>=char.charge&&s.d<BALL.power.distance-(smart?.3:1)&&!s.block)kick(s.p,'sup');}
   // 前にいて空いている味方へ渡す。囲まれている時や、長く持ちすぎた時は渡しやすくなる。
   if(!act.fire&&!act.sup&&me.ammo>=1&&held>.35&&think){
    const need=held>2.2||me.hp<char.hp*.45?0:pressed?1.5:4,own=space(me);
    const to=mates.filter(m=>{const d=dist(m,me);return d>2&&d<BALL.kick.distance+.5&&lineClear(me,m,rects,BALL.radius+.05);}).map(m=>({m,n:(m.y-me.y)*dir+(space(m)-own)*.9-inLane(me,m,.8)*5})).filter(x=>x.n>need).sort((x,y)=>y.n-x.n)[0];
-   if(to){const d=dist(me,to.m),lead=Math.min(1.2,d*.12);kick({x:to.m.x,y:to.m.y+dir*lead},'fire');}
+   if(to){const d=dist(me,to.m),on=Math.min(1.2,d*.12);kick({x:to.m.x,y:to.m.y+dir*on},'fire');}
    else if(held>3&&pressed&&threat.d<3){const x=Math.min(map.w-2,Math.max(2,me.x+(me.x<threat.x?-3:3))),p={x,y:me.y+dir*6};if(lineClear(me,p,rects,BALL.radius))kick(p,'fire');}
   }
   // 敵を避けながら運ぶ。最短の向きから左右にずらした中で、進みと空きのつり合いが一番良い向きへ。
@@ -81,7 +83,7 @@ function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
  if(shot&&v>4){const p=cut();if(p)return {to:p,fight:false};}
  // 守り役（弱いCPUほど戻るのが遅い）：ゴールに一番近いCPUが1人、必ず球とゴールの間に残る。人には任せない。
  const g0={x:home.x+home.w/2,y:home.line},lost=b.o!==null&&!owner,keepers=team3.filter(p=>info[p.id].cpu&&p.id!==b.o).sort((p,q)=>dist(p,g0)-dist(q,g0)||p.id-q.id);
- if(team3.length>1&&keepers[0]?.id===me.id&&(shot||deep<(cpu.rate-.75)*22)&&!(rank===0&&b.o===null)){
+ if(!(push&&!lost&&!shot)&&team3.length>1&&keepers[0]?.id===me.id&&(shot||deep<(cpu.rate-.75)*22)&&!(rank===0&&b.o===null)){
   const d=dist(b,g0)||1,out=deep<-4?Math.min(d*.5,3.2):Math.min(d*.45,7),to={x:g0.x+(b.x-g0.x)/d*out,y:g0.y+(b.y-g0.y)/d*out};
   // 目の前まで来たら、待たずに体を寄せて撃つ。
   if(lost&&dist(me,b)<3.2&&(me.y-b.y)*dir<.5)return {to:{x:b.x+(g0.x-b.x)/d*.8,y:b.y+(g0.y-b.y)/d*.8},fight:false,hold:true};
@@ -92,12 +94,15 @@ function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
   const others=team3.filter(p=>p.id!==owner.id).sort((p,q)=>(q.y-p.y)*dir||p.id-q.id),runner=others[0].id===me.id;
   if(runner){
    if(!cpu.run||now>=cpu.runAt||!lineClear(owner,cpu.run,rects,BALL.radius)){let best=-Infinity;cpu.runAt=now+15;for(const dx of [-5,-2.5,0,2.5,5])for(const dy of [2.5,4.5,6.5]){const p=into({x:owner.x+dx,y:owner.y+dir*dy});if(rects.some(r=>circleHitsRect(p.x,p.y,.5,r)))continue;const n=(p.y-owner.y)*dir*.5+space(p)*.8-inLane(owner,p)*3-(lineClear(owner,p,rects,BALL.radius)?0:4)-dist(me,p)*.25;if(n>best){best=n;cpu.run=p;}}}
-   return {to:cpu.run??mouth(goal),fight:fight&&near.d<3.5};
+   // ゴール前に立つ敵を先にどかす。
+   const wall=smart&&[...foes].sort((p,q)=>dist(p,mouth(goal))-dist(q,mouth(goal)))[0];if(wall&&dist(wall,mouth(goal))<9)return {to:wall,fight:true};
+   return {to:cpu.run??mouth(goal),fight:fight&&(smart||near.d<3.5)};
   }
   const danger=[...foes].sort((p,q)=>dist(p,owner)-dist(q,owner))[0];return danger&&dist(danger,owner)<8?{to:danger,fight:true}:{to:into({x:owner.x+(me.x<owner.x?-2:2),y:owner.y-dir*1.5}),fight};
  }
  if(rank===0){
-  if(b.o===null)return {to:land,fight:false};
+  // 敵がにらむ球は、人数で勝つか、まわりが空くまで、無理に拾わない。
+  if(b.o===null){const hot=smart&&!push&&deep>-8&&near&&near.d<char.range&&foes.some(f=>dist(f,b)<4.5)&&!foes.some(f=>dist(f,land)<dist(me,land)&&dist(f,land)<2.5);return {to:land,fight:hot};}
   // 後ろから追うだけでは追いつけない。先に球とゴールの間へ回り込む。
   const d=dist(b,g0)||1;return (me.y-b.y)*dir>.5?{to:into({x:b.x+(g0.x-b.x)/d*3,y:b.y+(g0.y-b.y)/d*3}),fight:false}:{to:{x:b.x,y:b.y},fight:true};
  }
@@ -144,7 +149,7 @@ function breach(me,u,{view,map,team,mates,foes,info,rects,wood}){
  if(view.ball){
   const b=view.ball,g=map.goals[1-team],dir=team?-1:1,to=[.2,.5,.8].map(k=>({x:g.x+g.w*k,y:g.line})),r=BALL.radius+.05;
   // 敵が球を持っている間は守りが先。壊した壁は戻らないので、球が前にない時も、よく撃つ場所からの道を開けておく。
-  if(foes.some(f=>f.id===b.o)||dist(me,to[1])>15)return null;
+  if(foes.some(f=>f.id===b.o)&&(b.y-map.h/2)*dir<3||dist(me,to[1])>15)return null;
   const near=(g.line-b.y)*dir<11,mine=b.o===null||mates.some(m=>m.id===b.o);
   if(near&&mine)for(const p of to)ways.push({a:b,p,r,n:3});
   for(const x of [-5,0,5])for(const p of to)ways.push({a:{x:map.w/2+x,y:g.line-dir*7.5},p,r,n:1});
@@ -165,6 +170,9 @@ function breach(me,u,{view,map,team,mates,foes,info,rects,wood}){
   }}
  return best;
 }
+const BREAKERS=['rail','horse','cash','dive'];
+/** 相手ゴールの正面に残っている壁。ここが開くと、正面からシュートが通る。 */
+const gate=(map,team,wood)=>{const g=map.goals[1-team];return wood.filter(w=>Math.abs(w.y+w.h/2-g.line)>3&&Math.abs(w.y+w.h/2-g.line)<8&&Math.abs(w.x+w.w/2-g.x-g.w/2)<3);};
 /** 自分のゴール前の壁。守りに使うので、なるべく残す。 */
 const shelter=(map,team,w)=>{const g=map.goals[team];return Math.abs(w.y+w.h/2-g.line)<8&&Math.abs(w.x+w.w/2-g.x-g.w/2)<5;};
 /** meta: {size,players:[{id,team,char}]}、view: viewFor(state,team,me) */
@@ -189,6 +197,12 @@ export function think(cpu,meta,view,meId){
  const mates=view.players.filter(p=>p.alive&&!p.hidden&&info[p.id].team===team&&p.id!==meId);
  const plan=soccer?planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}):planSafe(cpu,{map,me,team,info,foes,mates,char,rects,now,go,rate:cpu.rate}),target=plan.to,charge=plan.fight;
  let m=go(target);
+ // ウルトがたまった壊し役は、手が空いていれば相手ゴール正面の壁に届く所まで出て、道を開けに行く。
+ const wall=soccer&&cpu.rate>.7&&BREAKERS.includes(char.super.type)?gate(map,team,wood):[];
+ if(wall.length&&me.sup>=char.charge&&view.ball.o!==meId&&!plan.hold&&me.hp>char.hp*.45&&!foes.some(f=>f.id===view.ball.o||f.d<3.5)){
+  const u=char.super,g=map.goals[1-team],dir=team?-1:1,x=g.x+g.w/2,y=wall.reduce((n,w)=>n+w.y+w.h/2,0)/wall.length,reach=Math.min(7,(u.range??u.distance)*.75);
+  const rush=mates.some(q=>dist(q,view.ball)<dist(me,view.ball));if(rush&&dist(me,{x,y})>reach)m=go({x:Math.min(x+2,Math.max(x-2,me.x)),y:y-dir*reach*.9});
+ }
  // 目標に近い敵とは適正距離を保って横に動く。
  const near=threat&&threat.d<char.range*.95;
  if(now>=cpu.strafeAt){cpu.strafe=random(cpu)<.5?-1:1;cpu.strafeAt=now+15+Math.floor(random(cpu)*20);}
@@ -250,9 +264,10 @@ export function think(cpu,meta,view,meId){
  if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<4)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
  // 壁を壊せるキャラは、味方のシュートや射線の道を開ける。自分のゴール前の壁は、球を持つ敵が迫っている時のほかは壊さない。
  // 狙いが下手なCPUは、敵に当てる分まで壁に使って弱くなるので、上手いCPUだけが狙って壊す。
- if(full&&cpu.rate>.7&&['rail','horse','cash','dive'].includes(sup.type)){
-  const way=random(cpu)<cpu.rate*.25?breach(me,sup,{view,map,team,mates,foes,info,rects,wood}):null;
+ if(full&&cpu.rate>.7&&BREAKERS.includes(sup.type)){
+  const way=random(cpu)<cpu.rate*.4?breach(me,sup,{view,map,team,mates,foes,info,rects,wood}):null;
   if(way)Object.assign(out,{sup:1,fire:0,ax:way.x,ay:way.y});
+  else if(wall.length&&out.sup===1&&!foes.some(f=>f.id===view.ball.o)&&!foes.some(f=>f.d<sup.range&&f.hp<=(sup.damage??0)))out.sup=0;
   else if(soccer&&out.sup===1&&!foes.some(f=>f.id===view.ball.o&&f.d<7)&&wrecks(me,sup,out.ax,out.ay,wood).some(w=>shelter(map,team,w)))out.sup=0;
  }
  const holder=foes.find(f=>f.ready&&view.ball?.o===f.id&&f.d<6),cage=holder??(close&&ratio(close)<.6?close:null);

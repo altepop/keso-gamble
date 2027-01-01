@@ -254,7 +254,7 @@ function applyDamage(s,list){
  const extra=[];
  const deal=h=>{
   const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))return;
-  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(by)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='grit'){p.grit=Math.min(c.trait.max,p.grit+real*c.trait.store);p.gritUntil=s.tick+ticks(c.trait.last);}
+  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(by)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(Math.max(0,p.hp),damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='grit'){p.grit=Math.min(c.trait.max,p.grit+real*c.trait.store);p.gritUntil=s.tick+ticks(c.trait.last);}
   emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(guard<1&&{far:1}),...(h.pop&&{pop:1})});
   by.stats.damage+=real;
   if(s.tick-p.threatAt<=ticks(3)){by.stats.guard++;p.threatAt=-999;}
