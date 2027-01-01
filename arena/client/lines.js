@@ -10,10 +10,10 @@ export const LINES={
  nagoya:['香川県民！','えぇ…（困惑）','勝ってんだよなぁ'],
  sasaki:['どの口が言ってんだ','説明してもらいましょうか','勝ったーーー！'],
 };
-/** 起きたことから、誰が何を言うか。down は倒した人と倒された人、goal は決めた人。自分のゴールに入れた人は言わない。 */
-export function linesFor(e,info){
- const say=(id,n,at)=>{const text=LINES[info[id]?.char]?.[n];return text?[{id,text,...(at&&{at})}]:[];};
- if(e.type==='down')return [...(e.by===e.id?[]:say(e.by,0)),...say(e.id,1,{x:e.x,y:e.y})];
- if(e.type==='goal'&&info[e.id]?.team===e.team)return say(e.id,2);
- return [];
+/** me の画面に出すせりふ。自分が倒した相手、自分を倒した相手、ゴールを決めた人の分だけ。なければ空。 */
+export function lineFor(e,info,me){
+ const say=(id,n)=>LINES[info[id]?.char]?.[n]??'';
+ if(e.type==='down')return e.id===me?(e.by===me?'':say(e.by,0)):e.by===me?say(e.id,1):'';
+ // 自分のゴールに入れてしまった人は言わない。
+ return e.type==='goal'&&info[e.id]?.team===e.team?say(e.id,2):'';
 }

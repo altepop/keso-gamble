@@ -3,7 +3,7 @@ import {dist} from '../shared/geometry.js';
 import {localLink,socketLink} from './link.js';
 import {createPurse} from './purse.js';
 import {ACTIONS,ICONS,STAMPS,UI,icon} from './icons.js';
-import {linesFor} from './lines.js';
+import {lineFor} from './lines.js';
 import {PAY,FIRST} from '../shared/pay.js';
 import {Game} from './game.js';
 import {readRates,applyRate,skillOf} from '../shared/rating.js';
@@ -218,14 +218,11 @@ function showStamp(m){
  const who=game?.info[m.id],s=STAMPS[m.i];if(!who||!s||!prefs.chat||$('game').hidden)return;bubbles.get(m.id)?.box.remove();
  const box=el('div',undefined,'bubble t'+who.team),pic=el('span');pic.innerHTML=icon(s[2]);pic.style.setProperty('--c',s[1]);box.append(mug(who.char),pic);bubbles.set(m.id,{box,until:performance.now()+2300});$('bubbles').append(box);sfx.play('pick',120);
 }
-/** せりふの吹き出し。倒された人は倒れた場所、ゴールは「ゴール！」の帯の下に出す。 */
-function speak(e){
- if(!prefs.talk||game.meta.drill||game.meta.lesson||game.meta.demo||$('game').hidden)return;
- for(const {id,text,at} of linesFor(e,game.info)){if(e.type==='goal'){$('call').append(el('em',text));continue;}const who=game.info[id];bubbles.get(id)?.box.remove();const box=el('div',undefined,'bubble line t'+who.team);box.append(mug(who.char),el('b',text));bubbles.set(id,{box,at,until:performance.now()+2300});$('bubbles').append(box);}
-}
+/** せりふ。視界をふさがないよう、地面の上には出さず、もともと出る札と帯の中に入れる。 */
+const quote=e=>prefs.talk&&!game.meta.drill&&!game.meta.lesson&&!game.meta.demo?lineFor(e,game.info,game.me):'';
 function placeStamps(){
  let row=0;for(const [id,b] of bubbles){if(performance.now()>b.until){b.box.remove();bubbles.delete(id);continue;}
-  const p=b.at??renderer.shown?.find(x=>x.id===id&&x.alive&&x.x!==undefined);b.box.classList.toggle('far',!p);if(p){const q=renderer.screen(p.x,p.y,3),o=$('stage'),w=b.w??=b.box.offsetWidth,x=Math.max(w/2+6,Math.min($('game').clientWidth-w/2-6,q.x+o.offsetLeft));b.box.style.translate=`calc(${x}px - 50%) calc(${Math.max(74,q.y+o.offsetTop-14)}px - 100%)`;}else b.box.style.translate=`0 ${120+row++*62}px`;}
+  const p=renderer.shown?.find(x=>x.id===id&&x.alive&&x.x!==undefined);b.box.classList.toggle('far',!p);if(p){const q=renderer.screen(p.x,p.y,3),o=$('stage'),w=b.w??=b.box.offsetWidth,x=Math.max(w/2+6,Math.min($('game').clientWidth-w/2-6,q.x+o.offsetLeft));b.box.style.translate=`calc(${x}px - 50%) calc(${Math.max(74,q.y+o.offsetTop-14)}px - 100%)`;}else b.box.style.translate=`0 ${120+row++*62}px`;}
 }
 // 訓練場。仲間にする前のキャラも使える。
 function drill(char,done){sfx.unlock();wide();link?.close();bout=null;game=null;input.reset();link=localLink(receive,{mode:'drill',name:prefs.name.trim()||'あなた',char,done});}
@@ -412,11 +409,11 @@ function call(title,sub='',team=null,char=null,ms=1700){const e=$('call');e.clas
 function down(e){
  const a=game.info[e.by],b=game.info[e.id],mine=e.by===game.me,me=e.id===game.me,help=e.help?.includes(game.me),from=renderer.shown?.find(p=>p.id===e.by);
  feed(a,b,mine||me||help);renderer.ko(e,from,['#d93a24','#1d4fa8'][a.team],mine||me);
- if(me){game.run=0;sfx.play('dead');haptic([60,40,90]);if(prefs.shake)renderer.shake=.5;pop(`${a.name}にやられた`,`復活まで ${game.meta.mode==='ball'?BALL.respawn:COMBAT.respawn}`,a.char,'dead',9000);$('hud').classList.add('dead');return;}
+ if(me){game.run=0;sfx.play('dead');haptic([60,40,90]);if(prefs.shake)renderer.shake=.5;pop(`${a.name}にやられた`,`復活まで ${game.meta.mode==='ball'?BALL.respawn:COMBAT.respawn}`,a.char,'dead',9000);const q=quote(e);if(q)$('pop').lastChild.append(el('em',`「${q}」`));$('hud').classList.add('dead');return;}
  if(mine){
   game.run=(game.run??0)+1;const foes=game.view.players.filter(p=>game.info[p.id].team!==game.team&&p.alive&&p.id!==e.id).length;
   sfx.play('ko',0,game.run);haptic([30,20,50]);if(prefs.shake){renderer.shake=Math.max(renderer.shake,.32);renderer.punch=1;}
-  pop(!foes&&game.meta.size>1?'全員撃破！':game.run>1?`${game.run}連続撃破！`:'撃破！',b.name,b.char,'win'+(game.run>2||!foes?' hot':''),1700);return;}
+  pop(!foes&&game.meta.size>1?'全員撃破！':game.run>1?`${game.run}連続撃破！`:'撃破！',quote(e)?`「${quote(e)}」`:b.name,b.char,'win'+(game.run>2||!foes?' hot':''),1700);return;}
  if(help){sfx.play('assist');pop('アシスト！',b.name,b.char,'help',1100);}sfx.play('down');
 }
 function events(){
@@ -450,8 +447,7 @@ function events(){
   else if(e.type==='overtime')call('延長戦','壁が消えた！ 次の1点で決まる',null,null,2600);
   else if(e.type==='kick'){sfx.play('kick');renderer.burst(e.x,e.y,e.power?'#ffd84a':'#e9f7d5',e.power?16:6,e.power?5:3);if(e.power&&prefs.shake)renderer.shake=.2;}
   else if(e.type==='bounce')sfx.play('bounce',80);else if(e.type==='grab'){sfx.play('pick');if(mine){haptic(15);banner('相手ゴールへ！',1);}}
-  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id].char,2300);}
-  speak(e);
+  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id].char,2300);const q=quote(e);if(q)$('call').append(el('em',q));}
  }
 }
 function read(){
