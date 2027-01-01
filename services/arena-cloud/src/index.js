@@ -70,7 +70,7 @@ export default {async fetch(request,env){
  const kept=path.startsWith(BASE+'/'),file=path.replace(/^\/v\/[a-f0-9]{16}(?=\/)/,'');
  if(file==='/arena/client/env.js')return text(PAGE_ENV('テスト版・KPは練習用'),200,'text/javascript');
  const name=file==='/arena/'?'/arena/index.html':file;if(!Object.hasOwn(files,name))return text('not found',404);
- let body=Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0));if(name.endsWith('.webmanifest'))body=JSON.stringify({...JSON.parse(new TextDecoder().decode(body)),name:'KESO ARENA テスト版',start_url:'/',scope:'/'});
+ let body=typeof files[name]==='string'?Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0)):files[name];if(name.endsWith('.webmanifest'))body=JSON.stringify({...JSON.parse(new TextDecoder().decode(body)),name:'KESO ARENA テスト版',start_url:'/',scope:'/'});
  if(name==='/arena/index.html')body=new TextDecoder().decode(body).replace('<head>',`<head>\n<base href="${BASE}/arena/">${PRELOAD}`);
  return new Response(body,{headers:{...HEAD,'cache-control':kept&&name!=='/arena/index.html'?'private, max-age=31536000, immutable':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
 }};

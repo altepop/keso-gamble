@@ -2,6 +2,10 @@
 import {AT,MARK} from './se.js';
 let ctx=null,out=null,volume=.5,bank=null,zero=0,loading=null,spot=null;
 export function unlock(){if(!ctx){const C=window.AudioContext??window.webkitAudioContext;if(!C)return;try{ctx=new C();out=ctx.createGain();const c=ctx.createDynamicsCompressor();c.threshold.value=-14;c.ratio.value=6;c.attack.value=.003;c.release.value=.12;out.connect(c).connect(ctx.destination);load();}catch{ctx=null;return;}}setVolume(volume);if(ctx.state==='suspended')ctx.resume().catch(()=>{});}
+/** 音の装置。曲も同じものを使う。 */
+export const context=()=>ctx;
+// 画面を離れている間は、曲も効果音も止める。
+globalThis.document?.addEventListener('visibilitychange',()=>{if(!ctx)return;(document.hidden?ctx.suspend():ctx.resume()).catch(()=>{});});
 const get=async()=>{const r=await fetch(new URL('se.mp3',import.meta.url));if(!r.ok)throw Error(r.status);return r.arrayBuffer();};
 /** 画面が落ち着いてから先に取り寄せておく。最初の試合から本物の音が鳴るように。 */
 export const warm=()=>loading??=get().catch(()=>null);

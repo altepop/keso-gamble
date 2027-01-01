@@ -28,3 +28,20 @@
 - 音のファイルを読み終わるまでと、読めなかった時は、`sfx.js` の合成音が代わりに鳴る。
 - 自分以外の音は、離れるほど小さくし、画面の左右に合わせて鳴らす。
 - Freesound は自動での検索を断っているので使っていない。
+
+# 音楽
+
+- メイン曲「KESO ARENA」：オーナーがSunoで制作（2027-01-01 受け取り、151BPM、54小節）。ロビーで流れる。原音は `music/assets/keso-arena.mp3`、ゲーム用に軽くしたものが `arena/client/theme.mp3`。
+- ほかの場面の曲：`services/arena/bgm.py` が式から作る13の部品（4小節ずつ）を、`arena/client/music.js` の `SCENES` が重ねて組む。速さ・低音の進み（ド→シ→ミ→ソ）・出だしの笛のふしをメイン曲に合わせた。素材は使っていない。
+
+| 場面 | 名前 |
+|---|---|
+| ロビー・キャラ・設定 | メイン曲 |
+| キャラ選び（15秒） | pick |
+| ケソストライカー | ball |
+| 金庫破り | vault |
+| 残り30秒・延長 | rush（小節の頭で切り替わる） |
+| 訓練場・案内・お手本・結果 | rest |
+
+作り直し：`python3 services/arena/bgm.py music/assets/keso-arena.mp3`。並びだけなら `SCENES` を直す。
+公開先は圧縮後3MBが上限。音のファイルは文字に直さず、そのままの形で送る（`services/arena-cloud/pack.mjs`）。

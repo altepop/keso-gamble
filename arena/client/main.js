@@ -17,16 +17,17 @@ import {ROAD,costOf,STEPS,isFirst,canRecruit,SPIN,PRIZES,spin,STARTERS,readRoste
 import {ALT,RARE,SKINS,PRICE,RATE,GEM_MIN,gemsOf,owns,wearing,skinName} from '../shared/skins.js';
 import {levelOf} from '../shared/level.js';
 import * as sfx from './sfx.js';
+import * as music from './music.js';
 import {COMMANDS,STOCK,cleanKeys,bind,usable,keyName,actionOf} from './keys.js';
 import {REWARDS,TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
 const $=id=>document.getElementById(id),KEY='keso-arena-v1';
-const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,homed:false,keys:null,marks:{},cross:true,mode:'ball',trio:[...STARTERS]};
+const prefs={char:'vdk',name:'',volume:50,music:40,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,homed:false,keys:null,marks:{},cross:true,mode:'ball',trio:[...STARTERS]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)??'{}'));}catch{}
 prefs.keys=cleanKeys(prefs.keys);prefs.marks={...prefs.marks};if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
 let waiting=null;
-const show=id=>{if(id!=='menu'&&waiting)listen(null);if(id==='title')callHome();for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;if(id==='roster')hang();};
+const show=id=>{if(id!=='menu'&&waiting)listen(null);if(id==='title')callHome();if(id==='result')music.scene('rest',2600);else if(id!=='game')music.scene(id==='match'&&$('match').classList.contains('drafting')?'pick':'theme');for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;if(id==='roster')hang();};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const haptic=n=>{if(prefs.buzz&&!game?.meta.demo)try{navigator.vibrate?.(n);}catch{}};
 
@@ -74,8 +75,8 @@ addEventListener('resize',orient);document.addEventListener('fullscreenchange',o
 async function wide(){if(!matchMedia('(pointer:coarse)').matches)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'});await screen.orientation?.lock?.('landscape');}catch{}}
 
 // 設定
-function apply(){sfx.setVolume(prefs.volume/100);const r=document.documentElement.style;r.setProperty('--pad',prefs.padsize/100);r.setProperty('--lift',prefs.padlift+'px');$('pads').classList.toggle('lefty',prefs.lefty);}
-for(const k of ['volume','padsize','padlift','name','lefty','shake','buzz','low','meter','chat','talk','cross']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
+function apply(){sfx.setVolume(prefs.volume/100);music.setVolume(prefs.music/100);const r=document.documentElement.style;r.setProperty('--pad',prefs.padsize/100);r.setProperty('--lift',prefs.padlift+'px');$('pads').classList.toggle('lefty',prefs.lefty);}
+for(const k of ['volume','music','padsize','padlift','name','lefty','shake','buzz','low','meter','chat','talk','cross']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
 apply();
 
 // キャラ選択。攻撃の形を小さな図で見せる。左が自分、右が相手。
@@ -368,9 +369,10 @@ $('quit').onclick=()=>leave();
 tapButtons($('game'),b=>b.id==='gadget');
 $('leave').onclick=()=>{if(game?.meta.demo)return closeDemo();if(game?.meta.drill||game?.meta.lesson)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
 $('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?.id?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:c?'途中でやめたので負けになります。':'');};
-addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
+// 最初の操作で音の装置が動く。電話などで止められた時も、次の操作で戻す。
+for(const k of ['pointerdown','pointerup','keydown'])addEventListener(k,()=>{sfx.unlock();music.start();});
 addEventListener('click',e=>{if(!e.target.closest?.('#pads')&&e.target.closest?.('button,[role=radio],summary'))sfx.tap();});
-addEventListener('load',()=>setTimeout(sfx.warm,1500),{once:true});
+addEventListener('load',()=>setTimeout(()=>sfx.warm().then(music.warm),1500),{once:true});music.scene('theme');
 
 function drawLobby(){
  if(room.phase==='lobby'&&$('game').hidden===false&&!game?.view)show('lobby');
@@ -459,6 +461,7 @@ const set=(id,t)=>{const e=$(id);if(e.textContent!==t)e.textContent=t;};
 function hud(){
  const v=game.view,m=game.meta,rule=ruleOf(m),soccer=m.mode==='ball',over=v.ph==='overtime',unit=soccer?'':'%';
  set('s0',v.sc[0]+unit);set('s1',v.sc[1]+unit);const left=Math.max(0,Math.ceil((over?v.ot+ticks(BALL.overtime)-(v.k-v.st):ticks(rule.time)-(v.k-v.st))/TICK));set('clock',`${Math.floor(left/60)}:${String(left%60).padStart(2,'0')}`);set('goal',over?'延長':soccer?`${rule.target}点先取`:'金庫の残り');
+ if(!$('game').hidden)music.scene(v.ph==='end'?null:m.drill||m.demo||m.lesson?'rest':over||left<=30?'rush':soccer?'ball':'vault');
  if(left<=10&&left>0&&!over&&v.ph==='play'&&v.k>=v.h&&hud.last!==left)sfx.play('count');hud.last=left;$('clock').classList.toggle('last',left<=10&&v.ph!=='end');
  {const wait=v.h-v.k;if(wait>0&&wait<=ticks(1.2)&&v.ph!=='end')banner('まもなく開始',.2);}
  const p=game.self(),c=p&&CHARS[game.info[p.id].char];if(p?.alive){if($('hud').classList.contains('dead')){$('hud').classList.remove('dead');if($('pop').className==='dead')$('pop').hidden=true;}const has=v.ball?.o===p.id;logo('attack',has?ACTIONS.kick:ACTIONS.aim,has?'シュート':'攻撃');$('attack').classList.toggle('ball',has);const s=$('super'),full=p.sup>=c.charge;s.style.setProperty('--c',full?100:p.sup/c.charge*100);s.classList.toggle('full',full);const G=$('gadget'),wait=Math.max(0,p.g-v.k),gc=ticks(c.gadget.cool);G.style.setProperty('--c',(1-wait/gc)*100);G.disabled=wait>0||has;set('gadgetlabel',wait>0?String(Math.ceil(wait/TICK)):'');logo('gadget',ICONS[game.info[p.id].char][1],c.gadget.name);G.classList.toggle('lucky',!!c.gadget.every&&!wait&&v.k>=p.ro);logo('super',has?ACTIONS.power:ICONS[game.info[p.id].char][0],has?'強シュート':c.super.name);}
@@ -526,7 +529,7 @@ function events(){
   else if(e.type==='overtime'){sfx.play('overtime');call('延長戦','壁が消えた！ 次の1点で決まる',null,null,2600);}
   else if(e.type==='kick'){sfx.play(e.power?'power':'kick');renderer.burst(e.x,e.y,e.power?'#ffd84a':'#e9f7d5',e.power?16:6,e.power?5:3);if(e.power&&prefs.shake)renderer.shake=.2;}
   else if(e.type==='bounce')sfx.play('bounce',80);else if(e.type==='grab'){sfx.play('grab');if(mine){haptic(15);banner('相手ゴールへ！',1);}}
-  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play(team||game.me===null?'goal':'conceded');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id],2300);const q=quote(e);if(q)$('call').append(el('em',q));}
+  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){music.duck(1.8);sfx.play(team||game.me===null?'goal':'conceded');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id],2300);const q=quote(e);if(q)$('call').append(el('em',q));}
  }
  sfx.place(null);
 }
