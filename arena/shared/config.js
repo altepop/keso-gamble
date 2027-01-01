@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.33';
+export const RULE_VERSION='arena-0.34';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -53,9 +53,9 @@ export const CHARS={
   super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前には壁が立たない。'},
   gadget:{type:'recall',name:'帰還',cool:5,damage:550,speed:20,text:'残っている皿を、全部まとめて手元へ呼び戻す。壁も越えて帰ってきて、途中の敵1人に1皿550ダメージ。'},
   trait:{type:'bias',name:'偏りまくり',need:3,root:1,text:'1回の帰還で皿が3枚当たった敵は、1秒間その場から動けない。'}},
- kobe:{color:'#a3193f',play:'止まって直線、横に動いてカーブ。1発が最重量',name:'神戸',kind:'尖り',hard:3,weapon:'狙撃銃',skill:'カーブショットと位置取り。足が一番遅いので、狙われたら逃げきれない',title:'オペを持つ男',role:'一番の長射程',hp:4300,speed:2.4,reload:2.2,charge:4,range:11,
+ kobe:{color:'#a3193f',play:'止まって直線、横に動いてカーブ。1発が最重量',name:'神戸',kind:'尖り',hard:3,weapon:'狙撃銃',skill:'カーブショットと位置取り。足が一番遅いので、狙われたら逃げきれない',title:'オペを持つ男',role:'一番の長射程',hp:4300,speed:2.4,reload:2.2,charge:6,range:11,
   attack:{type:'snipe',name:'オペ',damage:2500,still:.3,moving:.55,open:.6,cross:4,speed:22,radius:.12,text:'一番遠くまで届く、一番重い1発。止まって撃つとまっすぐ。横に動きながら撃つとカーブショットになり、壁の横を回って、狙った所でちょうど戻ってくる。前後に動きながらだと威力が55%に落ちる。'},
-  super:{type:'rail',name:'ルーレット',damage:3200,delay:.75,width:1,range:14,text:'0.75秒かまえて、赤黒の特大の一発に全部賭ける。14マス先まで全部の壁と敵を貫き、壊せる壁は壊す。1人でも当たると、払い戻しでオペの弾が満タンになる。撃つ線は相手にも見える。'},
+  super:{type:'rail',name:'ルーレット',damage:3200,delay:.75,width:1,range:14,refund:1,text:'0.75秒かまえて、赤黒の特大の一発に全部賭ける。14マス先まで全部の壁と敵を貫き、壊せる壁は壊す。1人でも当たると、払い戻しでオペの弾が1発戻る。撃つ線は相手にも見える。'},
   gadget:{type:'meal',name:'大盛り完食',cool:16,time:2,heal:.4,slow:.6,text:'2秒かけて食べ、HPを40%回復する。食べている間は足がさらに遅い。'},
   trait:{type:'geo',name:'ジオゲッサー',radius:6,kick:1.3,text:'6マス以内なら、草むらに隠れた敵の居場所を当てる。パワー系なのでシュートも30%遠くへ飛ぶ。足は遅い。'}},
  mechael:{color:'#2f62c9',play:'札束の山を並べて、まとめて爆発させる',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:5.5,

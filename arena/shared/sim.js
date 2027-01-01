@@ -362,7 +362,7 @@ function stepHazards(s,hits){
   if(h.type==='rail'){
    // 賭けの一発。壁を無視して線の上を全部貫く。撃つ前に倒されたら不発。
    if(!by.alive)return false;const X=h.x+h.dx*h.left,Y=h.y+h.dy*h.left,hit=foes.filter(p=>!isAway(s,p)&&segCircle(h.x,h.y,X,Y,p.x,p.y,h.r+RADIUS)<=1);
-   for(const p of hit)hits.push({target:p,by:h.by,damage:h.damage});if(hit.length)by.ammo=AMMO;
+   for(const p of hit)hits.push({target:p,by:h.by,damage:h.damage});if(hit.length)by.ammo=Math.min(AMMO,by.ammo+CHARS[by.char].super.refund);
    for(const w of breakables(s))if(w.team!==h.team&&segRect(h.x,h.y,X,Y,w,h.r)<=1)chip(s,w,by,h.damage,1);
    emit(s,'rail',{x:h.x,y:h.y,dx:r3(h.dx),dy:r3(h.dy),l:h.left,id:h.by,n:hit.length});return false;
   }
