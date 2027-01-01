@@ -139,8 +139,14 @@ export class Renderer{
   }
   for(const w of v.walls){const m=this.keep('w'+w.id,()=>{const q=new T.Group();q.add(part('box',[w.w,.75,w.h],'#ffd23f',[0,.4,0]));const long=Math.max(w.w,w.h);for(let i=0;i<5;i++){const o=-long/2+long*(i+.5)/5;q.add(part('box',w.w>w.h?[.26,.77,w.h+.02]:[w.w+.02,.77,.26],'#2a1a12',w.w>w.h?[o,.4,0]:[0,.4,o]));}for(const o of [-1,1])q.add(part('ball',[.12],'#ff5a3c',w.w>w.h?[o*w.w/2.2,.9,0]:[0,.9,o*w.h/2.2],[0,0,0],{emissive:'#c42410'}));return q;});m.position.set(...P(w.x+w.w/2,w.y+w.h/2,w.u-now<20&&Math.floor(now/3)%2?-.08:0));}
   for(const z of v.zones){const m=this.keep('z'+z.id,()=>{const q=new T.Group();q.add(this.flat(new T.CircleGeometry(z.r,32),'#4fc3e6',.022,.45),this.flat(new T.RingGeometry(z.r-.07,z.r,32),TEAM_COLORS[z.t],.024,.9));return q;});m.position.set(...P(z.x,z.y));m.children[0].material.opacity=.45*Math.min(1,(z.u-now)/20);}
+  // 藤村の皿：残っている間は組の色の輪。自分の皿には、帰ってくる道も描く。
+  for(const q of v.plates){
+   const m=this.keep('p'+q.id,()=>{const o=new T.Group();o.add(part('tube',[.34,.24,.1],'#fffdf4',[0,.06,0]),part('ring',[.3,.035],TEAM_COLORS[q.t],[0,.11,0],[Math.PI/2,0,0]));const u=sushi(.5);u.position.y=.2;o.add(u,this.flat(new T.RingGeometry(.44,.54,28),TEAM_COLORS[q.t],.03));return o;}),u=m.userData;
+   u.x??=q.x;u.y??=q.y;const k=1-Math.exp(-dt*25);u.x+=(q.x-u.x)*k;u.y+=(q.y-u.y)*k;m.position.set(...P(u.x,u.y,q.b?.5:0));m.rotation.y=q.b?now*.5:0;m.visible=q.b||q.u-now>30||Math.floor(now/4)%2===0;
+   const own=q.by===g.me&&this.shown.find(p=>p.id===g.me&&p.x!==undefined);if(own){const l=this.keep('pl'+q.id,()=>this.flat(new T.PlaneGeometry(1,.3),'#ff8a5c',.03,.3)),x=own.x-u.x,y=own.y-u.y;l.position.set(...P(u.x+x/2,u.y+y/2,.03));l.rotation.y=Math.atan2(y,x);l.scale.x=Math.hypot(x,y)||.01;l.material.opacity=now>=(v.players.find(p=>p.id===g.me)?.g??0)?.38:.1;}
+  }
   // 帰還の印は本人だけに見せる。
-  const home=v.players.find(p=>p.id===g.me)?.rt;if(home){const m=this.keep('home',()=>{const q=new T.Group();q.add(this.flat(new T.RingGeometry(.42,.55,32),'#ffd84a',.05,.95),this.flat(new T.CircleGeometry(.42,32),'#ffd84a',.045,.3));return q;});m.position.set(...P(home.x,home.y));m.children[1].scale.setScalar(Math.max(.01,1-(home.at-now)/ticks(g.info[g.me].char==='nagoya'?CHARS.nagoya.super.time+CHARS.nagoya.super.stay:CHARS.fujimura.gadget.delay)));}
+  const home=v.players.find(p=>p.id===g.me)?.rt;if(home){const m=this.keep('home',()=>{const q=new T.Group();q.add(this.flat(new T.RingGeometry(.42,.55,32),'#ffd84a',.05,.95),this.flat(new T.CircleGeometry(.42,32),'#ffd84a',.045,.3));return q;});m.position.set(...P(home.x,home.y));m.children[1].scale.setScalar(Math.max(.01,1-(home.at-now)/ticks(CHARS.nagoya.super.time+CHARS.nagoya.super.stay)));}
   for(const h of v.haz){
    const foe=h.t!==g.team,col=TEAM_COLORS[h.t],p=Math.min(1,Math.max(0,(now-h.s)/(h.at-h.s)));
    if(h.type==='lob'){
@@ -207,7 +213,7 @@ export class Renderer{
    const u=this.actors[p.id].userData;if(u.ghost===undefined||p.hp>u.ghost)u.ghost=p.hp;if(p.hp!==u.seen){if(p.hp<u.seen)u.wait=.28;u.seen=p.hp;}u.wait=Math.max(0,(u.wait??0)-dt);if(!u.wait)u.ghost=Math.max(p.hp,u.ghost-max*1.6*dt);const low=p.hp<max*.3;
    c.fillStyle='#22160f';c.fillRect(x-2.5,y-2.5,W+5,H+5);c.fillStyle='#5b4a40';c.fillRect(x,y,W,H);c.fillStyle='#fff';c.fillRect(x,y,W*Math.min(1,u.ghost/max),H);c.fillStyle=low&&Math.floor(now/4)%2?'#ffe14a':mine?'#5fd13f':i.team===g.team?'#4aa8ff':'#ff4b36';c.fillRect(x,y,W*Math.min(1,p.hp/max),H);c.fillStyle='#ffffff55';c.fillRect(x,y,W*Math.min(1,p.hp/max),H*.36);text(String(p.hp),s.x,y+H-1.5*k,15,'#fff','#22160f');
    if(mine)for(let a=0;a<AMMO;a++){const w=(W-4)/3;c.fillStyle='#2a1a12';c.fillRect(x+a*(w+2)-1,y+H+2,w+2,6*k);c.fillStyle='#ffb52e';c.fillRect(x+a*(w+2),y+H+3,w*Math.min(1,Math.max(0,p.ammo-a)),4*k);}
-   const tags=[p.fx&1&&['ダイヤ','#7fe6f5'],p.fx&2&&['減速','#8fd3f0'],p.fx&4&&!(p.fx&1)&&['加速','#b8f59a'],p.fx&16&&['引退中','#ddd'],p.fx&32&&['帰還まち','#ffd84a'],p.fx&256&&['幽閉中','#8fc7ff'],p.fx&512&&['温泉中','#ddd'],p.fx&4096&&['食事中','#b8f59a'],p.bs&&['偏り'+p.bs,'#ff9d7a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-18*k,10,f));
+   const tags=[p.fx&1&&['ダイヤ','#7fe6f5'],p.fx&2&&!(p.fx&(64|256))&&['減速','#8fd3f0'],p.fx&4&&!(p.fx&1)&&['加速','#b8f59a'],p.fx&16&&['引退中','#ddd'],p.fx&32&&['帰還まち','#ffd84a'],p.fx&256&&['幽閉中','#8fc7ff'],p.fx&512&&['温泉中','#ddd'],p.fx&4096&&['食事中','#b8f59a'],p.fx&64&&['動けない','#ff9d7a']].filter(Boolean);tags.forEach(([t,f],i)=>text(t,s.x+(i-(tags.length-1)/2)*40*k,y-18*k,10,f));
    // 段階は使いどころを考えるものなので、数字ではなく目盛りで見せる。
    if(mine&&CHARS[i.char].trait.type==='escalate')for(let a=0;a<5;a++){c.fillStyle='#2a1a12';c.fillRect(x+a*W/5,y+H+10*k,W/5-1,8*k);c.fillStyle=a<p.lv?'#ff5a3c':'#6b5443';c.fillRect(x+a*W/5+1,y+H+11*k,W/5-3,6*k);}
    if(mine&&p.sc)text('構えた',s.x,y+H+24*k,10,'#ffd84a');

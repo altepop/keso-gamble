@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.19';
+export const RULE_VERSION='arena-0.20';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -48,11 +48,11 @@ export const CHARS={
   super:{type:'share',name:'均等配分',radius:4.5,range:4.5,heal:950,text:'半径4.5マスの味方とHPを割合で等しく分け合い、そのうえで全員のHPを950回復する。瀕死の味方を救う。'},
   gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールも落とす。'},
   trait:{type:'distance',name:'良かったこの距離で',far:4,cut:.25,radius:3,text:'4マス以上離れた敵からの攻撃は、離れているおかげで25%減る。3マス以内の味方にも同じように効く。'}},
- fujimura:{color:'#ff8fa0',play:'遠くの1人に、当て続ける',name:'藤村',kind:'尖り',hard:3,weapon:'ロケット',skill:'一点集中。遠くの同じ敵に、外さず当て続ける',title:'何事も偏る男',role:'遠くから一点狙い',hp:4600,speed:2.7,reload:1.6,charge:5,range:8.7,
-  attack:{type:'single',name:'サーモンロケット',damage:1500,speed:12.5,radius:.16,splash:1,share:.5,text:'偏食なのでサーモンしか撃たない。遠くまでまっすぐ飛んで破裂し、直撃した敵のそばにいる敵にも半分のダメージ。'},
+ fujimura:{color:'#ff8fa0',play:'皿をならべて、一気に手元へ呼び戻す',name:'藤村',kind:'尖り',hard:3,weapon:'寿司皿',skill:'皿の置き場所。敵が、残した皿と自分の間に来た時に呼び戻す',title:'何事も偏る男',role:'遠くから一点狙い',hp:4600,speed:2.7,reload:1.6,charge:5,range:8.7,
+  attack:{type:'single',name:'サーモン一択',damage:1200,speed:12.5,radius:.16,plate:6,text:'偏食なのでサーモンしか投げない。敵を突き抜けて遠くまで飛び、届いた場所に皿が6秒残る。'},
   super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前には壁が立たない。'},
-  gadget:{type:'return',name:'3秒後帰還',cool:14,delay:3,text:'押した場所へ、3秒後に帰ってくる。攻めてから一瞬で逃げられる。ボールを持っていると帰れない。'},
-  trait:{type:'bias',name:'偏りまくり',step:.15,max:3,text:'同じ敵に続けて当てるほどダメージが15%ずつ増え、最大45%増。別の敵に直撃させると最初に戻る。'}},
+  gadget:{type:'recall',name:'帰還',cool:5,damage:550,speed:20,text:'残っている皿を、全部まとめて手元へ呼び戻す。壁も越えて帰ってきて、途中の敵1人に1皿550ダメージ。'},
+  trait:{type:'bias',name:'偏りまくり',need:3,root:1,text:'1回の帰還で皿が3枚当たった敵は、1秒間その場から動けない。'}},
  kobe:{color:'#a3193f',play:'止まって直線、横に動いてカーブ。1発が最重量',name:'神戸',kind:'尖り',hard:3,weapon:'狙撃銃',skill:'カーブショットと位置取り。足が一番遅いので、狙われたら逃げきれない',title:'オペを持つ男',role:'一番の長射程',hp:4300,speed:2.4,reload:2.2,charge:4,range:11,
   attack:{type:'snipe',name:'オペ',damage:2500,still:.3,moving:.55,open:.6,cross:4,speed:22,radius:.12,text:'一番遠くまで届く、一番重い1発。止まって撃つとまっすぐ。横に動きながら撃つとカーブショットになり、壁の横を回って、狙った所でちょうど戻ってくる。前後に動きながらだと威力が55%に落ちる。'},
   super:{type:'rail',name:'ルーレット',damage:3200,delay:.75,width:1,range:14,text:'0.75秒かまえて、赤黒の特大の一発に全部賭ける。14マス先まで全部の壁と敵を貫き、壊せる壁は壊す。1人でも当たると、払い戻しでオペの弾が満タンになる。撃つ線は相手にも見える。'},

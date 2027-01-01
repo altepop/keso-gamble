@@ -340,6 +340,7 @@ function events(){
   else if(e.type==='hit'){const by=e.by===game.me;sfx.play(mine?'hurt':by?'hit':'far');renderer.flash(e.id);if(mine||by){renderer.damage(e.id,e.x,e.y,e.damage,mine?'#ff6a4d':'#fff',e.far&&mine?'　この距離で':e.blame?'　お前のせい':'');renderer.ring(e.x,e.y,mine?'#ff6a4d':'#ffffff',.9,.22);}renderer.burst(e.x,e.y,mine?'#ff8a70':'#fff2b8',mine||by?9:4,4);if(mine){const q=$('pain');q.style.animation='none';void q.offsetWidth;q.style.animation='';q.className='on';haptic(20);if(prefs.shake)renderer.shake=Math.min(.35,renderer.shake+.1);}}
   else if(e.type==='gadget'){sfx.play('gadget');renderer.number(e.x,e.y,e.name,'#b8f59a');if(e.r)renderer.burst(e.x,e.y,'#b8f59a',20,5);}
   else if(e.type==='rise'){if(mine){sfx.play('charged',150);renderer.number(e.x,e.y,e.n===5?'エスカレーション最大！':`エスカレーション${e.n}`,'#ffd84a');}}
+  else if(e.type==='root'){sfx.play('block');renderer.number(e.x,e.y,'動けない！','#ff9d7a');renderer.ring(e.x,e.y,'#ff9d7a',1.6);}
   else if(e.type==='taunt'){sfx.play('block');renderer.number(e.x,e.y,'弱くない？','#ffd84a');renderer.burst(e.x,e.y,'#f07f2e',22,5);}
   else if(e.type==='heal'){sfx.play('heal',150);if(e.n>=50)renderer.number(e.x,e.y,'＋'+e.n,'#b8f59a');}
   else if(e.type==='share'){renderer.burst(e.x,e.y,'#ffd23f',10,3);}else if(e.type==='back'){sfx.play('charged',200);renderer.number(e.x,e.y,'復帰します','#b8f59a');}

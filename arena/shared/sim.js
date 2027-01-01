@@ -4,7 +4,7 @@ import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToS
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
-const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,bias:null,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,sushiAt:0,mockUntil:0,mock:1,dive:null,taunt:null});
+const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,sushiAt:0,mockUntil:0,mock:1,dive:null,taunt:null});
 export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
 /** 端末から来た値を安全な範囲に揃える。fire/sup は 0=なし 1=照準あり 2=自動照準。 */
@@ -18,7 +18,7 @@ export function cleanInput(i){
 export function createMatch({seats,size=3,seed=1,mode='vault',map:chosen,id='local'}){
  const mapId=MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
  const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],
-  walls:[],zones:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
+  walls:[],zones:[],plates:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
   wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null,safes:mode==='vault'?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
  if(s.safes.length)s.score=[100,100];
  const counts=[0,0];
@@ -115,7 +115,7 @@ function fire(s,p,input,mode,walls){
   const n=a.count;for(let i=0;i<n;i++)bullet(s,p,aim.ang+(i/(n-1)-.5)*a.arc,a,c.range,volley);
  }
  else if(a.type==='wave')bullet(s,p,aim.ang,a,c.range,volley,{pierce:[],mend:a.mend});
- else if(a.type==='single'){const use=a.spend&&p.level>0;bullet(s,p,aim.ang,use?{...a,damage:a.damage*(1+a.spend)}:a,c.range,volley,{splash:a.splash,share:a.share});if(use)p.level--;}
+ else if(a.type==='single'){const use=a.spend&&p.level>0;bullet(s,p,aim.ang,use?{...a,damage:a.damage*(1+a.spend)}:a,c.range,volley,a.plate?{plate:a.plate,pierce:[]}:{});if(use)p.level--;}
  else if(a.type==='blast')bullet(s,p,aim.ang,a,aim.len,volley,{blast:a.blast});
  else if(a.type==='snipe')snipe(s,p,input,aim,a,c.range,volley);
  else s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len,y:p.y+aim.y*aim.len,r:a.radius,damage:a.damage,start:s.tick,at:s.tick+ticks(a.delay),volley});
@@ -167,8 +167,8 @@ function useGadget(s,p){
  else if(g.type==='guard')p.guardUntil=s.tick+ticks(g.time);
  else if(g.type==='cloak'){p.cloakUntil=s.tick+ticks(g.time);p.revealUntil=0;p.gadgetAt=s.tick+ticks(g.cool);p.invulnUntil=0;emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:0});return;}
  else if(g.type==='meal'){if(p.hp>=c.hp)return emit(s,'empty',{id:p.id});p.mealUntil=s.tick+ticks(g.time);}
- else if(g.type==='return')p.home={x:p.x,y:p.y,at:s.tick+ticks(g.delay)};
- p.gadgetAt=s.tick+ticks(g.cool);acted(s,p,g.type==='shove');p.revealUntil=Math.max(p.revealUntil,s.tick+ticks(COMBAT.revealFor));emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:g.radius??0});
+ else if(g.type==='recall'){const mine=s.plates.filter(q=>q.by===p.id&&!q.back);if(!mine.length)return emit(s,'empty',{id:p.id});const back={volley:s.nextId++,n:{}};for(const q of mine)Object.assign(q,{back,hit:[],until:s.tick+ticks(3)});}
+ p.gadgetAt=s.tick+ticks(g.cool);acted(s,p,['shove','recall'].includes(g.type));p.revealUntil=Math.max(p.revealUntil,s.tick+ticks(COMBAT.revealFor));emit(s,'gadget',{id:p.id,x:p.x,y:p.y,name:g.name,r:g.radius??0});
 }
 /** 予約した帰還。持ち物があるとき、印の上に壁があるときは帰れない。 */
 function comeHome(s,p,walls){
@@ -183,7 +183,7 @@ function pace(s,p){
  if(s.tick<p.mealUntil)down=Math.min(down,c.gadget.slow);
  for(const e of s.players){const q=CHARS[e.char].trait;if(q.type==='scary'&&e.alive&&e.team!==p.team&&dist(e,p)<=q.radius&&!isHidden(s,e))down=Math.min(down,q.slow);}
  if(s.tick<p.mockUntil)down=Math.min(down,p.mock);
- if(s.tick<p.guardUntil)down=0; // 幽閉中は動けない
+ if(s.tick<Math.max(p.guardUntil,p.rootUntil))down=0; // 幽閉中と足止め中は動けない
  return c.speed*up*down;
 }
 /** 技の途中に毎回進めるもの：食事・温泉・寿司の回復、戦車、煽りの着地。 */
@@ -218,13 +218,12 @@ function useSuper(s,p,input,mode,walls){
  else s.hazards.push({...base,type:'triangle',x:p.x+aim.x*aim.len,y:p.y+aim.y*aim.len,r:u.size});
  return true;
 }
-/** 攻めた側の特性による倍率。弱い者いじめ・2番手・エスカレーション・偏りまくり。 */
-function edge(s,by,p,h){
+/** 攻めた側の特性による倍率。弱い者いじめ・2番手・エスカレーション。 */
+function edge(s,by,p){
  const t=CHARS[by.char].trait,near=k=>s.tick-(k??-999)<=ticks(t.last);
  if(t.type==='bully')return p.hp<=CHARS[p.char].hp*t.under?1+t.bonus:1;
  if(t.type==='second')return near(by.hitBy[p.id])||s.players.some(q=>q!==by&&q.team===by.team&&near(p.hitBy[q.id]))?1+t.bonus:1;
  if(t.type==='escalate')return 1+t.damage*by.level;
- if(t.type==='bias'&&h.volley!==undefined){const n=by.bias?.id===p.id?by.bias.n:0;by.bias={id:p.id,n:Math.min(t.max,n+1)};return 1+t.step*n;}
  return 1;
 }
 /** 良かったこの距離で：離れた敵からの攻撃を減らす。そばの味方にも効き、何人いても重ならない。 */
@@ -239,13 +238,14 @@ function applyDamage(s,list){
  const blame=[];
  for(const h of list){
   const p=h.target,by=s.players.find(x=>x.id===h.by);if(!p.alive||s.tick<p.invulnUntil||isAway(s,p))continue;
-  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(s,by,p,h)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='blame')blame.push([p,by,Math.round(real*c.trait.back)]);
+  const c=CHARS[p.char],guard=farGuard(s,by,p),mul=edge(s,by,p)*guard*(s.tick<p.guardUntil?1-c.gadget.cut:1)*(1-(c.trait.type==='escalate'?c.trait.cut*p.level:0)),damage=Math.round(h.damage*mul),real=Math.min(p.hp,damage);p.hp-=damage;p.hurt=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);p.killer=by;p.hitBy[by.id]=s.tick;if(c.trait.type==='blame')blame.push([p,by,Math.round(real*c.trait.back)]);
   emit(s,'hit',{id:p.id,by:h.by,x:p.x,y:p.y,damage,...(guard<1&&{far:1})});
   by.stats.damage+=real;
   if(s.tick-p.threatAt<=ticks(3)){by.stats.guard++;p.threatAt=-999;}
   if(carrying(s,p))by.threatAt=s.tick;
   if(h.volley!==undefined&&credit(s,by,h.volley)&&h.fist)rise(s,by,1);
   if(h.mock){p.mockUntil=s.tick+ticks(h.mock.last);p.mock=h.mock.slow;}
+  if(h.plate&&++h.plate[p.id]===CHARS[by.char].trait.need){p.rootUntil=s.tick+ticks(CHARS[by.char].trait.root);emit(s,'root',{id:p.id,x:p.x,y:p.y});}
   if(h.push){const v=h.push.distance/.2;p.push={vx:h.push.x*v,vy:h.push.y*v,left:ticks(.2)};p.dash=null;if(s.ball?.owner===p.id)loose(s,p);}
  }
  // 他責：返す分では倒さず、返された分をさらに返すこともない。
@@ -281,11 +281,21 @@ function stepShots(s,walls,hits){
    if(b.blast){if(wood&&!who&&wood.team!==b.team)chip(s,wood,by(),b.damage,0,b.volley);const k=Math.max(0,t-.02);pop(s,b,b.x+(nx-b.x)*k,b.y+(ny-b.y)*k,hits);}
    else if(who)hits.push({target:who,by:b.by,damage:b.damage,volley:b.volley});
    else if(wood&&wood.team!==b.team)chip(s,wood,by(),b.damage,0,b.volley);
-   // 直撃の爆風。直撃した本人には重ねず、「偏り」も動かさない。
-   if(b.splash){const k=Math.max(0,t-.02),x=b.x+(nx-b.x)*k,y=b.y+(ny-b.y)*k;for(const p of s.players)if(p!==who&&p.alive&&p.team!==b.team&&Math.hypot(p.x-x,p.y-y)<=b.splash+RADIUS&&lineClear({x,y},p,stone))hits.push({target:p,by:b.by,damage:b.damage*b.share});emit(s,'boom',{x,y,r:b.splash});}
+   if(b.plate)dish(s,b,b.x+(nx-b.x)*Math.max(0,t-.15),b.y+(ny-b.y)*Math.max(0,t-.15));
    return false;
   }
-  b.x=nx;b.y=ny;b.left-=len;const fly=b.left>EPS&&nx>0&&ny>0&&nx<map.w&&ny<map.h;if(!fly&&b.blast)pop(s,b,nx,ny,hits);return fly;
+  b.x=nx;b.y=ny;b.left-=len;const fly=b.left>EPS&&nx>0&&ny>0&&nx<map.w&&ny<map.h;if(!fly&&b.blast)pop(s,b,nx,ny,hits);if(!fly&&b.plate)dish(s,b,nx,ny);return fly;
+ });
+}
+/** 藤村の皿。届いた所に残り、呼ばれると壁を越えて持ち主へ帰る。 */
+function dish(s,b,x,y){s.plates.push({id:s.nextId++,by:b.by,team:b.team,x,y,until:s.tick+ticks(b.plate),back:null});}
+function stepPlates(s,hits){
+ s.plates=s.plates.filter(q=>{
+  const p=s.players.find(x=>x.id===q.by);if(!p.alive||s.tick>=q.until)return false;if(!q.back)return true;
+  const g=CHARS.fujimura.gadget,d=dist(q,p),len=Math.min(d,g.speed*DT),nx=d?q.x+(p.x-q.x)/d*len:q.x,ny=d?q.y+(p.y-q.y)/d*len:q.y;
+  for(const e of s.players)if(e.alive&&e.team!==q.team&&!q.hit.includes(e.id)&&!isAway(s,e)&&segCircle(q.x,q.y,nx,ny,e.x,e.y,RADIUS+.2)<=1){q.hit.push(e.id);q.back.n[e.id]??=0;hits.push({target:e,by:q.by,damage:g.damage,volley:q.back.volley,plate:q.back.n});}
+  for(const w of s.safes)if(w.team!==q.team&&!q.hit.includes('safe')&&segRect(q.x,q.y,nx,ny,w,.1)<=1){q.hit.push('safe');chip(s,w,p,g.damage,0,q.back.volley);}
+  q.x=nx;q.y=ny;return d-len>.05;
  });
 }
 /** 名古屋のお湯を足元にためる。 */
@@ -336,7 +346,7 @@ function judge(s){
  finish(s,a===b?null:a>b?0:1,a===b?'draw':broken?'target':'time');
 }
 function kickoff(s,wait,raw=false){
- const map=MAPS[s.mapId],n=[0,0];if(!raw)s.hold=s.tick+ticks(wait);s.kickoffAt=null;s.shots=[];s.hazards=[];s.walls=[];s.zones=[];
+ const map=MAPS[s.mapId],n=[0,0];if(!raw)s.hold=s.tick+ticks(wait);s.kickoffAt=null;s.shots=[];s.hazards=[];s.walls=[];s.zones=[];s.plates=[];
  for(const p of s.players){
   Object.assign(p,{x:map.spawn[p.team].x+[0,-2,2][n[p.team]++],y:map.spawn[p.team].y,face:p.team?-Math.PI/2:Math.PI/2,hp:CHARS[p.char].hp,ammo:AMMO,cool:0,alive:true,respawnAt:0,invulnUntil:0,revealUntil:0,combatAt:-999,burst:null,dash:null,push:null,want:null,...FRESH()});
  }
@@ -421,7 +431,7 @@ export function step(s,inputs={}){
   if(p.burst&&s.tick>=p.burst.next){acted(s,p);volleyShot(s,p,p.burst.ang,p.burst.volley,walls);p.burst.next+=ticks(c.attack.gap);if(--p.burst.left<=0)p.burst=null;}
   if(s.tick-p.combatAt>=ticks(COMBAT.regenDelay)&&p.hp<c.hp){const h=Math.min(c.hp-p.hp,c.hp*COMBAT.regenRate*DT);p.hp+=h;p.stats.heal+=h;}
  }
- hits.push(...s.melee);stepShots(s,walls,hits);stepHazards(s,hits);applyDamage(s,hits);
+ hits.push(...s.melee);stepShots(s,walls,hits);stepPlates(s,hits);stepHazards(s,hits);applyDamage(s,hits);
  if(s.ball)stepBall(s);judge(s);return s;
 }
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
@@ -431,12 +441,13 @@ export function viewFor(s,team,me=null){
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
    if(p.team!==team&&isHidden(s,p))return {...base,hidden:true};
-   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.dive?2048:0)|(s.tick<p.mealUntil?4096:0)|(p.alt?8192:0)};
+   const q={...base,x:r3(p.x),y:r3(p.y),f:r2(p.face),hp:Math.ceil(p.hp),inv:s.tick<p.invulnUntil?1:0,dash:p.dash?1:0,fx:(s.tick<p.diamondUntil?1:0)|(p.spd<CHARS[p.char].speed?2:0)|(p.spd>CHARS[p.char].speed?4:0)|(isAway(s,p)?16:0)|(p.home?32:0)|(s.tick<p.rootUntil?64:0)|(s.tick<p.guardUntil?256:0)|(s.tick<p.cloakUntil?512:0)|(p.dive?2048:0)|(s.tick<p.mealUntil?4096:0)|(p.alt?8192:0)};
    if(p.team===team)q.sup=p.charge;
    if(p.team===team&&isHidden(s,p))q.bush=1;
-   if(p.id===me)Object.assign(q,{x:p.x,y:p.y,ammo:r2(p.ammo),cool:p.cool,mv:{dash:p.dash,push:p.push,spd:p.spd},g:p.gadgetAt,lv:p.level,bs:p.bias?.n??0,sc:CHARS[p.char].attack.type==='snipe'&&steady(s,p)?1:0,rt:p.home,ro:p.rollAt});
+   if(p.id===me)Object.assign(q,{x:p.x,y:p.y,ammo:r2(p.ammo),cool:p.cool,mv:{dash:p.dash,push:p.push,spd:p.spd},g:p.gadgetAt,lv:p.level,sc:CHARS[p.char].attack.type==='snipe'&&steady(s,p)?1:0,rt:p.home,ro:p.rollAt});
    return q;
   }),
+  plates:s.plates.map(q=>({id:q.id,t:q.team,by:q.by,x:r2(q.x),y:r2(q.y),b:q.back?1:0,u:q.until})),
   shots:s.shots.map(b=>({id:b.id,t:b.team,by:b.by,x:r2(b.x),y:r2(b.y),vx:r2(b.vx),vy:r2(b.vy),l:r2(b.left)})),
   haz:s.hazards.map(h=>({id:h.id,type:h.type,t:h.team,by:h.by,x:r2(h.x),y:r2(h.y),fx:r2(h.fx??h.x),fy:r2(h.fy??h.y),dx:r3(h.dx??0),dy:r3(h.dy??0),r:h.r,l:r2(h.left??0),s:h.start,at:h.at}))};
 }

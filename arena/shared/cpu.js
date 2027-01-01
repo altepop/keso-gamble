@@ -200,8 +200,10 @@ export function think(cpu,meta,view,meId){
   // 近接で段階をためてから、離れた相手には銃へ替えて使う。
   if(gad==='reroll'){const gun=me.fx&8192;if(close&&(gun?close.d<3.2||cpu.rate<1&&me.lv===0&&close.d<5:(me.lv>=2||cpu.rate>=1)&&close.d>3.8&&close.d<8))out.gad=1;}
   if(gad==='meal'&&ratio(me)<.6&&(!close||close.d>3.5)||gad==='pay'&&me.sup<char.charge&&me.sup>=char.charge-3&&ratio(me)>.65||gad==='cloak'&&(charge||ratio(me)<.6)&&close&&close.d>3.5&&close.d<8||gad==='guard'&&close&&close.d<4&&ratio(me)<.65)out.gad=1;
-  if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2))
-   ||gad==='return'&&charge&&close&&close.d>char.range*.8&&close.d<char.range+2)out.gad=1;
+  if(gad==='relist'&&ratio(me)<.5&&me.ammo<2||gad==='shove'&&close&&close.d<2.2&&(thief||ratio(me)<.75)||gad==='retire'&&ratio(me)<.55&&(close&&close.d<5||view.haz.some(h=>h.t!==team&&dist(me,h)<2)))out.gad=1;
+  // 残した皿と自分を結ぶ線に、敵か金庫が乗った時に呼び戻す。上手いほど枚数を待つ。
+  if(gad==='recall'){const mine=view.plates.filter(q=>q.by===me.id&&!q.b),on=p=>mine.filter(q=>{const d=dist(q,me)||1,t=((p.x-me.x)*(q.x-me.x)+(p.y-me.y)*(q.y-me.y))/d;return t>0&&t<d+.3&&Math.abs((p.x-me.x)*(q.y-me.y)-(p.y-me.y)*(q.x-me.x))/d<.6;}).length,g=map.safes?.[1-team],need=cpu.rate>.8?2:1;
+   if(foes.some(f=>f.ready&&(on(f)>=need||on(f)&&f.hp<=char.gadget.damage*on(f)))||g&&on({x:g.x+g.w/2,y:g.y+g.h/2})>=2)out.gad=1;}
  }
  return out;
 }
