@@ -16,7 +16,7 @@ export const TASKS={
  nagoya:[['敵にお湯を当てる',HIT],['お湯の中の敵にもう1杯当てて、のぼせさせる',(d,e)=>e.type==='stun'],SUPER],
  sasaki:[['撃ってくる相手に近づいて、腹にためる',(d,e,p)=>p.grit>=600],['ガジェットでこもり、まわりの敵に返す',(d,e)=>HIT(d,e)&&d.ventAt===d.now],SUPER],
 };
-const SEATS=[['うごかない的','ishihara'],['あるく的','chiba'],['撃ってくる相手','vdk']];
+const SEATS=[['うごかない的','ishihara'],['動き回る的','chiba'],['撃ってくる相手','vdk']];
 const HOME={11:{x:10.5,y:10.5},10:{x:11.5,y:14},12:{x:16.5,y:13.5},20:{x:13.5,y:7.5}};
 export class Drill extends Room{
  constructor(id,o={}){super(id,o);this.config.mode='vault';this.mapId='drill';this.done=[];}
@@ -30,7 +30,7 @@ export class Drill extends Room{
  self(){return this.match.players.find(p=>p.id===this.me.id);}
  tell(){this.me.send?.({t:'drill',char:this.me.char,tasks:this.todo.map(([text],i)=>({text,done:this.done[i]}))});}
  receive(m,msg){if(msg?.t==='pick')this.pick(msg.char);else if(msg?.t==='in'||msg?.t==='ping')super.receive(m,msg);}
- /** 的の動き。元の場所へ戻り、「あるく的」は左右に往復し、「撃ってくる相手」は近くに来た時だけ撃つ。 */
+ /** 的の動き。元の場所へ戻り、「動き回る的」は左右に往復し、「撃ってくる相手」は近くに来た時だけ撃つ。 */
  drive(p){
   const s=this.match,h=HOME[p.id],to=p.id===10?{x:h.x+Math.sin(s.tick/45)*2.5,y:h.y}:h,d=dist(p,to),i={...NO_INPUT};
   if(d>.25){const k=Math.min(1,d)*(p.id===10?.8:.6);i.mx=(to.x-p.x)/d*k;i.my=(to.y-p.y)/d*k;}
