@@ -68,12 +68,16 @@ export function handAt(demo,t){
  return h;
 }
 const HOW=10;
+/** お手本の速さ（試合の何倍か）と、説明を読むために止まる秒数。長い説明ほど長く止まる。 */
+export const PACE=.5,readTime=text=>.8+text.length*.07,LAST=1.2;
+/** 止まる所の一覧 [秒, 止まる長さ]。最初は画面が明るくなってから、最後は結果を見せてから。 */
+export const stops=demo=>[...demo.say.map(([at,text])=>[Math.max(at,.25),readTime(text)]),[demo.time-.3,LAST]];
 export class Demo extends Drill{
  constructor(id,o={}){super(id,o);this.seed=7;}
  join(send,o){this.first=o.key;return super.join(send,o);}
  pick(char,key=this.first){
   if(!Object.hasOwn(DEMOS,char??''))char=CHAR_IDS[0];if(!Object.hasOwn(DEMOS[char],key??''))key='attack';
-  const m=this.me;m.char=char;this.key=key;this.demo=DEMOS[char][key];this.seq=0;this.serial=0;
+  const m=this.me;m.char=char;this.key=key;this.demo=DEMOS[char][key];this.seq=0;this.serial=0;this.wait=0;this.part=0;this.held=-1;
   this.cast=[...(this.demo.ally??[]).map((a,i)=>({id:20+i,name:'味方',team:0,a})),...this.demo.foe.map((a,i)=>({id:HOW+i,name:'敵',team:1,a}))];
   this.begin([{id:m.id,name:m.name,team:0,char,cpu:false},...this.cast.map(({id,name,team,a})=>({id,name,team,char:a[0],cpu:true}))],3,0);
  }
@@ -88,7 +92,13 @@ export class Demo extends Drill{
  get now(){return this.match.tick-this.match.stopped;}
  due(at){return this.now===ticks(at);}
  receive(m,msg){if(msg?.t==='pick')this.pick(msg.char,msg.key);}
+ /** 毎秒30回呼ばれる。説明の変わり目では止まり、それ以外はゆっくり進める。 */
  tick(){
+  if(this.wait>0){this.wait--;return;}
+  const stop=stops(this.demo).find(([at])=>this.due(at));if(stop&&this.held!==this.match.tick){this.held=this.match.tick;this.wait=ticks(stop[1]);return;}
+  this.part+=PACE;if(this.part>=1){this.part--;this.step();}
+ }
+ step(){
   const i={...NO_INPUT},t=this.now/TICK;
   for(const [at,k,x=0,y=0,n] of this.demo.act){
    if(k==='go'){if(t>=at&&t<at+n){i.mx=x;i.my=y;}}

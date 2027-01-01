@@ -196,7 +196,7 @@ function drawDemo(){
 }
 /** 台本の今の秒に合わせて、説明・指・ボタンを動かす。 */
 function playDemo(){
- const {char,key}=game.meta.demo,d=DEMOS[char][key],t=Math.max(0,(game.clock-game.view.st)/TICK),h=handAt(d,t),mouse=input.device==='mouse',G=$('game'),words=[];set('demosay',d.say.findLast(([at])=>t>=at)?.[1]??'');
+ const {char,key}=game.meta.demo,d=DEMOS[char][key],t=Math.max(0,(game.clock-game.view.st)/TICK),h=handAt(d,t),mouse=input.device==='mouse',G=$('game'),words=[];{const i=Math.max(0,d.say.findLastIndex(([at])=>t>=at));set('demosay',d.say[i][1]);set('demostep',`${i+1}/${d.say.length}`);}
  $('stage').style.opacity=Math.max(.15,Math.min(1,(d.time-t)/.25,t/.2));
  const put=(e,x,y,down)=>{e.hidden=false;e.style.translate=`${x}px ${y}px`;e.classList.toggle('down',down);},mid=p=>({x:p.offsetLeft+p.offsetWidth/2,y:p.offsetTop+p.offsetHeight/2,r:p.offsetWidth/2});
  const stick=(id,x,y,on)=>{const p=$(id);p.classList.toggle('held',on);p.querySelector('i').style.translate=on?`${x*70}% ${-y*70}%`:'';};

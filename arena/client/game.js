@@ -1,10 +1,11 @@
 // 自機の予測と他者の補間。結果は決めず、サーバーの写しを滑らかに見せるだけ。
 import {MAPS,TICK,DT} from '../shared/config.js';
+import {PACE} from '../shared/demo.js';
 import {moveStep,solidOf} from '../shared/sim.js';
 const DELAY=3; // 他者は3コマ（100ms）過去を描く
 export class Game{
  constructor(start,link){this.meta=start.meta;this.team=start.team;this.me=start.me;this.map=MAPS[start.meta.mapId];this.info=Object.fromEntries(start.meta.players.map(p=>[p.id,p]));
-  Object.assign(this,{link,snaps:[],clock:0,seq:0,pending:[],pred:null,prev:null,off:{x:0,y:0},acc:0,events:[],corrections:[],rate:1});}
+  Object.assign(this,{link,snaps:[],clock:0,seq:0,pending:[],pred:null,prev:null,off:{x:0,y:0},acc:0,events:[],corrections:[],rate:start.meta.demo?PACE:1});}
  get view(){return this.snaps.at(-1);}
  self(){return this.view?.players.find(p=>p.id===this.me);}
  walls(v=this.view){return [...solidOf(this.meta.mapId,this.meta.mode==='ball'&&v.ot!==null),...this.map.wood.filter((_,i)=>v.wood[i]>0),...v.walls];}
@@ -21,7 +22,8 @@ export class Game{
   this.pred=q;this.prev=before;
  }
  update(dt,read){
-  if(!this.view)return;this.clock+=dt*TICK*this.rate;this.acc=Math.min(this.acc+dt,.2);const k=Math.exp(-dt*14);this.off.x*=k;this.off.y*=k;
+  if(!this.view)return;this.clock+=dt*TICK*this.rate;if(this.meta.demo)this.clock=Math.min(this.clock,this.view.k+2); // お手本は説明のたびに止まるので、先へ行きすぎない
+  this.acc=Math.min(this.acc+dt,.2);const k=Math.exp(-dt*14);this.off.x*=k;this.off.y*=k;
   while(this.acc>=DT){this.acc-=DT;if(this.me===null||this.meta.demo||this.view.ph==='end')continue;
    const input=read(),i={...input,s:++this.seq};this.link.send({t:'in',...i});
    if(this.pred&&!this.frozen){this.pending.push(i);if(this.pending.length>60)this.pending.shift();this.prev={x:this.pred.x,y:this.pred.y};moveStep(this.pred,i,this.walls(),this.map);}}

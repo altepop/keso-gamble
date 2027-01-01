@@ -83,7 +83,7 @@ export class Renderer{
   const {map}=this.game,p=this.shown?.find(x=>x.id===this.game.me&&x.x!==undefined);let tx=map.w/2,ty=map.h/2;
   if(p){tx=p.x;ty=p.y;
    // 狙撃は射程が画面より長いので、狙った方向へ視点を寄せる。
-   const far=aim?.key==='fire'&&CHARS[this.game.info[p.id].char].range>8&&this.game.view.ball?.o!==p.id;if(far)ty+=aim.y/(Math.hypot(aim.x,aim.y)||1)*4;}else if(this.focus&&this.game.me!==null){tx=this.focus.x;ty=this.focus.y;}
+   const far=!this.game.meta.demo&&aim?.key==='fire'&&CHARS[this.game.info[p.id].char].range>8&&this.game.view.ball?.o!==p.id;if(far)ty+=aim.y/(Math.hypot(aim.x,aim.y)||1)*4;}else if(this.focus&&this.game.me!==null){tx=this.focus.x;ty=this.focus.y;}
   // 観戦中はボールを追う。
   else if(this.game.me===null&&this.game.view?.ball){tx=this.game.view.ball.x;ty=this.game.view.ball.y;}
   tx=map.w/2+Math.max(-1,Math.min(1,(tx-map.w/2)*.12));const lead=this.flip?-1.5:1.5;ty=Math.min(map.h-4.3,Math.max(4.3,ty+lead));

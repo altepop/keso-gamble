@@ -276,3 +276,4 @@ body:not(.short) .side{width:150px;gap:26px;padding-top:40px}body:not(.short) #t
 .demo #hands{display:block;position:absolute;inset:0;pointer-events:none;overflow:hidden}#hands i{position:absolute;left:-23px;top:-23px;width:46px;height:46px;border-radius:50%;border:4px solid #fff;background:#ffd84a99;box-shadow:0 0 0 3px var(--ink)}#hands i[hidden]{display:none}#hands i.down{background:#ffd84a;box-shadow:0 0 0 3px var(--ink),0 0 0 11px #ffffff59}
 #keys{position:absolute;left:50%;bottom:calc(max(12px,var(--sb)) + 62px);translate:-50%;background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:3px 14px;font-size:20px}#keys:empty{display:none}
 #detail .tries{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-column:1/-1}#detail .tries .go{min-width:0;padding:0 6px;min-height:44px}
+#demostep{float:right;background:#ffb81c;color:var(--ink);border-radius:4px;padding:0 8px;font-weight:900;font-size:13px;line-height:20px}
