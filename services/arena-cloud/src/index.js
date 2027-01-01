@@ -3,8 +3,10 @@
 import {DurableObject} from 'cloudflare:workers';
 import {createHub} from '../../arena/hub.mjs';
 import speed from '../speed.html';
+import files from '../dist/files.js';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store','referrer-policy':'no-referrer'};
+const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const MAX_SOCKETS=60,MAX_TEXT=2048;
 const hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 async function same(a,b){const [x,y]=await Promise.all([hash(a),hash(b)]);let d=0;for(let i=0;i<x.length;i++)d|=x[i]^y[i];return d===0;}
@@ -47,5 +49,6 @@ export default {async fetch(request,env){
  if(path==='/')return Response.redirect(url.origin+'/arena/',302);
  if(path==='/arena/client/env.js')return text(`window.ARENA_SERVER=location.origin.replace(/^http/,'ws')+'/arena-ws';\naddEventListener('DOMContentLoaded',()=>{document.title='KESO ARENA Cloudflare試作';const h=document.querySelector('.top h1');if(h){h.className='keep';h.insertAdjacentHTML('beforeend','<small>Cloudflare試作・KPなし</small>');}});\n`,200,'text/javascript');
  if(!path.startsWith('/arena/'))return text('not found',404);
- const r=await env.ASSETS.fetch(request),h=new Headers(r.headers);h.set('x-robots-tag','noindex, nofollow');h.set('cache-control','no-cache');return new Response(r.body,{status:r.status,headers:h});
+ const name=path==='/arena/'?'/arena/index.html':path;if(!Object.hasOwn(files,name))return text('not found',404);
+ return new Response(Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0)),{headers:{...HEAD,'cache-control':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
 }};
