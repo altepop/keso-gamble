@@ -15,8 +15,9 @@ const ROOT=resolve(fileURLToPath(new URL('../../arena/',import.meta.url)));
 const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 const CODE='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
-/** origins: 許可する接続元。空なら同じホストからの接続だけを許可する。 */
-export function createArena({origins=[],maxRooms=20,maxSockets=120,kp=null,pace=10000,newMatch=randomUUID,page=null,log=()=>{}}={}){
+/** guard: 入ってよい接続かを決める。なければ誰でも入れる。
+ * origins: 許可する接続元。空なら同じホストからの接続だけを許可する。 */
+export function createArena({origins=[],maxRooms=20,maxSockets=120,kp=null,pace=10000,newMatch=randomUUID,page=null,guard=null,log=()=>{}}={}){
  const rooms=new Map(),waiting=[],stats={ticks:[],bytes:0};
  const http=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://x').pathname;
@@ -35,7 +36,7 @@ export function createArena({origins=[],maxRooms=20,maxSockets=120,kp=null,pace=
   if(origins.includes(o))return true;try{return origins.length===0&&new URL(o).host===req.headers.host;}catch{return false;}};
  const wss=new WebSocketServer({noServer:true,maxPayload:2048});
  http.on('upgrade',(req,socket,head)=>{
-  if(new URL(req.url,'http://x').pathname!=='/arena-ws'||!allowed(req)||wss.clients.size>=maxSockets){socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
+  if(new URL(req.url,'http://x').pathname!=='/arena-ws'||!allowed(req)||guard&&!guard(req)||wss.clients.size>=maxSockets){socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');return;}
   wss.handleUpgrade(req,socket,head,ws=>open(ws));
  });
  // 1人ぶんの支払い。倍率と金額はWorkerが決め、ここは「誰が・何で・どう終わったか」だけを伝える。
