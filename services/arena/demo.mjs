@@ -21,7 +21,7 @@ function memory(){
  // 途中で待つと別の処理が同じ取引に混ざるため、まとめて同期で実行する。
  return {prepare:t=>new Query(t),batch:async qs=>{sql.exec('BEGIN');try{const r=qs.map(q=>({meta:{changes:Number(sql.prepare(q.text).run(...q.values).changes)}}));sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 }
-export async function createDemo({port=8787,luck=LUCK,door=null,log=()=>{}}={}){
+export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=()=>{}}={}){
  const {privateKey,publicKey}=generateKeyPairSync('ed25519'),salt=randomBytes(16).toString('hex'),mapping={guildId:'demo',accounts:[]};
  const env={DB:memory(),KP_ARENA_CONFIG:JSON.stringify({enabled:true,salt,publicKey:publicKey.export({format:'der',type:'spki'}).toString('base64')})};await ensureArenaKp(env);
  // 倍率は試合IDから決まる。出したい倍率のIDを先に用意しておき、試合ごとに1つ使う。
@@ -51,9 +51,9 @@ export async function createDemo({port=8787,luck=LUCK,door=null,log=()=>{}}={}){
   res.writeHead(r.status,{...HEAD,'content-type':'application/json'}).end(await r.text());return true;
  };
  const kp=createKp({url:`http://127.0.0.1:${port}`,key:privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),log});
- arena=createArena({maxRooms:12,maxSockets:60,kp,newMatch,page,guard:door?req=>!!door.who(req):null,log});return arena;
+ arena=createArena({maxRooms:12,maxSockets:60,origins,own:true,kp,newMatch,page,guard:door?req=>!!door.who(req):null,log});return arena;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const port=Number(process.env.PORT)||8787,arena=await createDemo({port,door:doorFrom(process.env,{log:console.log}),log:console.log});arena.http.listen(port,()=>console.log('KESO ARENA demo',port));
+ const port=Number(process.env.PORT)||8787,arena=await createDemo({port,door:doorFrom(process.env,{log:console.log}),origins:(process.env.ARENA_ORIGINS??'').split(',').map(s=>s.trim()).filter(Boolean),log:console.log});arena.http.listen(port,()=>console.log('KESO ARENA demo',port));
  for(const s of ['SIGTERM','SIGINT'])process.on(s,()=>arena.close().then(()=>process.exit(0)));
 }

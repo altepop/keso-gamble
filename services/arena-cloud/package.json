@@ -1,0 +1,11 @@
+{
+  "name": "keso-arena-cloud-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "assets": "rm -rf dist && mkdir dist && cp -r ../../arena dist/arena",
+    "dev": "npm run assets && wrangler dev",
+    "deploy": "npm run assets && wrangler deploy"
+  }
+}

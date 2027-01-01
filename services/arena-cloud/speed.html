@@ -1,0 +1,25 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>遅れくらべ</title>
+<style>body{margin:0;background:#1c6fc4;color:#fff;font:700 16px/1.6 system-ui,sans-serif}main{max-width:620px;margin:auto;padding:20px 16px}h1{font-size:24px;margin:0 0 6px}p{margin:0 0 14px}button,a{font:inherit;display:inline-block;padding:12px 24px;border:3px solid #111;border-radius:10px;background:#ffd21f;color:#111;text-decoration:none}button:disabled{background:#bbb}section{background:#fff;color:#111;border:3px solid #111;border-radius:10px;padding:12px 14px;margin:14px 0}h2{font-size:18px;margin:0 0 6px}dl{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin:0}dd{margin:0;font-variant-numeric:tabular-nums}#end{font-size:18px}</style>
+<main><h1>遅れくらべ</h1><p>2つのサーバーを交互に測ります。約1分かかります。小さいほど良い数字です。</p><button id="go">測る</button><p id="now" role="status"></p><div id="out"></div><p id="end"></p><a href="/arena/">Cloudflare版で遊ぶ</a></main>
+<script type="module">
+const rival="RIVAL",own=location.origin.replace(/^http/,'ws')+'/arena-ws',$=id=>document.getElementById(id),wait=ms=>new Promise(r=>setTimeout(r,ms));
+const at=(a,q)=>{const s=[...a].sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(s.length*q))];};
+/** 往復の時間と、試合中に届く間隔を測る。 */
+async function measure(url,pings,secs){
+ const ws=new WebSocket(url),rtt=[],gaps=[];let last=0,open=false;
+ await new Promise((ok,no)=>{const t=setTimeout(()=>no(Error('つながりません')),90000);ws.onopen=()=>{clearTimeout(t);open=true;ok();};ws.onerror=ws.onclose=()=>{if(!open)no(Error('つながりません'));};});
+ ws.onmessage=e=>{const now=performance.now(),m=JSON.parse(e.data);if(m.t==='pong')rtt.push(now-m.c);else if(m.t==='draft')ws.send('{"t":"lead","i":0,"lock":true}');else if(m.t==='snap'){if(last)gaps.push(now-last);last=now;}};
+ try{for(let i=0;i<pings;i++){ws.send(JSON.stringify({t:'ping',c:performance.now()}));await wait(120);}await wait(500);
+  if(secs){ws.send(JSON.stringify({t:'solo',mode:'ball',name:'測定',trio:['vdk','sasaki','matsumoto'],rate:1000}));for(let i=0;i<80&&gaps.length<5;i++)await wait(250);gaps.length=0;await wait(secs*1000);}
+ }finally{ws.close();}
+ return {rtt,gaps};
+}
+window.run=async()=>{
+ const all=[['Cloudflare',own],...(rival?[['Render',rival]]:[])].map(([name,url])=>({name,url,rtt:[],gaps:[]}));
+ for(let k=0;k<2;k++)for(const s of k?[...all].reverse():all){if(s.error)continue;$('now').textContent=`${s.name}を測っています（${k+1}回目）…`;try{const r=await measure(s.url,20,8);s.rtt.push(...r.rtt);s.gaps.push(...r.gaps);}catch(e){s.error=e.message;}}
+ return all.map(s=>s.error?{name:s.name,error:s.error}:{name:s.name,n:s.rtt.length,ping:at(s.rtt,.5),ping95:at(s.rtt,.95),snaps:s.gaps.length,gap95:at(s.gaps,.95),late:s.gaps.filter(g=>g>100).length/s.gaps.length*100,worst:Math.max(...s.gaps)});
+};
+$('go').onclick=async()=>{$('go').disabled=true;$('out').replaceChildren();$('end').textContent='';const r=await run();$('now').textContent='';
+ for(const s of r){const b=document.createElement('section'),h=document.createElement('h2'),d=document.createElement('dl');h.textContent=s.name;b.append(h);for(const [k,v] of s.error?[['結果',s.error]]:[['往復（ふつう）',s.ping.toFixed(0)+'ミリ秒'],['往復（遅い時）',s.ping95.toFixed(0)+'ミリ秒'],['試合中に届く間隔（遅い時）',s.gap95.toFixed(0)+'ミリ秒'],['0.1秒より空いた割合',s.late.toFixed(1)+'%'],['一番空いた時',s.worst.toFixed(0)+'ミリ秒']]){const a=document.createElement('dt'),c=document.createElement('dd');a.textContent=k;c.textContent=v;d.append(a,c);}b.append(d);$('out').append(b);}
+ if(r.length>1&&!r.some(s=>s.error)){const d=r[1].ping-r[0].ping;$('end').textContent=Math.abs(d)<10?'往復の速さはほぼ同じです。':`往復は${d>0?'Cloudflare':'Render'}のほうが${Math.abs(d).toFixed(0)}ミリ秒速いです。`;}$('go').disabled=false;};
+</script></html>

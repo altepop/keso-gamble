@@ -1,0 +1,14 @@
+{
+  // 本番のKESO PLAYとは別の、試作だけのWorker。D1や本番のデータには結び付けない。
+  "name": "keso-arena-lab",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "assets": {"directory": "dist", "binding": "ASSETS", "run_worker_first": true, "html_handling": "auto-trailing-slash"},
+  "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": false}],
+  "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
+  "vars": {"RIVAL": "wss://keso-arena-807930f5.onrender.com/arena-ws", "PLACE": "apac-ne"}
+}
