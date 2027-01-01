@@ -2,7 +2,7 @@ import {existsSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {fileURLToPath} from 'node:url';
 import {spawnSync} from 'node:child_process';
-import {joinVoiceChannel,createAudioPlayer,createAudioResource,AudioPlayerStatus,
+import {createAudioPlayer,createAudioResource,AudioPlayerStatus,
  NoSubscriberBehavior,entersState,VoiceConnectionStatus,StreamType} from '@discordjs/voice';
 import ffmpegStatic from 'ffmpeg-static';
 import {ChannelType} from 'discord.js';
@@ -10,6 +10,7 @@ import catalog from './catalog.json' with {type:'json'};
 import hiddenCatalog from './hidden.json' with {type:'json'};
 import soundboard from './soundboard.json' with {type:'json'};
 import {MusicQueue} from './queue.mjs';
+import {joinVoice} from './voice-join.mjs';
 import {duelCuePcm,validDuelCue} from './duel-cue.mjs';
 import {Overlay,decodeSound,mixedResource} from './mixer.mjs';
 
@@ -39,7 +40,6 @@ export const SOUND_GAP_MS=10_000,SOUND_MAX_MS=5_500;
 const soundLoudness=(queue,sound)=>Math.min(1,queue.volume/100*1.5*(sound.gain??1));
 const loudness=queue=>queue.volume/100*(queue.current?.track.gain??1);
 const pretty=s=>String(s??'').slice(0,150);
-const VOICE_READY_MS=20_000;
 // The server has 0.15 CPU: a stall of up to a second is waited out. The default (0.1 s) ends the song instead.
 const PLAYER_BEHAVIORS={noSubscriber:NoSubscriberBehavior.Pause,maxMissedFrames:50};
 const IDLE_DISCONNECT_MS=120_000;
@@ -269,10 +269,7 @@ export class MusicController {
  }
  async connect(guild,channel){
   const player=createAudioPlayer({behaviors:PLAYER_BEHAVIORS});
-  const connection=joinVoiceChannel({guildId:guild.id,channelId:channel.id,
-    adapterCreator:guild.voiceAdapterCreator,selfDeaf:true,selfMute:false});
-  try{await entersState(connection,VoiceConnectionStatus.Ready,VOICE_READY_MS);}
-  catch{connection.destroy();throw Error('VCに接続できなかった。接続・発言権限を確認してほしい。');}
+  const connection=await joinVoice(guild,channel);
   const room={guildId:guild.id,channelId:channel.id,connection,player,queue:new MusicQueue(),overlay:new Overlay(),alone:null,
     forceSkip:false,replacePending:false,idleTimer:null,emptyTimer:null,autoPaused:false,closed:false,recovering:false};
   connection.subscribe(player);
