@@ -1,6 +1,7 @@
 // KESO ARENA の支払い。金額・倍率・初勝利・仲間は、すべてここで決める。
 // 画面は入場券と自分の状態だけを扱い、試合の開始と終了は対戦サーバーの署名つき通知だけを受け付ける。
 import {ensureQuizKp} from './quiz-kp.ts';
+import policy from '../arena-kp-policy.json' with {type:'json'};
 import {kpHash,kpRandom,newKpState} from './kp.ts';
 import {ensurePosts,enqueue,flushRacePosts} from './racing-posts.ts';
 import type {PostEnv} from './racing-posts.ts';
@@ -40,8 +41,11 @@ export function ensureArenaKp(env:KpEnv):Promise<void>{
  ])).then(()=>{});initialized.set(env.DB,job);job.catch(()=>initialized.delete(env.DB));return job;
 }
 interface Config {publicKey:string;salt:string}
-function configuration(raw:string|undefined):Config|null{
- try{const c=JSON.parse(raw??'null');return c?.enabled===true&&typeof c.publicKey==='string'&&typeof c.salt==='string'&&c.salt.length>=16?c:null;}catch{return null;}
+/** 止める時は arena-kp-policy.json の enabled を false にする。salt は公開しない値から作る。KP_ARENA_CONFIG は練習用と試験用。 */
+async function configuration(env:KpEnv):Promise<Config|null>{
+ const secret=(env as {KP_BOOTSTRAP_PRIVATE_KEY?:string}).KP_BOOTSTRAP_PRIVATE_KEY;
+ if(!env.KP_ARENA_CONFIG&&policy.enabled&&secret)return {publicKey:policy.publicKey,salt:await kpHash('arena-salt:'+secret)};
+ try{const c=JSON.parse(env.KP_ARENA_CONFIG??'null');return c?.enabled===true&&typeof c.publicKey==='string'&&typeof c.salt==='string'&&c.salt.length>=16?c:null;}catch{return null;}
 }
 /** 倍率は試合ごとに1つ。同じ試合にいる全員が同じ倍率になる。salt はWorkerだけが知る値なので、外からは予想できない。 */
 export async function boostOf(salt:string,match:string):Promise<number>{return rollBoost(parseInt((await kpHash(salt+':'+match)).slice(0,8),16)/2**32);}
@@ -97,13 +101,13 @@ const prepare=(env:KpEnv,{guild,user}:Owner)=>env.DB.batch([
 ]);
 /** KESO PLAY に接続済みの本人へ、5分・1回限りの入場券を渡す。 */
 export async function arenaTicket(env:KpEnv,owner:Owner,now=Date.now()){
- if(!configuration(env.KP_ARENA_CONFIG))return null;await ensureArenaKp(env);return {ticket:await issue(env,owner,'ticket',now)};
+ if(!await configuration(env))return null;await ensureArenaKp(env);return {ticket:await issue(env,owner,'ticket',now)};
 }
 type Reply=(body:unknown,status?:number)=>Response;
 async function text(request:Request){const t=await request.text();if(t.length>4096)throw Error('too large');return t;}
 /** /api/kp/arena/ 以下のうち、KPの接続を使わないもの。 */
 export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:string,reply:Reply,defer?:(job:Promise<void>)=>void,now=Date.now()):Promise<Response>{
- const config=configuration(env.KP_ARENA_CONFIG);if(!config)return reply({error:'アリーナのKPは準備中です。'},503);
+ const config=await configuration(env);if(!config)return reply({error:'アリーナのKPは準備中です。'},503);
  if(request.method!=='POST')return reply({error:'Not found'},404);
  let raw='',body:Record<string,unknown>;try{raw=await text(request);body=JSON.parse(raw);if(!body||typeof body!=='object'||Array.isArray(body))throw Error();}catch{return reply({error:'入力が不正です。'},400);}
  await ensureQuizKp(env);await ensureArenaKp(env);const name=path.slice('/api/kp/arena/'.length);
@@ -141,7 +145,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   }
   return reply({...await view(env,o,now),...(name==='spin'&&{won})});
  }
- if(name!=='start'&&name!=='finish'&&name!=='boost'&&name!=='look')return reply({error:'Not found'},404);
+ if(name!=='start'&&name!=='finish'&&name!=='boost'&&name!=='look'&&name!=='enter')return reply({error:'Not found'},404);
  // ここから下は対戦サーバーだけ。
  const time=request.headers.get('X-Arena-Time')??'',signature=request.headers.get('X-Arena-Signature')??'';
  if(!/^\d{13}$/.test(time)||Math.abs(now-Number(time))>300000||! /^[A-Za-z0-9+/]{86}==$/.test(signature))return reply({error:'Unauthorized'},401);
@@ -149,6 +153,8 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   const key=await crypto.subtle.importKey('spki',bytes(config.publicKey),{name:'Ed25519'},false,['verify']);
   if(!await crypto.subtle.verify('Ed25519',key,bytes(signature),new TextEncoder().encode(`${time}.${name}.${raw}`)))return reply({error:'Unauthorized'},401);
  }catch{return reply({error:'Unauthorized'},401);}
+ // アリーナがDiscordで確かめた本人の入場券。同じDiscordサーバーの人だけ。
+ if(name==='enter')return body.guild===mapping.guildId&&typeof body.user==='string'&&/^\d{15,22}$/.test(body.user)?reply(await arenaTicket(env,{guild:mapping.guildId,user:body.user},now)):reply({error:'Invalid member'},400);
  // KPの付かない部屋でも、着ているスキンは見せられる。
  if(name==='look'){const o=await sessionOwner(env,mapping,body.session,now),p=o&&await player(env,o);return p?reply({wear:wearing(parse(p))}):reply({error:'session'},401);}
  if(typeof body.id!=='string'||! /^[a-f0-9-]{36}$/.test(body.id))return reply({error:'Invalid match'},400);

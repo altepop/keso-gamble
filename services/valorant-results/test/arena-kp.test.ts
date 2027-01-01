@@ -127,3 +127,16 @@ test('トロフィーはサーバーで数え、段のごほうびはキャラ�
 });
 test('レベルは負けても上がり、ごほうびが記録に入る',async()=>{const f=fixture(),s=await ready(f);let ups=0,last:Any={};for(let i=0;i<20;i++){last=(await play(f,s,'lose')).end;if(last.level.to>last.level.from)ups++;}assert.ok(ups>=2);assert.equal(last.roster.xp,200);assert.ok(last.roster.coin>200);});
 test('部屋用の着替えの確認は、対戦サーバーだけが呼べて、何も書き換えない',async()=>{const f=fixture(),s=await ready(f);give(f,3000);await ask(f,'gem',{session:s,n:300,op:id()});await ask(f,'skin',{session:s,char:'vdk'});const n=f.sql.prepare('SELECT total_changes() n').get()!.n;assert.deepEqual((await f.call('look',{session:s})).body,{wear:{vdk:'alt'}});assert.equal((await f.call('look',{session:'a'.repeat(48)})).status,401);assert.notEqual((await ask(f,'look',{session:s})).status,200);assert.equal(f.sql.prepare('SELECT total_changes() n').get()!.n,n);});
+test('the arena server can admit a Discord-verified member of the configured server, and only with its signature',async()=>{
+ const f=fixture(),r=await f.call('enter',{guild,user});assert.equal(r.status,200);
+ const s=await f.call('session',{ticket:r.body.ticket},{sign:false});assert.equal(s.status,200);assert.equal(f.balance(),0);
+ assert.equal((await f.call('session',{ticket:r.body.ticket},{sign:false})).status,401);
+ assert.equal((await f.call('enter',{guild,user},{sign:false})).status,401);
+ for(const body of [{guild:'100000000000000002',user},{guild,user:'x'},{guild},{user}])assert.equal((await f.call('enter',body)).status,400);
+});
+test('the live policy works from the existing Worker secret alone and never exposes the boost salt',async()=>{
+ const f=fixture();f.env.KP_ARENA_CONFIG=undefined;assert.equal(await arenaTicket(f.env,{guild,user}),null);
+ (f.env as {KP_BOOTSTRAP_PRIVATE_KEY?:string}).KP_BOOTSTRAP_PRIVATE_KEY='private';const t=await arenaTicket(f.env,{guild,user});assert.match(t!.ticket,/^[a-f0-9]{48}$/);
+ // The test key is not the published one, so its signature is refused.
+ assert.equal((await f.call('enter',{guild,user})).status,401);
+});

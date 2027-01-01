@@ -1,15 +1,15 @@
 // ホーム: what is going on now. Everything is computed from the state the screen already has and the shared feed; opening
 // the home adds no request. Ticking values are left as placeholders ([data-home-countdown]) so a redraw never resets them.
-import {CASINO_GAMES} from './casino-view.js?v=web-a4362cba8ccd5d6b';
-import {ARCADE_NEW,arcadeNews} from './arcade-view.js?v=web-a4362cba8ccd5d6b';
-import {homeIcon} from './home-icons.js?v=web-a4362cba8ccd5d6b';
-import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-a4362cba8ccd5d6b';
-import {MARKET} from './engine.js?v=web-a4362cba8ccd5d6b';
-import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-a4362cba8ccd5d6b';
-import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-a4362cba8ccd5d6b';
-import {ICHIGEKI_SALE_START} from './luxury.js?v=web-a4362cba8ccd5d6b';
-import {ORDERS} from './progression.js?v=web-a4362cba8ccd5d6b';
-import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelPickupGame} from './duel-bonus.js?v=web-a4362cba8ccd5d6b';
+import {CASINO_GAMES} from './casino-view.js?v=web-ee5e5eec87f38480';
+import {ARCADE_NEW,arcadeNews} from './arcade-view.js?v=web-ee5e5eec87f38480';
+import {homeIcon} from './home-icons.js?v=web-ee5e5eec87f38480';
+import {fundBar,fundLeft,fundPercent,fundRate,fundUntil} from './fund-view.js?v=web-ee5e5eec87f38480';
+import {MARKET} from './engine.js?v=web-ee5e5eec87f38480';
+import {CLOSE_BEFORE,festivalRace,openRaceStart,raceCard,raceOdds} from './racing.js?v=web-ee5e5eec87f38480';
+import {stockTradeRestriction} from './vdk-bankruptcy.js?v=web-ee5e5eec87f38480';
+import {ICHIGEKI_SALE_START} from './luxury.js?v=web-ee5e5eec87f38480';
+import {ORDERS} from './progression.js?v=web-ee5e5eec87f38480';
+import {DUEL_BONUS_MAX,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelPickupGame} from './duel-bonus.js?v=web-ee5e5eec87f38480';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 const HOUR=3600000;

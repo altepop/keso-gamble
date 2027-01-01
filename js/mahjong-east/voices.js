@@ -1,5 +1,5 @@
-import {prefs,savePref} from './prefs.js?v=web-a4362cba8ccd5d6b';
-import {clips,packs} from './voice-index.js?v=web-a4362cba8ccd5d6b';
+import {prefs,savePref} from './prefs.js?v=web-ee5e5eec87f38480';
+import {clips,packs} from './voice-index.js?v=web-ee5e5eec87f38480';
 
 let sound=prefs().voice!==false,ctx,buffers=[],epoch=0,playing=[];
 export const voiceOn=()=>sound;

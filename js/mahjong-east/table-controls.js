@@ -1,4 +1,4 @@
-import {wallCode} from './table-events.js?v=web-a4362cba8ccd5d6b';
+import {wallCode} from './table-events.js?v=web-ee5e5eec87f38480';
 
 export async function present(st,proof,frames){
  st.frames=frames||[];
@@ -33,8 +33,8 @@ export function timeoutIndex(q,list){
  return i>=0?i:list.findLastIndex(plain);
 }
 
-import {tileClack,toggleTiles,warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-a4362cba8ccd5d6b';
-export {tileClack,tileSoundOn,voiceOn,announceResult,sayLine,stopVoices,scoreText} from './voices.js?v=web-a4362cba8ccd5d6b';
+import {tileClack,toggleTiles,warm,previewVoice,callVoice,toggleVoice,stopVoices} from './voices.js?v=web-ee5e5eec87f38480';
+export {tileClack,tileSoundOn,voiceOn,announceResult,sayLine,stopVoices,scoreText} from './voices.js?v=web-ee5e5eec87f38480';
 export function announce(st,q,number,line=''){
  if(st.spokenRound!==number){stopVoices();st.spokenRound=number;st.spoken=new Set();}
  if(q.type==='watch'&&q.tile!=null){

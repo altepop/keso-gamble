@@ -10,11 +10,11 @@ import {MODES} from '../arena/shared/config.js';
 
 const during=ARCADE_NEW.from+3*86400000,after=ARCADE_NEW.until;
 
-test('遊技場 shows KESO ARENA with its real mode names, opens it, and says the KP inside is for practice',()=>{
+test('遊技場 shows KESO ARENA with its real mode names, opens it, and says where the KP goes',()=>{
  const html=arcadeScreen({cash:'1 KP',tabs:'<i>tabs</i>',nav:'<i>nav</i>',now:during});
  for(const mode of Object.values(MODES))assert.ok(html.includes(mode.name),mode.name);
  assert.equal((html.match(/data-companion="arena"/g)??[]).length,2);
- assert.match(html,/練習用で、この口座には入りません/);assert.match(html,/tabs.*nav/);
+ assert.match(html,/この口座にKPが入ります/);assert.doesNotMatch(html,/テスト版|練習用/);assert.match(html,/tabs.*nav/);
  assert.ok(existsSync(new URL('../'+html.match(/src="\.\/([^"]+)"/)[1],import.meta.url)));
 });
 test('the home calls it new only for its first month; the entrance stays',()=>{
@@ -27,6 +27,7 @@ test('the home calls it new only for its first month; the entrance stays',()=>{
  const first=ARCADE_NEW.from+Array.from({length:1440},(_,i)=>i*60000).find(t=>kinds(ARCADE_NEW.from+t)[0]==='arcade');
  assert.equal(leadScreen({...state,serverWallet:true},first,[],raceCard(openRaceStart(first))),'arcade');
 });
-test('KESO ARENA is not listed among the ways to earn while its KP is not connected',()=>{
- for(const serverWallet of [false,true])assert.doesNotMatch(playView({...createInitialState(1),serverWallet},{},''),/ARENA/);
+test('a real wallet lists KESO ARENA among the ways to earn, with the amounts the Worker pays',()=>{
+ const html=playView({...createInitialState(1),serverWallet:true},{},'');
+ assert.match(html,/KESO ARENAで稼ぐ/);assert.match(html,/data-companion="arena"/);assert.match(html,/\+200 KP/);assert.match(html,/\+100 KP/);assert.match(html,/\+1,000 KP/);
 });

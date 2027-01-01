@@ -2,7 +2,7 @@ export const isDiscordActivity=(host=globalThis.location?.hostname??'')=>host.en
 const sdkInstances=new Map();
 async function officialSdk(applicationId){
  if(!sdkInstances.has(applicationId)){
-  const {DiscordSDK}=await import('./vendor/discord-sdk.js?v=web-a4362cba8ccd5d6b');
+  const {DiscordSDK}=await import('./vendor/discord-sdk.js?v=web-ee5e5eec87f38480');
   sdkInstances.set(applicationId,new DiscordSDK(applicationId,{disableConsoleLogOverride:true}));
  }
  return sdkInstances.get(applicationId);
@@ -66,11 +66,9 @@ export async function openSteamLogin(url,{host=globalThis.location?.hostname??''
 // Discord Activities cannot open ordinary <a target="_blank"> links. Use the native host command.
 // Only these fixed, public companion destinations are allowed; never forward arbitrary URLs.
 const COMPANION_GAMES=Object.freeze({loop:'https://keso-loop.tealeaforest.workers.dev/',quiz:'https://valo-quiz.onrender.com/',arena:'https://keso-arena-lab.keso-arena.workers.dev/'});
-export async function openCompanionGame(game,{ticket='',host=globalThis.location?.hostname??'',sdkFactory=officialSdk,open=globalThis.open?.bind(globalThis)}={}){
- const base=Object.hasOwn(COMPANION_GAMES,game)?COMPANION_GAMES[game]:null;
- if(!base)throw Error('リンク先を確認できません。');
- // A one-time arena ticket travels in the fragment, which browsers never send to the page's server.
- const url=game==='arena'&&/^[a-f0-9]{48}$/.test(ticket)?base+'#t='+ticket:base;
+export async function openCompanionGame(game,{host=globalThis.location?.hostname??'',sdkFactory=officialSdk,open=globalThis.open?.bind(globalThis)}={}){
+ const url=Object.hasOwn(COMPANION_GAMES,game)?COMPANION_GAMES[game]:null;
+ if(!url)throw Error('リンク先を確認できません。');
  if(isDiscordActivity(host)){
  const id=/^(\d{15,22})\.discordsays\.com$/.exec(host)?.[1];
   if(!id)throw Error('Discordの接続を確認してください。');

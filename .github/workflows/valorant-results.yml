@@ -326,6 +326,9 @@ jobs:
           mkdir -p "$RUNNER_TEMP/kp-app/js"
           cp js/*.js "$RUNNER_TEMP/kp-app/js/"
           cp -R js/mahjong-east "$RUNNER_TEMP/kp-app/js/"
+          # KESO ARENA payouts use the shared, side-effect-free match rules.
+          mkdir -p "$RUNNER_TEMP/kp-app/arena/shared"
+          cp arena/shared/*.js "$RUNNER_TEMP/kp-app/arena/shared/"
           # Copy only the Pachinko authority and its runtime/type dependencies.
           mkdir -p "$RUNNER_TEMP/kp-app/pachinko"
           cp pachinko/authority.js pachinko/authority.d.ts pachinko/engine.js pachinko/definitions.js "$RUNNER_TEMP/kp-app/pachinko/"
