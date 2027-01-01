@@ -1,5 +1,5 @@
 {
-  // 本番のKESO PLAYとは別の、試作だけのWorker。D1や本番のデータには結び付けない。
+  // KESO PLAYとは別のCloudflareアカウントに置く（無料枠と鍵を分けるため）。D1や本番のデータには結び付けない。
   "name": "keso-arena-lab",
   "main": "src/index.js",
   "compatibility_date": "2026-10-24",
@@ -10,5 +10,5 @@
   "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
   // ROOM は記録の置き場所の名前。変えると、練習用のKPと仲間の記録が空から始まる。
-  "vars": {"RIVAL": "wss://keso-arena-807930f5.onrender.com/arena-ws", "PLACE": "apac-ne", "ROOM": "try-apac-ne-14"}
+  "vars": {"PLACE": "apac-ne", "ROOM": "main"}
 }
