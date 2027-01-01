@@ -74,6 +74,10 @@ BEGIN
  FROM mahjong_hanchan_matches WHERE NEW.action!='start' AND id=NEW.match_id AND payout>0;
 END;
 
+-- The home's ticker reads the latest finished matches of a guild.
+CREATE INDEX IF NOT EXISTS mahjong_east_recent ON mahjong_east_matches(guild,closed_at) WHERE status='settled';
+CREATE INDEX IF NOT EXISTS mahjong_hanchan_recent ON mahjong_hanchan_matches(guild,closed_at) WHERE status='settled';
+
 -- A wallet can have only one open game across both formats.
 CREATE TRIGGER IF NOT EXISTS mahjong_east_exclusive BEFORE INSERT ON mahjong_east_matches
 WHEN EXISTS(SELECT 1 FROM mahjong_hanchan_matches

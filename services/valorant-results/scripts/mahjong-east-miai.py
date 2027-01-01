@@ -13,15 +13,17 @@ VERSION = "miai-4p-east-B-v1"
 sessions = OrderedDict()
 
 
-def decide(model, seat, events, bot="B"):
+def decide(model, seat, events, bot="B", hanchan=False):
     if type(seat) is not int or seat not in range(4) or not 3 <= len(events) <= 512:
         raise ValueError("invalid observation")
     if bot not in ("A", "B"):
         raise ValueError("invalid bot")
+    if type(hanchan) is not bool:
+        raise ValueError("invalid length")
     if events[0]["type"] != "start_game" or events[1]["type"] != "start_kyoku":
         raise ValueError("invalid prefix")
     history = [{k: v for k, v in e.items() if k != "can_act"} for e in events]
-    key = (bot, seat, json.dumps(history[1], sort_keys=True))
+    key = (bot, hanchan, seat, json.dumps(history[1], sort_keys=True))
     old, session, moves = sessions.pop(key, ([], None, None))
     if session and history == old:
         sessions[key] = old, session, moves
@@ -30,7 +32,7 @@ def decide(model, seat, events, bot="B"):
         session.close()
         session, old = None, []
     if session is None:
-        session = model.new_mjai_session(seat=seat, bot=bot, east_only=True, top_k=32)
+        session = model.new_mjai_session(seat=seat, bot=bot, east_only=not hanchan, top_k=32)
     try:
         result = session.feed(history[len(old):])
         if not result["acted"]:
@@ -72,7 +74,7 @@ class Handler(BaseHTTPRequestHandler):
             if not 0 < size <= 131072:
                 return self.reply(413)
             data = json.loads(self.rfile.read(size))
-            moves = decide(model, data["seat"], data["events"], data.get("bot", "B"))
+            moves = decide(model, data["seat"], data["events"], data.get("bot", "B"), data.get("hanchan", False))
             # A caller from before the characters expects plain moves, best first.
             if data.get("detail") is not True:
                 moves = [move["mjai"] for move in moves]

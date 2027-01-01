@@ -20,6 +20,24 @@ export function decodeCast(req,choices,style){
  }
  return best;
 }
+// The hand that ends the match unless its dealer goes on. The table is told the last round only for a hanchan.
+const lastRoundOf=view=>view.lastRound??3;
+const placeOf=(scores,seat)=>1+scores.filter((x,s)=>x>scores[seat]||x===scores[seat]&&s<seat).length;
+/** In the last hand nobody settles for third: a win that ends the match there is passed up, unless riichi was already
+ * declared. A dealer's win goes on to another hand, so it is always taken. */
+export function settlesLow(req){
+ const v=req.view,seat=req.seat,win=req.type==='turn'?req.options.tsumo:req.type==='call'?req.options.ron:null;
+ if(!win||v.round!==lastRoundOf(v)||v.dealer===seat||v.riichi[seat])return false;
+ const after=v.scores.slice();
+ for(let s=0;s<4;s++)if(s!==seat){const pay=req.type==='turn'?s===v.dealer?win.points.fromDealer:win.points.fromOthers:s===req.from?win.total:0;after[s]-=pay;after[seat]+=pay;}
+ after[seat]+=v.kyotaku*1000;
+ return placeOf(after,seat)>=3;
+}
+/** From cast version 2: whoever is behind in the last hand plays for first place (A) and leaves out the extra calls. */
+export function styleFor(req,cast){
+ const style=cast?CAST[req.seat]:null,v=req.view;
+ return style&&cast>=2&&v.round===lastRoundOf(v)&&placeOf(v.scores,req.seat)>1?{bot:'A'}:style;
+}
 export function decodeMiai(req,choices){
  if(!Array.isArray(choices))throw Error('invalid Miai response');
  for(const move of choices){
@@ -43,7 +61,11 @@ export function createMiaiEastCpu(infer,{budget=0,clock=Date.now}={}){
  const local=baselineEastCpu();
  let deadline=clock()+budget;
  const decide=async (req,round,cast=0)=>{
-  const style=cast?CAST[req.seat]:null,ask=c=>({seat:c.seat,events:c.mjai,...(style?{bot:style.bot,detail:true}:{})});
+  const style=styleFor(req,cast),ask=c=>({seat:c.seat,events:c.mjai,...(style?{bot:style.bot,detail:true}:{}),...(cast>=2?{hanchan:lastRoundOf(req.view)===7}:{})});
+  if(style&&cast>=2&&settlesLow(req)){
+   req=structuredClone(req);
+   if(req.type==='turn')req.options.tsumo=null;else delete req.options.ron;
+  }
   // Nothing to decide (e.g. the forced discard after riichi): skip the round trip to the model.
   const legal=legalActions(req);
   if(legal.length===1)return legal[0];
