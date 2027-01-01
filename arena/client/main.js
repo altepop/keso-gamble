@@ -17,14 +17,16 @@ import {ROAD,costOf,STEPS,isFirst,canRecruit,SPIN,PRIZES,spin,STARTERS,readRoste
 import {ALT,RARE,SKINS,PRICE,RATE,GEM_MIN,gemsOf,owns,wearing,skinName} from '../shared/skins.js';
 import {levelOf} from '../shared/level.js';
 import * as sfx from './sfx.js';
+import {COMMANDS,STOCK,cleanKeys,bind,usable,keyName,actionOf} from './keys.js';
 import {REWARDS,TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
 const $=id=>document.getElementById(id),KEY='keso-arena-v1';
-const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,cross:true,mode:'ball',trio:[...STARTERS]};
+const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,homed:false,keys:null,marks:{},cross:true,mode:'ball',trio:[...STARTERS]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)??'{}'));}catch{}
-if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
+prefs.keys=cleanKeys(prefs.keys);prefs.marks={...prefs.marks};if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
-const show=id=>{for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;if(id==='roster')hang();};
+let waiting=null;
+const show=id=>{if(id!=='menu'&&waiting)listen(null);if(id==='title')callHome();for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;if(id==='roster')hang();};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const haptic=n=>{if(prefs.buzz&&!game?.meta.demo)try{navigator.vibrate?.(n);}catch{}};
 
@@ -63,9 +65,11 @@ function orient(){
  app.style.width=(turned?H:W)+'px';app.style.height=(turned?W:H)+'px';const w=turned?H:W,h=turned?W:H,B=document.body.classList;B.toggle('short',h<520);B.toggle('tiny',h<345);B.toggle('narrow',w<760);offerWide();if(renderer?.game)renderer.resize();
 }
 // ブラウザの帯で画面が狭い時だけ、広げ方を案内する。
-function offerWide(){$('full').hidden=!matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches||!!navigator.standalone||!!document.fullscreenElement;}
+function offerWide(){$('full').hidden=!matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches||!!navigator.standalone||!!document.fullscreenElement||self!==top;callHome();}
+// 1試合終えた人に1回だけ、ホーム画面への追加をすすめる。閉じたら、もう出さない。案内は右上のボタンからいつでも開ける。
+function callHome(){$('homecall').hidden=$('full').hidden||prefs.homed||!CHAR_IDS.some(id=>Object.values(book.value[id]??{}).some(m=>m?.n>0));}
 const local=e=>turned?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
-const input=new Input($('game'),{haptic,local,lefty:()=>prefs.lefty,superReady:()=>$('super').classList.contains('full')});
+const input=new Input($('game'),{haptic,local,lefty:()=>prefs.lefty,binds:()=>prefs.keys,superReady:()=>$('super').classList.contains('full')});
 addEventListener('resize',orient);document.addEventListener('fullscreenchange',orient);orient();
 async function wide(){if(!matchMedia('(pointer:coarse)').matches)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'});await screen.orientation?.lock?.('landscape');}catch{}}
 
@@ -195,7 +199,31 @@ $('tofriends').hidden=$('seek').hidden=!server;$('play').hidden=!!server;
 warm(CHAR_IDS.flatMap(id=>[[id,null,true],[id,null,false]]));pick();$('welcome').hidden=!fresh();drawMaps();purse.enter();
 $('togacha').querySelector('.logo').innerHTML=WHEEL;
 for(const [b,s] of [['gear',UI.gear],['full',UI.full],['leave',UI.exit]])$(b).innerHTML=icon(s);
-$('full').onclick=async()=>{sfx.play('pick');if(document.documentElement.requestFullscreen){await wide();if(document.fullscreenElement)return;}show('wider');};
+// ホーム画面への追加。対応するブラウザではボタン1つ、それ以外は手順を出す。
+let installer=null;const apple=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function drawWider(){
+ const can=!!document.documentElement.requestFullscreen;$('nowfull').hidden=!can;$('nowlock').hidden=can;$('install').hidden=!installer;$('homesteps').hidden=!!installer;
+ $('homesteps').replaceChildren(...(apple?['共有ボタンを押す（見えない時は「…」の中）','「ホーム画面に追加」を選ぶ','できたアイコンから開く']:['ブラウザ右上の「⋮」を押す','「ホーム画面に追加」を選ぶ','できたアイコンから開く']).map(t=>el('li',t)));
+ $('homenote').textContent=`いつでも画面いっぱいで遊べます。${installer?'できたアイコンから開いてください。':`「ホーム画面に追加」が出ない時は、${apple?'Safari':'Chrome'}で開き直してください。`}最初だけ、もう一度ログインが必要なことがあります。`;
+}
+function openWider(){sfx.play('pick');prefs.homed=true;save();callHome();drawWider();show('wider');}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;drawWider();});addEventListener('appinstalled',()=>{installer=null;prefs.homed=true;save();callHome();drawWider();});
+$('install').onclick=async()=>{const e=installer;installer=null;try{await e?.prompt();}catch{}drawWider();};$('fullnow').onclick=async()=>{await wide();if(document.fullscreenElement)show('title');};
+$('full').onclick=$('homego').onclick=openWider;$('homeno').onclick=()=>{sfx.play('back');prefs.homed=true;save();callHome();};
+// キー配置。操作を押してから、使いたいキーかマウスのボタンを押すと登録する。
+const NOTE=$('keynote').textContent,nameOf=a=>keyName(prefs.keys[a],prefs.marks),binds=new Map();
+for(const [a,label] of COMMANDS){const b=el('button');b.type='button';b.append(el('span',label),el('kbd'));b.onclick=e=>{if(listen.skip){listen.skip=false;return;}listen(waiting===a?null:a);};binds.set(a,b);$('binds').append(b);}
+function drawBinds(){for(const [a,b] of binds){b.lastChild.textContent=waiting===a?'キーを押す':nameOf(a);b.setAttribute('aria-pressed',waiting===a);}$('super').dataset.key=nameOf('sup');$('gadget').dataset.key=nameOf('gad');}
+function listen(a,note=NOTE){waiting=a;$('keynote').textContent=a?`「${COMMANDS.find(x=>x[0]===a)[1]}」に使うキーを押す。左クリックにするなら、ここをもう一度押す。Escでやめる。`:note;drawBinds();}
+function enroll(code,mark){
+ const a=waiting,label=x=>COMMANDS.find(y=>y[0]===x)[1];if(!usable(code)){$('keynote').textContent='そのキーは使えない。別のキーを押す。';return;}
+ if(mark)prefs.marks[code]=mark;const r=bind(prefs.keys,a,code);prefs.keys=r.keys;save();sfx.play('deposit');listen(null,r.swapped?`「${label(a)}」を ${nameOf(a)} にした。「${label(r.swapped)}」は ${nameOf(r.swapped)} に入れ替えた。`:`「${label(a)}」を ${nameOf(a)} にした。`);
+}
+// 登録待ちの間は、押したキーやクリックをほかの動きに渡さない。
+addEventListener('keydown',e=>{if(!waiting)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.code==='Escape')return listen(null);enroll(e.code,/^(Key|Digit|Numpad)/.test(e.code)||!/^[!-~¥]$/.test(e.key)?null:e.key);},true);
+addEventListener('mousedown',e=>{listen.skip=false;if(!waiting||$('menu').hidden||e.target.closest('.back,#keyreset'))return;if(e.button===0&&!binds.get(waiting).contains(e.target)){if(!e.target.closest('#binds'))listen(null);return;}e.preventDefault();e.stopImmediatePropagation();listen.skip=e.button===0;enroll('Mouse'+e.button);},true);
+addEventListener('mouseup',e=>{if(e.button>2&&!$('menu').hidden)e.preventDefault();});addEventListener('contextmenu',e=>{if(!$('menu').hidden&&e.target.closest?.('#keycard'))e.preventDefault();});
+$('keyreset').onclick=()=>{prefs.keys={...STOCK};prefs.marks={};save();listen(null,'最初の配置に戻した。');};drawBinds();callHome();
 for(const [b,to] of [['tomenu','menu'],['gear','menu'],['tochars','roster'],['tofriends','friends'],['mode','modesel']])$(b).onclick=()=>{sfx.unlock();sfx.play('pick');show(to);};
 for(const b of document.querySelectorAll('[data-home]'))b.onclick=()=>{sfx.play('back');pick();show('title');};
 
@@ -223,12 +251,13 @@ function receive(m){
 }
 // はじめての案内。1試合もしていない人にだけ、ロビーで声をかける。
 const LESSON=[
- ['動く','左側を触って、光る輪まで歩く','WASDキーで、光る輪まで歩く','move'],
- ['撃つ','赤いボタンを敵の方へ引いて離す。2回当てる','敵にマウスを合わせて左クリック。2回当てる','attack'],
- ['ウルト','黄色いボタンを引いて離す。軽く押してもいい','敵にマウスを合わせて、Qキー','super'],
+ ['動く','左側を触って、光る輪まで歩く',()=>`${walkKeys()}キーで、光る輪まで歩く`,'move'],
+ ['撃つ','赤いボタンを敵の方へ引いて離す。2回当てる',()=>`敵にマウスを合わせて、${nameOf('fire')}。2回当てる`,'attack'],
+ ['ウルト','黄色いボタンを引いて離す。軽く押してもいい',()=>`敵にマウスを合わせて、${nameOf('sup')}`,'super'],
  ['ボール','ボールに触ると持てる。持つと撃てなくなる','ボールに触ると持てる。持つと撃てなくなる','move'],
- ['ゴール','青いゴールへ運んで、ボタンを引いて離す','青いゴールへ運んで、左クリックでシュート','attack'],
+ ['ゴール','青いゴールへ運んで、ボタンを引いて離す',()=>`青いゴールへ運んで、${nameOf('fire')}でシュート`,'attack'],
 ];
+const walkKeys=()=>{const n=['up','left','down','right'].map(nameOf);return n.join(n.every(x=>x.length===1)?'':'・');};
 let lesson=null;
 function teach(){prefs.learned=true;save();$('welcome').hidden=true;sfx.unlock();wide();link?.close();bout=null;game=null;input.reset();lesson=null;link=localLink(receive,{mode:'lesson',name:prefs.name.trim()||'あなた',char:seat()});}
 function fresh(){return !prefs.learned&&CHAR_IDS.every(id=>Object.keys(MODES).every(k=>{const r=book.value[id][k];return !(r.win+r.lose+r.n);}));}
@@ -239,7 +268,7 @@ function drawLesson(m){
  for(const k of ['move','attack','super'])$(k).classList.toggle('hint',LESSON[m.step]?.[3]===k);
  if(up){sfx.play(m.step>=LESSON.length?'promote':'deposit');haptic(30);}
  if(m.step>=LESSON.length){$('lesson').hidden=true;setTimeout(()=>{if(lesson===m&&game?.meta.lesson)$('learned').hidden=false;},1400);return;}
- const [name,touch,mouse]=LESSON[m.step];$('lesson').hidden=false;set('lessonstep',`${m.step+1}/${LESSON.length}`);set('lessonsay',name);set('lessonhint',(m.step===1&&near?'近づいて、':'')+(input.device==='mouse'?mouse:touch)+(m.step===1?`（${m.hits}/2）`:''));
+ const [name,touch,mouse]=LESSON[m.step];$('lesson').hidden=false;set('lessonstep',`${m.step+1}/${LESSON.length}`);set('lessonsay',name);set('lessonhint',(m.step===1&&near?'近づいて、':'')+(input.device!=='mouse'?touch:mouse instanceof Function?mouse():mouse)+(m.step===1?`（${m.hits}/2）`:''));
 }
 /** 次に行く所を、くり返し光らせる。 */
 function guide(dt){if(!lesson?.at)return;lesson.ring-=dt;if(lesson.ring>0)return;lesson.ring=.7;const b=lesson.step===3?game.view.ball:lesson.at;renderer.ring(b.x,b.y,'#ffd84a',1.3,.7);}
@@ -249,7 +278,7 @@ STAMPS.forEach(([name,color,art],i)=>{const b=el('button');b.type='button';b.inn
 $('emote').innerHTML=icon(STAMPS[0][2]);$('emote').onclick=()=>openStamps($('stamps').hidden);
 const openStamps=on=>{$('stamps').hidden=!on;$('emote').setAttribute('aria-expanded',on);};
 function sendStamp(i){openStamps(false);if(!game||game.me===null||game.meta.drill||game.meta.lesson||performance.now()<(sendStamp.at??0))return;sendStamp.at=performance.now()+2000;$('emote').disabled=true;setTimeout(()=>{$('emote').disabled=false;},2000);link?.send({t:'stamp',i});}
-addEventListener('keydown',e=>{if(!$('game').hidden&&!e.repeat&&/^Digit[1-6]$/.test(e.code)&&!e.target.matches?.('input,select'))sendStamp(Number(e.code[5])-1);});
+addEventListener('keydown',e=>{if(!$('game').hidden&&!e.repeat&&/^Digit[1-6]$/.test(e.code)&&!actionOf(prefs.keys,e.code)&&!e.target.matches?.('input,select'))sendStamp(Number(e.code[5])-1);});
 function showStamp(m){
  const who=game?.info[m.id],s=STAMPS[m.i];if(!who||!s||!prefs.chat||$('game').hidden)return;bubbles.get(m.id)?.box.remove();
  const box=el('div',undefined,'bubble t'+who.team),pic=el('span');pic.innerHTML=icon(s[2]);pic.style.setProperty('--c',s[1]);box.append(mug(who),pic);bubbles.set(m.id,{box,until:performance.now()+2300});$('bubbles').append(box);sfx.play('pick',120);
@@ -285,7 +314,7 @@ function playDemo(){
  for(const [n,key] of [['attack','fire'],['super','sup']])stick(n,h.x*k,h.y*k,h.pad===key);$('gadget').classList.toggle('press',h.pad==='gad');
  if(h.pad){
   const q=renderer.shown?.find(x=>x.id===game.me&&x.x!==undefined);
-  if(mouse){words.push({fire:'左クリック',sup:'Q',gad:'E'}[h.pad]);if(!h.tap&&q){const s=renderer.screen(q.x+h.x,q.y+h.y,.3),o=$('stage');put($('finger'),s.x+o.offsetLeft,s.y+o.offsetTop,h.pull>=1);}}
+  if(mouse){words.push(nameOf(h.pad));if(!h.tap&&q){const s=renderer.screen(q.x+h.x,q.y+h.y,.3),o=$('stage');put($('finger'),s.x+o.offsetLeft,s.y+o.offsetTop,h.pull>=1);}}
   else{const c=mid($(id));put($('finger'),c.x+h.x*k*c.r,c.y-h.y*k*c.r,true);}
  }
  set('keys',words.join('＋'));

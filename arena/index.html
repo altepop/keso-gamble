@@ -30,6 +30,7 @@
   <div id="stand" aria-label="連れて行く3人"></div>
   <p id="message" role="status"></p>
   <div id="welcome" role="dialog" aria-label="はじめての案内" hidden><b>はじめて？</b><p>1分で、動き方からゴールまで覚えられる。</p><div><button id="lessonyes" class="go">やってみる</button><button id="lessonno" class="plain">あとで</button></div></div>
+  <div id="homecall" hidden><button id="homego"><b>全画面で遊ぶ</b><span>ホーム画面に追加する</span></button><button id="homeno" aria-label="閉じる">×</button></div>
   <div class="dock"><button id="mode" class="modecard"></button><button id="play" class="go big">対戦</button><button id="seek" class="go big">対戦</button></div>
  </section>
  <section id="roster" class="screen" hidden>
@@ -53,8 +54,8 @@
  <section id="wider" class="screen" hidden>
   <header class="bar"><button class="back" data-home>もどる</button><h1>大きい画面で遊ぶ</h1></header>
   <div class="ways">
-   <div class="card"><h2>おすすめ：アプリのように開く</h2><ol><li>ブラウザの共有ボタンを押す</li><li>「ホーム画面に追加」を選ぶ</li><li>ホーム画面にできたアイコンから開く</li></ol><p>アドレスやタブが消えて、画面いっぱいになります。</p></div>
-   <div class="card"><h2>いますぐ：縦のまま横に持つ</h2><ol><li>スマホの「画面の向きをロック」を入れる</li><li>スマホを横に持つ</li></ol><p>ゲームだけが横向きになり、アドレスやタブは端に寄ります。</p></div>
+   <div class="card"><h2>おすすめ：ホーム画面に追加</h2><ol id="homesteps"></ol><button id="install" class="go" hidden>ホーム画面に追加</button><p id="homenote"></p></div>
+   <div class="card"><h2>追加しないで、いま広げる</h2><div id="nowfull"><button id="fullnow" class="go alt">全画面にする</button><p>ほかのアプリに切り替えると、元の大きさに戻ります。</p></div><div id="nowlock"><ol><li>スマホの「画面の向きをロック」を入れる</li><li>スマホを横に持つ</li></ol><p>ゲームだけが横向きになり、アドレスやタブは端に寄ります。</p></div></div>
   </div>
  </section>
  <section id="menu" class="screen" hidden>
@@ -73,9 +74,10 @@
    <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
    <label class="check" for="meter"><input id="meter" type="checkbox">試合中に通信の速さを出す</label>
   </div>
+  <div class="card" id="keycard"><div class="keyhead"><h2>キー配置（PC）</h2><button id="keyreset" class="plain">最初に戻す</button></div><div id="binds"></div><p id="keynote" role="status">変えたい操作を押してから、使いたいキーかマウスのボタンを押す。</p></div>
   <div class="card"><button id="relesson" class="go alt">はじめての案内を見る</button></div>
   <div class="card"><p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色がウルト、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。ウルトでのシュートは遠くまで飛ぶ。</p>
-   <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、Qか右クリックでウルト、Eでガジェット。スペースは近い敵を自動で狙う攻撃。</p></div>
+   <p>PC：マウスで照準。キーは「キー配置」で変えられる。矢印キーでの移動と、右クリックのウルトも使える。</p></div>
  </section>
  <section id="match" class="screen" hidden>
   <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
