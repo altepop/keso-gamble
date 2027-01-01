@@ -3,6 +3,7 @@ import {dist} from '../shared/geometry.js';
 import {localLink,socketLink} from './link.js';
 import {createPurse} from './purse.js';
 import {ACTIONS,ICONS,STAMPS,UI,icon} from './icons.js';
+import {linesFor} from './lines.js';
 import {PAY,FIRST} from '../shared/pay.js';
 import {Game} from './game.js';
 import {readRates,applyRate,skillOf} from '../shared/rating.js';
@@ -16,7 +17,7 @@ import * as sfx from './sfx.js';
 import {TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
 const $=id=>document.getElementById(id),KEY='keso-arena-v1';
-const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,learned:false,cross:true,mode:'ball',trio:[...STARTERS]};
+const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,cross:true,mode:'ball',trio:[...STARTERS]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)??'{}'));}catch{}
 if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
@@ -66,7 +67,7 @@ async function wide(){if(!matchMedia('(pointer:coarse)').matches)return;try{awai
 
 // 設定
 function apply(){sfx.setVolume(prefs.volume/100);const r=document.documentElement.style;r.setProperty('--pad',prefs.padsize/100);r.setProperty('--lift',prefs.padlift+'px');$('pads').classList.toggle('lefty',prefs.lefty);}
-for(const k of ['volume','padsize','padlift','name','lefty','shake','buzz','low','meter','chat','cross']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
+for(const k of ['volume','padsize','padlift','name','lefty','shake','buzz','low','meter','chat','talk','cross']){const e=$(k),box=e.type==='checkbox';box?e.checked=prefs[k]:e.value=prefs[k];e.addEventListener('input',()=>{prefs[k]=box?e.checked:e.type==='range'?Number(e.value):e.value;apply();save();});}
 apply();
 
 // キャラ選択。攻撃の形を小さな図で見せる。左が自分、右が相手。
@@ -217,9 +218,14 @@ function showStamp(m){
  const who=game?.info[m.id],s=STAMPS[m.i];if(!who||!s||!prefs.chat||$('game').hidden)return;bubbles.get(m.id)?.box.remove();
  const box=el('div',undefined,'bubble t'+who.team),pic=el('span');pic.innerHTML=icon(s[2]);pic.style.setProperty('--c',s[1]);box.append(mug(who.char),pic);bubbles.set(m.id,{box,until:performance.now()+2300});$('bubbles').append(box);sfx.play('pick',120);
 }
+/** せりふの吹き出し。倒された人は倒れた場所、ゴールは「ゴール！」の帯の下に出す。 */
+function speak(e){
+ if(!prefs.talk||game.meta.drill||game.meta.lesson||game.meta.demo||$('game').hidden)return;
+ for(const {id,text,at} of linesFor(e,game.info)){if(e.type==='goal'){$('call').append(el('em',text));continue;}const who=game.info[id];bubbles.get(id)?.box.remove();const box=el('div',undefined,'bubble line t'+who.team);box.append(mug(who.char),el('b',text));bubbles.set(id,{box,at,until:performance.now()+2300});$('bubbles').append(box);}
+}
 function placeStamps(){
  let row=0;for(const [id,b] of bubbles){if(performance.now()>b.until){b.box.remove();bubbles.delete(id);continue;}
-  const p=renderer.shown?.find(x=>x.id===id&&x.alive&&x.x!==undefined);b.box.classList.toggle('far',!p);if(p){const q=renderer.screen(p.x,p.y,3),o=$('stage');b.box.style.translate=`calc(${q.x+o.offsetLeft}px - 50%) calc(${Math.max(74,q.y+o.offsetTop-14)}px - 100%)`;}else b.box.style.translate=`0 ${120+row++*62}px`;}
+  const p=b.at??renderer.shown?.find(x=>x.id===id&&x.alive&&x.x!==undefined);b.box.classList.toggle('far',!p);if(p){const q=renderer.screen(p.x,p.y,3),o=$('stage'),w=b.w??=b.box.offsetWidth,x=Math.max(w/2+6,Math.min($('game').clientWidth-w/2-6,q.x+o.offsetLeft));b.box.style.translate=`calc(${x}px - 50%) calc(${Math.max(74,q.y+o.offsetTop-14)}px - 100%)`;}else b.box.style.translate=`0 ${120+row++*62}px`;}
 }
 // 訓練場。仲間にする前のキャラも使える。
 function drill(char,done){sfx.unlock();wide();link?.close();bout=null;game=null;input.reset();link=localLink(receive,{mode:'drill',name:prefs.name.trim()||'あなた',char,done});}
@@ -445,6 +451,7 @@ function events(){
   else if(e.type==='kick'){sfx.play('kick');renderer.burst(e.x,e.y,e.power?'#ffd84a':'#e9f7d5',e.power?16:6,e.power?5:3);if(e.power&&prefs.shake)renderer.shake=.2;}
   else if(e.type==='bounce')sfx.play('bounce',80);else if(e.type==='grab'){sfx.play('pick');if(mine){haptic(15);banner('相手ゴールへ！',1);}}
   else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id].char,2300);}
+  speak(e);
  }
 }
 function read(){
