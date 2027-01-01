@@ -39,7 +39,9 @@ export default {async fetch(request,env){
   return new Response(null,{status:302,headers:{...HEAD,location:url.searchParams.get('to')==='speed'?'/speed':'/arena/','set-cookie':`entry=${key}; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax${url.protocol==='https:'?'; Secure':''}`}});
  }
  if(!await same(cookie(request),key))return text('送られてきたリンクから開いてください。',403);
- const hub=()=>env.ARENA.get(env.ARENA.idFromName('main'),{locationHint:env.PLACE||'apac-ne'});
+ const hub=(name=env.ROOM||'main',place=env.PLACE||'apac-ne')=>env.ARENA.get(env.ARENA.idFromName(name),{locationHint:place});
+ // 置き場所の下見。名前ごとに別の部屋ができ、できた場所は後から変わらない。
+ if(path==='/where'){const n=url.searchParams.get('n')??'',place=url.searchParams.get('p')??'';if(!/^try-[a-z0-9-]{1,24}$/.test(n)||!['apac','apac-ne'].includes(place))return text('bad',400);return Response.json(await (await hub(n,place).fetch('http://x/health')).json(),{headers:HEAD});}
  if(path==='/arena-ws'){
   if(request.headers.get('upgrade')!=='websocket'||request.headers.get('origin')!==url.origin)return text('forbidden',403);
   return hub().fetch(request);

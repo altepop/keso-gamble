@@ -9,5 +9,5 @@
   "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": false}],
   "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
-  "vars": {"RIVAL": "wss://keso-arena-807930f5.onrender.com/arena-ws", "PLACE": "apac-ne"}
+  "vars": {"RIVAL": "wss://keso-arena-807930f5.onrender.com/arena-ws", "PLACE": "apac-ne", "ROOM": "try-apac-ne-14"}
 }
