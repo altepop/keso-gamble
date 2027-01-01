@@ -94,7 +94,8 @@ for(const [id,title,file,sha256] of [
  ['kunigamae','聖杯','seihai.mp3','861cef7eeb9e83f50858dcbbc24916ab07a194a4384b79eac6151706e24f4407'],
  ['uobei','YAOBEI','yaobei.mp3','10020037ea21ff33790b9be1a3fc3b0b7948660209793f52fc4fbe2d914bfa6f'],
  ['metsubo','限界集落交響曲 第一番 ニ短調「滅亡」','genkai-symphony-metsubo.mp3','114584786b361f45e2bf6f05d9a979a3bcbc87391380fd9e374a2ae57af28581'],
- ['gulliver','ガリバア（誠にまずい！）','gulliver.mp3','e0f2d9aeb1878e091a475bd9a82f9b24c1f755e0f9de51c6808d7c4330e91095']
+ ['gulliver','ガリバア（誠にまずい！）','gulliver.mp3','e0f2d9aeb1878e091a475bd9a82f9b24c1f755e0f9de51c6808d7c4330e91095'],
+ ['kesoarena','KESO ARENA','keso-arena.mp3','180cfb6d11d1afd4c8dedf24b22a9252f772c9540845c04d50dbe13098e70072']
 ]) test(title+' web and voice use the adopted recording',()=>{
  assert.deepEqual(catalog.filter(t=>t.id===id),[{id,title,file}]);
  assert.ok(browser.includes(`id:"${id}",title:"${title}",src:"music/assets/${file}"`));
