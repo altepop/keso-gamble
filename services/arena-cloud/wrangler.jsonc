@@ -10,5 +10,5 @@
   "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
   "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
   // ROOM は記録の置き場所の名前。変えると、練習用のKPと仲間の記録が空から始まる。
-  "vars": {"PLACE": "apac-ne", "ROOM": "main"}
+  "vars": {"PLACE": "apac-ne", "ROOM": "room-6"}
 }
