@@ -1,5 +1,5 @@
 // 稼ぐ: linking ポケモンユナイト and what every Pokémon pays. Markup only; the Worker reads the games and decides the KP.
-import {UNITE_POKEMON,UNITE_POKEMON_KP,UNITE_ROLES,uniteMark} from './unite-bonus.js?v=web-45139c74beec3f43';
+import {UNITE_POKEMON,UNITE_POKEMON_KP,UNITE_ROLES,uniteMark} from './unite-bonus.js?v=web-a4362cba8ccd5d6b';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const plus=n=>'+'+n.toLocaleString('ja-JP');
 const problem=error=>error==='private_profile'?'プロフィールが非公開で読めません。ゲーム内の設定で戦績を公開してください。'

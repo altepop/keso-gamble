@@ -1815,3 +1815,15 @@ a.hero-cta{display:grid;place-items:center;min-height:52px;background:#ffd400;co
 .mahjong-record{display:block;width:100%;box-sizing:border-box;margin-top:8px;padding:8px;background:#04070c;color:#c8d3df;border:1px solid #31466b;font:12px/1.4 monospace;word-break:break-all;user-select:all;-webkit-user-select:all}
 
 .private-casino-review table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.private-casino-review :is(th,td){padding:8px 6px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line,#ffffff1f)}.private-casino-review tr>:first-child{text-align:left}.private-casino-review .review-scroll{overflow-x:auto}.private-casino-review [aria-pressed=true]{outline:2px solid currentColor}
+
+/* 遊技場: each game is a cabinet with its picture on top */
+.cabinet{--steel:#2f456d;--board:#04070c;margin:14px;border:6px solid var(--steel);background:var(--board);color:#fff}
+.cabinet-art{position:relative;display:block;width:100%;padding:0;border:0;background:none;cursor:pointer}.cabinet-art img{display:block;width:100%;height:auto}
+.cabinet-new{position:absolute;left:12px;top:12px;padding:5px 12px;background:#ffd400;color:#04070c;font-size:16px;font-weight:900}
+.cabinet-body{padding:18px 16px 16px;border-top:6px solid var(--steel)}.cabinet h2{margin:0;font-size:32px;font-weight:900;line-height:1.1}.cabinet-lead{margin:8px 0 0;font-size:16px;line-height:1.5}
+.cabinet-lead span{display:inline-block}.cabinet-modes{display:grid;gap:12px;margin:18px 0;padding:0;list-style:none}.cabinet-modes li{display:flex;align-items:center;gap:12px;color:#c3d1ea;font-size:14px;line-height:1.5}.cabinet-modes .line-icon{width:42px;height:42px;flex:none}.cabinet-modes strong{display:block;color:#fff;font-size:17px;font-weight:900}
+.cabinet-go{display:block;width:100%;min-height:58px;border:0;background:#ffd400;color:#04070c;font:inherit;font-size:20px;font-weight:900;cursor:pointer;transition:transform .09s ease-out}.cabinet-go:active{transform:scale(.97)}
+.cabinet-note{margin:12px 0 0;color:#a9bbdc;font-size:13px;line-height:1.6;text-wrap:pretty;word-break:auto-phrase}.cabinet button:focus-visible{outline:3px solid #ffd400;outline-offset:3px}
+.hero-key{display:block;width:100%;height:auto;max-height:190px;object-fit:cover;object-position:50% 40%}.screen[data-view="home"] .hot-arcade{--ink:#43246e}
+@media(max-width:420px){.sub-tabs{gap:6px}.sub-tab{padding-inline:9px;font-size:14px}}
+@media(min-width:1024px){.cabinet{margin:0;display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);align-items:stretch}.cabinet-art img{height:100%;object-fit:cover}.cabinet-body{border-top:0;border-left:6px solid var(--steel);padding:28px 24px}.hero-key{max-height:none;height:220px}}

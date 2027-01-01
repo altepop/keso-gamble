@@ -6,7 +6,7 @@ const discordHost='100000000000000000.discordsays.com';
 const destinations={
  loop:'https://keso-loop.tealeaforest.workers.dev/',
  quiz:'https://valo-quiz.onrender.com/',
- arena:'https://altepop.github.io/keso-gamble/arena/',
+ arena:'https://keso-arena-lab.keso-arena.workers.dev/',
 };
 
 test('KESO LOOP and VCT QUIZ open using Discord native external-link command',async()=>{
