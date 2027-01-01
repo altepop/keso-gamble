@@ -1,7 +1,11 @@
 // KESO ARENA を Cloudflare で動かす試作。画面の配信と対戦を1つのWorkerで受け、試合は1つのDurable Objectの中で進める。
-// KP・D1・Discord・KESO PLAYのWorkerにはつながらない。合言葉つきのリンクを開いた人だけが入れる。
+// KPは練習用の台帳（ledger.js）だけで、本番のKP・D1・KESO PLAYのWorkerにはつながらない。
+// 入口は、Discordの設定（ARENA_DISCORD_*）が1つでもあれば本人確認、なければ合言葉つきのリンク。どちらもなければ誰も入れない。
 import {DurableObject} from 'cloudflare:workers';
 import {createHub} from '../../arena/hub.mjs';
+import {doorFrom} from '../../arena/door.mjs';
+import {PAGE_ENV} from '../../arena/practice.mjs';
+import {createLedger} from './ledger.js';
 import speed from '../speed.html';
 import files from '../dist/files.js';
 
@@ -14,9 +18,14 @@ const cookie=r=>/(?:^|;\s*)entry=([^;]+)/.exec(r.headers.get('cookie')??'')?.[1]
 const text=(body,status,type='text/plain')=>new Response(body,{status,headers:{...HEAD,'content-type':type+'; charset=utf-8'}});
 
 export class ArenaHub extends DurableObject{
- constructor(ctx,env){super(ctx,env);this.sockets=new Set();this.hub=createHub({maxRooms:12});}
+ constructor(ctx,env){super(ctx,env);this.sockets=new Set();
+  ctx.blockConcurrencyWhile(async()=>{this.ledger=await createLedger(ctx.storage);this.hub=createHub({maxRooms:12,kp:this.ledger.kp,newMatch:this.ledger.newMatch,log:(...a)=>{if(/failed/.test(a[0]))console.log(...a);}});});}
  async fetch(request){
-  if(new URL(request.url).pathname==='/health'){
+  const {pathname,searchParams}=new URL(request.url);
+  if(pathname==='/ticket')return new Response(await this.ledger.ticket(searchParams.get('user')));
+  if(pathname.startsWith('/kp/'))return this.ledger.page(pathname.slice(4),await request.text());
+  this.ctx.waitUntil(this.ledger.ready());
+  if(pathname==='/health'){
    // この部屋が実際に動いている場所（空港の記号）。
    const trace=await fetch('https://www.cloudflare.com/cdn-cgi/trace',{signal:AbortSignal.timeout(4000)}).then(r=>r.text(),()=>'');
    return Response.json({ok:true,rooms:this.hub.rooms.size,at:/colo=(\w+)/.exec(trace)?.[1]??null});
@@ -30,27 +39,34 @@ export class ArenaHub extends DurableObject{
   return new Response(null,{status:101,webSocket:client});
  }
 }
+const GUEST=/(?:^|;\s*)guest=(g[a-f0-9]{24})(?:;|$)/;
 export default {async fetch(request,env){
- const url=new URL(request.url),path=url.pathname,key=env.ENTRY_KEY??'';
+ const url=new URL(request.url),path=url.pathname,secure=url.protocol==='https:'?'; Secure':'',header=request.headers.get('cookie')??'';
  if(path==='/robots.txt')return text('User-agent: *\nDisallow: /\n',200);
- if(key.length<24)return text('準備中です。',503);
- if(path==='/'&&url.searchParams.has('k')){
-  if(!await same(url.searchParams.get('k'),key))return text('リンクを確かめてください。',403);
-  return new Response(null,{status:302,headers:{...HEAD,location:url.searchParams.get('to')==='speed'?'/speed':'/arena/','set-cookie':`entry=${key}; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax${url.protocol==='https:'?'; Secure':''}`}});
+ const door=doorFrom({...env,ARENA_URL:env.ARENA_URL||url.origin},{log:console.log});let user=null;
+ if(door){
+  const no=await door.check({method:request.method,url:request.url,cookies:header});if(no){const h=new Headers(no.headers);for(const c of no.cookies)h.append('set-cookie',c);return new Response(no.body,{status:no.status,headers:h});}user=door.known(header);
+ }else{
+  const key=env.ENTRY_KEY??'';if(key.length<24)return text('準備中です。',503);
+  if(path==='/'&&url.searchParams.has('k')){
+   if(!await same(url.searchParams.get('k'),key))return text('リンクを確かめてください。',403);
+   return new Response(null,{status:302,headers:{...HEAD,location:url.searchParams.get('to')==='speed'?'/speed':'/','set-cookie':`entry=${key}; Path=/; Max-Age=604800; HttpOnly; SameSite=Lax${secure}`}});
+  }
+  if(!await same(cookie(request),key))return text('送られてきたリンクから開いてください。',403);user=GUEST.exec(header)?.[1]??'g'+[...crypto.getRandomValues(new Uint8Array(12))].map(n=>n.toString(16).padStart(2,'0')).join('');
  }
- if(!await same(cookie(request),key))return text('送られてきたリンクから開いてください。',403);
- const hub=(name=env.ROOM||'main',place=env.PLACE||'apac-ne')=>env.ARENA.get(env.ARENA.idFromName(name),{locationHint:place});
- // 置き場所の下見。名前ごとに別の部屋ができ、できた場所は後から変わらない。
- if(path==='/where'){const n=url.searchParams.get('n')??'',place=url.searchParams.get('p')??'';if(!/^try-[a-z0-9-]{1,24}$/.test(n)||!['apac','apac-ne'].includes(place))return text('bad',400);return Response.json(await (await hub(n,place).fetch('http://x/health')).json(),{headers:HEAD});}
+ const hub=env.ARENA.get(env.ARENA.idFromName(env.ROOM||'main'),{locationHint:env.PLACE||'apac-ne'});
  if(path==='/arena-ws'){
   if(request.headers.get('upgrade')!=='websocket'||request.headers.get('origin')!==url.origin)return text('forbidden',403);
-  return hub().fetch(request);
+  return hub.fetch(request);
  }
- if(path==='/health'){const r=await (await hub().fetch('http://x/health')).json();return Response.json({...r,entry:request.cf?.colo??null},{headers:HEAD});}
+ const api=/^\/api\/kp\/arena\/([a-z]+)$/.exec(path)?.[1];
+ if(api){if(request.method!=='POST')return text('not found',404);const o=request.headers.get('origin');if(o&&o!==url.origin)return text('forbidden',403);const raw=await request.text();if(raw.length>4096)return text('too large',413);const r=await hub.fetch('http://x/kp/'+api,{method:'POST',body:raw});return new Response(r.body,{status:r.status,headers:{...HEAD,'content-type':'application/json'}});}
+ if(path==='/health'){const r=await (await hub.fetch('http://x/health')).json();return Response.json({...r,entry:request.cf?.colo??null},{headers:HEAD});}
  if(path==='/speed')return text(speed.replace('"RIVAL"',JSON.stringify(env.RIVAL??'')),200,'text/html');
- if(path==='/')return Response.redirect(url.origin+'/arena/',302);
- if(path==='/arena/client/env.js')return text(`window.ARENA_SERVER=location.origin.replace(/^http/,'ws')+'/arena-ws';\naddEventListener('DOMContentLoaded',()=>{document.title='KESO ARENA Cloudflare試作';const h=document.querySelector('.top h1');if(h){h.className='keep';h.insertAdjacentHTML('beforeend','<small>Cloudflare試作・KPなし</small>');}});\n`,200,'text/javascript');
- if(!path.startsWith('/arena/'))return text('not found',404);
+ // 開くたびに、5分・1回だけの入場券を渡す。
+ if(path==='/'){const t=await (await hub.fetch('http://x/ticket?user='+user)).text();return new Response(null,{status:302,headers:{...HEAD,location:'/arena/#t='+t,...(!door&&{'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`})}});}
+ if(path==='/arena/client/env.js')return text(PAGE_ENV('テスト版・KPは練習用'),200,'text/javascript');
  const name=path==='/arena/'?'/arena/index.html':path;if(!Object.hasOwn(files,name))return text('not found',404);
- return new Response(Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0)),{headers:{...HEAD,'cache-control':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
+ let body=Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0));if(name.endsWith('.webmanifest'))body=JSON.stringify({...JSON.parse(new TextDecoder().decode(body)),name:'KESO ARENA テスト版',start_url:'/',scope:'/'});
+ return new Response(body,{headers:{...HEAD,'cache-control':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
 }};

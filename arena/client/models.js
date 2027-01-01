@@ -1,13 +1,23 @@
 // 仮モデル。基本図形だけで3人の見分けがつく形にする。
 import * as T from '../vendor/three.module.min.js';
 import {CHARS} from '../shared/config.js';
+import {ALT} from '../shared/skins.js';
 // 体格 [横, 高さ]。遠目の影だけで役割が分かるよう大げさに変える。当たり判定は全員同じ。
 const SIZE={vdk:[1,1],ishihara:[1.12,1.02],chiba:[.95,1.02],matsumoto:[.95,1.14],fujimura:[.82,1.24],kobe:[1.3,1.04],mechael:[1.06,1.08],nagoya:[.92,.86],sasaki:[1.38,1.2]};
 const mats=new Map();
 export const mat=(color,extra={})=>{const k=color+JSON.stringify(extra);if(!mats.has(k))mats.set(k,new T.MeshLambertMaterial({color,...extra}));return mats.get(k);};
 const geos=new Map();
 const geo=(k,f)=>{if(!geos.has(k))geos.set(k,f());return geos.get(k);};
+/** スキンの色替え。キャラを組み立てる間だけ働く。金属は、肌と目以外を明るさだけ残して塗り替える。 */
+const KEEP=['#ffffff','#1c1412','#f0c49c','#e8b58c','#eebd95','#e6b48a','#6b1f1a'],METAL={silver:['#4b5563','#eef3f7'],gold:['#7a4a0c','#ffe27a']};
+let dye=null;
+function dyeOf(char,skin){
+ if(skin==='alt')return c=>ALT[char].swap[c]??(c===CHARS[char].color?ALT[char].look:c);if(!METAL[skin])return null;
+ const [a,b]=METAL[skin].map(x=>new T.Color(x)),q=new T.Color(),keep=new Set([...KEEP,FACE[char].skin]),glow=new T.Color();
+ return c=>{if(keep.has(c))return c;q.set(c);return '#'+glow.copy(a).lerp(b,Math.min(1,Math.sqrt(.3*q.r+.59*q.g+.11*q.b)*1.15)).getHexString();};
+}
 export function part(kind,size,color,at=[0,0,0],rot=[0,0,0],extra){
+ if(dye){color=dye(color);if(extra?.emissive)extra={...extra,emissive:dye(extra.emissive)};}
  const g=geo(kind+size.join(),()=>({box:()=>new T.BoxGeometry(...size),ball:()=>new T.SphereGeometry(size[0],16,12),tube:()=>new T.CylinderGeometry(size[0],size[1],size[2],size[3]??14),cap:()=>new T.CapsuleGeometry(size[0],size[1],4,12),gem:()=>new T.OctahedronGeometry(size[0]),ring:()=>new T.TorusGeometry(size[0],size[1],8,20)})[kind]());
  const m=new T.Mesh(g,mat(color,extra));m.position.set(...at);m.rotation.set(...rot);m.castShadow=true;return m;
 }
@@ -23,7 +33,8 @@ const FACE={
  sasaki:{skin:'#d9a077',hair:'#1f1a18',brow:.3,mouth:.16,right:[.32,.58,.38],left:[.32,.58,-.38],bare:true,sleeve:'#e8b58c'}};
 export const TEAM_COLORS=['#d93a24','#1d4fa8'];
 /** 正面は +X。 */
-export function character(char,team){
+export function character(char,team,skin=null){
+ dye=dyeOf(char,skin);
  const LOOK=CHARS[char].color;
  const g=new T.Group(),body=new T.Group(),c=TEAM_COLORS[team];let tank=null,arms=null;g.add(body);const add=(...a)=>{const m=part(...a);body.add(m);return m;};
  const legs=[-1,1].map(s=>{const l=part('box',[.16,.3,.16],'#33241c',[0,.15,s*.13]);body.add(l);return l;});
@@ -85,7 +96,7 @@ export function character(char,team){
  // 腕と手。肩から持ち物までを1本でつなぐ。
  for(const [s,[x,y,z]] of [[1,F.right??[.36,.56,.25]],[-1,F.left??[.2,.42,-.4]]]){const a=new T.Vector3(0,.74,s*.24),b=new T.Vector3(x,y,z),d=b.clone().sub(a),arm=part('cap',[.068,1],F.sleeve??LOOK,a.clone().add(b).multiplyScalar(.5).toArray());arm.scale.y=d.length()/1.14;arm.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());body.add(arm);if(!F.bare)body.add(part('ball',[.09],F.skin,[x,y,z]));}
  for(const s of [-1,1])add('box',[.27,.1,.19],F.shoe??'#1f1512',[.045,.05,s*.13]);
- const scarf=add('ring',[.23,.07],c,[0,.84,0],[Math.PI/2,0,0]);scarf.castShadow=false;
+ dye=null;const scarf=add('ring',[.23,.07],c,[0,.84,0],[Math.PI/2,0,0]);scarf.castShadow=false;
  const [w,h]=SIZE[char];body.scale.set(w,h,w);g.userData={body,legs,tank,arms,w,h,phase:0};return g;
 }
 export function horse(){
@@ -108,6 +119,6 @@ export function portraits(targets,hero=false){
  let r;try{r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});}catch{return;}
  r.setSize(W,H);const s=new T.Scene();s.add(new T.HemisphereLight('#fff','#c98b52',2.2));const d=new T.DirectionalLight('#fff3d6',2.6);d.position.set(3,5,2);s.add(d);
  const cam=new T.PerspectiveCamera(hero?23:22,W/H,.1,20);cam.position.set(...hero?[5.7,1.35,2.5]:[4.9,1.9,2.1]);cam.lookAt(0,hero?1.08:.98,0);
- for(const [char,canvas] of targets){const m=character(char,0);{const b=m.userData.body;b.rotation.y=-.12;b.rotation.z=.03;m.userData.legs.forEach((l,i)=>{l.position.x=i?.07:-.07;});}ink(m);s.add(m);r.render(s,cam);s.remove(m);canvas.width=W;canvas.height=H;canvas.getContext('2d').drawImage(r.domElement,0,0);}
+ for(const [char,canvas,skin] of targets){const m=character(char,0,skin);{const b=m.userData.body;b.rotation.y=-.12;b.rotation.z=.03;m.userData.legs.forEach((l,i)=>{l.position.x=i?.07:-.07;});}ink(m);s.add(m);r.render(s,cam);s.remove(m);canvas.width=W;canvas.height=H;canvas.getContext('2d').drawImage(r.domElement,0,0);}
  r.dispose();r.forceContextLoss();
 }

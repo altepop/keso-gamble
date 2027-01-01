@@ -97,3 +97,33 @@ test('D1の負担：2試合目からは1試合あたり問い合わせ13回以�
 
 test('ルーレットは30コインで1回。足りないと回せず、同時に押しても二重に減らない',async()=>{const f=fixture(),s=await ready(f),spin=()=>f.call('spin',{session:s},{sign:false});assert.equal((await spin()).status,409);
  const r=await play(f,s,'win');assert.equal(r.end.roster.coin,30);const both=await Promise.all([spin(),spin()]);assert.deepEqual(both.map(x=>x.status).sort(),[200,409]);const ok=both.find(x=>x.status===200)!;assert.ok([1,2,3,5,20].includes(ok.body.won));assert.equal(ok.body.roster.pt,ok.body.won);assert.equal(ok.body.roster.coin,0);assert.equal(f.balance(),r.end.balance,'KPは減らない');});
+
+const ask=(f:ReturnType<typeof fixture>,name:string,body:unknown)=>f.call(name,body,{sign:false});
+const give=(f:ReturnType<typeof fixture>,n:number)=>f.sql.prepare('INSERT INTO kp_ledger VALUES(?,?,?,?,?,?)').run('test:'+id(),guild,user,n,'test',NOW);
+const edit=(f:ReturnType<typeof fixture>,change:Any)=>{const r=JSON.parse(String(f.sql.prepare('SELECT roster FROM kp_arena_players WHERE user=?').get(user)!.roster));f.sql.prepare('UPDATE kp_arena_players SET roster=? WHERE user=?').run(JSON.stringify({...r,...change}),user);};
+test('KPをケソ玉に替える：同じ交換は何度届いても1回。足りなければ何も変わらず、同時に押しても残高を超えない',async()=>{
+ const f=fixture(),s=await ready(f);give(f,5000);const op=id(),same=await Promise.all(Array.from({length:8},()=>ask(f,'gem',{session:s,n:300,op})));assert.ok(same.every(r=>r.status===200));assert.equal(f.balance(),2000);assert.equal((await ask(f,'state',{session:s})).body.roster.gem,300);
+ assert.equal((await ask(f,'gem',{session:s,n:201,op:id()})).status,409);assert.equal(f.balance(),2000);
+ const two=await Promise.all([ask(f,'gem',{session:s,n:150,op:id()}),ask(f,'gem',{session:s,n:150,op:id()})]);assert.deepEqual(two.map(r=>r.status).sort(),[200,409]);assert.equal(f.balance(),500);assert.equal((await ask(f,'state',{session:s})).body.roster.gem,450);
+ for(const bad of [{n:-300},{n:0},{n:9},{n:1.5},{n:'300'},{n:1e9},{op:'x'}])assert.equal((await ask(f,'gem',{session:s,n:10,op:id(),...bad})).status,400,JSON.stringify(bad));assert.equal(f.balance(),500);
+ assert.ok(JSON.stringify(await ledgerHistory(f.env,guild,user)).includes('ケソ玉に交換'));
+});
+test('交換の途中で失敗したら、KPもケソ玉も元のまま',async()=>{const f=fixture(),s=await ready(f);give(f,3000);f.sql.exec("CREATE TRIGGER broken BEFORE INSERT ON kp_ledger WHEN NEW.kind='arena-gem' BEGIN SELECT RAISE(ABORT,'x'); END");const op=id();await assert.rejects(ask(f,'gem',{session:s,n:300,op}));assert.equal(f.balance(),3000);assert.equal((await ask(f,'state',{session:s})).body.roster.gem,undefined);f.sql.exec('DROP TRIGGER broken');assert.equal((await ask(f,'gem',{session:s,n:300,op})).status,200);assert.equal(f.balance(),0);});
+test('色違いは仲間のキャラだけ買えて、2回は減らない。着た見た目は試合の開始で伝わる。限定は買えない',async()=>{
+ const f=fixture(),s=await ready(f);give(f,9000);await ask(f,'gem',{session:s,n:900,op:id()});
+ assert.equal((await ask(f,'skin',{session:s,char:'kobe'})).status,409,'まだ仲間ではない');const two=await Promise.all([1,2].map(()=>ask(f,'skin',{session:s,char:'vdk'})));assert.deepEqual(two.map(r=>r.status).sort(),[200,409]);let r=(await ask(f,'state',{session:s})).body.roster;assert.deepEqual([r.gem,r.skins,r.wear],[600,['vdk'],{vdk:'alt'}]);
+ for(const [char,skin] of [['vdk','gold'],['vdk','silver'],['sasaki','alt']])assert.equal((await ask(f,'wear',{session:s,char,skin})).status,409);for(const [char,skin] of [['__proto__','alt'],['vdk','x'],['vdk',undefined]])assert.equal((await ask(f,'wear',{session:s,char,skin})).status,400);
+ assert.deepEqual((await play(f,s,'lose')).start.wear,{vdk:'alt'});assert.equal((await ask(f,'wear',{session:s,char:'vdk',skin:null})).status,200);assert.deepEqual((await play(f,s,'lose')).start.wear,{});
+ edit(f,{wear:{vdk:'gold',sasaki:'alt'}});assert.deepEqual((await play(f,s,'lose')).start.wear,{},'持っていない物は着られない');
+});
+test('トロフィーはサーバーで数え、段のごほうびはキャラごとに1回だけ。1000で限定スキンが開く',async()=>{
+ const f=fixture(),s=await ready(f),go=async(outcome:string,mode='ball',char='vdk'):Promise<Any>=>{const m=id();await f.call('start',{session:s,id:m,match:await roll(1),char});const before=f.balance(),r=(await f.call('finish',{id:m,outcome,mode,foe:'human'})).body;for(let i=0;i<3;i++)await f.call('finish',{id:m,outcome,mode,foe:'human'});return {...r,gained:f.balance()-before-r.amount-r.first};};
+ let r=await go('win');assert.equal(r.trophy.to,8);assert.equal(r.gained,0);const set=(ball:number,vault:number)=>edit(f,{book:{vdk:{ball:{n:ball,best:ball},vault:{n:vault,best:vault}}}});
+ set(45,0);r=await go('win');assert.deepEqual([r.prizes,r.gained],[[{at:50,kp:3000}],3000]);set(45,45);r=await go('win','vault');assert.equal(r.gained,0,'記録が消えても、同じ段は2回払わない');
+ set(0,60);assert.equal((await go('win')).gained,0,'別のモードで届いた段も1回');set(995,20);r=await go('win');assert.equal(r.gained,100000);assert.equal((await ask(f,'wear',{session:s,char:'vdk',skin:'silver'})).status,200);assert.equal((await ask(f,'wear',{session:s,char:'vdk',skin:'gold'})).status,409);
+ set(1000,995);await go('win','vault');assert.equal((await ask(f,'wear',{session:s,char:'vdk',skin:'gold'})).status,200);
+ set(500,0);assert.equal((await go('quit')).trophy.to,494,'途中でやめたら負け');for(const o of ['idle','void'])assert.equal((await go(o)).trophy,null);
+ const m=id();await f.call('start',{session:s,id:m,match:await roll(1),char:'vdk'});assert.equal((await f.call('finish',{id:m,outcome:'win',mode:'x',foe:'human'})).body.trophy,null);
+});
+test('レベルは負けても上がり、ごほうびが記録に入る',async()=>{const f=fixture(),s=await ready(f);let ups=0,last:Any={};for(let i=0;i<20;i++){last=(await play(f,s,'lose')).end;if(last.level.to>last.level.from)ups++;}assert.ok(ups>=2);assert.equal(last.roster.xp,200);assert.ok(last.roster.coin>200);});
+test('部屋用の着替えの確認は、対戦サーバーだけが呼べて、何も書き換えない',async()=>{const f=fixture(),s=await ready(f);give(f,3000);await ask(f,'gem',{session:s,n:300,op:id()});await ask(f,'skin',{session:s,char:'vdk'});const n=f.sql.prepare('SELECT total_changes() n').get()!.n;assert.deepEqual((await f.call('look',{session:s})).body,{wear:{vdk:'alt'}});assert.equal((await f.call('look',{session:'a'.repeat(48)})).status,401);assert.notEqual((await ask(f,'look',{session:s})).status,200);assert.equal(f.sql.prepare('SELECT total_changes() n').get()!.n,n);});

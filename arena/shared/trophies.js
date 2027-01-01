@@ -18,6 +18,9 @@ export const WIN={easy:4,normal:6,hard:8,human:8};
 const LOSS=[[0,0],[50,1],[100,2],[200,3],[300,4],[400,5],[500,6],[600,7],[750,8],[900,10]];
 export const tierOf=n=>TIERS.findLastIndex(t=>n>=t.at);
 export const blank=()=>({n:0,best:0,streak:0,win:0,lose:0});
+/** キャラごとに、最高記録がこの数へ初めて届いた時に1回だけもらえるKP。 */
+export const REWARDS={50:3000,120:5000,220:10000,350:20000,500:30000,750:50000,1000:100000};
+export const rewardsFor=(from,to)=>Object.entries(REWARDS).filter(([at])=>from<at&&to>=at).map(([at,kp])=>({at:+at,kp}));
 const whole=v=>Number.isSafeInteger(v)&&v>=0?v:0;
 /** 保存された値を読む。形は {キャラ:{モード:記録}}。モードを分ける前の記録は、当時からの主役だったケソストライカーに入れる。知らないキャラの記録も消さずに残す。 */
 export function readBook(raw){

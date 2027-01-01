@@ -9,6 +9,14 @@ import type {KpEnv,KpMapping} from './kp.ts';
 import {FIRST,PAY,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {readRoster,applyScout,aimAt,recruit,canRecruit,spin,ROAD} from '../../../arena/shared/roster.js';
+// @ts-expect-error The shared arena rules have no TypeScript declarations.
+import {RATE,GEM_MIN,GEM_MAX,SKINS,addGems,buySkin,wearSkin,wearing} from '../../../arena/shared/skins.js';
+// @ts-expect-error The shared arena rules have no TypeScript declarations.
+import {readBook,applyMatch,bestIn,rewardsFor} from '../../../arena/shared/trophies.js';
+// @ts-expect-error The shared arena rules have no TypeScript declarations.
+import {applyLevel} from '../../../arena/shared/level.js';
+// @ts-expect-error The shared arena rules have no TypeScript declarations.
+import {MODES} from '../../../arena/shared/config.js';
 
 interface Owner {guild:string;user:string}
 interface Player {roster:string}
@@ -38,7 +46,29 @@ function configuration(raw:string|undefined):Config|null{
 /** 倍率は試合ごとに1つ。同じ試合にいる全員が同じ倍率になる。salt はWorkerだけが知る値なので、外からは予想できない。 */
 export async function boostOf(salt:string,match:string):Promise<number>{return rollBoost(parseInt((await kpHash(salt+':'+match)).slice(0,8),16)/2**32);}
 const bytes=(s:string)=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
-const parse=(p:Player|null)=>readRoster(p?JSON.parse(p.roster):{});
+const parse=(p:Player|null)=>{const r=readRoster(p?JSON.parse(p.roster):{});return {...r,book:readBook(r.book)};};
+type Roster=ReturnType<typeof parse>;
+/** 記録が読んだ時のままなら書き換える。競合したら読み直す。fn が同じものを返したら、何も書かずに終わる。 */
+async function revise(env:KpEnv,o:Owner,fn:(r:Roster)=>Roster):Promise<'same'|'saved'|'busy'>{
+ for(let i=0;i<4;i++){
+  const p=(await player(env,o))!,r=parse(p),next=fn(r);if(next===r)return 'same';
+  const saved=await env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=?').bind(JSON.stringify(next),o.guild,o.user,p.roster).run();if(saved.meta.changes)return 'saved';
+ }return 'busy';
+}
+/** KPをケソ玉に替える。同じ印(op)の交換は、何度届いても1回だけ。 */
+async function exchange(env:KpEnv,o:Owner,n:number,op:string,now:number):Promise<'done'|'poor'|'busy'>{
+ const id=`arena-gem:${o.guild}:${o.user}:${op}`,cost=n*RATE;
+ for(let i=0;i<4;i++){
+  if(await env.DB.prepare('SELECT 1 FROM kp_ledger WHERE id=?').bind(id).first())return 'done';
+  const wallet=await env.DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(o.guild,o.user).first<{balance:number}>();if((wallet?.balance??0)<cost)return 'poor';
+  // gemOp は毎回違うので、新しい記録と一致する行があれば、この交換が書いたものだと分かる。
+  const p=(await player(env,o))!,next=JSON.stringify({...addGems(parse(p),n),gemOp:op});
+  const [saved]=await env.DB.batch([
+   env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=? AND NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_wallets WHERE guild=? AND user=? AND balance>=?)').bind(next,o.guild,o.user,p.roster,id,o.guild,o.user,cost),
+   env.DB.prepare("INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,?,'arena-gem',? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_arena_players WHERE guild=? AND user=? AND roster=?)").bind(id,o.guild,o.user,-cost,now,id,o.guild,o.user,next)
+  ]);if(saved?.meta.changes)return 'done';
+ }return 'busy';
+}
 const player=(env:KpEnv,o:Owner)=>env.DB.prepare('SELECT roster FROM kp_arena_players WHERE guild=? AND user=?').bind(o.guild,o.user).first<Player>();
 const firstId=(o:Owner,day:string,char:string)=>`arena-first:${o.guild}:${o.user}:${day}:${char}`;
 async function firsts(env:KpEnv,o:Owner,now:number):Promise<string[]>{
@@ -84,7 +114,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   await prepare(env,o);
   return reply({session:await issue(env,o,'session',now),...await view(env,o,now)});
  }
- if(name==='state'||name==='aim'||name==='spin'){
+ if(['state','aim','spin','gem','skin','wear'].includes(name)){
   const o=await sessionOwner(env,mapping,body.session,now);if(!o)return reply({error:'KESO PLAYからもう一度開いてください。'},401);
   if(name==='aim'){
    if(typeof body.char!=='string'||!(ROAD as string[]).includes(body.char))return reply({error:'キャラを確認できません。'},400);
@@ -92,6 +122,16 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
     const p=(await player(env,o))!,aimed=aimAt(parse(p),body.char),next=aimed.goal===body.char&&canRecruit(aimed)?recruit(aimed):aimed;
     const saved=await env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=?').bind(JSON.stringify(next),o.guild,o.user,p.roster).run();if(saved.meta.changes)break;
    }
+  }
+  const busy=()=>reply({error:'混み合っています。もう一度お試しください。'},503);
+  if(name==='gem'){
+   const n=body.n,op=body.op;if(typeof n!=='number'||!Number.isSafeInteger(n)||n<GEM_MIN||n>GEM_MAX||typeof op!=='string'||! /^[a-f0-9-]{36}$/.test(op))return reply({error:'交換する数を確認できません。'},400);
+   const r=await exchange(env,o,n,op,now);if(r==='poor')return reply({error:'KPが足りません。'},409);if(r==='busy')return busy();
+  }
+  if(name==='skin'||name==='wear'){
+   const char=body.char,skin=body.skin;if(typeof char!=='string'||!(ROAD as string[]).includes(char)||name==='wear'&&skin!==null&&!(SKINS as unknown[]).includes(skin))return reply({error:'スキンを確認できません。'},400);
+   const r=await revise(env,o,q=>name==='skin'?buySkin(q,char):wearSkin(q,char,skin));if(r==='busy')return busy();
+   if(r==='same')return reply({error:name==='skin'?'ケソ玉が足りないか、もう持っています。':'まだ持っていないスキンです。'},409);
   }
   let won=0;
   // ルーレットの乱数はWorkerが決める。記録が変わっていない時だけ書くので、同時に押してもコインは1回ずつ減る。
@@ -101,7 +141,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   }
   return reply({...await view(env,o,now),...(name==='spin'&&{won})});
  }
- if(name!=='start'&&name!=='finish'&&name!=='boost')return reply({error:'Not found'},404);
+ if(name!=='start'&&name!=='finish'&&name!=='boost'&&name!=='look')return reply({error:'Not found'},404);
  // ここから下は対戦サーバーだけ。
  const time=request.headers.get('X-Arena-Time')??'',signature=request.headers.get('X-Arena-Signature')??'';
  if(!/^\d{13}$/.test(time)||Math.abs(now-Number(time))>300000||! /^[A-Za-z0-9+/]{86}==$/.test(signature))return reply({error:'Unauthorized'},401);
@@ -109,6 +149,8 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   const key=await crypto.subtle.importKey('spki',bytes(config.publicKey),{name:'Ed25519'},false,['verify']);
   if(!await crypto.subtle.verify('Ed25519',key,bytes(signature),new TextEncoder().encode(`${time}.${name}.${raw}`)))return reply({error:'Unauthorized'},401);
  }catch{return reply({error:'Unauthorized'},401);}
+ // KPの付かない部屋でも、着ているスキンは見せられる。
+ if(name==='look'){const o=await sessionOwner(env,mapping,body.session,now),p=o&&await player(env,o);return p?reply({wear:wearing(parse(p))}):reply({error:'session'},401);}
  if(typeof body.id!=='string'||! /^[a-f0-9-]{36}$/.test(body.id))return reply({error:'Invalid match'},400);
  return name==='start'?start(env,mapping,config,body,reply,now):name==='boost'?boost(env,mapping,body,reply,now,defer):finish(env,mapping,body,reply,now);
 }
@@ -138,26 +180,33 @@ async function start(env:KpEnv,mapping:KpMapping,config:Config,body:Record<strin
  ]);
  const m=await env.DB.prepare('SELECT mult,guild,user FROM kp_arena_matches WHERE id=?').bind(body.id).first<Match>();
  if(!m||m.guild!==guild||m.user!==user)return reply({error:'Invalid match'},409);
- return reply({mult:m.mult,open:roster.open});
+ return reply({mult:m.mult,open:roster.open,wear:wearing(roster)});
 }
 async function finish(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,reply:Reply,now:number){
  const outcome=body.outcome;if(typeof outcome!=='string'||!OUTCOMES.includes(outcome))return reply({error:'Invalid outcome'},400);
  const load=()=>env.DB.prepare('SELECT * FROM kp_arena_matches WHERE id=? AND guild=?').bind(body.id,mapping.guildId).first<Match>();
- let scout=null;
+ // モードと相手の強さは、署名つきで対戦サーバーが知らせる。古いサーバーからの通知にはないので、その時はトロフィーを動かさない。
+ const mode=typeof body.mode==='string'&&Object.hasOwn(MODES,body.mode)?body.mode:null,foe=typeof body.foe==='string'&&['human','easy','normal','hard'].includes(body.foe)?body.foe:null;
+ let scout=null,trophy=null,level=null,prizes:{at:number;kp:number}[]=[];
  for(let i=0;i<5;i++){
   const m=await load();if(!m)return reply({error:'Unknown match'},404);if(m.outcome!==null)break;
   const o={guild:m.guild,user:m.user},p=(await player(env,o))!,valid=['win','draw','lose'].includes(outcome),day=payDay(now);
-  const step=valid?applyScout(parse(p),outcome):null,next=step?JSON.stringify(step.roster):p.roster;
+  const was=parse(p),step=valid?applyScout(was,outcome):null,grown=valid?applyLevel(step!.roster,outcome):null;
+  // 途中でやめた試合は、負けとして数える。
+  const cups=mode&&foe&&(valid||outcome==='quit')?applyMatch(was.book,m.char,mode,outcome==='quit'?'lose':outcome,foe):null;
+  const won=cups?rewardsFor(bestIn(was.book[m.char]),bestIn(cups.book[m.char])) as {at:number;kp:number}[]:[];
+  const next=grown||cups?JSON.stringify({...(grown?.roster??was),...(cups&&{book:cups.book})}):p.roster;
   const first=outcome==='win'?FIRST:0,mark=crypto.randomUUID();
   const [done]=await env.DB.batch([
    env.DB.prepare(`UPDATE kp_arena_matches SET outcome=?,ended_at=?,amount=?,settle=?,first=CASE WHEN ?>0 AND NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) THEN ? ELSE 0 END
     WHERE id=? AND outcome IS NULL AND EXISTS(SELECT 1 FROM kp_arena_players WHERE guild=? AND user=? AND roster=?)`).bind(outcome,now,basePay(outcome,m.mult),mark,first,firstId(o,day,m.char),first,m.id,m.guild,m.user,p.roster),
-   env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=? AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)').bind(next,m.guild,m.user,p.roster,m.id,mark)
+   env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=? AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)').bind(next,m.guild,m.user,p.roster,m.id,mark),
+   ...won.map(w=>{const key=`arena-trophy:${m.guild}:${m.user}:${m.char}:${w.at}`;return env.DB.prepare("INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,?,'arena-trophy',? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)").bind(key,m.guild,m.user,w.kp,now,key,m.id,mark);})
   ]);
-  if(done?.meta.changes){scout=step?.change??null;
+  if(done?.meta.changes){scout=step?.change??null;trophy=cups?.change??null;level=grown?.change??null;prizes=won;
    if(m.mult>1&&valid&&posting(env))try{await ensurePosts(env);await enqueue(env,'arena-result:'+m.id,`${outcome==='win'?'🏆':'💥'} <@${m.user}> の${m.mult}倍マッチは **${outcome==='win'?'勝ち':outcome==='draw'?'引き分け':'負け'}**！　＋${yen(basePay(outcome,m.mult))} KP`,now);}catch{console.warn('arena_post_pending');}
    break;}
  }
  const m=await load();if(!m||m.outcome===null)return reply({error:'Busy'},503);
- return reply({outcome:m.outcome,amount:m.amount,first:m.first,mult:m.mult,char:m.char,scout,...await view(env,{guild:m.guild,user:m.user},now)});
+ return reply({outcome:m.outcome,amount:m.amount,first:m.first,mult:m.mult,char:m.char,scout,trophy,level,prizes,...await view(env,{guild:m.guild,user:m.user},now)});
 }

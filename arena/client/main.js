@@ -13,15 +13,17 @@ import {Input} from './input.js';
 import {Renderer} from './render.js';
 import {portraits} from './models.js';
 import {ROAD,costOf,STEPS,isFirst,canRecruit,SPIN,PRIZES,spin,STARTERS,readRoster,applyScout,aimAt,recruit,cleanOpen} from '../shared/roster.js';
+import {ALT,RARE,SKINS,PRICE,RATE,GEM_MIN,gemsOf,owns,wearing,skinName} from '../shared/skins.js';
+import {levelOf} from '../shared/level.js';
 import * as sfx from './sfx.js';
-import {TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
+import {REWARDS,TIERS,TITLES,TITLE_AT,bestIn,readBook,applyMatch,total,tierOf} from '../shared/trophies.js';
 
 const $=id=>document.getElementById(id),KEY='keso-arena-v1';
 const prefs={char:'vdk',name:'',volume:50,padsize:100,padlift:0,lefty:false,shake:true,buzz:true,low:false,meter:false,chat:true,talk:true,learned:false,cross:true,mode:'ball',trio:[...STARTERS]};
 try{Object.assign(prefs,JSON.parse(localStorage.getItem(KEY)??'{}'));}catch{}
 if(!CHARS[prefs.char])prefs.char='vdk';prefs.trio=cleanTrio(prefs.trio);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
-const show=id=>{for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;};
+const show=id=>{for(const s of ['title','roster','modesel','gacha','friends','wider','menu','match','lobby','game','result'])$(s).hidden=s!==id;if(id==='roster')hang();};
 const el=(tag,text,cls)=>{const e=document.createElement(tag);if(text!==undefined)e.textContent=text;if(cls)e.className=cls;return e;};
 const haptic=n=>{if(prefs.buzz&&!game?.meta.demo)try{navigator.vibrate?.(n);}catch{}};
 
@@ -30,11 +32,12 @@ function vault(key,read){const v={value:read(null),ok:true,load(){try{const t=lo
 const book=vault('keso-arena-trophies-v1',readBook),rates=vault('keso-arena-rates-v1',readRates),roster=vault('keso-arena-roster-v1',raw=>readRoster(raw,book.value));
 prefs.trio=cleanOpen(prefs.trio,roster.value.open);
 // KPつきで遊ぶ間、仲間はサーバーの記録を使う。端末の記録には触れない。
-const purse=createPurse(()=>{if(purse.on&&purse.roster){Object.assign(roster,{value:purse.roster,ok:true,load(){},save(){}});prefs.trio=cleanOpen(prefs.trio,roster.value.open);}pick();}),paying=()=>purse.on&&!!server;
+const purse=createPurse(()=>{if(purse.on&&purse.roster){Object.assign(roster,{value:purse.roster,ok:true,load(){},save(){}});Object.assign(book,{value:readBook(purse.roster.book),ok:true,load(){},save(){}});prefs.trio=cleanOpen(prefs.trio,roster.value.open);}pick();}),paying=()=>purse.on&&!!server;
 /** 1試合に1回だけ数える。別の画面で増えた分を消さないよう、直前に読み直す。 */
 function score(outcome,quit=false){
  if(!game||game.scored||game.me===null)return null;game.scored=true;for(const v of [book,rates,roster])if(v.ok)v.load();
- const t=applyMatch(book.value,game.info[game.me].char,game.meta.mode,outcome,versusOf(game.team));book.save(t.book);const x=purse.on?{change:null}:applyScout(roster.value,quit?'quit':outcome);if(!purse.on)roster.save(x.roster);let rate=null;
+ // KPつきで遊ぶ間、トロフィーはサーバーが数える。
+ const t=purse.on?{book:book.value,change:{}}:applyMatch(book.value,game.info[game.me].char,game.meta.mode,outcome,versusOf(game.team));book.save(t.book);const x=purse.on?{change:null}:applyScout(roster.value,quit?'quit':outcome);if(!purse.on)roster.save(x.roster);let rate=null;
  if(bout){const x=applyRate(rates.value,bout.mode,bout.kind,outcome,bout.foe);rates.save(x.rates);rate=x.change;}
  pick();return {...t.change,rate,scout:x.change};
 }
@@ -93,8 +96,13 @@ function trioButton(id){
  row.append(...T.map((x,i)=>{const b=el('button'),cv=mug(x);b.type='button';b.style.setProperty('--look',CHARS[x].color);b.setAttribute('aria-label',`${CHARS[x].name}と交代する`);b.append(cv,el('span',CHARS[x].name));b.onclick=()=>join(i);return b;}));
  box.append(el('b','だれと交代する？'),row,no);return [box];
 }
-const heroes=new Map(CHAR_IDS.map(id=>[id,el('canvas')]));
-const paint=(cv,id)=>{const src=heroes.get(id);cv.width=400;cv.height=460;if(src.width===400)cv.getContext('2d').drawImage(src,0,0);};
+// キャラの絵。スキンごとに一度だけ描いて使い回す。who は、自分の仲間ならID、試合の中の人ならその人の情報。
+const arts=new Map(),wear=id=>purse.on?wearing(roster.value)[id]??null:null,skinOf=w=>typeof w==='string'?wear(w):w.skin??null,charOf=w=>typeof w==='string'?w:w.char;
+/** list: [キャラ, スキン, 全身か]。まだない絵だけをまとめて描く。 */
+function warm(list){for(const hero of [true,false]){const miss=list.filter(x=>!!x[2]===hero&&!arts.has(x.join()));const jobs=[...new Map(miss.map(x=>[x.join(),x])).entries()].map(([k,[id,skin]])=>{const cv=el('canvas');arts.set(k,cv);return [id,cv,skin];});if(jobs.length)portraits(jobs,hero);}}
+function art(who,hero=true){const x=[charOf(who),skinOf(who),hero];warm([x]);return arts.get(x.join());}
+const copy=(cv,src)=>{cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);};
+const paint=(cv,id)=>{const src=art(id);cv.width=400;cv.height=460;if(src.width===400)cv.getContext('2d').drawImage(src,0,0);};
 /** ロビーの真ん中に立つ3人。押すと先頭に来て、先頭の人を押すとその人の画面へ。 */
 function stand(){
  const T=prefs.trio,lead=T.includes(prefs.char)?prefs.char:T[0],rest=T.filter(id=>id!==lead);
@@ -103,7 +111,7 @@ function stand(){
 /** 左のボタンの絵。仲間の顔をそのまま切り抜いて使う。 */
 function faces(){
  for(const id of ['seek','play']){const b=$(id);b.querySelector('.first')?.remove();if(purse.on&&prefs.trio.some(x=>!purse.firsts.includes(x)))b.append(el('small',`初勝利 +${FIRST.toLocaleString()}`,'first'));}
- const T=prefs.trio,draw=(b,ids)=>{const cv=b.querySelector('canvas')??b.insertBefore(el('canvas'),b.firstChild);cv.width=ids.length*96+44;cv.height=150;const c=cv.getContext('2d');ids.forEach((id,i)=>{const src=heroes.get(id);if(src.width===400)c.drawImage(src,60,40,280,280,i*96-10,i%2?0:10,150,150);});};
+ const T=prefs.trio,draw=(b,ids)=>{const cv=b.querySelector('canvas')??b.insertBefore(el('canvas'),b.firstChild);cv.width=ids.length*96+44;cv.height=150;const c=cv.getContext('2d');ids.forEach((id,i)=>{const src=art(id);if(src.width===400)c.drawImage(src,60,40,280,280,i*96-10,i%2?0:10,150,150);});};
  draw($('tochars'),[T[1]??T[0],T[0]]);draw($('tofriends'),[T[2]??T[0],T[1]??T[0]]);
 }
 function detail(){
@@ -111,10 +119,36 @@ function detail(){
  for(const [kind,k,note] of [[c.alt?'近接':'攻撃',c.attack,''],...(c.alt?[[c.alt.weapon,c.alt.attack,'']]:[]),['ウルト',c.super,`命中${c.charge}回`],['ガジェット',c.gadget,`${c.gadget.cool}秒`],['特性',c.trait,'']]){const d=el('div'),key=k===c.attack?'attack':k===c.alt?.attack?'alt':kind==='ウルト'?'super':kind==='ガジェット'?'gadget':'trait';d.innerHTML=icon(kind==='ウルト'||kind==='ガジェット'?ICONS[prefs.char][+(kind==='ガジェット')]:kind==='特性'?UI.chars:ACTIONS.aim);d.className=kind==='ウルト'?'u':kind==='ガジェット'?'g':kind==='特性'?'p':'a';d.append(el('dt',`${kind}　${k.name}${note?`（${note}）`:''}`),el('dd',k.text));{const b=el('button','▶ お手本','show');b.type='button';b.setAttribute('aria-label',`${k.name}のお手本を見る`);d.append(b);d.onclick=()=>demo(prefs.char,key);}kit.append(d);}
  const h=el('h2',`${c.name}　${c.title}`),kind=el('p',`武器：${c.weapon}　難しさ ${'★'.repeat(c.hard)}${'☆'.repeat(3-c.hard)}`,'about'),rec=book.value[prefs.char],b=rec[prefs.mode],t=tierOf(b.n),tr=el('div',undefined,'mine'),names=el('ul');
  tr.append(el('span',MODES[prefs.mode].name),cup(t),el('b',b.n.toLocaleString()),el('strong',TIERS[t].name),...ladder(b.n),el('small',`最高${b.best}　${b.win}勝${b.lose}敗${b.streak>1?`　${b.streak}連勝中`:''}`));
+ if(purse.on){const next=Object.entries(REWARDS).find(([at])=>bestIn(rec)<at);if(next)tr.append(el('strong',`次のごほうび：${next[0]}で ＋${next[1].toLocaleString()} KP`,'next'));}
  TITLES[prefs.char].forEach((name,i)=>{const at=TITLE_AT[i],got=bestIn(rec)>=at;names.append(el('li',got?name:`${at}で称号`,got?'got':''));});tr.append(names);
  $('detail').style.setProperty('--look',c.color);for(const m of Object.keys(MODES))if(m!==prefs.mode){const o=el('p',undefined,'other');o.append(`${MODES[m].name}　`,cup(tierOf(rec[m].n)),` ${rec[m].n}`);tr.append(o);}
  const go=el('button','訓練場でためす','go alt');go.type='button';go.id='try';go.onclick=()=>drill(prefs.char);const look=el('button','お手本を見る','go alt'),tries=el('div',undefined,'tries');look.type='button';look.id='look';look.onclick=()=>demo(prefs.char,'attack');tries.append(look,go);
- $('detail').replaceChildren(h,el('p',c.play,'play'),tries,...trioButton(prefs.char),...scoutBox(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);
+ $('detail').replaceChildren(h,el('p',c.play,'play'),tries,...trioButton(prefs.char),...scoutBox(prefs.char),...closet(prefs.char),kind,kit,...(c.skill?[el('p','むずかしい所：'+c.skill,'about')]:[]),tr);hang();
+}
+// 着替え。見た目だけが変わる。絵は、キャラ画面を開いている時だけ描く。
+let sold=null;
+function closet(id){
+ if(!purse.on||!isOpen(id))return [];const r=roster.value,now=wear(id),box=el('div',undefined,'closet'),row=el('div');
+ for(const s of [null,...SKINS]){
+  const has=!s||owns(r,id,s),on=s===now,b=el('button',undefined,on?'on':has?'':'lock');b.type='button';b.dataset.skin=s??'';b.disabled=on||!has&&s!=='alt';const note=on?'着ている':has?'着る':'';
+  const t=el('span',note);if(!has&&s==='alt')t.append(el('i',undefined,'gem'),String(PRICE));else if(!has)t.textContent='限定';b.append(el('canvas'),el('b',skinName(id,s)),t);b.setAttribute('aria-label',`${skinName(id,s)}　${!has?s==='alt'?`ケソ玉${PRICE}個`:RARE[s].text:note}`);
+  b.onclick=async()=>{if(!has){askBuy(id);return;}b.disabled=true;const e=await purse.ask('wear',{char:id,skin:s});sold=e||null;if(!e)sfx.play('pick');pick();};row.append(b);
+ }
+ box.append(el('b','着替え'),row,el('small',sold??`シルバー＝${RARE.silver.text}　ゴールド＝${RARE.gold.text}`,sold?'bad':''));sold=null;return [box];
+}
+function hang(){const id=prefs.char,all=[...document.querySelectorAll('.closet button')];if(!all.length||$('roster').hidden)return;warm(all.map(b=>[id,b.dataset.skin||null,true]));for(const b of all){const cv=b.querySelector('canvas'),src=art({char:id,skin:b.dataset.skin||null});cv.width=300;cv.height=370;if(src.width===400)cv.getContext('2d').drawImage(src,50,75,300,370,0,0,300,370);}}
+/** 確かめてから払う小さな窓。やり直しても二重に払わないよう、交換には1回ごとの印を付ける。 */
+function sure(title,lines,yes,act){
+ const box=$('sure'),go=el('button',yes,'go'),no=el('button','やめる','plain'),row=el('div'),note=el('p','','bad');go.type=no.type='button';no.onclick=()=>{box.hidden=true;};
+ go.onclick=async()=>{go.disabled=no.disabled=true;note.textContent='';const e=await act();go.disabled=no.disabled=false;if(e){note.textContent=e;return;}box.hidden=true;sfx.play('promote');};
+ row.append(no,go);box.replaceChildren(el('b',title),...lines,note,row);box.hidden=false;go.focus({preventScroll:true});
+}
+function askBuy(id){const has=gemsOf(roster.value);if(has<PRICE){askGem(Math.max(GEM_MIN,PRICE-has));return;}sure(`${CHARS[id].name}の${ALT[id].name}`,[el('p',`ケソ玉${PRICE}個を使う。強さは変わらない。`)],'買って着る',()=>purse.ask('skin',{char:id}));}
+function askGem(need=0){
+ if(!purse.on)return;const most=Math.floor(purse.balance/RATE),list=[...new Set([need,100,300,1000].filter(Boolean))].sort((a,b)=>a-b),pickRow=el('div',undefined,'amounts'),say=el('p');let n=need||300,op=crypto.randomUUID();
+ const draw=()=>{for(const b of pickRow.children)b.setAttribute('aria-pressed',Number(b.dataset.n)===n);say.textContent=`${(n*RATE).toLocaleString()} KP を使って、ケソ玉${n.toLocaleString()}個にする。ケソ玉はKPに戻せない。`;};
+ for(const x of list){const b=el('button');b.type='button';b.dataset.n=x;b.disabled=x>most;b.append(el('i',undefined,'gem'),x.toLocaleString(),el('small',`${(x*RATE).toLocaleString()} KP`));b.onclick=()=>{n=x;op=crypto.randomUUID();draw();};pickRow.append(b);}
+ draw();sure(need?`ケソ玉があと${need}個たりない`:'ケソ玉にかえる',[pickRow,say],'かえる',()=>purse.ask('gem',{n,op}));
 }
 // 解放の道。ねらう人を1人決め、試合でたまった点で仲間にする。
 const gauge=(pt,cost)=>{const i=el('i',undefined,'ladder');i.style.setProperty('--v',Math.min(100,pt/cost*100)+'%');return i;};
@@ -131,7 +165,7 @@ function road(){
  const cost=costOf(r);box.replaceChildren(el('b',isFirst(r)?go?'仲間を選べる！':'1試合で仲間を選べる':go?`${CHARS[r.goal].name}を仲間にできる！`:`次：${CHARS[r.goal].name}`),...(isFirst(r)?[]:[gauge(Math.min(r.pt,cost),cost||1)]));
 }
 function drawPurse(){
- {const r=roster.value,a=el('span'),b=el('span');a.append(el('i',undefined,'coin'),String(r.coin));b.append(el('i',undefined,'wildpt'),String(r.pt));$('money').replaceChildren(a,b);}
+ {const r=roster.value,a=el('span'),b=el('span');a.append(el('i',undefined,'coin'),String(r.coin));b.append(el('i',undefined,'wildpt'),String(r.pt));$('money').replaceChildren(a,b);if(purse.on){const g=el('button');g.type='button';g.id='togem';g.append(el('i',undefined,'gem'),gemsOf(r).toLocaleString(),el('em','＋'));g.setAttribute('aria-label',`ケソ玉${gemsOf(r)}個。KPからかえる`);g.onclick=()=>{sfx.play('pick');askGem();};$('money').append(g);}}
  const box=$('purse');box.hidden=!purse.on&&!purse.note;if(box.hidden)return;if(!purse.on){box.replaceChildren(el('span',purse.note));return;}
  const left=roster.value.open.filter(id=>!purse.firsts.includes(id)).length;box.replaceChildren(el('b',`${purse.balance.toLocaleString()} KP`),el('span',!paying()?'準備中で、今は増えません':left?`初勝利 あと${left}人`:'今日の初勝利コンプリート！'));
 }
@@ -151,13 +185,13 @@ let slot=null;function drawMaps(){
  if(slot!==null&&s!==slot){slot=s;pick();}slot=s;
 }
 setInterval(drawMaps,5000);
-const pick=()=>{faces();road();drawGacha();drawPurse();stand();$('myname').textContent=prefs.name.trim()||'あなた';{const x=el('span');x.append(cup(1),` ${total(book.value,prefs.mode)}`);const cv=el('canvas'),d=el('div');sketch(cv,MAPS[mapAt(prefs.mode,Date.now())]);d.append(el('b',MODES[prefs.mode].name),el('small',MAPS[mapAt(prefs.mode,Date.now())].name),x);const u=el('i',`あと${Math.ceil((ROTATE-Date.now()%ROTATE)/60e3)}分`,'until');d.append(u);$('mode').style.setProperty('--mode',MODES[prefs.mode].color);$('mode').replaceChildren(cv,d);}for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id][prefs.mode].n)),el('em',String(book.value[id][prefs.mode].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren(cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length/2))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){b.querySelector('.rate').replaceChildren(cup(1),el('em',String(total(book.value,b.dataset.mode))));}
+const pick=()=>{for(const [id,,cv] of cards){const s=wear(id)??'';if(cv.dataset.skin!==s){cv.dataset.skin=s;copy(cv,art(id,false));}}faces();road();drawGacha();drawPurse();stand();$('myname').textContent=prefs.name.trim()||'あなた';{const x=el('span');x.append(cup(1),` ${total(book.value,prefs.mode)}`);const cv=el('canvas'),d=el('div');sketch(cv,MAPS[mapAt(prefs.mode,Date.now())]);d.append(el('b',MODES[prefs.mode].name),el('small',MAPS[mapAt(prefs.mode,Date.now())].name),x);const u=el('i',`あと${Math.ceil((ROTATE-Date.now()%ROTATE)/60e3)}分`,'until');d.append(u);$('mode').style.setProperty('--mode',MODES[prefs.mode].color);$('mode').replaceChildren(cv,d);}for(const [id,b,,tr] of cards){const on=isOpen(id);b.classList.toggle('locked',!on);b.classList.toggle('bonus',purse.on&&on&&!purse.firsts.includes(id));b.classList.toggle('aimed',!isFirst(roster.value)&&roster.value.goal===id);if(on)tr.replaceChildren(cup(tierOf(book.value[id][prefs.mode].n)),el('em',String(book.value[id][prefs.mode].n)));else tr.replaceChildren(el('em',isFirst(roster.value)?'選べる':roster.value.goal===id?'ねらい中':'未加入'));}for(const o of $('mychar').options)o.disabled=!isOpen(o.value);const all=el('em',String(total(book.value)));$('total').replaceChildren(...(purse.on?[el('strong','Lv'+levelOf(roster.value.xp).n)]:[]),cup(Math.min(TIERS.length-1,tierOf(total(book.value)/CHAR_IDS.length/2))),all,...(book.ok&&rates.ok&&roster.ok?[]:[el('small','この端末では記録を保存できません')]));for(const b of $('modes').children)b.setAttribute('aria-checked',b.dataset.mode===prefs.mode);for(const b of $('modes').children){b.querySelector('.rate').replaceChildren(cup(1),el('em',String(total(book.value,b.dataset.mode))));}
  const n=prefs.trio.length;$('triocount').textContent=n<3?`あと${3-n}人`:`${roster.value.open.length}/${CHAR_IDS.length}`;$('pickhint').textContent=`チーム：${prefs.trio.map(id=>CHARS[id].name).join('・')}`;$('seek').disabled=$('play').disabled=n<3;for(const [id,b] of cards){b.setAttribute('aria-pressed',prefs.trio.includes(id));b.classList.toggle('looked',id===prefs.char);}detail();$('mychar').value=seat();};
 
 const near=/^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1)/.test(location.hostname);
 const server=window.ARENA_SERVER||(near&&location.port&&location.port!=='8000'?`${location.protocol==='https:'?'wss':'ws'}://${location.host}/arena-ws`:'');
 $('tofriends').hidden=$('seek').hidden=!server;$('play').hidden=!!server;
-portraits(cards.map(([id,,cv])=>[id,cv]));portraits([...heroes],true);pick();$('welcome').hidden=!fresh();drawMaps();purse.enter();
+warm(CHAR_IDS.flatMap(id=>[[id,null,true],[id,null,false]]));pick();$('welcome').hidden=!fresh();drawMaps();purse.enter();
 $('togacha').querySelector('.logo').innerHTML=WHEEL;
 for(const [b,s] of [['gear',UI.gear],['full',UI.full],['leave',UI.exit]])$(b).innerHTML=icon(s);
 $('full').onclick=async()=>{sfx.play('pick');if(document.documentElement.requestFullscreen){await wide();if(document.fullscreenElement)return;}show('wider');};
@@ -170,17 +204,18 @@ function receive(m){
  if(m.t==='welcome'){me=m.id;link?.send({t:'seat',char:seat(),device:input.device});}
  else if(m.t==='draft')drawDraft(m);
  else if(m.t==='lobby'){room=m;if(!link?.local)drawLobby();drawVotes();}
- else if(m.t==='start'){clearInterval(ticker);const stay=game?.meta.drill;game=new Game(m,link);if(game.info[game.me]&&!prefs.name.trim())game.info[game.me].name='あなた';voted=null;$('boost').hidden=true;$('ask').hidden=true;$('hud').classList.remove('x10','x100','dead');$('kills').replaceChildren();$('pop').hidden=$('call').hidden=true;$('pain').className='';show('game');
+ else if(m.t==='start'){clearInterval(ticker);const stay=game?.meta.drill;if(link.local&&!m.meta.demo)for(const p of m.meta.players)if(p.team===m.team)p.skin=wear(p.char);game=new Game(m,link);if(game.info[game.me]&&!prefs.name.trim())game.info[game.me].name='あなた';voted=null;$('boost').hidden=true;$('ask').hidden=true;$('hud').classList.remove('x10','x100','dead');$('kills').replaceChildren();$('pop').hidden=$('call').hidden=true;$('pain').className='';show('game');
   try{renderer??=new Renderer($('stage'),$('view'),$('over'));renderer.load(game,prefs.low);}catch(e){console.error(e);leave('この端末では3D表示を開始できませんでした。');return;}
   $('game').classList.toggle('mouse',input.device==='mouse');const c=game.info[game.me];$('game').classList.toggle('demo',!!game.meta.demo);$('game').classList.toggle('lesson',!!game.meta.lesson);$('learned').hidden=true;openStamps(false);for(const b of bubbles.values())b.box.remove();bubbles.clear();for(const k of ['move','attack','super'])$(k).classList.remove('hint');$('game').classList.toggle('drill',!!game.meta.drill&&!game.meta.demo);if(game.meta.demo)drawDemo();else{$('stage').style.opacity='';for(const id of ['thumb','finger'])$(id).hidden=true;set('keys','');for(const id of ['move','attack','super']){$(id).classList.remove('held');$(id).querySelector('i').style.translate='';}}if(stay||game.meta.demo||game.meta.lesson)banner('',0);else banner(game.meta.drill?'訓練場　すきなだけためせる':c?`${TEAMS[game.team].mark} ${TEAMS[game.team].name}　${game.meta.mode==='ball'?'相手ゴールへ2点先取':'敵の金庫を先に壊せ！'}`:'観戦中（次の試合から参加）',2.5);frames.length=0;}
  else if(m.t==='snap')game?.snap(m);
+ else if(m.t==='dress'){if(game)for(const [id,skin] of Object.entries(m.on)){const p=game.info[id];if(p&&p.skin!==skin){p.skin=skin;if(renderer?.game===game)renderer.dress(p);}}}
  else if(m.t==='stamp')showStamp(m);
  else if(m.t==='lesson'){if(game)drawLesson(m);}
  else if(m.t==='drill'){if(game)drawDrill(m);}
  else if(m.t==='kp'){if(!game)return;if(m.error){game.kp='off';$('boost').hidden=true;banner({session:'KPの接続が切れました。この試合はKPなし',char:'仲間にしていないキャラなのでKPなし'}[m.error]??'KPを確認できません。この試合はKPなし',3);return;}game.kp='on';}
  // 倍率は試合の途中で突然始まる。始まるまでサーバーは何も送らない。
  else if(m.t==='boost'){if(!game)return;game.mult=m.mult;$('boost').hidden=false;$('boost').textContent=`×${m.mult}`;$('hud').classList.add(m.mult>=100?'x100':'x10');const f=$('flash');f.className=m.mult>=100?'super':'';f.replaceChildren(el('small',m.mult>=100?'激レア':'速報'),el('b',`${m.mult}倍マッチ突入！`),el('span',`この試合に勝てば ${(PAY.win*m.mult).toLocaleString()} KP`));f.hidden=false;setTimeout(()=>{f.hidden=true;},2200);sfx.play('bell');setTimeout(()=>sfx.play('promote'),250);haptic([80,50,80,50,200]);if(prefs.shake&&renderer)renderer.shake=.5;}
- else if(m.t==='paid'){if(!m.error)purse.take(m);if(game){game.paid=m;if(!$('result').hidden)drawPaid();}}
+ else if(m.t==='paid'){if(!m.error)purse.take(m);if(game){game.paid=m;if(!$('result').hidden){drawPaid();if(m.trophy)drawGain(m.trophy);}}}
  else if(m.t==='pong')rtt=performance.now()-m.c;
  else if(m.t==='end'){sfx.play('end');const g=game,r=m.result,change=r.void?null:score(r.winner===null?'draw':r.winner===g?.team?'win':'lose');setTimeout(()=>{if(link&&game===g)drawResult(r,change);},m.result.void?600:1900);if(!r.void&&g&&$('call').hidden)call('試合終了','',null,null,1900);}
  else if(m.t==='error')leave(ERRORS[m.code]??'接続できませんでした。');
@@ -216,7 +251,7 @@ function sendStamp(i){openStamps(false);if(!game||game.me===null||game.meta.dril
 addEventListener('keydown',e=>{if(!$('game').hidden&&!e.repeat&&/^Digit[1-6]$/.test(e.code)&&!e.target.matches?.('input,select'))sendStamp(Number(e.code[5])-1);});
 function showStamp(m){
  const who=game?.info[m.id],s=STAMPS[m.i];if(!who||!s||!prefs.chat||$('game').hidden)return;bubbles.get(m.id)?.box.remove();
- const box=el('div',undefined,'bubble t'+who.team),pic=el('span');pic.innerHTML=icon(s[2]);pic.style.setProperty('--c',s[1]);box.append(mug(who.char),pic);bubbles.set(m.id,{box,until:performance.now()+2300});$('bubbles').append(box);sfx.play('pick',120);
+ const box=el('div',undefined,'bubble t'+who.team),pic=el('span');pic.innerHTML=icon(s[2]);pic.style.setProperty('--c',s[1]);box.append(mug(who),pic);bubbles.set(m.id,{box,until:performance.now()+2300});$('bubbles').append(box);sfx.play('pick',120);
 }
 /** せりふ。視界をふさがないよう、地面の上には出さず、もともと出る札と帯の中に入れる。 */
 const quote=e=>prefs.talk&&!game.meta.drill&&!game.meta.lesson&&!game.meta.demo?lineFor(e,game.info,game.me):'';
@@ -282,7 +317,7 @@ const ready=f=>()=>{sfx.unlock();wide();f();};
 const again=()=>{game=null;if(want==='human')seek();else cpuBout();};
 $('seek').onclick=ready(seek);$('play').onclick=ready(()=>{want='cpu';game=null;cpuBout();});$('next').onclick=ready(again);$('home').onclick=()=>leave();
 $('cancel').onclick=()=>leave();
-function face(id,tag='button'){const c=CHARS[id],b=el(tag,undefined,'pickme'),cv=el('canvas'),src=cards.find(x=>x[0]===id)[2];cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);b.style.setProperty('--look',c.color);b.append(cv,shape(c),el('b',c.name),el('span',c.weapon));return b;}
+function face(id,tag='button'){const c=CHARS[id],b=el(tag,undefined,'pickme'),cv=el('canvas');copy(cv,art(tag==='div'?{char:id}:id,false));b.style.setProperty('--look',c.color);b.append(cv,shape(c),el('b',c.name),el('span',c.weapon));return b;}
 function drawDraft(m){
  clearInterval(ticker);const me=m.sides[m.team],foe=m.sides[1-m.team],fresh=!bout.sides;Object.assign(bout,{mode:m.mode,foe:foe.rate,sides:m.sides,until:performance.now()+m.left*1000});
  $('match').classList.add('drafting');show('match');$('draftmode').textContent=`${MODES[m.mode].name}　${MAPS[m.mapId].name}　${bout.kind==='cpu'?'CPU戦':'対人戦'}${bout.note?'　'+bout.note:''}`;
@@ -294,11 +329,11 @@ function drawDraft(m){
 }
 // 友だちと集まる部屋。レートは動かない。
 $('friends').querySelector('form').onsubmit=e=>{e.preventDefault();sfx.unlock();wide();bout=null;$('message').textContent='接続しています…';show('title');
- link=socketLink(server,{t:'join',name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
+ link=socketLink(server,{t:'join',...(paying()&&{look:purse.session}),name:$('name').value,room:$('code').value.trim().toUpperCase()},receive,s=>{if(s==='retry')banner('再接続中…',60);if(s==='open'){$('message').textContent='';banner('',0);}if(s==='replaced')leave('別の画面で同じ席に接続しました。');if(s==='failed')leave('サーバーに接続できませんでした。');});};
 $('quit').onclick=()=>leave();
 // 途中でやめて負けを避けられないよう、負けとして数える。
 $('leave').onclick=()=>{if(game?.meta.demo)return closeDemo();if(game?.meta.drill||game?.meta.lesson)return leave();$('ask').hidden=!$('ask').hidden;};$('stay').onclick=()=>{$('ask').hidden=true;};
-$('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:'');};
+$('giveup').onclick=()=>{$('ask').hidden=true;const c=score('lose',true);leave(c?.id?`途中でやめたので負けになりました（${CHARS[c.id].name}のトロフィー ${signed(c.to-c.from)}）`:c?'途中でやめたので負けになります。':'');};
 addEventListener('pointerdown',()=>sfx.unlock(),{once:true});
 
 function drawLobby(){
@@ -328,7 +363,7 @@ function drawScout(c){
   const list=el('div',undefined,'choose');for(const id of ROAD.filter(id=>!isOpen(id))){const b=face(id);b.type='button';b.onclick=async()=>{if(purse.on)await purse.aim(id);else change(q=>recruit(aimAt(q,id)));if(isOpen(id))drawScout({...c,choose:false,id});};list.append(b);}
   box.className='opened';box.replaceChildren(el('b','好きな1人を仲間にできる！'),list);return;}
  if(!c.id){const ok=c.coin>=SPIN,b=el('button','ルーレットを回す','plain');b.type='button';b.onclick=()=>{leave();pick();show('gacha');};box.replaceChildren(el('i','','coin'),el('em','＋'+c.got),gauge(Math.min(SPIN,c.coin),SPIN),el('span',ok?`${c.coin}枚`:`${c.coin}/${SPIN}`),...(ok?[b]:[]));return;}
- const src=cards.find(x=>x[0]===c.id)[2],cv=el('canvas');cv.width=src.width;cv.height=src.height;if(src.width)cv.getContext('2d').drawImage(src,0,0);box.style.setProperty('--look',CHARS[c.id].color);
+ const cv=el('canvas');copy(cv,art(c.id,false));box.style.setProperty('--look',CHARS[c.id].color);
  const b=el('button','3人を選び直す','plain');b.type='button';b.onclick=()=>{prefs.char=c.id;save();leave();pick();show('roster');};
  const d=el('div');d.append(el('b',`${CHARS[c.id].name}が仲間になった！`),el('span',CHARS[c.id].play),el('small','次からは、試合でもらえるコインでルーレットを回す。'));box.replaceChildren(cv,d,b);setTimeout(()=>sfx.play('goal'),200);haptic([60,40,120]);
 }
@@ -361,12 +396,14 @@ $('spin').onclick=async()=>{
 function drawPaid(){
  const box=$('paid'),m=game?.paid;box.hidden=game?.kp!=='on';if(box.hidden)return;box.className='';if(!m){box.replaceChildren(el('span','KPを確認しています…'));return;}
  if(m.error){box.replaceChildren(el('span','KPの反映が遅れています。少したってからKESO PLAYの履歴で確かめてください。'));return;}
- const sum=m.amount+m.first;if(!sum){box.replaceChildren(el('b','＋0 KP'),el('span',m.outcome==='idle'?'操作が少なかったので対象外です。':'途中で抜けたので対象外です。'));return;}
- if(m.mult>1)box.className='big';box.replaceChildren(el('b',`＋${sum.toLocaleString()} KP`),el('span',`${m.outcome==='win'?'勝ち':m.outcome==='draw'?'引き分け':'参加'} ${m.amount.toLocaleString()}${m.mult>1?`（${m.mult}倍マッチ）`:''}`),...(m.first?[el('strong',`${CHARS[m.char].name}の今日の初勝利 ＋${m.first.toLocaleString()}`)]:[]),el('span',`残高 ${m.balance.toLocaleString()} KP`));
+ const extra=[],L=m.level,G=m.prizes??[];for(const g of G)extra.push(el('strong',`トロフィー${g.at}のごほうび ＋${g.kp.toLocaleString()}`));
+ if(L){const bar=el('i',undefined,'ladder');bar.style.setProperty('--v',L.left/L.need*100+'%');const got=[['coin','コイン'],['pt','ワイルド'],['gem','ケソ玉']].filter(([k])=>L.prize[k]).map(([k,t])=>`${t}＋${L.prize[k]}`).join('　'),x=el('div',undefined,'level');x.append(el('strong',L.to>L.from?`レベル${L.to}に上がった！`:`レベル${L.to}`),bar,...(got?[el('span',got)]:[]));extra.push(x);}
+ const sum=m.amount+m.first+G.reduce((n,g)=>n+g.kp,0);if(!sum){box.replaceChildren(el('b','＋0 KP'),el('span',m.outcome==='idle'?'操作が少なかったので対象外です。':'途中で抜けたので対象外です。'));return;}
+ if(m.mult>1)box.className='big';box.replaceChildren(el('b',`＋${sum.toLocaleString()} KP`),el('span',`${m.outcome==='win'?'勝ち':m.outcome==='draw'?'引き分け':'参加'} ${m.amount.toLocaleString()}${m.mult>1?`（${m.mult}倍マッチ）`:''}`),...(m.first?[el('strong',`${CHARS[m.char].name}の今日の初勝利 ＋${m.first.toLocaleString()}`)]:[]),...extra.filter(x=>x.className!=='level'),el('span',`残高 ${m.balance.toLocaleString()} KP`),...extra.filter(x=>x.className==='level'));
  sfx.play('deposit');if(m.scout)drawScout(m.scout);
 }
 function drawResult(r,change=null){
- show('result');input.reset();$('result').className='screen '+(r.void||r.winner===null?'even':r.winner===game?.team?'won':'lost');$('result').scrollTop=0;$('rhero').hidden=game?.me===null;for(const x of [...$('rteam').querySelectorAll('.mate')])x.remove();if(game&&game.me!==null){paint($('rhero'),game.info[game.me].char);game.meta.players.filter(p=>p.team===game.team&&p.id!==game.me).slice(0,2).forEach((p,i)=>{const cv=el('canvas',undefined,'mate');paint(cv,p.char);i?$('rteam').append(cv):$('rteam').prepend(cv);});}drawGain(change);drawScout(change?.scout);drawPaid();$('again').hidden=!bout;$('revote').hidden=!!bout;$('next').textContent='もう一度';
+ show('result');input.reset();$('result').className='screen '+(r.void||r.winner===null?'even':r.winner===game?.team?'won':'lost');$('result').scrollTop=0;$('rhero').hidden=game?.me===null;for(const x of [...$('rteam').querySelectorAll('.mate')])x.remove();if(game&&game.me!==null){paint($('rhero'),game.info[game.me]);game.meta.players.filter(p=>p.team===game.team&&p.id!==game.me).slice(0,2).forEach((p,i)=>{const cv=el('canvas',undefined,'mate');paint(cv,p);i?$('rteam').append(cv):$('rteam').prepend(cv);});}drawGain(change?.id?change:game?.paid?.trophy??null);drawScout(change?.scout);drawPaid();$('again').hidden=!bout;$('revote').hidden=!!bout;$('next').textContent='もう一度';
  if(r.void){$('rtitle').textContent='試合は無効になりました';$('rsub').textContent='全員の接続が切れたためです。';$('moments').replaceChildren();$('rows').replaceChildren();return;}
  const team=game?.team,win=r.winner===null?'引き分け':game?.me===null?`${TEAMS[r.winner].name}の勝ち`:r.winner===team?'勝利！':'敗北…';$('rtitle').textContent=win;
  {const u=r.mode==='vault'?'%':'';$('rsub').textContent=`${u?'金庫の残り　':''}${r.score[0]}${u} - ${r.score[1]}${u}`;}$('rsub').setAttribute('aria-label',`${TEAMS[0].name} ${r.score[0]}、${TEAMS[1].name} ${r.score[1]}`);
@@ -395,11 +432,11 @@ function hud(){
  const r=$('score'),w=r.offsetLeft+r.offsetWidth-$('stage').offsetLeft+16,y=r.offsetTop+r.offsetHeight-$('stage').offsetTop+20;r.classList.toggle('see',(renderer.shown??[]).some(x=>{if(x.x===undefined)return false;const q=renderer.screen(x.x,x.y,.8);return q.x<w&&q.y<y;}));
 }
 /** 丸い札に入れる顔。 */
-function mug(id,cls=''){const cv=el('canvas',undefined,cls),src=heroes.get(id);cv.width=cv.height=96;if(src.width===400)cv.getContext('2d').drawImage(src,60,30,280,280,0,0,96,96);return cv;}
+function mug(id,cls=''){const cv=el('canvas',undefined,cls),src=art(id);cv.width=cv.height=96;if(src.width===400)cv.getContext('2d').drawImage(src,60,30,280,280,0,0,96,96);return cv;}
 const replay=(e,hide)=>{e.hidden=false;e.style.animation='none';void e.offsetWidth;e.style.animation='';clearTimeout(e.timer);e.timer=setTimeout(()=>{e.hidden=true;},hide);};
 /** 右上に、だれがだれを倒したかを積む。自分が関わった行は黄色い枠。 */
 function feed(a,b,mine){
- const row=el('li',undefined,mine?'mine':''),side=p=>{const s=el('span',undefined,'t'+p.team);s.append(mug(p.char),el('b',p.name));return s;},x=el('i');x.innerHTML='<svg viewBox="0 0 24 24" aria-label="撃破"><path d="M12 1l2.6 5.4L20 4l-1.500 5.700L23.500 12l-5 2.300L20 20l-5.400-2.400L12 23l-2.600-5.400L4 20l1.500-5.700L.5 12l5-2.300L4 4l5.400 2.400z"/></svg>';
+ const row=el('li',undefined,mine?'mine':''),side=p=>{const s=el('span',undefined,'t'+p.team);s.append(mug(p),el('b',p.name));return s;},x=el('i');x.innerHTML='<svg viewBox="0 0 24 24" aria-label="撃破"><path d="M12 1l2.6 5.4L20 4l-1.500 5.700L23.500 12l-5 2.300L20 20l-5.400-2.400L12 23l-2.600-5.400L4 20l1.500-5.700L.5 12l5-2.300L4 4l5.400 2.400z"/></svg>';
  row.append(side(a),x,side(b));$('kills').append(row);while($('kills').children.length>4)$('kills').firstChild.remove();setTimeout(()=>row.classList.add('out'),4200);setTimeout(()=>row.remove(),4500);
 }
 /** 自分が倒した・手伝った・やられた時の札。上の敵を隠さないよう、自分より下に出す。 */
@@ -409,12 +446,12 @@ function call(title,sub='',team=null,char=null,ms=1700){const e=$('call');e.clas
 function down(e){
  const a=game.info[e.by],b=game.info[e.id],mine=e.by===game.me,me=e.id===game.me,help=e.help?.includes(game.me),from=renderer.shown?.find(p=>p.id===e.by);
  feed(a,b,mine||me||help);renderer.ko(e,from,['#d93a24','#1d4fa8'][a.team],mine||me);
- if(me){game.run=0;sfx.play('dead');haptic([60,40,90]);if(prefs.shake)renderer.shake=.5;pop(`${a.name}にやられた`,`復活まで ${game.meta.mode==='ball'?BALL.respawn:COMBAT.respawn}`,a.char,'dead',9000);const q=quote(e);if(q)$('pop').lastChild.append(el('em',`「${q}」`));$('hud').classList.add('dead');return;}
+ if(me){game.run=0;sfx.play('dead');haptic([60,40,90]);if(prefs.shake)renderer.shake=.5;pop(`${a.name}にやられた`,`復活まで ${game.meta.mode==='ball'?BALL.respawn:COMBAT.respawn}`,a,'dead',9000);const q=quote(e);if(q)$('pop').lastChild.append(el('em',`「${q}」`));$('hud').classList.add('dead');return;}
  if(mine){
   game.run=(game.run??0)+1;const foes=game.view.players.filter(p=>game.info[p.id].team!==game.team&&p.alive&&p.id!==e.id).length;
   sfx.play('ko',0,game.run);haptic([30,20,50]);if(prefs.shake){renderer.shake=Math.max(renderer.shake,.32);renderer.punch=1;}
-  pop(!foes&&game.meta.size>1?'全員撃破！':game.run>1?`${game.run}連続撃破！`:'撃破！',quote(e)?`「${quote(e)}」`:b.name,b.char,'win'+(game.run>2||!foes?' hot':''),1700);return;}
- if(help){sfx.play('assist');pop('アシスト！',b.name,b.char,'help',1100);}sfx.play('down');
+  pop(!foes&&game.meta.size>1?'全員撃破！':game.run>1?`${game.run}連続撃破！`:'撃破！',quote(e)?`「${quote(e)}」`:b.name,b,'win'+(game.run>2||!foes?' hot':''),1700);return;}
+ if(help){sfx.play('assist');pop('アシスト！',b.name,b,'help',1100);}sfx.play('down');
 }
 function events(){
  for(const e of game.events.splice(0)){
@@ -437,7 +474,7 @@ function events(){
    // 自分の金庫が撃たれたら、しばらくぶりの時だけ知らせる。
    if(e.team===game.team){const t=performance.now();if(t-(game.raid??-1e9)>6000){sfx.play('lost');banner('金庫が攻撃されている！',1.6);}game.raid=t;}}
   else if(e.type==='alarm'){sfx.play(team?'alarm':'deposit');call(team?`金庫が残り${e.left}%！`:`敵の金庫 残り${e.left}%！`,team?'戻って守れ':'あと少し',e.team,null,1300);}
-  else if(e.type==='open'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffcf33',70,9);renderer.burst(e.x,e.y,'#ffffff',30,7);renderer.ring(e.x,e.y,'#ffffff',6,.6);renderer.ring(e.x,e.y,'#ffd84a',4.4,.8);if(prefs.shake){renderer.shake=.7;renderer.punch=1;}haptic([60,40,160]);call('金庫が開いた！',`${TEAMS[1-e.team].mark} ${name}`,1-e.team,game.info[e.id].char,1900);}
+  else if(e.type==='open'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffcf33',70,9);renderer.burst(e.x,e.y,'#ffffff',30,7);renderer.ring(e.x,e.y,'#ffffff',6,.6);renderer.ring(e.x,e.y,'#ffd84a',4.4,.8);if(prefs.shake){renderer.shake=.7;renderer.punch=1;}haptic([60,40,160]);call('金庫が開いた！',`${TEAMS[1-e.team].mark} ${name}`,1-e.team,game.info[e.id],1900);}
   else if(e.type==='boom'||e.type==='tri'){sfx.play('boom');renderer.burst(e.x,e.y,e.type==='tri'?'#ffd84a':'#fffdf4',14,4);renderer.ring(e.x,e.y,e.type==='tri'?'#ffd84a':'#ffb14a',(e.r??1.2)*1.1,.35);}
   else if(e.type==='break'){sfx.play('smash',60);renderer.burst(e.x,e.y,'#e39a3b',10,4);}
   else if(e.type==='rail'){sfx.play('rail');renderer.beam(e);if(prefs.shake)renderer.shake=.45;if(e.n)renderer.number(e.x,e.y,'払い戻し！','#ffd84a');}
@@ -447,7 +484,7 @@ function events(){
   else if(e.type==='overtime')call('延長戦','壁が消えた！ 次の1点で決まる',null,null,2600);
   else if(e.type==='kick'){sfx.play('kick');renderer.burst(e.x,e.y,e.power?'#ffd84a':'#e9f7d5',e.power?16:6,e.power?5:3);if(e.power&&prefs.shake)renderer.shake=.2;}
   else if(e.type==='bounce')sfx.play('bounce',80);else if(e.type==='grab'){sfx.play('pick');if(mine){haptic(15);banner('相手ゴールへ！',1);}}
-  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id].char,2300);const q=quote(e);if(q)$('call').append(el('em',q));}
+  else if(e.type==='go'){sfx.play('go');call('はじめ！','',null,null,900);}else if(e.type==='goal'){sfx.play('goal');renderer.burst(e.x,e.y,'#ffd84a',40,8);renderer.burst(e.x,e.y,e.team?'#1d4fa8':'#d93a24',40,8);renderer.ring(e.x,e.y,'#ffffff',5,.6);renderer.ring(e.x,e.y,'#ffd84a',3.6,.8);if(prefs.shake){renderer.shake=.6;renderer.punch=1;}haptic([60,40,120]);const h=game.info[e.help];call('ゴール！',`${TEAMS[e.team].mark} ${name}${h?`　パス ${h.name}`:''}`,e.team,game.info[e.id],2300);const q=quote(e);if(q)$('call').append(el('em',q));}
  }
 }
 function read(){

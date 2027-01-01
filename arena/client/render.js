@@ -51,7 +51,7 @@ export class Renderer{
   const bush=own(new T.InstancedMesh(new T.ConeGeometry(.24,1,5),new T.MeshLambertMaterial({color:'#5b9a3c',transparent:true,opacity:.88}),blades.length)),m4=new T.Matrix4();
   blades.forEach(([x,y,h],i)=>{m4.makeScale(1,h,1);m4.setPosition(...P(x,y,h/2));bush.setMatrixAt(i,m4);bush.setColorAt(i,new T.Color(i%3?'#6aa844':'#4f8a35'));});bush.castShadow=!low;s.add(bush);
   this.safes=(map.safes??[]).map((r,t)=>{const g=strongbox(t);g.position.set(...P(r.x+r.w/2,r.y+r.h/2));g.rotation.y=this.flip?Math.PI:0;s.add(g);return g;});
-  this.actors=Object.fromEntries(game.meta.players.map(p=>{const m=character(p.char,p.team);const ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);s.add(m);return [p.id,m];}));
+  this.actors={};for(const p of game.meta.players)this.dress(p);
   this.pool=new Map();this.hatch??=hatch();
   this.aimFan=this.flat(new T.CircleGeometry(1,24,-.6,1.2),'#fff',.05,.45);s.add(this.aimFan);this.aimLine=this.flat(new T.PlaneGeometry(1,1),'#fff',.05,.45);this.aimDot=this.flat(new T.RingGeometry(.92,1,40),'#fff',.05,.9);this.aimArc=Array.from({length:14},()=>this.flat(new T.PlaneGeometry(1,.14),'#ffd84a',.05,.8));s.add(...this.aimArc);this.aimFrame=[0,1,2,3].map(()=>this.flat(new T.PlaneGeometry(1,1),'#ffd84a',.05,.8));s.add(...this.aimFrame);this.aimTri=this.flatLines(CHARS.chiba.super.size,.3,'#fff',.7);s.add(this.aimLine,this.aimDot,this.aimTri);
   this.spark=own(new T.InstancedMesh(new T.BoxGeometry(.12,.12,.12),new T.MeshBasicMaterial(),320));this.spark.frustumCulled=false;s.add(this.spark);this.bits=[];this.rings=[];this.stamps=[];this.punch=0;this.white=new T.MeshBasicMaterial({color:'#fff'});
@@ -70,6 +70,12 @@ export class Renderer{
   for(let i=0;i<9;i++){house(-1+i*3.3,this.flip?-2.2:map.h+2.2,i);}
   for(let i=0;i<map.h/3;i++)for(const x of [-1.7,map.w+1.7]){const y=1.5+i*3;s.add(part('tube',[.12,.16,1.1],'#6b4a2f',P(x,y,.55)),part('ball',[.85],i%2?'#6aa844':'#4f8a35',P(x,y,1.6)));}
   for(const [x,y,w,h] of map.goals?[[map.w/2,-.15,3.6,.3],[map.w/2,map.h+.15,3.6,.3],[-.15,map.h/2,.3,map.h-3.4],[map.w+.15,map.h/2,.3,map.h-3.4]]:[[map.w/2,-.15,map.w+.6,.3],[map.w/2,map.h+.15,map.w+.6,.3],[-.15,map.h/2,.3,map.h],[map.w+.15,map.h/2,.3,map.h]])s.add(part('box',[w,.45,h],'#fffaf0',P(x,y,.22)));
+ }
+ /** 1人を組み立てて舞台に置く。スキンが後から届いた時は、その人だけ作り直す。 */
+ dress(p){
+  const old=this.actors[p.id],m=character(p.char,p.team,p.skin),ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===this.game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);
+  if(old){m.position.copy(old.position);m.rotation.copy(old.rotation);m.visible=old.visible;const {body,legs,tank,arms,white,lit,...keep}=old.userData;Object.assign(m.userData,keep);this.scene.remove(old);old.traverse(o=>{if(o.userData.own){o.geometry.dispose();o.material.dispose();}});}
+  this.scene.add(m);this.actors[p.id]=m;
  }
  flat(g,color,h,opacity=1,map=null){g.rotateX(-Math.PI/2);const m=new T.Mesh(g,new T.MeshBasicMaterial({color,transparent:true,opacity,map,depthWrite:false}));m.position.y=h;m.userData.own=true;return m;}
  flatLines(size,width,color,opacity){const v=triangle(0,0,size),g=new T.Group();v.forEach((a,i)=>{const b=v[(i+1)%3],l=Math.hypot(b.x-a.x,b.y-a.y),m=this.flat(new T.PlaneGeometry(l+width,width),color,.05,opacity,null);m.position.set(...P((a.x+b.x)/2,(a.y+b.y)/2,.05));m.rotation.y=Math.atan2(b.y-a.y,b.x-a.x);g.add(m);});return g;}

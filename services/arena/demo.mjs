@@ -1,18 +1,17 @@
 // 仲間内で試すためのサーバー。対戦サーバーと、練習用のKP台帳を1つで動かす。
 // 台帳は本番のWorkerと同じ支払いコードをメモリ内のDBで動かすだけで、本番のKP・D1・Discordにはつながらない。止まると記録は消える。
 import {DatabaseSync} from 'node:sqlite';
-import {generateKeyPairSync,randomBytes,randomUUID} from 'node:crypto';
+import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
 import {kpSchema} from '../valorant-results/src/kp.ts';
-import {arenaApi,arenaTicket,ensureArenaKp,boostOf} from '../valorant-results/src/arena-kp.ts';
+import {arenaApi,arenaTicket,ensureArenaKp} from '../valorant-results/src/arena-kp.ts';
 import {createArena} from './server.mjs';
 import {createKp} from './kp.mjs';
 import {doorFrom} from './door.mjs';
+import {LUCK,PAGE_ENV,matchMaker} from './practice.mjs';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store'},GUEST=/(?:^|;\s*)guest=(g[a-f0-9]{24})(?:;|$)/;
-/** 倍率の出やすさ（%）。試しやすいよう、本番の 2%・0.1% より大きくしてある。 */
-const LUCK={10:30,100:5};
 function memory(){
  const sql=new DatabaseSync(':memory:');for(const s of kpSchema)sql.exec(s);
  class Query{constructor(text,values=[]){Object.assign(this,{text,values});}bind(...v){return new Query(this.text,v);}
@@ -24,9 +23,7 @@ function memory(){
 export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=()=>{}}={}){
  const {privateKey,publicKey}=generateKeyPairSync('ed25519'),salt=randomBytes(16).toString('hex'),mapping={guildId:'demo',accounts:[]};
  const env={DB:memory(),KP_ARENA_CONFIG:JSON.stringify({enabled:true,salt,publicKey:publicKey.export({format:'der',type:'spki'}).toString('base64')})};await ensureArenaKp(env);
- // 倍率は試合IDから決まる。出したい倍率のIDを先に用意しておき、試合ごとに1つ使う。
- const stock={1:[],10:[],100:[]};let filling=null;const fill=()=>filling??=(async()=>{for(let i=0;i<40000&&Object.values(stock).some(x=>x.length<8);i++){const id=randomUUID(),x=stock[await boostOf(salt,id)];if(x.length<8)x.push(id);}})().finally(()=>{filling=null;});await fill();
- const newMatch=()=>{const n=Math.random()*100,k=n<luck[100]?100:n<luck[100]+luck[10]?10:1,id=stock[k].pop()??randomUUID();fill().catch(e=>log('stock failed',e.message));return id;};
+ const maker=matchMaker(salt,{luck,log});await maker.fill();
  const reply=(b,status=200)=>Response.json(b,{status});let arena;
  const page=async(req,res)=>{
   if(door&&await door.stop(req,res))return true;
@@ -39,7 +36,7 @@ export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=(
    res.writeHead(302,{...HEAD,location:'/arena/'+(t?'#t='+t.ticket:''),'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${https?'; Secure':''}`}).end();return true;
   }
   if(path==='/arena/client/env.js'){
-   res.writeHead(200,{...HEAD,'content-type':'text/javascript; charset=utf-8'}).end(`window.ARENA_SERVER=location.origin.replace(/^http/,'ws')+'/arena-ws';window.ARENA_KP=location.origin;\naddEventListener('DOMContentLoaded',()=>{document.title='KESO ARENA テスト版';const h=document.querySelector('.top h1');if(h){h.className='keep';h.insertAdjacentHTML('beforeend','<small>テスト版・KPは練習用</small>');}});\n`);return true;
+   res.writeHead(200,{...HEAD,'content-type':'text/javascript; charset=utf-8'}).end(PAGE_ENV('テスト版・KPは練習用'));return true;
   }
   // ホーム画面のアイコンから開いた時も、入場券を受け取る所から始める。
   if(path==='/arena/manifest.webmanifest'){const m=JSON.parse(await readFile(new URL('../../arena/manifest.webmanifest',import.meta.url),'utf8'));res.writeHead(200,{...HEAD,'content-type':'application/manifest+json'}).end(JSON.stringify({...m,name:'KESO ARENA テスト版',start_url:'/',scope:'/'}));return true;}
@@ -51,7 +48,7 @@ export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=(
   res.writeHead(r.status,{...HEAD,'content-type':'application/json'}).end(await r.text());return true;
  };
  const kp=createKp({url:`http://127.0.0.1:${port}`,key:privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),log});
- arena=createArena({maxRooms:12,maxSockets:60,origins,own:true,kp,newMatch,page,guard:door?req=>!!door.who(req):null,log});return arena;
+ arena=createArena({maxRooms:12,maxSockets:60,origins,own:true,kp,newMatch:maker.next,page,guard:door?req=>!!door.who(req):null,log});return arena;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const port=Number(process.env.PORT)||8787,arena=await createDemo({port,door:doorFrom(process.env,{log:console.log}),origins:(process.env.ARENA_ORIGINS??'').split(',').map(s=>s.trim()).filter(Boolean),log:console.log});arena.http.listen(port,()=>console.log('KESO ARENA demo',port));
