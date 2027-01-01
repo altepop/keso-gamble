@@ -1,4 +1,5 @@
 // CPU。viewFor が返す「そのチームに見えている情報」だけを使い、人間と同じ入力を返す。
+import {hypot,sin,cos,atan2} from './math.js';
 import {armOf,CHARS,MAPS,DT,ticks,BALL} from './config.js';
 import {dist,lineClear,random,circleHitsRect} from './geometry.js';
 import {solidOf,NO_INPUT,edgeOf} from './sim.js';
@@ -37,7 +38,7 @@ function steer(map,rects,key,from,to){
   if(dx&&dy&&(f[cy*map.w+x]===Infinity||f[y*map.w+cx]===Infinity))continue;
   const n=f[y*map.w+x]+(dx&&dy?.0002:0);if(n<score){score=n;best={x:x+.5,y:y+.5};}
  }
- const goal=best??to,m=Math.hypot(goal.x-from.x,goal.y-from.y)||1;
+ const goal=best??to,m=hypot(goal.x-from.x,goal.y-from.y)||1;
  return {x:(goal.x-from.x)/m,y:(goal.y-from.y)/m,d:Number.isFinite(score)?score:d};
 }
 /** サッカーの役割分担。持っていれば「撃つ・渡す・かわす」、いなければ「追う・道をあける・前で待つ・守る」。人が操作する味方も同じ1人として数える。 */
@@ -58,9 +59,9 @@ function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
    else if(held>3&&pressed&&threat.d<3){const x=Math.min(map.w-2,Math.max(2,me.x+(me.x<threat.x?-3:3))),p={x,y:me.y+dir*6};if(lineClear(me,p,rects,BALL.radius))kick(p,'fire');}
   }
   // 敵を避けながら運ぶ。最短の向きから左右にずらした中で、進みと空きのつり合いが一番良い向きへ。
-  const way=go(mouth(goal)),base=Math.atan2(way.y,way.x);let to=mouth(goal),best=-Infinity;
-  if(foes.some(f=>f.d<6)&&dist(me,to)>3)for(const a of [0,.45,-.45,.9,-.9,1.4,-1.4]){const p={x:me.x+Math.cos(base+a)*2.6,y:me.y+Math.sin(base+a)*2.6};if(p.x<.6||p.y<.6||p.x>map.w-.6||p.y>map.h-.6||!lineClear(me,p,rects,.36))continue;
-   const n=Math.cos(a)*2.6-foes.reduce((s,f)=>s+Math.max(0,3.6-dist(f,p))*(.35+cpu.rate*.45),0)+(cpu.lean===Math.sign(a)?.25:0);if(n>best){best=n;to=p;cpu.lean=Math.sign(a);}}
+  const way=go(mouth(goal)),base=atan2(way.y,way.x);let to=mouth(goal),best=-Infinity;
+  if(foes.some(f=>f.d<6)&&dist(me,to)>3)for(const a of [0,.45,-.45,.9,-.9,1.4,-1.4]){const p={x:me.x+cos(base+a)*2.6,y:me.y+sin(base+a)*2.6};if(p.x<.6||p.y<.6||p.x>map.w-.6||p.y>map.h-.6||!lineClear(me,p,rects,.36))continue;
+   const n=cos(a)*2.6-foes.reduce((s,f)=>s+Math.max(0,3.6-dist(f,p))*(.35+cpu.rate*.45),0)+(cpu.lean===Math.sign(a)?.25:0);if(n>best){best=n;to=p;cpu.lean=Math.sign(a);}}
   return {own:true,act,to,fight:false};
  }
  cpu.heldAt=null;
@@ -71,7 +72,7 @@ function planBall(cpu,{view,map,me,team,info,foes,mates,char,rects,now,go}){
  if(me.hp<char.hp*(cpu.back?.6:.3)&&near&&near.d<8&&!(rank===0&&dist(me,land)<2.5)){cpu.back=true;return {to:into({x:me.x+(me.x-near.x)/near.d*4,y:me.y+(me.y-near.y)/near.d*2-dir*3}),fight:false};}
  cpu.back=false;
  // 飛んでくる球は、ゴールに入る前に届く所で止める。
- const v=Math.hypot(b.vx,b.vy),shot=b.o===null&&b.team!==team&&b.vy*dir<-3;
+ const v=hypot(b.vx,b.vy),shot=b.o===null&&b.team!==team&&b.vy*dir<-3;
  const cut=()=>{for(let t=.1;t<1.3;t+=.1){const p={x:b.x+b.vx*t*.93,y:b.y+b.vy*t*.93};if((p.y-home.line)*dir<0)break;if(dist(me,p)-BALL.pick<char.speed*Math.max(0,t-cpu.react*.5))return p;}return null;};
  if(shot&&v>4){const p=cut();if(p)return {to:p,fight:false};}
  // 守り役（弱いCPUほど戻るのが遅い）：ゴールに一番近いCPUが1人、必ず球とゴールの間に残る。人には任せない。
@@ -116,8 +117,8 @@ function planSafe(cpu,{map,me,team,info,foes,mates,char,rects,now,go,rate}){
  if(!cpu.stand||now>=cpu.standAt){
   // 金庫を撃てる所のうち、今いる場所から近く、味方と重ならない所へ。
   cpu.standAt=now+30;let best=-Infinity;const g=mid(goal),R=Math.min(char.range*.8,6)+1,dir=team?1:-1;
-  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,p={x:g.x+Math.cos(a)*R,y:g.y+Math.sin(a)*R};if(p.x<.6||p.y<.6||p.x>map.w-.6||p.y>map.h-.6||rects.some(r=>circleHitsRect(p.x,p.y,.45,r))||!lob&&!lineClear(p,edgeOf(p,goal),open,.1))continue;
-   const n=-dist(me,p)*.5+Math.sin(a)*dir*1.5+Math.min(3,...mates.map(m=>dist(m,p)))*.6+((me.id*7+i*5)%12)/12*1.5;if(n>best){best=n;cpu.stand=p;}}
+  for(let i=0;i<12;i++){const a=i/12*Math.PI*2,p={x:g.x+cos(a)*R,y:g.y+sin(a)*R};if(p.x<.6||p.y<.6||p.x>map.w-.6||p.y>map.h-.6||rects.some(r=>circleHitsRect(p.x,p.y,.45,r))||!lob&&!lineClear(p,edgeOf(p,goal),open,.1))continue;
+   const n=-dist(me,p)*.5+sin(a)*dir*1.5+Math.min(3,...mates.map(m=>dist(m,p)))*.6+((me.id*7+i*5)%12)/12*1.5;if(n>best){best=n;cpu.stand=p;}}
   cpu.stand??={x:g.x,y:g.y+dir*2};
  }
  return {to:cpu.stand,fight:false,hit};
@@ -156,7 +157,7 @@ export function think(cpu,meta,view,meId){
  const pool=view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
  // 狙撃役は、射線が通った離れた敵を見つけたら足を止めて構える。
  if(char.attack.type==='snipe'&&me.ammo>=1&&view.ball?.o!==me.id&&foes.some(f=>f.ready&&f.d>3.5&&f.d<char.range*.95&&lineClear(me,f,rects,.1)))m={x:0,y:0,d:0};
- const len=Math.hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
+ const len=hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
  out.mx=m.x;out.my=m.y;
  if(plan.own){Object.assign(out,plan.act);return out;}
  const arc=char.attack.type==='lob',worth=f=>(view.ball?.o===f.id?-6:0)+f.hp/1000*.7+f.d*.6,shot=foes.filter(f=>f.ready&&f.d<char.range*.95&&(arc||lineClear(me,f,rects,.1))).sort((p,q)=>worth(p)-worth(q))[0]; // ボールを持つ敵、弱った敵、近い敵の順にねらう
@@ -169,18 +170,18 @@ export function think(cpu,meta,view,meId){
  }
  // 金庫を撃てて、すぐそばに敵がいなければ金庫を撃つ。必殺も惜しまない。
  if(plan.hit&&!out.fire&&!(shot&&shot.d<=4)){
-  const g=map.safes[1-team],x=g.x+g.w/2-me.x,y=g.y+g.h/2-me.y,d=Math.hypot(x,y),u=char.super;
+  const g=map.safes[1-team],x=g.x+g.w/2-me.x,y=g.y+g.h/2-me.y,d=hypot(x,y),u=char.super;
   if(me.ammo>=1&&me.cool<=0&&random(cpu)<cpu.rate*.35)Object.assign(out,{fire:1,ax:x,ay:y});
   if(me.sup>=char.charge&&['horse','cash','rail','triangle','dive','taunt'].includes(u.type)&&d<(u.range??5)&&random(cpu)<cpu.rate*.2)Object.assign(out,{sup:1,fire:0,ax:x,ay:y});
  }
  // カーブショット：まっすぐ通らない敵へ、弧が壁に触れない側へ動きながら撃つ。上級だけが使う。
  if(char.attack.type==='snipe'&&!shot&&cpu.rate>=1&&me.ammo>=1&&me.cool<=0&&!plan.hit&&view.ball?.o!==me.id){
-  const a=char.attack,R=d=>d/2/Math.sin(a.open);
+  const a=char.attack,R=d=>d/2/sin(a.open);
   find:for(const f of foes)if(f.ready&&f.d>a.cross&&f.d<char.range)for(const k of [cpu.strafe,-cpu.strafe]){
-   const t=a.open*f.d/Math.sin(a.open)/a.speed,x=f.ox+f.vx*(t*.9+cpu.react)-me.x,y=f.oy+f.vy*(t*.9+cpu.react)-me.y,d=Math.hypot(x,y),h=Math.atan2(y,x);if(d<a.cross||d>char.range)continue;
-   const at=i=>{const w=a.open*(1-i/4),u=d/2-R(d)*Math.sin(w),v=k*R(d)*(Math.cos(w)-Math.cos(a.open));return {x:me.x+Math.cos(h)*u-Math.sin(h)*v,y:me.y+Math.sin(h)*u+Math.cos(h)*v};};
+   const t=a.open*f.d/sin(a.open)/a.speed,x=f.ox+f.vx*(t*.9+cpu.react)-me.x,y=f.oy+f.vy*(t*.9+cpu.react)-me.y,d=hypot(x,y),h=atan2(y,x);if(d<a.cross||d>char.range)continue;
+   const at=i=>{const w=a.open*(1-i/4),u=d/2-R(d)*sin(w),v=k*R(d)*(cos(w)-cos(a.open));return {x:me.x+cos(h)*u-sin(h)*v,y:me.y+sin(h)*u+cos(h)*v};};
    if(!Array.from({length:8},(_,i)=>i).every(i=>lineClear(at(i),at(i+1),rects,a.radius)))continue;
-   const e=()=>(random(cpu)-.5)*2*cpu.error*d;Object.assign(out,{mx:-Math.sin(h)*k,my:Math.cos(h)*k,ax:x+e(),ay:y+e(),fire:1});break find;
+   const e=()=>(random(cpu)-.5)*2*cpu.error*d;Object.assign(out,{mx:-sin(h)*k,my:cos(h)*k,ax:x+e(),ay:y+e(),fire:1});break find;
   }
  }
  // 札束の山のそばに敵がいれば、敵より山をねらう。
@@ -188,7 +189,7 @@ export function think(cpu,meta,view,meId){
  // 支援・自己強化・壁とガジェットは状況で使う。
  const full=me.sup>=char.charge,ready=now>=me.g,sup=char.super,gad=char.gadget.type,chance=random(cpu)<cpu.rate*.25,ratio=p=>p.hp/CHARS[info[p.id].char].hp,close=foes.find(f=>f.ready);
  if(chance&&full&&sup.type==='share'){const near=mates.filter(m=>dist(m,me)<sup.radius-.3),all=[me,...near];if(near.length&&Math.min(...all.map(ratio))<.45||Math.min(...all.map(ratio))<.3)out.sup=2;}
- if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=Math.atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=Math.cos(a)*2;out.ay=Math.sin(a)*2;}
+ if(chance&&full&&sup.type==='diamond'&&close&&close.d<char.range*.9&&me.ammo>=2){const k=close.d>3.5?1:-1,a=atan2(close.y-me.y,close.x-me.x)+(k<0?cpu.strafe*1.6:0);out.sup=1;out.fire=0;out.ax=cos(a)*2;out.ay=sin(a)*2;}
  // 賭けの一発は壁を抜けるので、射線がなくても見えている敵を狙う。
  const mark=foes.find(f=>f.ready&&f.d>2.5&&f.d<sup.range-1);
  if(chance&&full&&sup.type==='rail'&&mark){const t=sup.delay+cpu.react,e=()=>(random(cpu)-.5)*2*cpu.error*mark.d;out.sup=1;out.fire=0;out.ax=mark.ox+mark.vx*t*Math.min(cpu.rate,1)*.7-me.x+e();out.ay=mark.oy+mark.vy*t*Math.min(cpu.rate,1)*.7-me.y+e();}

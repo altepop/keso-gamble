@@ -1,4 +1,5 @@
 // 訓練場。1人用で、端末の中だけで動く。勝敗・トロフィー・KPは付かない。的は止まる・歩く・撃ってくるの3人と、味方が1人。
+import {sin} from './math.js';
 import {ticks,CHARS,CHAR_IDS} from './config.js';
 import {dist,lineClear} from './geometry.js';
 import {Room} from './room.js';
@@ -34,7 +35,7 @@ export class Drill extends Room{
  receive(m,msg){if(msg?.t==='pick')this.pick(msg.char);else if(msg?.t==='in'||msg?.t==='ping')super.receive(m,msg);}
  /** 的の動き。元の場所へ戻り、「動き回る的」は左右に往復し、「撃ってくる相手」は近くに来た時だけ撃つ。 */
  drive(p){
-  const s=this.match,h=HOME[p.id],to=p.id===10?{x:h.x+Math.sin(s.tick/45)*2.5,y:h.y}:h,d=dist(p,to),i={...NO_INPUT};
+  const s=this.match,h=HOME[p.id],to=p.id===10?{x:h.x+sin(s.tick/45)*2.5,y:h.y}:h,d=dist(p,to),i={...NO_INPUT};
   if(d>.25){const k=Math.min(1,d)*(p.id===10?.8:.6);i.mx=(to.x-p.x)/d*k;i.my=(to.y-p.y)/d*k;}
   const q=this.self();if(p.id===12&&q.alive&&dist(p,q)<5&&s.tick%80===0&&lineClear(p,q,wallsOf(s),.1))Object.assign(i,{fire:1,ax:q.x-p.x,ay:q.y-p.y});
   return i;

@@ -3,7 +3,8 @@
 import {randomBytes,randomInt,randomUUID} from 'node:crypto';
 import {Room} from '../../arena/shared/room.js';
 import {Duel,cleanRate} from '../../arena/shared/duel.js';
-import {TICK,MODES,ticks} from '../../arena/shared/config.js';
+import {SoloCheck} from '../../arena/shared/solo.js';
+import {TICK,MODES,RULE_VERSION,ticks} from '../../arena/shared/config.js';
 import {skillOf} from '../../arena/shared/rating.js';
 import {ACTIVE,SUDDEN} from '../../arena/shared/pay.js';
 
@@ -40,7 +41,7 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
  const foeOf=(room,m)=>{const team=room.teamOf(m);if(room.match.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!room.sides)return room.config.level;const k=skillOf(room.sides[1-team].rate);return k<.34?'easy':k<.8?'normal':'hard';};
  const onStart=room=>{room.boosted=0;room.boostAt=null;const match=newMatch();if(kp)for(const m of room.members)if(m.session&&m.inMatch)begin(room,m,room.match.players.find(p=>p.id===m.id).char,match).catch(()=>{});else if(m.look&&m.inMatch){const meta=room.meta;kp.look({session:m.look}).then(r=>{if(room.meta===meta)dress(room,m,r.wear);},()=>{});}};
  const onDone=(room,r)=>{for(const m of room.members)if(m.kp){
-  const len=room.match.tick,team=room.teamOf(m),here=!!m.send||room.clock-m.gone<ticks(10);
+  if(room.odd)log('solo mismatch',room.id);const len=room.match.tick,team=room.teamOf(m),here=!room.left&&(!!m.send||room.clock-m.gone<ticks(10));
   settle(m,!here?'quit':r.void?'void':m.busy<len*ACTIVE?'idle':r.winner===null?'draw':r.winner===team?'win':'lose',{mode:room.match.mode,foe:foeOf(room,m)});}};
  const newRoom=(Kind=Room,extra={})=>{if(rooms.size>=maxRooms)return null;let id;do id=Array.from({length:5},()=>CODE[randomInt(CODE.length)]).join('');while(rooms.has(id));
   const o={...extra,onStart,onDone,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))},r=new Kind(id,o);
@@ -70,7 +71,10 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
     waiting.splice(waiting.indexOf(foe),1);foe.enter(duel);enter(duel,msg);return;
    }
    // KPの付くCPU戦。
-   if(msg?.t==='solo'&&!ticket){if(!Object.hasOwn(MODES,msg.mode??''))return;const duel=newRoom(Duel,{mode:msg.mode,humans:1});if(!duel)send({t:'error',code:'full'});else enter(duel,msg);return;}
+   if(msg?.t==='solo'&&!ticket){if(!Object.hasOwn(MODES,msg.mode??''))return;
+    // here: 試合を端末の中で進める人。規則の版が違うと同じ試合にならない。
+    if(msg.here===true&&msg.v!==RULE_VERSION){send({t:'error',code:'old'});return;}
+    const duel=newRoom(msg.here===true?SoloCheck:Duel,{mode:msg.mode,humans:1});if(!duel)send({t:'error',code:'full'});else enter(duel,msg);return;}
    if(msg?.t!=='join'||ticket)return;
    const code=typeof msg.room==='string'?msg.room.trim().toUpperCase():'';
    const to=code?rooms.get(code):newRoom();

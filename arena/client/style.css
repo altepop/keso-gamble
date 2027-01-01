@@ -280,6 +280,7 @@ body:not(.short) .side{width:150px;gap:26px;padding-top:40px}body:not(.short) #t
 #keys{position:absolute;left:50%;bottom:calc(max(12px,var(--sb)) + 62px);translate:-50%;background:#fffaf0;color:var(--ink);border:3px solid var(--ink);border-radius:6px;padding:3px 14px;font-size:20px}#keys:empty{display:none}
 #detail .tries{display:grid;grid-template-columns:1fr 1fr;gap:10px;grid-column:1/-1}#detail .tries .go{min-width:0;padding:0 6px;min-height:44px}
 #demostep{float:right;background:#ffb81c;color:var(--ink);border-radius:4px;padding:0 8px;font-weight:900;font-size:13px;line-height:20px}
+#net.lost{color:#ffd84a;font-size:15px;right:auto;left:50%;translate:-50% 0;white-space:nowrap}
 /* スタンプ */
 #emote,#stamps button{pointer-events:auto;width:44px;height:44px;padding:0;display:grid;place-items:center;border:2px solid var(--ink);border-radius:50%;background:#22160fd9}#emote{position:absolute;left:max(8px,var(--sl));top:calc(max(6px,var(--st)) + 48px)}#emote:disabled{opacity:.4}
 #stamps{position:absolute;left:calc(max(8px,var(--sl)) + 50px);top:calc(max(6px,var(--st)) + 44px);display:flex;gap:5px;padding:4px;background:#22160fd9;border-radius:30px;z-index:3}#stamps[hidden]{display:none}

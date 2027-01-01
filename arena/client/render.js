@@ -107,6 +107,8 @@ export class Renderer{
  damage(id,x,y,n,color,note=''){const old=this.nums.find(q=>q.id===id&&q.color===color&&q.since<.45);if(old){Object.assign(old,{x,y,sum:old.sum+n,t:0,since:0});old.text=old.sum+note;}else this.nums.push({id,x,y,text:n+note,sum:n,color,t:0,since:0,big:1});}
  /** 地面を広がる輪。 */
  ring(x,y,color,size=1.6,time=.35){if(this.rings.length>24)return;const m=this.flat(new T.RingGeometry(.78,1,40),color,.07,.95);m.position.set(...P(x,y,.07));m.scale.setScalar(.2);this.scene.add(m);this.rings.push({m,size,time,t:0});}
+ /** 自分が撃った瞬間の光と、弾が届くまでのつなぎの尾。 */
+ shoot(p,a,color,speed){if(a===null){this.burst(p.x,p.y,color,5,3);return;}const x=p.x+Math.cos(a)*.5,y=p.y+Math.sin(a)*.5;this.burst(x,y,color,5,3);if(speed)(this.ghosts??=[]).push({x,y,a,color,speed,t:0});}
  /** 当たった瞬間だけ体を白く光らせて縮める。 */
  flash(id){const u=this.actors[id]?.userData;if(u)u.lit=.09;}
  /** 撃破：体が回りながら飛び、足元に衝撃波、頭上に判子。 */
@@ -114,9 +116,10 @@ export class Renderer{
   const m=this.actors[e.id],u=m.userData,a=from?.x===undefined?Math.random()*7:Math.atan2(e.y-from.y,e.x-from.x);u.ko={x:e.x,y:e.y,a,t:0};
   this.ring(e.x,e.y,'#ffffff',strong?3.4:2.3,.4);this.ring(e.x,e.y,color,strong?2.5:1.7,.55);this.burst(e.x,e.y,'#ffffff',strong?26:14,7);this.burst(e.x,e.y,CHARS[this.game.info[e.id].char].color,strong?34:18,5);this.stamps.push({x:e.x,y:e.y,color,strong,t:0});
  }
+ lead(b,dt,lag){const k='a'+b.id,o=this.ages??=new Map();const t=(o.get(k)??0)+dt;o.set(k,t);if(o.size>200)o.delete(o.keys().next().value);return Math.max(0,lag*(1-t/.35));}
  keep(id,make){let m=this.pool.get(id);if(!m){m=make();this.scene.add(m);this.pool.set(id,m);}m.userData.used=this.frame;return m;}
  draw(dt,aim){
-  const g=this.game,v=g.view;if(!v)return;this.frame=(this.frame??0)+1;this.shown=g.players();this.camera(dt,aim);const now=g.clock,late=Math.max(0,now-v.k)/TICK;
+  const g=this.game,v=g.view;if(!v)return;this.frame=(this.frame??0)+1;this.shown=g.players();this.camera(dt,aim);const now=g.clock,lateAll=Math.max(0,now-v.k)/TICK,late=lateAll;
   if(g.meta.mode==='ball'&&v.ot!==null)for(const m of this.stones)m.visible=false;
   v.wood.forEach((h,i)=>{this.wood[i].visible=h>0;});
   for(const p of this.shown){
@@ -133,7 +136,9 @@ export class Renderer{
    const u=this.ball.userData;u.x??=x;u.y??=y;const far=Math.hypot(x-u.x,y-u.y)>4,k=far?1:1-Math.exp(-dt*28),nx=u.x+(x-u.x)*k,ny=u.y+(y-u.y)*k,mx=nx-u.x,my=ny-u.y;
    u.core.rotateOnWorldAxis(this.v.set(-my||1e-6,0,-mx).normalize(),far?0:-Math.hypot(mx,my)/.34);u.x=nx;u.y=ny;this.ball.position.set(...P(nx,ny));u.core.position.y=.36;u.ring.material.color.set(o?TEAM_COLORS[g.info[o.id].team]:'#ffffff');
   }
-  for(const b of v.shots){
+  // 本物の弾が届いたら、つなぎの尾は消す。自分の弾は、尾のあった所から始めて本来の位置へなじませる。
+  const own=v.shots.some(b=>b.by===g.me);this.ghosts=(this.ghosts??[]).filter(q=>{q.t+=dt;if(q.t>.3||own&&q.t>.03)return false;const m=this.keep('g'+(q.id??=this.frame+Math.random()),()=>this.flat(new T.PlaneGeometry(.9,.2),q.color,0,.8));m.rotation.y=q.a;m.position.set(...P(q.x+Math.cos(q.a)*q.speed*q.t,q.y+Math.sin(q.a)*q.speed*q.t,.5));return true;});
+  for(const b of v.shots){const late=b.by===g.me&&!g.link.local?this.lead(b,dt,g.lag)+lateAll:lateAll;
    const c=g.info[b.by]?.char,m=this.keep('b'+b.id,()=>c==='matsumoto'?part('ring',[.36,.08],'#ffd23f',[0,0,0],[0,Math.atan2(b.vy,b.vx)+Math.PI/2,0],{emissive:'#9a5fd0'}):c==='fujimura'?sushi(Math.atan2(b.vy,b.vx)):c==='ishihara'?part('box',[.6,.09,.09],'#fff3d0',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#9a5a1e'}):c==='mechael'?bills():c==='chiba'?part('box',[.24,.12,.17],['#fffdf4','#59d98e','#ff6a4d'][b.k??0],[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:['#8a8f99','#1f8a4c','#b3261a'][b.k??0]}):c==='nagoya'?part('tube',[.16,.05,.3],'#fffdf4',[0,0,0],[0,Math.atan2(b.vy,b.vx),Math.PI/2],{emissive:'#d9601a'}):c==='kobe'?part('box',[.9,.09,.09],'#fff6c9',[0,0,0],[0,Math.atan2(b.vy,b.vx),0],{emissive:'#d8a51e'}):part('gem',[.17],'#c9f7ff',[0,0,0],[0,0,0],{emissive:'#2aa6bf'}));
    if(c==='kobe')m.rotation.y=Math.atan2(b.vy,b.vx);if(c==='matsumoto')m.rotation.y=Math.atan2(b.vy,b.vx)+Math.PI/2;
    if(!m.userData.halo){

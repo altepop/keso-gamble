@@ -23,7 +23,7 @@ export class Duel extends Room{
  draft(){
   if(!this.sides[1]){let r=Math.abs(this.seed*48271%2147483647);const bag=[...CHAR_IDS],trio=Array.from({length:3},()=>{r=r*48271%2147483647;return bag.splice(r%bag.length,1)[0];});this.sides[1]={id:null,name:'CPUチーム',rate:cpuRate(this.sides[0].rate),trio,lead:0,lock:true,cpu:true};}
   // 選ぶ画面で見せたマップのまま始める。入れ替わりの時刻をまたいでも変えない。
-  this.mapId=mapAt(this.config.mode,Date.now());this.phase='draft';this.draftEnd=this.clock+ticks(PICK);for(const m of this.members)this.sendDraft(m);
+  this.mapId=this.givenMap??mapAt(this.config.mode,Date.now());this.phase='draft';this.draftEnd=this.clock+ticks(PICK);for(const m of this.members)this.sendDraft(m);
  }
  /** 相手が誰を動かすかは、始まるまで知らせない。決め終わったことだけ伝える。 */
  sendDraft(m){m.send?.({t:'draft',mode:this.config.mode,mapId:this.mapId,team:m.team,left:Math.max(0,this.draftEnd-this.clock)/TICK,sides:this.sides.map((s,t)=>({name:s.name,rate:s.rate,cpu:s.cpu,trio:s.trio,lock:s.lock,...(t===m.team&&{lead:s.lead})}))});}

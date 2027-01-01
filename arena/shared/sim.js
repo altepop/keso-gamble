@@ -1,4 +1,5 @@
 // 1試合の規則。DOM・通信・時計を参照せず、同じ入力から同じ結果になる。
+import {hypot,sin,cos,atan2} from './math.js';
 import {armOf,TICK,DT,ticks,RADIUS,SPEED,AMMO,COMBAT,RULES,CHARS,MAPS,RULE_VERSION,BALL,MODES,TEAMS,ruleOf} from './config.js';
 import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToSegment,lineClear,triangle,random,connected} from './geometry.js';
 
@@ -9,7 +10,7 @@ export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
 /** 端末から来た値を安全な範囲に揃える。fire/sup は 0=なし 1=照準あり 2=自動照準。 */
 export function cleanInput(i){
- i??={};let mx=finite(i.mx,1),my=finite(i.my,1);const m=Math.hypot(mx,my);if(m>1){mx/=m;my/=m;}
+ i??={};let mx=finite(i.mx,1),my=finite(i.my,1);const m=hypot(mx,my);if(m>1){mx/=m;my/=m;}
  const mode=v=>v===1||v===2?v:0;
  return {mx,my,ax:finite(i.ax,30),ay:finite(i.ay,30),fire:mode(i.fire),sup:mode(i.sup),gad:i.gad?1:0};
 }
@@ -51,9 +52,11 @@ export function moveStep(p,input,rects,map){
  if(forced){dx=forced.vx*DT;dy=forced.vy*DT;if(--forced.left<=0){if(p.push)p.push=null;else p.dash=null;}}
  else{const v=p.spd??SPEED;dx=input.mx*v*DT;dy=input.my*v*DT;}
  // 1回の移動を半径未満に分割し、突進でも壁を抜けない。
- const n=Math.max(1,Math.ceil(Math.hypot(dx,dy)/.2));
+ const n=Math.max(1,Math.ceil(hypot(dx,dy)/.2));
  for(let i=0;i<n;i++){p.x+=dx/n;p.y+=dy/n;resolveCircle(p,RADIUS,rects,map);}
 }
+/** 遅れて届いた移動を1回ぶん進める。突進や突き飛ばしの間と、止まっている時は進めない。 */
+export function lateMove(s,p,i){if(!p.alive||p.dash||p.push||s.phase==='end'||s.tick<=s.hold||s.tick<p.rootUntil||s.tick<p.stunUntil||isAway(s,p))return;moveStep(p,i,wallsOf(s),MAPS[s.mapId]);}
 export const isAway=(s,p)=>s.tick<p.awayUntil;
 export function isHidden(s,p){
  if(isAway(s,p))return true;
@@ -73,16 +76,16 @@ function autoTarget(s,p,range,walls,arc){
 }
 function aimOf(s,p,input,mode,range,walls,arc){
  let x=input.ax,y=input.ay;
- if(mode===2){const e=autoTarget(s,p,range,walls,arc);if(e){x=e.x-p.x;y=e.y-p.y;}else{const b=s.safes[1-p.team],q=b&&edgeOf(p,b);if(q&&dist(p,q)<=range&&(arc||lineClear(p,q,walls.filter(w=>w!==b)))){x=b.x+b.w/2-p.x;y=b.y+b.h/2-p.y;}else{x=Math.cos(p.face)*range;y=Math.sin(p.face)*range;}}}
- const len=Math.hypot(x,y);if(len<EPS){x=Math.cos(p.face);y=Math.sin(p.face);return {ang:p.face,len:arc?0:range,x,y};}
- return {ang:Math.atan2(y,x),len:Math.min(len,range),x:x/len,y:y/len};
+ if(mode===2){const e=autoTarget(s,p,range,walls,arc);if(e){x=e.x-p.x;y=e.y-p.y;}else{const b=s.safes[1-p.team],q=b&&edgeOf(p,b);if(q&&dist(p,q)<=range&&(arc||lineClear(p,q,walls.filter(w=>w!==b)))){x=b.x+b.w/2-p.x;y=b.y+b.h/2-p.y;}else{x=cos(p.face)*range;y=sin(p.face)*range;}}}
+ const len=hypot(x,y);if(len<EPS){x=cos(p.face);y=sin(p.face);return {ang:p.face,len:arc?0:range,x,y};}
+ return {ang:atan2(y,x),len:Math.min(len,range),x:x/len,y:y/len};
 }
 function acted(s,p,attack=true){
  p.invulnUntil=0;if(!attack)return;
  p.attacked=true;p.combatAt=s.tick;p.revealUntil=s.tick+ticks(COMBAT.revealFor);
 }
 function bullet(s,p,ang,a,range,volley,extra={}){
- s.shots.push({...extra,id:s.nextId++,team:p.team,by:p.id,x:p.x,y:p.y,vx:Math.cos(ang)*a.speed,vy:Math.sin(ang)*a.speed,left:range,range,r:a.radius,damage:a.damage,volley});
+ s.shots.push({...extra,id:s.nextId++,team:p.team,by:p.id,x:p.x,y:p.y,vx:cos(ang)*a.speed,vy:sin(ang)*a.speed,left:range,range,r:a.radius,damage:a.damage,volley});
 }
 /** 連射の1回ぶん。扇撃ちは1回で複数枚になる。 */
 function volleyShot(s,p,ang,volley,walls){
@@ -92,17 +95,17 @@ function volleyShot(s,p,ang,volley,walls){
 /** 近接。目の前の扇形にいる敵と木柵をまとめて殴る。 */
 function strike(s,p,ang,volley,walls){
  const c=armOf(p.char,p.alt),a=c.attack;emit(s,'swing',{id:p.id,x:p.x,y:p.y,a:r2(ang)});
- const inArc=q=>{const t=Math.atan2(q.y-p.y,q.x-p.x)-ang;return Math.hypot(q.x-p.x,q.y-p.y)<.6||Math.abs(Math.atan2(Math.sin(t),Math.cos(t)))<=a.arc/2;};
+ const inArc=q=>{const t=atan2(q.y-p.y,q.x-p.x)-ang;return hypot(q.x-p.x,q.y-p.y)<.6||Math.abs(atan2(sin(t),cos(t)))<=a.arc/2;};
  for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=c.range+RADIUS&&inArc(e)&&lineClear(p,e,walls))s.melee.push({target:e,by:p.id,damage:a.damage,volley,fist:1});
  for(const w of breakables(s)){const q={x:clamp(p.x,w.x,w.x+w.w),y:clamp(p.y,w.y,w.y+w.h)};if(w.team!==p.team&&dist(p,q)<=c.range&&inArc(q)&&(!w.safe||lineClear(p,q,walls.filter(r=>r!==w))))chip(s,w,p,a.damage,0,volley);}
 }
 /** 狙撃。止まっていればまっすぐ。横に動いていれば弧を描き、狙った距離でねらいの線へ戻る。 */
 function snipe(s,p,input,aim,a,range,volley){
- const side=-input.mx*Math.sin(aim.ang)+input.my*Math.cos(aim.ang);
+ const side=-input.mx*sin(aim.ang)+input.my*cos(aim.ang);
  if(!p.dash&&!p.push&&Math.abs(side)>.5){
-  const k=Math.sign(side),cross=Math.max(a.cross,aim.len),turn=-k*2*Math.sin(a.open)*a.speed/cross;
+  const k=Math.sign(side),cross=Math.max(a.cross,aim.len),turn=-k*2*sin(a.open)*a.speed/cross;
   // 1刻みごとに折れ線で曲がるので、最初だけ半刻み戻すと弦の長さが合う。
-  return bullet(s,p,aim.ang+k*a.open-turn*DT/2,a,cross*a.open/Math.sin(a.open)+.8,volley,{turn});
+  return bullet(s,p,aim.ang+k*a.open-turn*DT/2,a,cross*a.open/sin(a.open)+.8,volley,{turn});
  }
  bullet(s,p,aim.ang,{...a,damage:a.damage*(steady(s,p)?1:a.moving)},range,volley);
 }
@@ -211,14 +214,14 @@ function useSuper(s,p,input,mode,walls){
  const c=CHARS[p.char],u=c.super,aim=aimOf(s,p,input,mode,u.range,walls,['triangle','frame','cash','rail'].includes(u.type));if(p.charge<c.charge)return false;
  let spots=null;if(u.type==='frame'&&!(spots=frameSpots(s,p,aim))){emit(s,'deny',{id:p.id,x:p.x,y:p.y});return false;}
  // 自動照準の踏み込みは敵ではなく進行方向へ。
- if(['diamond','dive'].includes(u.type)&&mode===2){const m=Math.hypot(input.mx,input.my),a=m>.1?Math.atan2(input.my,input.mx):p.face;Object.assign(aim,{x:Math.cos(a),y:Math.sin(a),ang:a});}
+ if(['diamond','dive'].includes(u.type)&&mode===2){const m=hypot(input.mx,input.my),a=m>.1?atan2(input.my,input.mx):p.face;Object.assign(aim,{x:cos(a),y:sin(a),ang:a});}
  p.charge=0;p.face=aim.ang;acted(s,p,!['share','diamond','frame'].includes(u.type));emit(s,'super',{id:p.id,x:p.x,y:p.y,name:u.name});
  if(u.type==='share'){const list=allies(s,p,u.radius),plan=sharePlan(list.map(q=>({hp:q.hp,max:CHARS[q.char].hp})));list.forEach((q,i)=>{const to=Math.min(CHARS[q.char].hp,plan[i]+u.heal),d=to-q.hp;if(d>0)p.stats.heal+=d;q.hp=to;emit(s,'share',{id:q.id,x:q.x,y:q.y});});return true;}
  if(u.type==='diamond'){p.diamondUntil=s.tick+ticks(u.last);p.slumpUntil=p.diamondUntil+ticks(u.after);p.ammo=AMMO;dash(s,p,aim,u);return true;}
  if(u.type==='frame'){for(const r of spots)s.walls.push({...r,id:s.nextId++,team:p.team,hp:u.hp,until:s.tick+ticks(u.time)});const x=p.x+aim.x*aim.len,y=p.y+aim.y*aim.len;for(const e of s.players)if(e.alive&&e.team!==p.team&&!isAway(s,e)&&Math.abs(e.x-x)<u.side/2&&Math.abs(e.y-y)<u.side/2)s.melee.push({target:e,by:p.id,damage:u.damage});return true;}
  if(u.type==='dive'){p.dive={x:aim.x,y:aim.y,hit:[]};dash(s,p,aim,u);return true;}
  if(u.type==='taunt'){p.home={x:p.x,y:p.y,at:s.tick+ticks(u.time+u.stay)};p.taunt=true;dash(s,p,aim,{...u,distance:Math.max(1.5,aim.len)});return true;}
- if(u.type==='cash'){for(let i=0;i<u.count;i++){const a=i*2.4,d=i?u.spread*(.55+.45*(i%2)):0,at=s.tick+ticks(u.delay+u.gap*i);s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len+Math.cos(a)*d,y:p.y+aim.y*aim.len+Math.sin(a)*d,r:u.radius,damage:u.damage,smash:1,start:s.tick+ticks(u.gap*i),at});}return true;}
+ if(u.type==='cash'){for(let i=0;i<u.count;i++){const a=i*2.4,d=i?u.spread*(.55+.45*(i%2)):0,at=s.tick+ticks(u.delay+u.gap*i);s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len+cos(a)*d,y:p.y+aim.y*aim.len+sin(a)*d,r:u.radius,damage:u.damage,smash:1,start:s.tick+ticks(u.gap*i),at});}return true;}
  const base={id:s.nextId++,team:p.team,by:p.id,damage:u.damage,start:s.tick,at:s.tick+ticks(u.delay)};
  if(u.type==='horse'){base.damage*=1+u.rise*p.level;p.level=0;s.hazards.push({...base,type:'horse',x:p.x,y:p.y,fx:p.x,fy:p.y,dx:aim.x,dy:aim.y,r:u.width/2,left:u.distance,hit:[]});}
  else if(u.type==='rail')s.hazards.push({...base,type:'rail',x:p.x,y:p.y,dx:aim.x,dy:aim.y,r:u.width/2,left:u.range});
@@ -274,9 +277,9 @@ function applyDamage(s,list){
  }
  for(const p of s.players)delete p.killer;
 }
-function pop(s,b,x,y,hits){for(const p of s.players)if(p.alive&&p.team!==b.team&&Math.hypot(p.x-x,p.y-y)<=b.blast+RADIUS)hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});emit(s,'boom',{x,y,r:b.blast});ignite(s,b.by,x,y,b.blast);}
+function pop(s,b,x,y,hits){for(const p of s.players)if(p.alive&&p.team!==b.team&&hypot(p.x-x,p.y-y)<=b.blast+RADIUS)hits.push({target:p,by:b.by,damage:b.damage,volley:b.volley});emit(s,'boom',{x,y,r:b.blast});ignite(s,b.by,x,y,b.blast);}
 /** メカエルの札束の山。自分の爆発が触れると火が付き、近くの自分の山へ順に燃え移る。1回の連鎖で同じ敵に当たるのは1度だけ。 */
-function ignite(s,by,x,y,r,chain,wait=0){for(const q of s.piles)if(q.by===by&&!q.chain&&Math.hypot(q.x-x,q.y-y)<=r){q.chain=chain??={hit:[],volley:s.nextId++};q.at=s.tick+wait;q.until=s.tick+99;}}
+function ignite(s,by,x,y,r,chain,wait=0){for(const q of s.piles)if(q.by===by&&!q.chain&&hypot(q.x-x,q.y-y)<=r){q.chain=chain??={hit:[],volley:s.nextId++};q.at=s.tick+wait;q.until=s.tick+99;}}
 function stepPiles(s,hits){
  const g=CHARS.mechael.gadget;
  for(const q of s.piles.filter(q=>q.chain&&s.tick>=q.at)){
@@ -293,13 +296,13 @@ function echo(s,b,p,hits,stone){
  else{const n=Math.min(CHARS[p.char].hp-p.hp,b.mend);if(n>0){p.hp+=n;by.stats.heal+=n;credit(s,by,b.volley);emit(s,'heal',{id:p.id,x:p.x,y:p.y,n:Math.round(n)});}}
  if(b.bounce--<=0)return false;
  const to=s.players.filter(q=>q.alive&&q.team!==p.team&&!b.seen.includes(q.id)&&!isAway(s,q)&&!(q.team!==b.team&&isHidden(s,q))&&dist(p,q)<=b.leap&&lineClear(p,q,stone)).sort((x,y)=>dist(p,x)-dist(p,y))[0];
- if(!to)return false;const v=Math.hypot(b.vx,b.vy),d=dist(p,to)||1;Object.assign(b,{to:to.id,x:p.x,y:p.y,left:d,vx:(to.x-p.x)/d*v,vy:(to.y-p.y)/d*v});return true;
+ if(!to)return false;const v=hypot(b.vx,b.vy),d=dist(p,to)||1;Object.assign(b,{to:to.id,x:p.x,y:p.y,left:d,vx:(to.x-p.x)/d*v,vy:(to.y-p.y)/d*v});return true;
 }
 function stepShots(s,walls,hits){
  const stone=stoneOf(s),map=MAPS[s.mapId];
  s.shots=s.shots.filter(b=>{
-  if(b.turn){const w=b.turn*DT,x=b.vx,y=b.vy;b.vx=x*Math.cos(w)-y*Math.sin(w);b.vy=x*Math.sin(w)+y*Math.cos(w);}
-  const len=Math.min(b.left,Math.hypot(b.vx,b.vy)*DT),v=Math.hypot(b.vx,b.vy),nx=b.x+b.vx/v*len,ny=b.y+b.vy/v*len;
+  if(b.turn){const w=b.turn*DT,x=b.vx,y=b.vy;b.vx=x*cos(w)-y*sin(w);b.vy=x*sin(w)+y*cos(w);}
+  const len=Math.min(b.left,hypot(b.vx,b.vy)*DT),v=hypot(b.vx,b.vy),nx=b.x+b.vx/v*len,ny=b.y+b.vy/v*len;
   let t=Infinity,who=null,wood=null;const by=()=>s.players.find(q=>q.id===b.by);
   // 太い音波でも壁に対しては細い弾として扱い、通路を抜けられるようにする。
   const pad=Math.min(b.r,.14);
@@ -391,31 +394,31 @@ function kickoff(s,wait,raw=false){
  s.ball={...map.ball,vx:0,vy:0,slow:0,owner:null,last:null,team:null,prev:null,barred:null,until:0};emit(s,'kickoff');
 }
 function kick(s,p,input,mode,power,walls){
- const t=CHARS[p.char].trait,base=power?BALL.power:BALL.kick,k=t.kick?{distance:base.distance*t.kick,speed:base.speed*Math.sqrt(t.kick)}:base,b=s.ball,goal=MAPS[s.mapId].goals[1-p.team];let aim=aimOf(s,p,mode===1?input:{ax:Math.cos(p.face),ay:Math.sin(p.face)},1,k.distance,walls,false);
+ const t=CHARS[p.char].trait,base=power?BALL.power:BALL.kick,k=t.kick?{distance:base.distance*t.kick,speed:base.speed*Math.sqrt(t.kick)}:base,b=s.ball,goal=MAPS[s.mapId].goals[1-p.team];let aim=aimOf(s,p,mode===1?input:{ax:cos(p.face),ay:sin(p.face)},1,k.distance,walls,false);
  // 短く押したとき：ゴールへ届く射線があればゴールへ、なければ向いている方向へ。
- if(mode===2){const g={x:clamp(p.x,goal.x+.5,goal.x+goal.w-.5),y:goal.line};if(!lineClear(p,g,walls,BALL.radius))g.x=goal.x+goal.w/2;if(dist(p,g)<k.distance-.5&&lineClear(p,g,walls,BALL.radius)){const d=dist(p,g)||1;aim={x:(g.x-p.x)/d,y:(g.y-p.y)/d,ang:Math.atan2(g.y-p.y,g.x-p.x)};}}
+ if(mode===2){const g={x:clamp(p.x,goal.x+.5,goal.x+goal.w-.5),y:goal.line};if(!lineClear(p,g,walls,BALL.radius))g.x=goal.x+goal.w/2;if(dist(p,g)<k.distance-.5&&lineClear(p,g,walls,BALL.radius)){const d=dist(p,g)||1;aim={x:(g.x-p.x)/d,y:(g.y-p.y)/d,ang:atan2(g.y-p.y,g.x-p.x)};}}
  if(power)p.charge=0;else{p.ammo-=1;p.cool=ticks(COMBAT.interval);}
- p.face=aim.ang;acted(s,p);Object.assign(b,{x:p.x,y:p.y,vx:aim.x*k.speed,vy:aim.y*k.speed,slow:k.speed**2/2/k.distance,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});
+ p.face=aim.ang;acted(s,p);Object.assign(b,{x:p.x,y:p.y,vx:aim.x*k.speed,vy:aim.y*k.speed,slow:k.speed*k.speed/2/k.distance,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});
  emit(s,'kick',{id:p.id,x:p.x,y:p.y,power});
 }
-function loose(s,p){const a=random(s)*Math.PI*2;Object.assign(s.ball,{x:p.x,y:p.y,vx:Math.cos(a)*2,vy:Math.sin(a)*2,slow:4,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});emit(s,'loose',{x:p.x,y:p.y});}
+function loose(s,p){const a=random(s)*Math.PI*2;Object.assign(s.ball,{x:p.x,y:p.y,vx:cos(a)*2,vy:sin(a)*2,slow:4,owner:null,barred:p.id,until:s.tick+ticks(BALL.regrab)});emit(s,'loose',{x:p.x,y:p.y});}
 const inGoal=(g,o)=>o.x>g.x&&o.x<g.x+g.w&&(g.y?o.y>=g.line:o.y<=g.line);
 function stepBall(s){
  const b=s.ball,map=MAPS[s.mapId],owner=s.players.find(p=>p.id===b.owner);
  if(owner){b.x=owner.x;b.y=owner.y;b.vx=b.vy=0;}
  else{
-  const walls=wallsOf(s),v=Math.hypot(b.vx,b.vy);
+  const walls=wallsOf(s),v=hypot(b.vx,b.vy);
   if(v>EPS){
    const n=Math.ceil(v*DT/.15);
    for(let i=0;i<n;i++){
     const x=b.x+b.vx*DT/n,y=b.y+b.vy*DT/n,own=b.team!==null&&map.goals[b.team];
     // 自分で蹴った球は自陣のゴール線で跳ね返る（自殺点なし）。
     if(own&&inGoal(own,{x,y})&&!inGoal(own,b)){b.vy=-b.vy*BALL.bounce;continue;}
-    const q=resolveCircle({x,y},BALL.radius,walls,map),nx=q.x-x,ny=q.y-y,d=Math.hypot(nx,ny);b.x=q.x;b.y=q.y;
+    const q=resolveCircle({x,y},BALL.radius,walls,map),nx=q.x-x,ny=q.y-y,d=hypot(nx,ny);b.x=q.x;b.y=q.y;
     if(d>1e-6){const dot=(b.vx*nx+b.vy*ny)/d;if(dot<0){b.vx-=(1+BALL.bounce)*dot*nx/d;b.vy-=(1+BALL.bounce)*dot*ny/d;emit(s,'bounce',{x:b.x,y:b.y});}}
     if(inGoal(map.goals[0],b)||inGoal(map.goals[1],b))break;
    }
-   const now=Math.hypot(b.vx,b.vy),next=Math.max(0,now-b.slow*DT);if(now>EPS){b.vx*=next/now;b.vy*=next/now;}
+   const now=hypot(b.vx,b.vy),next=Math.max(0,now-b.slow*DT);if(now>EPS){b.vx*=next/now;b.vy*=next/now;}
   }
  }
  let team=owner?owner.team:b.team;
@@ -450,8 +453,8 @@ export function step(s,inputs={}){
  for(const p of s.players){p.attacked=false;p.hurt=false;if(!p.alive&&s.tick>=p.respawnAt)respawn(s,p);}
  for(const p of s.players)if(p.alive){
   const i=inputs[p.id]??NO_INPUT,c=CHARS[p.char];
-  if(p.level&&s.tick>=p.levelUntil){p.level--;p.levelUntil=s.tick+ticks(c.trait.last);}if(p.dash||p.push||Math.hypot(i.mx,i.my)>.15)p.movedAt=s.tick;p.spd=pace(s,p);const free=!p.dash&&!p.push;moveStep(p,i,walls,map);
-  if(free&&Math.hypot(i.mx,i.my)>.1&&s.tick-p.combatAt>ticks(.4))p.face=Math.atan2(i.my,i.mx);
+  if(p.level&&s.tick>=p.levelUntil){p.level--;p.levelUntil=s.tick+ticks(c.trait.last);}if(p.dash||p.push||hypot(i.mx,i.my)>.15)p.movedAt=s.tick;p.spd=pace(s,p);const free=!p.dash&&!p.push;moveStep(p,i,walls,map);
+  if(free&&hypot(i.mx,i.my)>.1&&s.tick-p.combatAt>ticks(.4))p.face=atan2(i.my,i.mx);
   stepMoves(s,p);
   if(p.home&&s.tick>=p.home.at)comeHome(s,p,walls);
   if(p.cool>0)p.cool--;

@@ -1,11 +1,11 @@
 // 1部屋の席・準備・試合・再戦。通信方式に依存しない（送信関数を受け取るだけ）。
 import {TICK,ticks,CHARS,CHAR_IDS,MODES,mapAt} from './config.js';
-import {createMatch,step,viewFor,eventsFor,resultOf,cleanInput,NO_INPUT} from './sim.js';
+import {createMatch,step,lateMove,viewFor,eventsFor,resultOf,cleanInput,NO_INPUT} from './sim.js';
 import {createCpu,think,metaOf,LEVELS} from './cpu.js';
 
 /** 試合中のスタンプ。番号だけを送る。絵は画面側の STAMPS と同じ順。 */
 export const STAMPS={count:6,every:ticks(2)},[LAUGH,CRY,ANGRY,GOOD,WOW,SORRY]=[0,1,2,3,4,5];
-export const LIMITS={members:10,queue:5,cpuAfter:ticks(3),voidAfter:ticks(30),voteFor:ticks(15),lobbyGrace:ticks(60)};
+export const LIMITS={members:10,queue:16,spare:1,late:12,cpuAfter:ticks(3),voidAfter:ticks(30),voteFor:ticks(15),lobbyGrace:ticks(60)};
 const cleanName=v=>(String(v??'').replace(/[\p{C}<>]/gu,'').trim().slice(0,12))||'ゲスト';
 
 export class Room{
@@ -20,7 +20,7 @@ export class Room{
   if(m){const old=m.replaced;m.send=send;m.gone=null;m.queue=[];old?.();}
   else{
    if(this.members.length>=LIMITS.members)return null;
-   m={id:this.nextMember++,token:newToken,name:cleanName(name),send,joined:this.clock,team:null,char:CHAR_IDS[(this.nextMember-2)%CHAR_IDS.length],ready:false,device:'',queue:[],ack:0,last:NO_INPUT,gone:null,waited:0,inMatch:false};
+   m={id:this.nextMember++,token:newToken,name:cleanName(name),send,joined:this.clock,team:null,char:CHAR_IDS[(this.nextMember-2)%CHAR_IDS.length],ready:false,device:'',queue:[],ack:0,owe:0,gone:null,waited:0,inMatch:false};
    this.members.push(m);
   }
   this.emptySince=null;
@@ -29,19 +29,28 @@ export class Room{
   if(this.phase==='result')m.send({t:'end',result:this.result});
   return m;
  }
- drop(m,send){if(m.send!==send)return;m.send=null;m.gone=this.clock;m.queue=[];m.last=NO_INPUT;m.ready=false;
+ drop(m,send){if(m.send!==send)return;m.send=null;m.gone=this.clock;m.queue=[];m.owe=0;m.ready=false;
   if(!m.inMatch)this.remove(m);else this.lobby();if(!this.members.some(x=>x.send))this.emptySince=this.clock;}
  remove(m){this.members=this.members.filter(x=>x!==m);delete this.votes[m.id];this.lobby();if(!this.members.length)this.onEmpty(this);}
  all(msg){for(const m of this.members)m.send?.(msg);}
  lobby(){this.all({t:'lobby',room:this.id,phase:this.phase,host:this.host,config:this.config,votes:this.votes,voteEnd:this.voteEnd?Math.max(0,this.voteEnd-this.clock)/TICK:null,
   members:this.members.map(m=>({id:m.id,name:m.name,team:m.team,char:m.char,ready:m.ready,device:m.device,online:!!m.send,playing:m.inMatch}))});}
+ /** 一番古い操作を1つ取り出す。撃つ操作は次へ引き継ぐ。 */
+ merge(m){const o=m.queue.shift().input,n=m.queue[0].input;if(o.gad)n.gad=1;for(const k of ['fire','sup'])if(o[k]&&!n[k]){n[k]=o[k];n.ax=o.ax;n.ay=o.ay;}return o;}
+ /** この回に使う操作。届いていなければその場で待ち、遅れて届いた移動は、待った回数（最大0.4秒）までまとめて進める。 */
+ take(m,p){
+  const q=m.queue;if(!q.length){m.owe=Math.min(LIMITS.late,(m.owe??0)+1);return NO_INPUT;}
+  while(q.length>1&&m.owe>0){lateMove(this.match,p,this.merge(m));m.owe--;}
+  // 待った分を超えて溜まった操作は、遅れになるだけなので詰める。
+  while(q.length>LIMITS.spare)this.merge(m);
+  const {s,input:i}=q.shift();m.ack=s;if(i.mx||i.my||i.fire||i.sup||i.gad)m.busy++;return i;
+ }
  receive(m,msg){
   if(!msg||typeof msg!=='object')return;
   if(msg.t==='in'){
    if(!m.inMatch||this.phase!=='play'||!Number.isSafeInteger(msg.s)||msg.s<=(m.queue.at(-1)?.s??m.ack))return;
    m.queue.push({s:msg.s,input:cleanInput(msg)});
-   // 溜まった入力は遅延になるので古い方を捨てる。射撃だけは次へ引き継ぐ。
-   while(m.queue.length>LIMITS.queue){const o=m.queue.shift().input,n=m.queue[0].input;if(o.gad)n.gad=1;for(const k of ['fire','sup'])if(o[k]&&!n[k]){n[k]=o[k];n.ax=o.ax;n.ay=o.ay;}}
+   while(m.queue.length>LIMITS.queue)this.merge(m);
    return;
   }
   if(msg.t==='ping'){m.send?.({t:'pong',c:msg.c});return;}
@@ -97,7 +106,7 @@ export class Room{
  }
  /** 決まった席で試合を始める。 */
  begin(seats,size,level){
-  for(const m of this.members){m.queue=[];m.ack=0;m.last=NO_INPUT;m.busy=0;}
+  for(const m of this.members){m.queue=[];m.ack=0;m.owe=0;m.busy=0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
   this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
@@ -130,9 +139,7 @@ export class Room{
   for(const p of s.players){
    const m=this.members.find(x=>x.id===p.id&&x.inMatch);
    if(!m||m.gone!==null&&this.clock-m.gone>=LIMITS.cpuAfter){inputs[p.id]=this.cpuInput(p);continue;}
-   const q=m.queue.shift();
-   // 届かなかった1回は移動だけ続け、射撃は繰り返さない。
-   if(q){const i=q.input;m.last=i;m.ack=q.s;inputs[p.id]=i;if(i.mx||i.my||i.fire||i.sup||i.gad)m.busy++;}else inputs[p.id]={...m.last,fire:0,sup:0,gad:0};
+   inputs[p.id]=this.take(m,p);
   }
   step(s,inputs);this.after();
   if(this.members.some(m=>m.inMatch&&m.send))this.lastHuman=this.clock;

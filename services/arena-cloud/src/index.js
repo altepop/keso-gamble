@@ -7,10 +7,12 @@ import {doorFrom} from '../../arena/door.mjs';
 import {PAGE_ENV} from '../../arena/practice.mjs';
 import {createLedger} from './ledger.js';
 import speed from '../speed.html';
-import files from '../dist/files.js';
+import files,{VERSION} from '../dist/files.js';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store','referrer-policy':'no-referrer'};
 const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+// 中身が変わると住所も変わるので、2回目からは読み直さずに端末の控えを使える。
+const BASE=`/v/${VERSION}`,PRELOAD=Object.keys(files).filter(f=>f.endsWith('.js')&&!f.endsWith('/env.js')).map(f=>`<link rel="modulepreload" href="${BASE}${f}">`).join('');
 const MAX_SOCKETS=60,MAX_TEXT=2048;
 const hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 async function same(a,b){const [x,y]=await Promise.all([hash(a),hash(b)]);let d=0;for(let i=0;i<x.length;i++)d|=x[i]^y[i];return d===0;}
@@ -19,7 +21,7 @@ const text=(body,status,type='text/plain')=>new Response(body,{status,headers:{.
 
 export class ArenaHub extends DurableObject{
  constructor(ctx,env){super(ctx,env);this.sockets=new Set();
-  ctx.blockConcurrencyWhile(async()=>{this.ledger=await createLedger(ctx.storage);this.hub=createHub({maxRooms:12,kp:this.ledger.kp,newMatch:this.ledger.newMatch,log:(...a)=>{if(/failed/.test(a[0]))console.log(...a);}});});}
+  ctx.blockConcurrencyWhile(async()=>{this.ledger=await createLedger(ctx.storage);this.hub=createHub({maxRooms:12,kp:this.ledger.kp,newMatch:this.ledger.newMatch,log:(...a)=>{if(/failed|mismatch/.test(a[0]))console.log(...a);}});});}
  async fetch(request){
   const {pathname,searchParams}=new URL(request.url);
   if(pathname==='/ticket')return new Response(await this.ledger.ticket(searchParams.get('user')));
@@ -65,8 +67,10 @@ export default {async fetch(request,env){
  if(path==='/speed')return text(speed.replace('"RIVAL"',JSON.stringify(env.RIVAL??'')),200,'text/html');
  // 開くたびに、5分・1回だけの入場券を渡す。
  if(path==='/'){const t=await (await hub.fetch('http://x/ticket?user='+user)).text();return new Response(null,{status:302,headers:{...HEAD,location:'/arena/#t='+t,...(!door&&{'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`})}});}
- if(path==='/arena/client/env.js')return text(PAGE_ENV('テスト版・KPは練習用'),200,'text/javascript');
- const name=path==='/arena/'?'/arena/index.html':path;if(!Object.hasOwn(files,name))return text('not found',404);
+ const kept=path.startsWith(BASE+'/'),file=path.replace(/^\/v\/[a-f0-9]{16}(?=\/)/,'');
+ if(file==='/arena/client/env.js')return text(PAGE_ENV('テスト版・KPは練習用'),200,'text/javascript');
+ const name=file==='/arena/'?'/arena/index.html':file;if(!Object.hasOwn(files,name))return text('not found',404);
  let body=Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0));if(name.endsWith('.webmanifest'))body=JSON.stringify({...JSON.parse(new TextDecoder().decode(body)),name:'KESO ARENA テスト版',start_url:'/',scope:'/'});
- return new Response(body,{headers:{...HEAD,'cache-control':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
+ if(name==='/arena/index.html')body=new TextDecoder().decode(body).replace('<head>',`<head>\n<base href="${BASE}/arena/">${PRELOAD}`);
+ return new Response(body,{headers:{...HEAD,'cache-control':kept&&name!=='/arena/index.html'?'private, max-age=31536000, immutable':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
 }};

@@ -1,4 +1,5 @@
 // 技のお手本。訓練場と同じ試合を、決まった台本どおりに動かしてくり返す。動画ファイルは使わない。
+import {hypot} from './math.js';
 import {ticks,TICK,CHARS,CHAR_IDS} from './config.js';
 import {Drill} from './drill.js';
 import {createMatch,NO_INPUT} from './sim.js';
@@ -108,8 +109,8 @@ export class Demo extends Drill{
  }
  cpuInput(p){
   const s=this.match,how=this.cast.find(c=>c.id===p.id).a[3],i={...NO_INPUT},q=this.self();
-  if(how?.come>this.now/TICK){const dx=q.x-p.x,dy=q.y-p.y,d=Math.hypot(dx,dy);if(d>1.3){i.mx=dx/d;i.my=dy/d;}}
-  else if(Array.isArray(how)&&how.some(t=>this.due(t))){const e=s.players.filter(e=>e.team!==p.team&&e.alive).sort((a,b)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(b.x-p.x,b.y-p.y))[0];if(e)Object.assign(i,{fire:1,ax:e.x-p.x,ay:e.y-p.y});}
+  if(how?.come>this.now/TICK){const dx=q.x-p.x,dy=q.y-p.y,d=hypot(dx,dy);if(d>1.3){i.mx=dx/d;i.my=dy/d;}}
+  else if(Array.isArray(how)&&how.some(t=>this.due(t))){const e=s.players.filter(e=>e.team!==p.team&&e.alive).sort((a,b)=>hypot(a.x-p.x,a.y-p.y)-hypot(b.x-p.x,b.y-p.y))[0];if(e)Object.assign(i,{fire:1,ax:e.x-p.x,ay:e.y-p.y});}
   return i;
  }
  after(){

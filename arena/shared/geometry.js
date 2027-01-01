@@ -1,5 +1,6 @@
 export const clamp=(v,a,b)=>v<a?a:v>b?b:v;
-export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+import {hypot,sin,cos} from './math.js';
+export const dist=(a,b)=>hypot(a.x-b.x,a.y-b.y);
 export const inRect=(p,r)=>p.x>=r.x&&p.x<=r.x+r.w&&p.y>=r.y&&p.y<=r.y+r.h;
 export function circleHitsRect(x,y,rad,r){
  const dx=x-clamp(x,r.x,r.x+r.w),dy=y-clamp(y,r.y,r.y+r.h);return dx*dx+dy*dy<rad*rad-1e-9;
@@ -33,11 +34,11 @@ export function segRect(ax,ay,bx,by,r,pad=0){
 }
 export function distToSegment(p,a,b){
  const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
- return Math.hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);
+ return hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);
 }
 export const lineClear=(a,b,rects,pad=0)=>rects.every(r=>segRect(a.x,a.y,b.x,b.y,r,pad)===Infinity);
 export function triangle(x,y,size){
- return [90,210,330].map(d=>({x:x+Math.cos(d*Math.PI/180)*size,y:y+Math.sin(d*Math.PI/180)*size}));
+ return [90,210,330].map(d=>({x:x+cos(d*Math.PI/180)*size,y:y+sin(d*Math.PI/180)*size}));
 }
 // 状態を1つの整数で持つ乱数。保存・再現できる。
 export function random(s){
@@ -47,7 +48,7 @@ export function random(s){
 // 0.5マス格子で、半径 rad の円が全地点を行き来できるかを調べる。
 export function connected(map,rects,points,rad){
  const W=map.w*2,H=map.h*2,seen=new Uint8Array(W*H),free=(x,y)=>!rects.some(r=>circleHitsRect(x/2+.25,y/2+.25,rad,r)),at=p=>{
-  let best=-1,d=9;for(let x=0;x<W;x++)for(let y=0;y<H;y++){const n=Math.hypot(x/2+.25-p.x,y/2+.25-p.y);if(n<d&&n<.8&&free(x,y)){d=n;best=y*W+x;}}return best;};
+  let best=-1,d=9;for(let x=0;x<W;x++)for(let y=0;y<H;y++){const n=hypot(x/2+.25-p.x,y/2+.25-p.y);if(n<d&&n<.8&&free(x,y)){d=n;best=y*W+x;}}return best;};
  const goals=points.map(at);if(goals.includes(-1))return false;const q=[goals[0]];seen[goals[0]]=1;
  for(let i=0;i<q.length;i++){const x=q[i]%W,y=(q[i]-x)/W;for(const [a,b] of [[x+1,y],[x-1,y],[x,y+1],[x,y-1]])if(a>=0&&b>=0&&a<W&&b<H&&!seen[b*W+a]&&free(a,b)){seen[b*W+a]=1;q.push(b*W+a);}}
  return goals.every(g=>seen[g]);
