@@ -9,11 +9,11 @@ const command=(name:string,value?:string|number)=>({
  id,guild_id:guild,member:{user:{id}},data:{name:'music',options:[{name,type:1,
   options:value===undefined?[]:[{name:name==='play'?'song':name==='volume'?'percent':'mode',type:3,value}]}]},
 });
-test('/music offers twenty-eight authorized tracks including makekowa and yuzuan with controls',()=>{
+test('/music offers twenty-nine authorized tracks including makekowa and yuzuan with controls',()=>{
  assert.equal(MUSIC_COMMAND.options.length,13);
  const choices=MUSIC_TRACKS.map(t=>({name:t.title,value:t.id}));
- assert.equal(choices.length,28);
- assert.equal(new Set(choices.map(x=>x.value)).size,28);
+ assert.equal(choices.length,29);
+ assert.equal(new Set(choices.map(x=>x.value)).size,29);
  assert.ok(choices.some(x=>x.value==='makekowa'&&x.name==='負け怖'));
  assert.ok(choices.some(x=>x.value==='yuzuan'&&x.name==='ゆず庵⁉️'));
  assert.ok(choices.some(x=>x.value==='arimasuka'&&x.name==='アリマスカ・アポフェニア'));
@@ -37,7 +37,7 @@ test('/music offers twenty-eight authorized tracks including makekowa and yuzuan
   assert.deepEqual(parseMusic(command('play','iiwake')).track,'iiwake');
   assert.ok(choices.some(x=>x.value==='iwa'&&x.name==='岩に謝れ‼️'));
   assert.deepEqual(parseMusic(command('play','iwa')).track,'iwa');
-  for(const [id,title] of [['kiitenai','聞いてない！'],['majika','まじか、それやれないか'],['kometen','コメ天'],['meshiuma','メシウマ'],['motodaiya','元ダイヤ'],['tokinoirodori','季乃彩'],['ichigeki','一撃丁半'],['gobyo','5秒の鬼神'],['escalation','エスカレーション'],['fujimura','FUJIMU RAP'],['kunigamae','聖杯'],['uobei','YAOBEI'],['metsubo','限界集落交響曲 第一番 ニ短調「滅亡」'],['gulliver','ガリバア（誠にまずい！）']]){
+  for(const [id,title] of [['kiitenai','聞いてない！'],['majika','まじか、それやれないか'],['kometen','コメ天'],['meshiuma','メシウマ'],['motodaiya','元ダイヤ'],['tokinoirodori','季乃彩'],['ichigeki','一撃丁半'],['gobyo','5秒の鬼神'],['escalation','エスカレーション'],['fujimura','FUJIMU RAP'],['kunigamae','聖杯'],['uobei','YAOBEI'],['metsubo','限界集落交響曲 第一番 ニ短調「滅亡」'],['kesoarena','KESO ARENA'],['gulliver','ガリバア（誠にまずい！）']]){
    assert.ok(choices.some(x=>x.value===id&&x.name===title));
    assert.equal(parseMusic(command('play',id)).track,id);
   }
@@ -119,7 +119,7 @@ test('/uo is its own command: one hidden song, no panel, and never a /music choi
 });
 test('the song field lists the newest 25, finds every song by its title, and takes a title typed out in full',()=>{
  const ask=(value:string)=>musicChoices(command('play',value));
- const first=ask('');assert.equal(first.length,25);assert.deepEqual(first.slice(0,3).map(x=>x.value),['gulliver','metsubo','uobei']);
+ const first=ask('');assert.equal(first.length,25);assert.deepEqual(first.slice(0,3).map(x=>x.value),['kesoarena','gulliver','metsubo']);
  for(const t of MUSIC_TRACKS){
   assert.ok(ask(t.title).some(x=>x.value===t.id&&x.name===t.title),t.title);
   assert.equal(parseMusic(command('play',t.title)).track,t.id);
