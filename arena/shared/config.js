@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.21';
+export const RULE_VERSION='arena-0.22';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -31,7 +31,7 @@ export const CHARS={
   attack:{type:'burst',name:'プラチナチナチナ',damage:450,count:3,gap:.09,speed:11,radius:.12,text:'まっすぐ飛ぶ3連射。全部当てると強い。'},
   super:{type:'diamond',name:'ダイヤに戻るだけ',distance:2.4,time:.2,range:2.4,last:4,count:6,haste:1.2,after:2,slow:.85,text:'弾を満タンにして踏み込み、4秒だけダイヤに戻る。3連射が6連射の爆盛りになり、足も速い。切れると降格して2秒遅くなる。'},
   gadget:{type:'relist',name:'倒産・新規上場',cool:18,heal:.3,text:'残りの弾をすべて手放して上場し直す。HPを30%回復し、降格も帳消し。'},
-  trait:{type:'mark',name:'2番手',need:4,last:4,damage:800,text:'VDKが当てた敵に印が付く。続けて味方かVDKが当てるたびに増え、4つたまるとはじけて800ダメージ。味方と同じ敵を撃つほど早い。'}},
+  trait:{type:'mark',name:'2番手',need:3,last:4,damage:800,text:'VDKが当てた敵に印が付く。続けて味方かVDKが当てるたびに増え、3つたまるとはじけて800ダメージ。味方と同じ敵を撃つほど早い。'}},
  ishihara:{color:'#7ed03c',play:'殴ってためて、銃に替えて撃ち抜く',name:'石原',kind:'尖り',hard:3,weapon:'近接＋銃',skill:'スタック管理。近接でためた段階を、銃に替えて使う',title:'リセマラ中のアセンダント',role:'殴ってためて撃つ',hp:5500,speed:2.85,reload:1.15,charge:5,range:2.4,
   attack:{type:'slash',name:'職場ぎらいパンチ',damage:700,arc:.8,text:'狭い範囲を殴るので、しっかり狙う必要がある。最初はとても弱いが、当てるたびにエスカレーションが1段階上がって強くなる。'},
   alt:{weapon:'銃',range:7.5,reload:1.2,attack:{type:'single',name:'アセンダント撃ち',damage:850,spend:.8,speed:17,radius:.13,text:'リセマラで銃に替えた時の攻撃。遠くまで届く1発。段階を1つ使って威力が80%増える。段階がないと弱い。'}},
