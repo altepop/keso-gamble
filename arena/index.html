@@ -29,6 +29,7 @@
   <nav class="side"><button id="tochars" class="tile"><b>キャラ</b><small id="triocount"></small></button><button id="togacha" class="tile"><i class="logo"></i><b>ルーレット</b></button><div id="road" role="status"></div><button id="tofriends" class="tile" hidden><b>友だち</b></button></nav>
   <div id="stand" aria-label="連れて行く3人"></div>
   <p id="message" role="status"></p>
+  <div id="welcome" role="dialog" aria-label="はじめての案内" hidden><b>はじめて？</b><p>1分で、動き方からゴールまで覚えられる。</p><div><button id="lessonyes" class="go">やってみる</button><button id="lessonno" class="plain">あとで</button></div></div>
   <div class="dock"><button id="mode" class="modecard"></button><button id="play" class="go big">対戦</button><button id="seek" class="go big">対戦</button></div>
  </section>
  <section id="roster" class="screen" hidden>
@@ -67,9 +68,11 @@
    <label class="check" for="shake"><input id="shake" type="checkbox">画面の揺れ</label>
    <label class="check" for="buzz"><input id="buzz" type="checkbox">振動</label>
    <label class="check" for="cross"><input id="cross" type="checkbox">PCとスマホで一緒に対戦する</label>
+   <label class="check" for="chat"><input id="chat" type="checkbox">スタンプを出す</label>
    <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
    <label class="check" for="meter"><input id="meter" type="checkbox">試合中に通信の速さを出す</label>
   </div>
+  <div class="card"><button id="relesson" class="go alt">はじめての案内を見る</button></div>
   <div class="card"><p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色がウルト、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。ウルトでのシュートは遠くまで飛ぶ。</p>
    <p>PC：WASDで移動、マウスで照準、左クリックで攻撃、Qか右クリックでウルト、Eでガジェット。スペースは近い敵を自動で狙う攻撃。</p></div>
  </section>
@@ -95,6 +98,11 @@
   <div id="hud">
    <div id="score"><button id="leave" aria-label="試合をやめる"></button><div id="board"><b class="t0" id="s0">0</b><div><time id="clock">2:30</time><small id="goal"></small></div><b class="t1" id="s1">0</b></div><b id="boost" hidden></b></div>
    <div id="drillbox"><div><button id="drillprev" aria-label="前のキャラ">◀</button><b id="drillname"></b><button id="drillnext" aria-label="次のキャラ">▶</button></div><ol id="tasks" aria-label="やってみよう"></ol></div>
+   <button id="emote" aria-label="スタンプ" aria-expanded="false"></button>
+   <div id="stamps" role="group" aria-label="スタンプを選ぶ" hidden></div>
+   <div id="bubbles" aria-hidden="true"></div>
+   <div id="lesson" role="status"><small id="lessonstep"></small><b id="lessonsay"></b><p id="lessonhint"></p></div>
+   <div id="learned" role="dialog" aria-label="案内おわり" hidden><b>これで全部！</b><p>先に2点取れば勝ち。技はキャラ画面のお手本で見られる。</p><div><button id="tofight" class="go">対戦する</button><button id="tolobby" class="plain">ロビーへ</button></div></div>
    <div id="demobox"><b id="demoname"></b><small id="demostep"></small><p id="demosay"></p></div>
    <div id="demotabs" role="group" aria-label="お手本を選ぶ"></div>
    <button id="demotry" class="go">自分でやってみる</button>

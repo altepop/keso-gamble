@@ -21,7 +21,7 @@ export const SHOWS={vdk:['attack','trait'],ishihara:['attack','gadget'],chiba:['
 const SEATS=[['うごかない的','ishihara'],['動き回る的','chiba'],['撃ってくる相手','vdk']];
 const HOME={11:{x:10.5,y:10.5},10:{x:11.5,y:14},12:{x:16.5,y:13.5},20:{x:13.5,y:7.5}};
 export class Drill extends Room{
- constructor(id,o={}){super(id,o);this.config.mode='vault';this.mapId='drill';this.done=[];}
+ constructor(id,o={}){super(id,o);this.config.mode='vault';this.mapId='drill';this.chatty=false;this.done=[];}
  join(send,o){const m=super.join(send,o);m.inMatch=true;this.me=m;this.pick(o.char);if(Array.isArray(o.done)){this.done=this.todo.map((_,i)=>o.done[i]===true);this.tell();}return m;}
  lobby(){}
  pick(char){

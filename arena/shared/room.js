@@ -3,12 +3,14 @@ import {TICK,ticks,CHARS,CHAR_IDS,MODES,mapAt} from './config.js';
 import {createMatch,step,viewFor,eventsFor,resultOf,cleanInput,NO_INPUT} from './sim.js';
 import {createCpu,think,metaOf,LEVELS} from './cpu.js';
 
+/** 試合中のスタンプ。番号だけを送る。絵は画面側の STAMPS と同じ順。 */
+export const STAMPS={count:6,every:ticks(2)},[LAUGH,CRY,ANGRY,GOOD,WOW,SORRY]=[0,1,2,3,4,5];
 export const LIMITS={members:10,queue:5,cpuAfter:ticks(3),voidAfter:ticks(30),voteFor:ticks(15),lobbyGrace:ticks(60)};
 const cleanName=v=>(String(v??'').replace(/[\p{C}<>]/gu,'').trim().slice(0,12))||'ゲスト';
 
 export class Room{
  constructor(id,{seed=1,onEmpty=()=>{},onResult=()=>{},onStart=()=>{},onDone=()=>{}}={}){
-  Object.assign(this,{id,seed,onEmpty,onResult,onStart,onDone,members:[],phase:'lobby',clock:0,serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
+  Object.assign(this,{id,seed,onEmpty,onResult,onStart,onDone,members:[],phase:'lobby',clock:0,chatty:true,later:[],serial:0,nextMember:1,match:null,cpus:{},records:{},pairs:{},result:null,votes:{},
    config:{mode:'ball',size:3,level:'normal'},emptySince:null});
  }
  get host(){return this.members.filter(m=>m.send).sort((a,b)=>a.joined-b.joined)[0]?.id??null;}
@@ -43,6 +45,7 @@ export class Room{
    return;
   }
   if(msg.t==='ping'){m.send?.({t:'pong',c:msg.c});return;}
+  if(msg.t==='stamp'){if(this.chatty&&m.inMatch&&this.phase==='play'&&Number.isSafeInteger(msg.i)&&msg.i>=0&&msg.i<STAMPS.count&&this.clock>=(m.stampAt??0)){m.stampAt=this.clock+STAMPS.every;this.all({t:'stamp',id:m.id,i:msg.i});}return;}
   if(msg.t==='seat'&&this.phase!=='play'){
    if(Object.hasOwn(CHARS,msg.char))m.char=msg.char;
    if([0,1,null].includes(msg.team))m.team=msg.team;
@@ -98,12 +101,19 @@ export class Room{
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
   this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
   this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
-  this.phase='play';this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
+  this.phase='play';this.later=[];this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;
  }
  cpuInput(p){return think(this.cpus[p.id],this.meta,viewFor(this.match,p.team,p.id),p.id);}
- /** 1コマ進めた直後に呼ぶ。訓練場だけが使う。 */
- after(){}
+ /** 1コマ進めた直後に呼ぶ。ふだんは、CPUが得点や撃破のあとにたまにスタンプを出す。 */
+ after(){
+  if(!this.chatty)return;const s=this.match,cpu=p=>p&&!this.members.some(m=>m.id===p.id&&m.inMatch),odds=n=>(s.tick*7919+s.seed>>>3)%100<n,say=(p,i,wait)=>{if(cpu(p)&&this.later.length<2)this.later.push({at:this.clock+ticks(wait),id:p.id,i});};
+  for(const e of s.events){
+   if(e.type==='goal'){say(s.players.find(p=>p.team===e.team&&p.id!==e.id),GOOD,.7);say(s.players.find(p=>p.team!==e.team&&cpu(p)),odds(50)?CRY:WOW,1.1);}
+   else if(e.type==='down'&&odds(20))say(s.players.find(p=>p.id===e.by),LAUGH,.6);
+  }
+  this.later=this.later.filter(x=>{if(this.clock<x.at)return true;this.all({t:'stamp',id:x.id,i:x.i});return false;});
+ }
  teamOf(m){return this.match.players.find(p=>p.id===m.id)?.team??0;}
  sendStart(m){m.send?.({t:'start',meta:this.meta,team:this.teamOf(m),me:m.inMatch?m.id:null});this.snap(m,true);}
  snap(m,full=false){if(!m.send||!this.match)return;const team=this.teamOf(m),e=full?[]:this.pending.flatMap(x=>x[team]);

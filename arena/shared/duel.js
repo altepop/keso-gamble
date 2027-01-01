@@ -29,7 +29,7 @@ export class Duel extends Room{
  sendDraft(m){m.send?.({t:'draft',mode:this.config.mode,mapId:this.mapId,team:m.team,left:Math.max(0,this.draftEnd-this.clock)/TICK,sides:this.sides.map((s,t)=>({name:s.name,rate:s.rate,cpu:s.cpu,trio:s.trio,lock:s.lock,...(t===m.team&&{lead:s.lead})}))});}
  receive(m,msg){
   if(!msg||typeof msg!=='object')return;
-  if(msg.t==='in'||msg.t==='ping'){super.receive(m,msg);return;}
+  if(msg.t==='in'||msg.t==='ping'||msg.t==='stamp'){super.receive(m,msg);return;}
   const s=this.sides[m.team];if(this.phase!=='draft'||s.lock||msg.t!=='lead')return;
   if([0,1,2].includes(msg.i))s.lead=msg.i;if(msg.lock===true)s.lock=true;for(const x of this.members)this.sendDraft(x);
  }

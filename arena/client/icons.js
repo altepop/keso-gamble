@@ -27,6 +27,16 @@ export const ICONS={
  sasaki:['<path d="M15 12h15l3 5h13v5H33l2 5H10z"/><rect x="3" y="26" width="38" height="16" rx="8"/>'+dot(11,34,3)+dot(22,34,3)+dot(33,34,3),line('M12 7v34M24 7v34M36 7v34')+'<rect x="4" y="4" width="40" height="7" rx="2"/><rect x="4" y="37" width="40" height="7" rx="2"/>'],
 };
 export const icon=s=>`<svg class="ico" viewBox="0 0 48 48" aria-hidden="true">${s}</svg>`;
+const face='<circle cx="24" cy="24" r="20"/>';
+/** スタンプ [読み上げる名前, 地の色, 絵]。順番は room.js の番号と同じ。 */
+export const STAMPS=[
+ ['笑う','#ffd023',face+ink('M12 20l4-4 4 4M28 20l4-4 4 4')+'<path class="k" d="M12 26h24c0 8-5 12-12 12s-12-4-12-12z"/>'],
+ ['泣く','#6fc7ff',face+ink('M12 18l8 2M36 18l-8 2M17 36c3-5 11-5 14 0')+'<path class="t" d="M14 23h5v15c0 4-5 4-5 0zM29 23h5v15c0 4-5 4-5 0z"/>'],
+ ['怒る','#ff6a4d',face+ink('M11 15l10 6M37 15l-10 6M16 35c4-5 12-5 16 0',3.5)+dot(18,24,2.4)+dot(30,24,2.4)],
+ ['いいね','#3fc46b','<path d="M5 21h9v22H5zM17 22l8-17c5 0 7 4 6 8l-1 6h11c3 0 4 3 3 6l-4 14c-1 3-3 4-6 4H17z"/>'],
+ ['びっくり','#ffa63d',face+dot(16,19,3)+dot(32,19,3)+'<ellipse class="k" cx="24" cy="33" rx="5" ry="7"/>'],
+ ['ごめん','#c79bff',face+ink('M12 21h8M28 21h8M18 34h12')+'<path class="t" d="M39 4c5 7 5 11 0 11s-5-4 0-11z"/>'],
+];
 /** メニューのロゴ。 */
 export const UI={
  chars:'<path d="M12 8h24v6H12z"/><circle cx="24" cy="20" r="11"/><path d="M8 44c0-9 6-13 16-13s16 4 16 13z"/>'+dot(20,21,2)+dot(28,21,2),
