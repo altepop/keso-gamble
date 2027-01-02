@@ -28,6 +28,7 @@
   </header>
   <nav class="side"><button id="tochars" class="tile"><b>キャラ</b><small id="triocount"></small></button><button id="togacha" class="tile"><i class="logo"></i><b>ルーレット</b></button><div id="road" role="status"></div><button id="tofriends" class="tile" hidden><b>友だち</b></button></nav>
   <div id="stand" aria-label="連れて行く3人"></div>
+  <button id="torecord" aria-label="記録を見る"></button>
   <p id="message" role="status"></p>
   <div id="welcome" role="dialog" aria-label="はじめての案内" hidden><b>はじめて？</b><p>1分で、動き方からゴールまで覚えられる。</p><div><button id="lessonyes" class="go">やってみる</button><button id="lessonno" class="plain">あとで</button></div></div>
   <div id="homecall" hidden><button id="homego"><b>全画面で遊ぶ</b><span>ホーム画面に追加する</span></button><button id="homeno" aria-label="閉じる">×</button></div>
@@ -36,6 +37,10 @@
  <section id="roster" class="screen" hidden>
   <header class="bar"><button class="back" data-home>もどる</button><h1>キャラ</h1><p id="pickhint"></p></header>
   <div class="two"><div id="chars" role="group" aria-label="連れて行く3人"></div><div id="detail" aria-live="polite"></div></div>
+ </section>
+ <section id="record" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>記録</h1></header>
+  <div class="two"><div id="sum"></div><div id="each"></div></div>
  </section>
  <section id="modesel" class="screen" hidden>
   <header class="bar"><button class="back" data-home>もどる</button><h1>モードを選ぶ</h1></header>
@@ -80,12 +85,13 @@
   <div class="card"><p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色がウルト、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。ウルトでのシュートは遠くまで飛ぶ。</p>
    <p>PC：マウスで照準。キーは「キー配置」で変えられる。矢印キーでの移動と、右クリックのウルトも使える。</p></div>
  </section>
+ <div id="plans" role="dialog" aria-label="立ち回りを選ぶ" hidden></div>
  <section id="match" class="screen" hidden>
   <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
   <div id="draft">
    <header><h1>だれを動かす？</h1><p id="draftmode"></p><time id="left" aria-label="残り秒数">15</time></header>
    <div class="gauge" aria-hidden="true"><i id="fuse"></i></div>
-   <div class="versus"><section><h2 id="n0"></h2><div id="mine" role="radiogroup" aria-label="自分が動かすキャラ"></div></section><section><h2 id="n1"></h2><div id="theirs"></div></section></div>
+   <div class="versus"><section><h2 id="n0"></h2><div id="mine" role="radiogroup" aria-label="自分が動かすキャラ"></div><div id="orders" role="group" aria-label="味方の立ち回り"></div></section><section><h2 id="n1"></h2><div id="theirs"></div></section></div>
    <div class="row"><button id="lock" class="go">これで決定</button><p id="draftnote" role="status"></p></div>
   </div>
  </section>

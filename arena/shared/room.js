@@ -105,11 +105,11 @@ export class Room{
   return this.begin(seats,size,this.config.level);
  }
  /** 決まった席で試合を始める。 */
- begin(seats,size,level){
+ begin(seats,size,level,orders=[{},{}]){
   for(const m of this.members){m.queue=[];m.ack=0;m.owe=0;m.busy=0;}
   this.serial++;const seed=(this.seed*7919+this.serial*104729)|0;
   this.match=createMatch({seats,size,mode:this.config.mode,map:this.mapId??mapAt(this.config.mode,Date.now()),seed,id:`${this.id}-${this.serial}`});this.meta=metaOf(this.match);
-  this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level)]));
+  this.cpus=Object.fromEntries(seats.map(s=>[s.id,createCpu(seed^s.id*7907,level,orders[s.team])]));
   this.phase='play';this.later=[];this.result=null;this.votes={};this.voteEnd=null;this.pending=[];this.lastHuman=this.clock;
   this.lobby();for(const m of this.members)this.sendStart(m);this.onStart(this);return true;
  }

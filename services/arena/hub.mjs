@@ -53,7 +53,7 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
    // 受信が追いつかない端末には古い状態を積まず、その回の写しを飛ばす。
    if(msg.t==='snap'&&ws.backlog()>65536)return;const text=JSON.stringify(msg);stats.bytes+=text.length;ws.send(text);};
   const timer=setTimeout(()=>{if(!member)ws.close(4000,'join timeout');},10000);
-  const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,cups:msg.cups,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
+  const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,cups:msg.cups,orders:msg.orders,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
    // 同じ席への二重接続は後から来た方を残す。
    room=to;member=m;if(kp&&typeof msg.session==='string')m.session=msg.session;if(kp?.look&&typeof msg.look==='string')m.look=msg.look;m.replaced=()=>ws.close(4001,'replaced');if(m.kp?.mult&&!m.kp.done){send({t:'kp'});if(to.boosted)send({t:'boost',mult:to.boosted});}return true;};
   const quit=()=>{const i=waiting.indexOf(ticket);if(i>=0)waiting.splice(i,1);ticket=null;};
