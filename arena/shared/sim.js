@@ -5,7 +5,7 @@ import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToS
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
-const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,grit:0,gritUntil:0,tile:0,kind:null,mark:null,stunUntil:0,stunFree:0,mockUntil:0,mock:1,dive:null,taunt:null});
+const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,grit:0,gritUntil:0,tile:0,kind:null,mark:null,stunUntil:0,stunFree:0,warmUntil:0,mockUntil:0,mock:1,dive:null,taunt:null});
 export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
 /** 端末から来た値を安全な範囲に揃える。fire/sup は 0=なし 1=照準あり 2=自動照準。 */
@@ -112,14 +112,14 @@ function snipe(s,p,input,aim,a,range,volley){
 const steady=(s,p)=>s.tick-p.movedAt>=ticks(CHARS[p.char].attack.still);
 function fire(s,p,input,mode,walls){
  const c=armOf(p.char,p.alt),a=c.attack,aim=aimOf(s,p,input,mode,c.range,walls,a.type==='lob'),volley=s.nextId++;
- p.ammo-=1;if(CHARS[p.char].trait.type==='tiles'){p.kind=p.tile;p.tile=(p.tile+1)%3;}p.cool=ticks(COMBAT.interval);p.face=aim.ang;acted(s,p);emit(s,'fire',{id:p.id,x:p.x,y:p.y,a:r2(aim.ang)});
+ p.ammo-=1;if(CHARS[p.char].trait.type==='tiles'){p.kind=p.tile;p.tile=(p.tile+1)%3;}p.cool=ticks(COMBAT.interval);p.face=aim.ang;acted(s,p);const full=!!a.spend&&p.level>=CHARS[p.char].trait.max;emit(s,'fire',{id:p.id,x:p.x,y:p.y,a:r2(aim.ang),...(full&&{z:1})});
  if(a.type==='burst'){const n=s.tick<p.diamondUntil?c.super.count:a.count;p.burst={left:n-1,ang:aim.ang,next:s.tick+ticks(a.gap),volley};p.cool=Math.max(p.cool,ticks(a.gap)*n);volleyShot(s,p,aim.ang,volley);}
  else if(a.type==='slash'){if(a.count){p.burst={left:a.count-1,ang:aim.ang,next:s.tick+ticks(a.gap),volley};p.cool=Math.max(p.cool,ticks(a.gap)*a.count);}volleyShot(s,p,aim.ang,volley,walls);}
  else if(a.type==='spread'){
   const n=a.count;for(let i=0;i<n;i++)bullet(s,p,aim.ang+(i/(n-1)-.5)*a.arc,a,c.range,volley);
  }
  else if(a.type==='wave')bullet(s,p,aim.ang,a,c.range,volley,{mend:a.mend,bounce:a.bounce,leap:a.leap,seen:[]});
- else if(a.type==='single'){const use=a.spend&&p.level>0;bullet(s,p,aim.ang,use?{...a,damage:a.damage*(1+a.spend)}:a,c.range,volley,a.plate?{plate:a.plate,pierce:[]}:{});if(use)p.level--;}
+ else if(a.type==='single'){const use=a.spend&&p.level>0;bullet(s,p,aim.ang,use?{...a,damage:a.damage*(1+a.spend)}:a,c.range,volley,a.plate?{plate:a.plate,pierce:[]}:full?{pierce:[],smash:true}:{});if(use)p.level--;}
  else if(a.type==='blast')bullet(s,p,aim.ang,a,aim.len,volley,{blast:a.blast});
  else if(a.type==='snipe')snipe(s,p,input,aim,a,c.range,volley);
  else s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len,y:p.y+aim.y*aim.len,r:a.radius,damage:a.damage,start:s.tick,at:s.tick+ticks(a.delay),volley});
@@ -188,6 +188,7 @@ function pace(s,p){
  const c=CHARS[p.char],t=c.trait,u=c.super;let up=1,down=1;
  if(s.tick<p.diamondUntil)up=u.haste;else if(s.tick<p.slumpUntil)down=u.slow;
  if(t.type==='escalate')up=1+t.speed*p.level;
+ if(s.tick<p.warmUntil)up=Math.max(up,t.bath.haste);
  if(s.tick<p.mealUntil)down=Math.min(down,c.gadget.slow);
  for(const e of s.players){const q=CHARS[e.char].trait;if(q.type==='scary'&&e.alive&&e.team!==p.team&&dist(e,p)<=q.radius&&!isHidden(s,e))down=Math.min(down,q.slow);}
  if(s.tick<p.mockUntil)down=Math.min(down,p.mock);
@@ -312,7 +313,10 @@ function stepShots(s,walls,hits){
   // 太い音波でも壁に対しては細い弾として扱い、通路を抜けられるようにする。
   const pad=Math.min(b.r,.14);
   for(const r of stone){const q=segRect(b.x,b.y,nx,ny,r,pad);t=Math.min(t,q);}
-  for(const r of breakables(s)){const q=segRect(b.x,b.y,nx,ny,r,pad);if(q<t){t=q;wood=r;}}
+  // 石原の最大段階の1発は、壊せる壁と敵の囲いを割って進む。金庫、味方の囲い、壊れない壁では止まる。
+  const thru=r=>b.smash&&!r.safe&&r.team!==b.team;
+  for(const r of breakables(s))if(!thru(r)){const q=segRect(b.x,b.y,nx,ny,r,pad);if(q<t){t=q;wood=r;}}
+  if(b.smash)for(const r of standing(s))if(thru(r)&&segRect(b.x,b.y,nx,ny,r,pad)<=Math.min(t,1))chip(s,r,by(),0,1);
   if(b.to){const p=s.players.find(q=>q.id===b.to);if(!p.alive||isAway(s,p))return false;const d=dist(b,p)||1,m=v*DT;if(d<=m+RADIUS)return echo(s,b,p,hits,stone);b.vx=(p.x-b.x)/d*v;b.vy=(p.y-b.y)/d*v;b.x+=b.vx*DT;b.y+=b.vy*DT;b.left=d-m;return true;}
   // 山のある所を通った札束は、そこで破裂する。撃った直後の足元の山だけは越える。
   if(b.blast)for(const q of s.piles)if(q.by===b.by&&!q.chain&&b.range-b.left>.9){const k=segCircle(b.x,b.y,nx,ny,q.x,q.y,.5);if(k<t){t=k;wood=null;}}
@@ -348,12 +352,13 @@ function puddle(s,p,at){const a=CHARS[p.char].attack;if(a.linger)s.zones.push({i
 function stepHazards(s,hits){
  const map=MAPS[s.mapId];
  // たまったお湯。入っている敵だけを一定間隔で傷つけ、必殺ゲージは増えない。
- for(const z of s.zones)if(s.tick>=z.next){z.next+=z.every;for(const p of s.players)if(p.alive&&p.team!==z.team&&dist(p,z)<=z.r)hits.push({target:p,by:z.by,damage:z.damage});}
+ for(const p of s.players){const b=p.alive&&CHARS[p.char].trait.bath;if(b&&s.zones.some(z=>z.team!==p.team&&dist(p,z)<=z.r))p.warmUntil=s.tick+ticks(b.last);}
+ for(const z of s.zones)if(s.tick>=z.next){z.next+=z.every;for(const p of s.players)if(p.alive&&p.team!==z.team&&!CHARS[p.char].trait.bath&&dist(p,z)<=z.r)hits.push({target:p,by:z.by,damage:z.damage});}
  s.hazards=s.hazards.filter(h=>{
   if(s.tick<h.at)return true;
   const foes=s.players.filter(p=>p.alive&&p.team!==h.team),by=s.players.find(p=>p.id===h.by);
   if(h.type==='lob'){
-   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage,volley:h.volley,...(by.char==='nagoya'&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
+   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage*(by.char==='nagoya'&&CHARS[p.char].trait.bath?CHARS[p.char].trait.bath.hit:1),volley:h.volley,...(by.char==='nagoya'&&!CHARS[p.char].trait.bath&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
    if(h.smash){ignite(s,h.by,h.x,h.y,h.r+.3);mow(s,b=>circleHitsRect(h.x,h.y,h.r,b));}
    for(const w of h.smash?breakables(s):s.safes)if(w.team!==h.team&&circleHitsRect(h.x,h.y,h.r,w))chip(s,w,by,h.damage,1,h.volley);
    puddle(s,s.players.find(p=>p.id===h.by),h);emit(s,'boom',{x:h.x,y:h.y,r:h.r});return false;
@@ -500,7 +505,7 @@ export function viewFor(s,team,me=null){
   }),
   piles:s.piles.map(q=>({id:q.id,t:q.team,by:q.by,x:r2(q.x),y:r2(q.y),u:q.until})),
   plates:s.plates.map(q=>({id:q.id,t:q.team,by:q.by,x:r2(q.x),y:r2(q.y),b:q.back?1:0,u:q.until})),
-  shots:s.shots.map(b=>({id:b.id,t:b.team,by:b.by,x:r2(b.x),y:r2(b.y),vx:r2(b.vx),vy:r2(b.vy),l:r2(b.left),...(b.kind!==undefined&&{k:b.kind})})),
+  shots:s.shots.map(b=>({id:b.id,t:b.team,by:b.by,x:r2(b.x),y:r2(b.y),vx:r2(b.vx),vy:r2(b.vy),l:r2(b.left),...(b.kind!==undefined&&{k:b.kind}),...(b.smash&&{z:1})})),
   haz:s.hazards.map(h=>({id:h.id,type:h.type,t:h.team,by:h.by,x:r2(h.x),y:r2(h.y),fx:r2(h.fx??h.x),fy:r2(h.fy??h.y),dx:r3(h.dx??0),dy:r3(h.dy??0),r:h.r,l:r2(h.left??0),s:h.start,at:h.at}))};
 }
 /** イベントも視点ごとに絞る。草むらに入った敵の動きを漏らさない。 */
