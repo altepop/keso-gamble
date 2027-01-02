@@ -7,6 +7,7 @@ const destinations={
  loop:'https://keso-loop.tealeaforest.workers.dev/',
  quiz:'https://valo-quiz.onrender.com/',
  arena:'https://keso-arena-lab.keso-arena.workers.dev/',
+ deck:'https://keso-arena-lab.keso-arena.workers.dev/deck/',
 };
 
 test('KESO LOOP and VCT QUIZ open using Discord native external-link command',async()=>{
@@ -26,6 +27,7 @@ test('KESO LOOP and VCT QUIZ open using Discord native external-link command',as
   ['ready'],['openExternalLink',{url:destinations.loop}],
   ['ready'],['openExternalLink',{url:destinations.quiz}],
   ['ready'],['openExternalLink',{url:destinations.arena}],
+  ['ready'],['openExternalLink',{url:destinations.deck}],
  ]);
 });
 
@@ -44,6 +46,7 @@ test('opening companion games in ordinary browser retains safe external-tab beha
   {url:destinations.loop,target:'_blank'},
   {url:destinations.quiz,target:'_blank'},
   {url:destinations.arena,target:'_blank'},
+  {url:destinations.deck,target:'_blank'},
  ]);
 });
 

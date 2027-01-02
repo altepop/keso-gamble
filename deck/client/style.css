@@ -1,0 +1,96 @@
+/* 札の字と見出し：Potta One（SIL OFL 1.1、potta-LICENSE.txt）。使う字だけに絞ってある。 */
+@font-face{font-family:"Keso Fuda";src:url(potta.woff2) format("woff2");font-display:swap}
+:root{color-scheme:dark;--ai:#16324a;--ai2:#0f2436;--ai3:#24506f;--paper:#f6f1e4;--sumi:#14202c;--shu:#dd3a2a;--yama:#f2b632;--matsu:#1f7a55;--mizu:#9fd3e6;--line:#ffffff2e;--dim:#b9cbd8;--st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{height:100%;background:var(--ai2)}
+body{margin:0;min-height:100%;background:var(--ai);color:#fff;font:600 15px/1.55 "Hiragino Sans","BIZ UDPGothic","Noto Sans JP","Yu Gothic UI",system-ui,sans-serif;overflow-wrap:anywhere}
+button,input,select{font:inherit;color:inherit}button{cursor:pointer;touch-action:manipulation}button:disabled{opacity:.5;cursor:default}
+:focus-visible{outline:3px solid var(--yama);outline-offset:2px}
+h1,h2,h3,p,ol,ul,dl,dd{margin:0;padding:0}ol,ul{list-style:none}i{font-style:normal}[hidden]{display:none!important}
+h1,.code strong,.logo h1{font-family:"Keso Fuda","Hiragino Sans",sans-serif;font-weight:400}
+.go,.sub{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;min-height:48px;padding:8px 18px;border-radius:6px;border:0;font-weight:800;text-decoration:none;text-align:center}
+.go{background:var(--yama);color:var(--sumi)}.sub{background:var(--ai3);color:#fff}.go small,.sub small{font-size:11px;font-weight:600;line-height:1.4}
+.err{background:var(--shu);padding:10px 14px;border-radius:6px}
+
+/* 札 */
+.tag{--bg:var(--paper);--fg:var(--sumi);position:relative;display:grid;grid-template-rows:1fr auto;aspect-ratio:5/7;width:100%;padding:5px 2px 4px;border:0;border-radius:3px;background:var(--bg);color:var(--fg);box-shadow:0 2px 0 #0006;overflow:hidden;container-type:inline-size}
+.tag::before{content:"";position:absolute;inset:3px;border:1.5px solid currentColor;border-radius:1px;opacity:.5;pointer-events:none}
+.tag.treasure{--bg:var(--yama)}.tag.victory{--bg:var(--matsu);--fg:#fff}.tag.attack{--bg:var(--shu);--fg:#fff}.tag.reaction{--bg:var(--mizu)}.tag.curse{--bg:#4b3a63;--fg:#fff}
+.tag.new::after{content:"";position:absolute;right:0;top:0;border:solid transparent;border-width:0 17cqw 17cqw 0;border-right-color:var(--shu)}.tag.new.attack::after{border-right-color:var(--yama)}
+.glyph{display:grid;place-items:center;font:400 62cqw/1 "Keso Fuda","Hiragino Sans",sans-serif;padding-top:4cqw}
+.name{display:grid;place-items:center;min-height:2.3em;font-size:clamp(9px,13.5cqw,14px);letter-spacing:-.05em;line-height:1.15;font-weight:800;text-align:center;word-break:keep-all;overflow-wrap:anywhere}
+.cost,.count{position:absolute;top:0;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;font-size:12px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
+.cost{left:0;background:var(--sumi);color:var(--yama);border-radius:3px 0 9px 0}.count{right:0;background:#fff;color:var(--sumi);border-radius:0 3px 0 9px;z-index:1}
+.tag.can{box-shadow:0 0 0 2px var(--yama),0 2px 0 2px #0006}.tag.out{filter:grayscale(1);opacity:.4}.tag.dim{opacity:.5}
+.tag.focus,.tag.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--yama);z-index:3}
+.ten{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+
+/* はじめ */
+.home,.lobby{max-width:560px;margin:0 auto;padding:calc(18px + var(--st)) 18px calc(24px + var(--sb));display:grid;gap:18px}
+.logo{display:grid;gap:8px;text-align:center}.logo h1{font-size:clamp(46px,15vw,74px);line-height:1.05}.logo p{color:var(--dim)}
+.stack{display:flex;justify-content:center;height:128px;padding-top:8px}.stack .tag{width:76px;height:106px;flex:none;margin:0 -6px;pointer-events:none}
+.stack .tag:nth-child(1){transform:rotate(-9deg) translateY(10px)}.stack .tag:nth-child(2){transform:rotate(4deg) translateY(-2px)}.stack .tag:nth-child(3){transform:rotate(-2deg) translateY(8px)}.stack .tag:nth-child(4){transform:rotate(6deg)}.stack .tag:nth-child(5){transform:rotate(-5deg) translateY(12px)}
+.field{display:flex;align-items:center;gap:12px}.field input,.join input{flex:1;min-height:48px;padding:0 14px;border:2px solid var(--line);border-radius:6px;background:var(--ai2);color:#fff;font-size:16px}
+.way{display:flex;flex-wrap:wrap;gap:10px;padding-top:14px;border-top:1px solid var(--line)}.way h2{width:100%;font-size:17px}.way .go{flex:1 1 100%}.way .sub{flex:1}.way p{color:var(--dim)}
+.join{display:flex;gap:10px;flex:1 1 100%}.join input{text-transform:uppercase;letter-spacing:.15em;width:0}.join input::placeholder{letter-spacing:0}.join .sub{flex:none}
+.foot{display:flex;flex-wrap:wrap;gap:6px 20px;justify-content:center}.foot button,.bar button{min-height:44px;background:none;border:0;color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--dim)}
+.wait{color:var(--dim);text-align:center;padding:12px}
+
+/* 部屋 */
+.lobby{padding-bottom:96px}.lobby section{display:grid;gap:10px}.lobby h2{font-size:17px}.lobby h2 small{margin-left:10px;color:var(--yama);font-size:14px}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}.bar h1{font-size:22px}
+.code{grid-template-columns:auto 1fr;align-items:center;background:var(--ai2);padding:14px;border-radius:6px}.code strong{font-size:34px;letter-spacing:.12em;text-align:right;user-select:all}.code .sub{grid-column:1/-1}
+.seats{display:grid;gap:1px;background:var(--line);border-block:1px solid var(--line)}.seats li{display:flex;align-items:center;gap:10px;min-height:52px;background:var(--ai)}.who{flex:1}.who.off,.foes .off{opacity:.55}.who em{margin-left:8px;font-style:normal;font-size:12px;color:var(--yama)}
+.seats select,.seats button{min-height:44px;padding:0 10px;border:0;border-radius:6px;background:var(--ai3)}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;margin:0 -18px;padding-inline:18px;scrollbar-width:thin}.chips button{flex:none;display:grid;text-align:left;padding:8px 14px;border:0;border-radius:6px;background:var(--ai2)}.chips span{font-size:12px;color:var(--dim)}.chips [aria-pressed=true]{background:var(--paper);color:var(--sumi)}.chips [aria-pressed=true] span{color:#4a5660}
+.lobby>.act{position:fixed;inset:auto 0 0;padding:12px 18px calc(12px + var(--sb));background:var(--ai2);display:flex;justify-content:center;z-index:5}.lobby>.act .go{width:min(524px,100%)}
+
+/* 試合（スマホ縦） */
+.table{height:100dvh;max-width:600px;margin:0 auto;display:grid;grid-template-rows:auto auto clamp(74px,14dvh,122px) minmax(96px,1fr) auto auto;gap:6px;padding:var(--st) 8px var(--sb);overflow:hidden;position:relative}
+.table .bar{justify-content:flex-start;min-height:42px}.foes{display:flex;gap:6px;flex:1;overflow-x:auto;scrollbar-width:none}.foes li{flex:none;display:flex;align-items:baseline;gap:6px;padding:4px 10px;border-radius:6px;background:var(--ai2);white-space:nowrap;font-size:12px;color:var(--dim)}.foes b{color:#fff;font-size:13px}.foes .now{background:var(--paper);color:#4a5660}.foes .now b{color:var(--sumi)}
+.supply{display:grid;gap:6px}.supply .ten{gap:6px}.basics{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.supply .tag{aspect-ratio:auto;height:clamp(64px,10.4dvh,98px)}.basics .tag{height:clamp(48px,7.2dvh,66px)}.supply .glyph{font-size:min(50cqw,5dvh);padding-top:6px}.basics .glyph{font-size:min(50cqw,3.5dvh)}.basics .name{min-height:1.2em;font-size:9.5px;padding:0;letter-spacing:-.04em;white-space:nowrap}.supply .name{font-size:clamp(9px,13.5cqw,13px)}
+.stage{display:grid;grid-template-rows:auto 1fr;gap:4px;background:var(--ai2);border-radius:6px;padding:6px 8px;overflow:hidden}.my .stage{box-shadow:inset 0 0 0 2px var(--yama)}
+.meters{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--dim);white-space:nowrap}.meters b{flex:1;overflow:hidden;text-overflow:ellipsis;color:#fff;font-size:14px}.meters i,.piles i{margin-left:4px;font-size:17px;font-weight:800;color:#fff;font-variant-numeric:tabular-nums}.meters .coin i{color:var(--yama)}
+.played{display:flex;gap:5px;overflow-x:auto;align-items:center;min-height:0;scrollbar-width:none}.played p,.hand p{color:var(--dim);font-size:13px}.played .tag{height:min(100%,92px);width:auto;aspect-ratio:5/6.4;flex:none}.played .name{display:none}.played .glyph{font-size:58cqw;padding:0}.played .tag{grid-template-rows:1fr}
+.info{display:flex;gap:10px;align-items:stretch;padding:2px;overflow:hidden}.info>*{flex:1}.info .go{flex:none;align-self:center;white-space:nowrap;padding-inline:14px}.info:has(.ask){flex-direction:column;gap:2px}.info:has(.ask)>*{flex:none}
+.ask{font-size:15px;font-weight:800;line-height:1.35}.ask small{margin-left:6px;font-weight:600;color:var(--dim)}
+.log{font-size:12.5px;line-height:1.5;color:var(--dim)}.log li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.log.full li{white-space:normal;padding:3px 0}
+.detail{overflow-y:auto}.detail h2{font-size:15px;line-height:1.3}.types{font-size:11.5px;color:var(--dim)}.text{font-size:13px;line-height:1.5}.detail hr,.sheet-in hr,.peek hr{margin:3px 0;border:0;border-top:1px solid var(--line)}.detail.small{flex:1!important}.detail.small h2{display:none}.detail.small .types{display:none}
+.piles{display:flex;align-items:center;gap:14px;font-size:12px;color:var(--dim)}.piles button{min-height:36px;padding:0 12px;border:0;border-radius:6px;background:var(--ai3);color:#fff}.piles .hot i{color:var(--yama)}
+.hand{display:flex;justify-content:safe center;gap:6px;padding:8px 6px 10px;overflow-x:auto;scrollbar-width:none}.hand .tag{width:clamp(58px,calc((100vw - 52px)/5),84px);flex:none}.hand .name{padding:0 4px}.hand .tag.on{transform:translateY(-5px)}
+.table>.act,.look .act{display:flex;gap:8px;min-height:56px;padding-bottom:8px;align-items:stretch}.act>*{flex:1}.act .two{align-items:flex-start;text-align:left}.table .act .go{flex:1.6}
+.look{position:absolute;inset:auto 0 0;z-index:6;padding:16px 16px calc(8px + var(--sb));background:var(--ai2);border-top:3px solid var(--yama);display:grid;gap:12px;max-height:74dvh;overflow-y:auto}.look h2{font-size:16px}.look .tag{min-height:0}.peek{min-height:60px}
+.tag.in{animation:in .26s ease-out}@keyframes in{from{transform:translateY(14px);opacity:0}}
+
+/* 開く物 */
+dialog{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:8px;background:var(--ai2);color:#fff;overflow-y:auto}dialog::backdrop{background:#08131dcc}
+.sheet-in{padding:20px 18px 8px;display:grid;gap:12px}.sheet-in h2{font-size:20px}.sheet-in h2.big{font-size:27px;line-height:1.3}.sheet-in h3{font-size:15px;color:var(--yama);margin-top:8px}.close{position:sticky;bottom:0;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:var(--ai2);color:#fff;z-index:4}
+.steps{counter-reset:s;display:grid;gap:10px}.steps li{counter-increment:s;padding-left:40px;position:relative}.steps li::before{content:counter(s);position:absolute;left:0;top:0;font:400 30px/1.1 "Keso Fuda",sans-serif;color:var(--yama)}.steps b{display:block}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}dt{color:var(--yama)}.fine{font-size:12px;color:var(--dim)}
+.book{display:grid;gap:14px}.book li,.one{display:grid;grid-template-columns:76px 1fr;gap:14px;align-items:start}.book .tag,.one .tag{pointer-events:none}.book h4{margin:0;font-size:15px}
+.menu{display:grid;gap:8px}.menu button{min-height:48px;border:0;border-radius:6px;background:var(--ai3)}
+.scores{display:grid;gap:1px;background:var(--line)}.scores li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;padding:12px 4px;background:var(--ai2)}.scores strong{font-size:20px}.scores .top strong{color:var(--yama)}.scores span{grid-column:1/-1;font-size:12.5px;color:var(--dim)}.url{user-select:all}
+#toast{position:fixed;left:50%;top:calc(54px + var(--st));translate:-50% 0;max-width:calc(100vw - 32px);padding:10px 18px;border-radius:6px;background:var(--paper);color:var(--sumi);font-weight:800;opacity:0;pointer-events:none;transition:opacity .15s;z-index:20}#toast.on{opacity:1}
+#wheel{position:fixed;inset:0;z-index:15;display:grid;place-items:center;background:#08131de6}.spin{display:grid;justify-items:center;gap:10px}.spin svg{width:min(68vw,300px)}.spin text{font:400 30px "Keso Fuda",sans-serif;text-anchor:middle}.disc{transform-origin:100px 100px}.spin strong{min-height:56px;font:400 40px/1.3 "Keso Fuda",sans-serif}.spin .jp{color:var(--yama)}.spin .lose{color:var(--mizu)}
+
+/* 背の低いスマホ：土台の札は1文字だけにして、字が欠けないようにする */
+@media (max-width:899px) and (max-height:740px){.basics .name{display:none}.basics .tag{grid-template-rows:1fr}.basics .glyph{font-size:24px;padding-top:14px}.supply .name{min-height:2.1em}}
+
+/* 横に広い画面 */
+@media (min-width:900px){
+ .table{max-width:1280px;grid-template:"bar bar" auto "supply stage" minmax(130px,1fr) "supply info" 190px "mine mine" auto "act act" auto/minmax(0,1.25fr) minmax(0,1fr);gap:10px 18px;padding-inline:20px}
+ .table .bar{grid-area:bar}.supply{grid-area:supply;align-content:start}.stage{grid-area:stage}.info{grid-area:info}.mine{grid-area:mine}.table>.act{grid-area:act;max-width:640px;width:100%;justify-self:center}
+ .supply .tag{height:clamp(96px,19dvh,176px)}.basics .tag{height:clamp(64px,11dvh,104px)}.supply .glyph{font-size:min(56cqw,9dvh)}.basics .glyph{font-size:min(50cqw,5dvh)}.supply .name{font-size:13px}.basics .name{font-size:12px}.text{font-size:14px}.hand .tag{width:clamp(70px,11dvh,104px)}.hand{gap:9px}.played{flex-wrap:wrap;overflow-y:auto}.log{font-size:13.5px}.piles{justify-content:center}
+ .look{inset:auto 0 0;margin:0 auto;max-width:720px}.look .ten{grid-template-columns:repeat(auto-fill,84px);justify-content:center}
+}
+/* スマホの横持ち */
+@media (max-height:560px) and (orientation:landscape){
+ .table{max-width:none;grid-template:"bar bar" 38px "supply stage" 72px "supply info" minmax(0,1fr) "mine info" auto "mine act" auto/minmax(0,1.15fr) minmax(0,1fr);gap:4px 12px;padding-inline:calc(10px + env(safe-area-inset-left)) calc(10px + env(safe-area-inset-right))}
+ .table .bar{grid-area:bar;min-height:0}.supply{grid-area:supply;align-content:start;gap:4px}.stage{grid-area:stage}.info{grid-area:info}.mine{grid-area:mine}.table>.act{grid-area:act;max-width:none;width:auto}
+ .supply .ten{gap:4px 5px}.supply .tag{height:clamp(56px,19dvh,92px)}.basics .tag{height:clamp(36px,11dvh,46px);grid-template-rows:1fr}.basics .name{display:none}.basics .glyph{font-size:22px;padding-top:9px}.supply .glyph{font-size:28px;padding-top:4px}.basics .glyph{font-size:20px}
+ .supply .name{min-height:1.2em;font-size:10px}.played .tag{height:38px}.hand{padding:5px 4px 7px;gap:5px}.hand .tag{width:clamp(50px,17dvh,70px)}.piles{gap:10px}.piles button{min-height:30px}
+ .look{left:auto;width:min(560px,100%);right:0;max-height:88dvh}.look .ten{grid-template-columns:repeat(auto-fill,62px)}
+}
+@media (hover:hover){.tag.can:hover{filter:brightness(1.07)}.go:hover:not(:disabled),.sub:hover{filter:brightness(1.1)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

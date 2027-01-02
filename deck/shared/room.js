@@ -1,0 +1,89 @@
+// 部屋。ひとり（端末の中）とみんな（サーバー）で同じものを使う。時計と通信は外から渡す。
+// 判定はすべてここで行い、画面へは、その人から見える物だけを送る。
+import {Game,MAX_PLAYERS,newSeed} from './engine.js';
+import {SETS,validKingdom} from './cards.js';
+import {LEVELS,decide} from './cpu.js';
+export const LIMITS=Object.freeze({away:45000,name:10,rounds:99});
+const CPU_NAMES=['町内会長','隣の人','回覧板係'];
+const cleanName=s=>String(s??'').replace(/[\p{C}<>&"'`]/gu,'').trim().slice(0,LIMITS.name)||'名なし';
+const token=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
+const TOKEN=/^[a-f0-9]{32}$/;
+
+export class Room{
+ /** pace: CPUの間の長さ（1＝標準）。keep: 保存する時に呼ばれる。 */
+ constructor(code,{now=Date.now,later=(ms,f)=>setTimeout(f,ms),cancel=clearTimeout,keep=()=>{},pace=1}={}){
+  Object.assign(this,{code,now,later,cancel,keep,pace,members:[],host:null,serial:0,kingdom:[...SETS[0].cards],game:null,timer:null,note:null});
+ }
+ static load(d,o){
+  const r=new Room(d.code,o);Object.assign(r,{serial:d.serial,host:d.host,kingdom:d.kingdom});
+  r.members=d.members.map(m=>({...m,send:null,goneAt:m.cpu?null:r.now()}));
+  if(d.game)try{r.game=Game.load(d.game);}catch{r.note='ゲームが更新されたので、前の試合は続けられませんでした。';}
+  return r;
+ }
+ dump(){return {code:this.code,serial:this.serial,host:this.host,kingdom:this.kingdom,members:this.members.map(({id,token,name,cpu,left})=>({id,token,name,cpu,...(left&&{left})})),game:this.game?.dump()??null};}
+ get playing(){return !!this.game&&!this.game.over;}
+ get online(){return this.members.filter(m=>m.send);}
+ seat(m){return this.members.indexOf(m);}
+ // ---- 出入り ----
+ join(send,{name,token:t}={}){
+  let m=TOKEN.test(t??'')?this.members.find(x=>x.token===t&&!x.cpu):null;
+  if(m){const old=m.send;m.send=send;m.goneAt=null;if(old&&old!==send)old({t:'bye',why:'別の画面で開いたので、こちらは止めました。'});if(name&&!this.playing)m.name=cleanName(name);}
+  else{
+   if(this.playing)return {error:'この部屋は試合中です。終わるまで待ってください。'};
+   if(this.members.length>=MAX_PLAYERS)return {error:'この部屋は満員です。'};
+   m={id:++this.serial,token:token(),name:cleanName(name),cpu:null,send,goneAt:null};this.members.push(m);this.game=null;
+  }
+  if(!this.members.some(x=>x.id===this.host&&x.send))this.host=m.id;
+  send({t:'hello',code:this.code,id:m.id,token:m.token});this.changed();return {member:m};
+ }
+ /** 通信が切れた。席は残す。 */
+ drop(m,send){if(m.send!==send)return;m.send=null;m.goneAt=this.now();this.passHost();if(!this.game)this.members=this.members.filter(x=>x!==m);this.changed();}
+ /** 自分から出る。試合中なら、残りはCPUが引き継ぐ。 */
+ leave(m){m.send=null;if(this.playing){m.cpu='normal';m.left=true;m.token=null;}else{this.members=this.members.filter(x=>x!==m);this.game=null;}this.passHost();this.changed();}
+ passHost(){const h=this.members.find(x=>x.id===this.host);if(!h?.send)this.host=this.online[0]?.id??h?.id??null;}
+ // ---- 受け取る ----
+ receive(m,x){
+  if(!x||typeof x!=='object')return;const boss=m.id===this.host,idle=!this.playing;
+  const no=text=>m.send?.({t:'no',text});
+  switch(x.t){
+   case 'act':
+    if(!this.playing||x.n!==this.game.moves.length)return this.show(m); // 古い画面からの手や二度押しは捨てて、今の様子を送り直す
+    try{this.game.act(this.seat(m),x.a);}catch(e){if(!e.illegal)throw e;no(e.message);return this.show(m);}
+    return this.changed();
+   case 'leave':return this.leave(m);
+   case 'name':if(idle){m.name=cleanName(x.name);this.changed();}return;
+  }
+  if(!boss)return no('部屋を作った人だけができます。');if(!idle)return no('試合中は変えられません。');
+  switch(x.t){
+   case 'kingdom':if(!validKingdom(x.cards))return no('カードは10種類えらんでください。');this.kingdom=[...x.cards];break;
+   case 'cpu':
+    if(x.id){const c=this.members.find(c=>c.id===x.id&&c.cpu);if(!c)return;if(x.level===null)this.members=this.members.filter(y=>y!==c);else if(Object.hasOwn(LEVELS,x.level))c.cpu=x.level;else return;}
+    else if(this.members.length<MAX_PLAYERS&&Object.hasOwn(LEVELS,x.level))this.members.push({id:++this.serial,token:null,name:CPU_NAMES.find(n=>!this.members.some(y=>y.name===n))??'CPU',cpu:x.level,send:null,goneAt:null});else return;
+    this.game=null;break;
+   case 'kick':{const k=this.members.find(y=>y.id===x.id&&y!==m&&!y.cpu);if(!k)return;k.send?.({t:'bye',why:'部屋から外れました。'});k.send=null;this.members=this.members.filter(y=>y!==k);this.game=null;break;}
+   case 'start':
+    // 抜けた人の席は、次の試合には残さない。
+    this.members=this.members.filter(y=>!y.left&&(y.cpu||y.send));
+    if(this.members.length<2)return no('あと1人必要です。CPUを入れても始められます。');
+    this.note=null;this.game=new Game({seed:newSeed(),kingdom:this.kingdom,seats:this.members.length});break;
+   case 'lobby':this.members=this.members.filter(y=>!y.left&&(y.cpu||y.send));this.game=null;break;
+   default:return;
+  }
+  this.changed();
+ }
+ // ---- 送る ----
+ show(m){if(!m.send)return;const s=this.seat(m);
+  m.send({t:'room',code:this.code,you:m.id,seat:s,host:this.host,kingdom:this.kingdom,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
+ changed(){this.advance();for(const m of this.members)this.show(m);}
+ // ---- CPUと、席を外した人の代わり ----
+ advance(){
+  if(this.timer!==null){this.cancel(this.timer);this.timer=null;}
+  // 誰も見ていない間は進めない。
+  const q=this.playing&&this.online.length?this.game.ask:null,m=q&&this.members[q.seat];
+  if(!q||!m.cpu){this.keep(this.dump());if(!q||m.send)return;}
+  const wait=m.cpu?this.delay(q):Math.max(400,LIMITS.away-(this.now()-m.goneAt));
+  this.timer=this.later(wait,()=>{this.timer=null;if(this.game?.ask!==q)return;this.game.act(q.seat,decide(this.game.view(q.seat),m.cpu??'normal'));this.changed();});
+ }
+ delay(q){const spun=this.game.log.slice(-3).some(e=>e.k==='spin');return this.pace*((spun?1500:0)+(q.kind==='turn'?(q.phase==='action'?800:q.plays.length?500:650):450));}
+ close(){if(this.timer!==null)this.cancel(this.timer);this.timer=null;}
+}

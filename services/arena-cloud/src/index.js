@@ -8,12 +8,13 @@ import {PAGE_ENV} from '../../arena/practice.mjs';
 import {createLedger} from './ledger.js';
 import {createOutbox,liveFrom} from './live.js';
 import speed from '../speed.html';
+import {DeckRoom,deckSocket} from './deck.js';
 import files,{VERSION} from '../dist/files.js';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store','referrer-policy':'no-referrer'};
 const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 // 中身が変わると住所も変わるので、2回目からは読み直さずに端末の控えを使える。
-const BASE=`/v/${VERSION}`,PRELOAD=Object.keys(files).filter(f=>f.endsWith('.js')&&!f.endsWith('/env.js')).map(f=>`<link rel="modulepreload" href="${BASE}${f}">`).join('');
+const BASE=`/v/${VERSION}`,PRELOAD=Object.keys(files).filter(f=>f.startsWith('/arena/')&&f.endsWith('.js')&&!f.endsWith('/env.js')).map(f=>`<link rel="modulepreload" href="${BASE}${f}">`).join('');
 const MAX_SOCKETS=60,MAX_TEXT=2048;
 const hash=async s=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s)));
 async function same(a,b){const [x,y]=await Promise.all([hash(a),hash(b)]);let d=0;for(let i=0;i<x.length;i++)d|=x[i]^y[i];return d===0;}
@@ -47,6 +48,7 @@ export class ArenaHub extends DurableObject{
   return new Response(null,{status:101,webSocket:client});
  }
 }
+export {DeckRoom};
 const GUEST=/(?:^|;\s*)guest=(g[a-f0-9]{24})(?:;|$)/;
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,secure=url.protocol==='https:'?'; Secure':'',header=request.headers.get('cookie')??'';
@@ -68,6 +70,11 @@ export default {async fetch(request,env){
   if(request.headers.get('upgrade')!=='websocket'||request.headers.get('origin')!==url.origin)return text('forbidden',403);
   return hub.fetch(request);
  }
+ if(path==='/deck-ws'){
+  if(request.headers.get('upgrade')!=='websocket'||request.headers.get('origin')!==url.origin)return text('forbidden',403);
+  return deckSocket(request,env);
+ }
+ if(path==='/deck')return new Response(null,{status:302,headers:{...HEAD,location:'/deck/'+url.search}});
  const api=/^\/api\/kp\/arena\/([a-z]+)$/.exec(path)?.[1];
  if(api){if(request.method!=='POST')return text('not found',404);const o=request.headers.get('origin');if(o&&o!==url.origin)return text('forbidden',403);const raw=await request.text();if(raw.length>4096)return text('too large',413);const r=live?await live.page(api,raw):await hub.fetch('http://x/kp/'+api,{method:'POST',body:raw});return new Response(r.body,{status:r.status,headers:{...HEAD,'content-type':'application/json'}});}
  if(path==='/health'){const r=await (await hub.fetch('http://x/health')).json();return Response.json({...r,entry:request.cf?.colo??null},{headers:HEAD});}
@@ -76,8 +83,9 @@ export default {async fetch(request,env){
  if(path==='/'){const t=live?await live.ticket(user):await (await hub.fetch('http://x/ticket?user='+user)).text();return new Response(null,{status:302,headers:{...HEAD,location:'/arena/'+(t?'#t='+t:''),...(!door&&{'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${secure}`})}});}
  const kept=path.startsWith(BASE+'/'),file=path.replace(/^\/v\/[a-f0-9]{16}(?=\/)/,'');
  if(file==='/arena/client/env.js')return text(PAGE_ENV(live?'':'テスト版・KPは練習用'),200,'text/javascript');
- const name=file==='/arena/'?'/arena/index.html':file;if(!Object.hasOwn(files,name))return text('not found',404);
+ const name=file==='/arena/'||file==='/deck/'?file+'index.html':file;if(!Object.hasOwn(files,name))return text('not found',404);
  let body=typeof files[name]==='string'?Uint8Array.from(atob(files[name]),c=>c.charCodeAt(0)):files[name];if(name.endsWith('.webmanifest'))body=JSON.stringify({...JSON.parse(new TextDecoder().decode(body)),name:live?'KESO ARENA':'KESO ARENA テスト版',start_url:'/',scope:'/'});
  if(name==='/arena/index.html')body=new TextDecoder().decode(body).replace('<head>',`<head>\n<base href="${BASE}/arena/">${PRELOAD}`);
- return new Response(body,{headers:{...HEAD,'cache-control':kept&&name!=='/arena/index.html'?'private, max-age=31536000, immutable':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
+ if(name==='/deck/index.html')body=new TextDecoder().decode(body).replace('<head>',`<head>\n<base href="${BASE}/deck/">`);
+ return new Response(body,{headers:{...HEAD,'cache-control':kept&&!name.endsWith('/index.html')?'private, max-age=31536000, immutable':'no-cache','content-type':TYPES[name.slice(name.lastIndexOf('.'))]}});
 }};

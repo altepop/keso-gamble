@@ -1,6 +1,6 @@
 // 遊技場: games that run on their own site, opened from here. Pure markup; app.js opens the link (data-companion).
-import {homeIcon} from './home-icons.js?v=web-61dea0f1e42c1699';
-import {DEBUT,PAY,FIRST} from '../arena/shared/pay.js?v=web-61dea0f1e42c1699';
+import {homeIcon} from './home-icons.js?v=web-334f553a81a472aa';
+import {DEBUT,PAY,FIRST} from '../arena/shared/pay.js?v=web-334f553a81a472aa';
 const kp=n=>Number(n).toLocaleString('ja-JP')+' KP';
 /** What KESO ARENA still pays this member. A new member starts with three characters, so the demo shows that. */
 export function arenaPitch(arena){
@@ -18,6 +18,8 @@ const payLines=arena=>{
  const o=arena??{debut:DEBUT,first:FIRST*3,prize:0};
  return [...(o.debut?[['最初の1勝<small>1人1回だけ</small>',`+${kp(o.debut)}`]]:[]),[`今日の初勝利<small>キャラごとに +${kp(FIRST)}・朝9時に更新</small>`,o.first?`あと +${kp(o.first)}`:'受取済み'],...(o.prize?[['トロフィーのごほうび<small>全キャラの残り</small>',`最大 +${kp(o.prize)}`]]:[]),['1勝ごと<small>負けや引き分けでも +'+kp(PAY.play)+'</small>',`+${kp(PAY.win)}`]].map(([name,value])=>`<div><dt>${name}</dt><dd class="led amber">${value}</dd></div>`).join('');
 };
+/** The card game. It pays no KP, so it says so instead of showing amounts. */
+const deckCabinet=()=>`<section class="cabinet" aria-labelledby="deck-name"><button type="button" class="cabinet-art" data-companion="deck" aria-label="限界集落デッキを開く"><img src="./assets/arcade/deck.webp" width="1200" height="600" alt="寿、賭、輪など、大きな1文字が書かれた札が並んでいる" loading="lazy"></button><div class="cabinet-body"><h2 id="deck-name">限界集落デッキ</h2><p class="cabinet-lead">カードを買って、自分のデッキを育てる。<span>1〜4人、CPUとも遊べる。</span></p><button type="button" class="cabinet-go" data-companion="deck">遊びに行く ↗</button><p class="cabinet-note">KPは動きません。Discordで本人を確かめてから始まります。スマホは縦向きで。</p></div></section>`;
 export function arcadeScreen({cash,arena=null,tabs='',nav='',now=Date.now()}){
- return `<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">遊技場</h1><span class="badge">${cash}</span></div></header>${tabs}<section class="cabinet" aria-labelledby="arena-name"><button type="button" class="cabinet-art" data-companion="arena" aria-label="KESO ARENAを開く"><img src="./assets/arcade/arena.webp" width="1200" height="600" alt="集落の6人が3対3で向き合っている">${arcadeNews(now)?'<b class="cabinet-new">新作</b>':''}</button><div class="cabinet-body"><h2 id="arena-name">KESO ARENA</h2><p class="cabinet-lead">集落のみんなで3対3。<span>1試合2〜3分。</span></p><dl class="cabinet-pay">${payLines(arena)}</dl><button type="button" class="cabinet-go" data-companion="arena">遊びに行く ↗</button><ul class="cabinet-modes">${MODES.map(([icon,name,rule])=>`<li>${homeIcon(icon)}<span><strong>${name}</strong>${rule}</span></li>`).join('')}</ul><p class="cabinet-note">KPはこの口座に入ります。Discordで本人を確かめてから始まります。スマホは横向きで。</p></div></section>${nav}</div>`;
+ return `<div class="screen"><header class="topbar"><div class="toprow"><h1 class="title">遊技場</h1><span class="badge">${cash}</span></div></header>${tabs}<section class="cabinet" aria-labelledby="arena-name"><button type="button" class="cabinet-art" data-companion="arena" aria-label="KESO ARENAを開く"><img src="./assets/arcade/arena.webp" width="1200" height="600" alt="集落の6人が3対3で向き合っている">${arcadeNews(now)?'<b class="cabinet-new">新作</b>':''}</button><div class="cabinet-body"><h2 id="arena-name">KESO ARENA</h2><p class="cabinet-lead">集落のみんなで3対3。<span>1試合2〜3分。</span></p><dl class="cabinet-pay">${payLines(arena)}</dl><button type="button" class="cabinet-go" data-companion="arena">遊びに行く ↗</button><ul class="cabinet-modes">${MODES.map(([icon,name,rule])=>`<li>${homeIcon(icon)}<span><strong>${name}</strong>${rule}</span></li>`).join('')}</ul><p class="cabinet-note">KPはこの口座に入ります。Discordで本人を確かめてから始まります。スマホは横向きで。</p></div></section>${deckCabinet()}${nav}</div>`;
 }

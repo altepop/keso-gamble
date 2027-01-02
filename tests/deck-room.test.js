@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Room,LIMITS} from '../deck/shared/room.js';
+import {SETS} from '../deck/shared/cards.js';
+import {decide} from '../deck/shared/cpu.js';
+function lab(){
+ const clock={t:0,jobs:new Map(),n:0},kept=[];
+ const o={now:()=>clock.t,later:(ms,f)=>{clock.jobs.set(++clock.n,{at:clock.t+ms,f});return clock.n;},cancel:i=>clock.jobs.delete(i),keep:d=>kept.push(JSON.parse(JSON.stringify(d)))};
+ const run=ms=>{const end=clock.t+ms;for(;;){const [i,j]=[...clock.jobs].sort((a,b)=>a[1].at-b[1].at)[0]??[];if(!j||j.at>end)break;clock.jobs.delete(i);clock.t=j.at;j.f();}clock.t=end;};
+ const room=new Room('ABCDE',o);
+ const guest=(r=room,opt={})=>{const box=[],send=m=>box.push(JSON.parse(JSON.stringify(m))),{member,error}=r.join(send,{name:'客',...opt});return {m:member,error,send,box,last:t=>box.findLast(x=>x.t===t),say:x=>r.receive(member,x),get view(){return box.findLast(x=>x.t==='room').view;}};};
+ return {clock,kept,o,run,room,guest};
+}
+const act=g=>g.say({t:'act',n:g.view.move,a:decide(g.view)});
+
+test('2人で最後まで遊べて、だれの手元にも相手の手札や山札の中身は届かない',()=>{
+ const {room,guest}=lab(),a=guest(),b=guest();a.say({t:'kingdom',cards:SETS[1].cards});a.say({t:'start'});
+ for(let i=0;i<5000&&room.playing;i++)act([a,b][room.game.ask.seat]);
+ assert.ok(room.game.over);assert.equal(a.view.over.scores.length,2);
+ for(const [g,s] of [[a,0],[b,1]])for(const x of g.box.filter(x=>x.view)){
+  for(const e of x.view.log)if(['draw','topdeck'].includes(e.k)&&e.s!==s)assert.ok(!e.own&&(!e.c||e.k==='topdeck'),JSON.stringify(e));
+  if(x.view.ask&&x.view.ask.seat!==s)assert.deepEqual(Object.keys(x.view.ask).sort(),['kind','seat','src']);
+  assert.ok(!JSON.stringify(x).includes('"seed"')&&!JSON.stringify(x).includes('"token"'));
+ }
+});
+test('部屋を作った人だけが決められる。他人の番・古い手・おかしな手は通らない',()=>{
+ const {room,guest}=lab(),a=guest(),b=guest();b.say({t:'start'});assert.equal(room.game,null);assert.match(b.last('no').text,/部屋を作った人/);
+ a.say({t:'kingdom',cards:['zeni']});assert.match(a.last('no').text,/10種類/);a.say({t:'start'});
+ const [me,other]=room.game.ask.seat===0?[a,b]:[b,a];other.say({t:'act',n:0,a:{next:true}});assert.equal(room.game.moves.length,0);assert.match(other.last('no').text,/ほかの人/);
+ for(const bad of [null,{buy:'town'},{play:99999},{spend:1},{pick:[1]}])me.say({t:'act',n:0,a:bad});assert.equal(room.game.moves.length,0);
+ me.say({t:'act',n:0,a:{treasures:true}});me.say({t:'act',n:0,a:{next:true}});assert.equal(room.game.moves.length,1,'二度押しは1回だけ');
+});
+test('CPUは間を置いて動き、人の番で止まる',()=>{
+ const {room,guest,run,clock}=lab(),a=guest();a.say({t:'cpu',level:'hard'});a.say({t:'cpu',level:'easy'});a.say({t:'start'});
+ for(let i=0;i<3000&&room.playing;i++){run(60000);if(room.playing){assert.equal(room.game.ask.seat,0);assert.equal(clock.jobs.size,0);act(a);}}
+ assert.ok(room.game.over);
+});
+test('切れた人の席は残り、45秒後からCPUが代わり、戻れば本人が続ける',()=>{
+ const {room,guest,run}=lab(),a=guest(),b=guest();a.say({t:'start'});while(room.game.ask.seat!==1)act(a);
+ const n=room.game.moves.length;room.drop(b.m,b.send);run(LIMITS.away-1);assert.equal(room.game.moves.length,n);run(5000);assert.ok(room.game.moves.length>n);
+ const c=guest(room,{token:b.m.token});assert.equal(c.m,b.m);assert.ok(c.view.hand);assert.match(guest().error,/試合中/);
+});
+test('だれも見ていない間は進まない。自分から出たらCPUが引き継ぐ',()=>{
+ const {room,guest,clock,run}=lab(),a=guest(),b=guest();a.say({t:'start'});room.drop(a.m,a.send);room.drop(b.m,b.send);assert.equal(clock.jobs.size,0);
+ const c=guest(room,{token:a.m.token}),d=guest(room,{token:b.m.token});d.say({t:'leave'});assert.equal(room.members[1].cpu,'normal');
+ for(let i=0;i<3000&&room.playing;i++){run(60000);if(room.playing)act(c);}assert.ok(room.game.over);c.say({t:'lobby'});assert.equal(room.members.length,1);
+});
+test('保存から戻すと、同じ試合がそのまま続く',()=>{
+ const {room,guest,kept,o,run}=lab(),a=guest();a.say({t:'cpu',level:'normal'});a.say({t:'start'});for(let i=0;i<40;i++){run(60000);act(a);}run(60000);
+ const r=Room.load(kept.at(-1),o),back=guest(r,{token:a.m.token});assert.deepEqual(back.view,a.view);
+ const broken=Room.load({...kept.at(-1),game:{...kept.at(-1).game,rules:-1}},o),x=guest(broken,{token:a.m.token});assert.equal(x.view,null);assert.match(x.last('room').note,/更新/);
+});

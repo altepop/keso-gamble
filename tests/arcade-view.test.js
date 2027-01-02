@@ -18,6 +18,11 @@ test('遊技場 shows KESO ARENA with its real mode names, opens it, and says wh
  assert.match(html,/KPはこの口座に入ります/);assert.doesNotMatch(html,/テスト版|練習用/);assert.match(html,/tabs.*nav/);
  assert.ok(existsSync(new URL('../'+html.match(/src="\.\/([^"]+)"/)[1],import.meta.url)));
 });
+test('遊技場 also opens the card game, without promising KP',()=>{
+ const html=arcadeScreen({cash:'1 KP',now:during}),deck=html.slice(html.indexOf('deck-name'));
+ assert.equal((html.match(/data-companion="deck"/g)??[]).length,2);assert.match(deck,/KPは動きません/);assert.doesNotMatch(deck,/\+\d/);
+ for(const [,src] of html.matchAll(/src="\.\/([^"]+)"/g))assert.ok(existsSync(new URL('../'+src,import.meta.url)),src);
+});
 test('the home calls it new only for its first month; the entrance stays',()=>{
  const state=createInitialState(during),kinds=now=>heroesOf(now,[],raceCard(openRaceStart(now))).map(h=>h.kind);
  assert.ok(kinds(during).includes('arcade'));assert.ok(!kinds(after).includes('arcade'));
