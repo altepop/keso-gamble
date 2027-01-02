@@ -9,7 +9,7 @@ const trio=['kobe','ishihara','vdk'];
 /** 端末側で1試合進め、操作の記録を返す。 */
 function play(seed,mode='ball',skin=i=>i){
  const map=MODES[mode].maps[seed%MODES[mode].maps.length],r=new SoloPlay('T',{mode,seed,map});let end=null,s=0;
- const m=r.join(x=>{if(x.t==='end')end=x.result;},{name:'人',trio,rate:1200,newToken:'x'});r.receive(m,{t:'lead',i:seed%3,lock:true});
+ const m=r.join(x=>{if(x.t==='end')end=x.result;},{name:'人',trio,rate:1200,newToken:'x'});['side','push','guard'].forEach((v,i)=>r.receive(m,{t:'order',i,v}));r.receive(m,{t:'lead',i:seed%3,lock:true});
  for(let n=0;n<30*400&&!end;n++){const k=n/23+seed;if(r.phase==='play'&&n%7)r.receive(m,skin({t:'in',s:++s,mx:Math.cos(k)*.9137,my:Math.sin(k*1.7)*.77713,ax:3.33333*Math.cos(k*.7),ay:4.4444*Math.sin(k),fire:n%19===0?1:0,sup:n%131===0?1:0,gad:n%211===0?1:0}));r.tick();}
  return {r,end,lead:seed%3,map};
 }
@@ -24,11 +24,11 @@ test('送る形にして戻しても、操作は1つも変わらない',()=>{
 });
 for(const mode of ['ball','vault'])test(`端末で進めた試合を、サーバーが同じ結果で確かめられる（${mode}）`,()=>{
  for(const seed of [11,12]){const a=play(seed,mode);assert.ok(a.end);const {c,m,done}=server(seed,mode);c.mapId=c.givenMap=a.map;
-  c.receive(m,{t:'go',i:a.lead});for(const x of chunks(a.r)){c.receive(m,x);for(let i=0;i<SOLO.chunk;i++)c.tick();}
+  c.receive(m,{t:'go',i:a.lead,orders:a.r.sides[0].orders});for(const x of chunks(a.r)){c.receive(m,x);for(let i=0;i<SOLO.chunk;i++)c.tick();}
   for(let i=0;i<300&&!done.length;i++)c.tick();assert.equal(done.length,1);assert.equal(c.odd,false);assert.equal(done[0].ticks,a.r.match.tick);assert.deepEqual(done[0].r.score,a.end.score);assert.equal(done[0].r.winner,a.end.winner);assert.equal(done[0].left,false);}
 });
 test('途中で電波が切れても、つなぎ直して続きから同じ結果になる。同じ記録が二度届いても進みすぎない',()=>{
- const a=play(21),{c,m,send,done}=server(21,'ball');c.mapId=a.map;c.receive(m,{t:'go',i:a.lead});const all=chunks(a.r),half=all.length>>1;
+ const a=play(21),{c,m,send,done}=server(21,'ball');c.mapId=a.map;c.receive(m,{t:'go',i:a.lead,orders:a.r.sides[0].orders});const all=chunks(a.r),half=all.length>>1;
  for(const x of all.slice(0,half)){c.receive(m,x);c.receive(m,x);for(let i=0;i<SOLO.chunk;i++)c.tick();}
  c.drop(m,send);for(let i=0;i<30*40;i++)c.tick();assert.equal(done.length,0);
  const got=[];c.join(x=>got.push(x),{name:'人',token:'t'});const at=got.find(x=>x.t==='at').n;assert.ok(at>0&&at<=half*SOLO.chunk);
@@ -36,7 +36,7 @@ test('途中で電波が切れても、つなぎ直して続きから同じ結�
  assert.equal(c.odd,false);assert.equal(done[0].ticks,a.r.match.tick);assert.equal(done[0].r.winner,a.end.winner);
 });
 test('実際の時間より速く進めた記録は、時間が追いつくまで結果にしない。来なくなったら途中離脱',()=>{
- const a=play(31),{c,m,done}=server(31,'ball');c.mapId=a.map;c.receive(m,{t:'go',i:a.lead});for(const x of chunks(a.r))c.receive(m,x);
+ const a=play(31),{c,m,done}=server(31,'ball');c.mapId=a.map;c.receive(m,{t:'go',i:a.lead,orders:a.r.sides[0].orders});for(const x of chunks(a.r))c.receive(m,x);
  assert.equal(done.length,0);assert.ok(c.got<=SOLO.ahead);c.receive(m,{t:'run',at:1e6,in:[[0,0,0,0,0,0,0]]});
  const b=server(32,'ball');b.c.receive(b.m,{t:'go',i:0});for(let i=0;i<SOLO.patience+5;i++)b.c.tick();assert.equal(b.done.length,1);assert.equal(b.done[0].left,true);
  const q=server(33,'ball');q.c.receive(q.m,{t:'go',i:0});q.c.receive(q.m,{t:'quit'});assert.equal(q.done[0].left,true);

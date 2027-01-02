@@ -53,7 +53,7 @@ export function soloLink(url,hello,onMessage,onState){
   onMessage(m);
  },s=>{if(s==='retry')fresh=true;if(s==='open'){if(room&&!dead)onState('back');return;}if(s==='retry'){if(room&&!dead)onState('away');return;}if(!room){clearTimeout(wait);onState(s);}else if(s==='replaced')onState(s);else off();});
  let fresh=false;
- const go=()=>net.send({t:'go',i:lead});
+ const go=()=>net.send({t:'go',i:lead,orders:room.sides[0].orders});
  const resend=n=>{if(lead===null)return;go();sent=n;flush(ended);};
  /** まとまった分から送る。終わった時は残りも全部送る。 */
  function flush(all=false){
@@ -62,7 +62,7 @@ export function soloLink(url,hello,onMessage,onState){
  }
  function begin({seed,map}){
   clearTimeout(wait);room=new SoloPlay(code,{mode:hello.mode,seed,map});let next=performance.now();
-  member=room.join(m=>{const t=JSON.stringify(m);queueMicrotask(()=>{if(closed)return;const x=JSON.parse(t);if(x.t==='start'&&lead===null){lead=room.sides[0].lead;go();}onMessage(x);if(x.t==='end'){ended=true;flush(true);}});},{name:hello.name,trio:hello.trio,cups:hello.cups,rate:hello.rate,newToken:'local'});
+  member=room.join(m=>{const t=JSON.stringify(m);queueMicrotask(()=>{if(closed)return;const x=JSON.parse(t);if(x.t==='start'&&lead===null){lead=room.sides[0].lead;go();}onMessage(x);if(x.t==='end'){ended=true;flush(true);}});},{name:hello.name,trio:hello.trio,cups:hello.cups,orders:hello.orders,rate:hello.rate,newToken:'local'});
   timer=setInterval(()=>{const now=performance.now();if(now-next>400)next=now;while(next<=now){room.tick();next+=1000/TICK;}if(!ended)flush();},4);
  }
  return {local:true,solo:true,send:m=>{if(room)room.receive(member,m);},close:()=>{if(closed)return;closed=true;clearTimeout(wait);clearInterval(timer);if(lead!==null&&!ended)net.send({t:'quit'});net.close();}};

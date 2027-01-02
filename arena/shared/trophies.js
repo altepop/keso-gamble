@@ -14,7 +14,8 @@ export const TITLES={
  nagoya:['一番風呂','一人で温泉','マッサージ帰り','煽り散らかし王'],
  sasaki:['ゲームは下手くそ','まるでお寿司を食べていた','西府の戦車長','青森からの脱獄'],
 };
-export const WIN={easy:4,normal:6,hard:8,human:8};
+/** 勝ちは、CPU戦でも相手の強さに関係なく8（オーナー指定）。 */
+export const WIN={easy:8,normal:8,hard:8,human:8};
 const LOSS=[[0,0],[50,1],[100,2],[200,3],[300,4],[400,5],[500,6],[600,7],[750,8],[900,10]];
 export const tierOf=n=>TIERS.findLastIndex(t=>n>=t.at);
 export const blank=()=>({n:0,best:0,streak:0,win:0,lose:0});
@@ -32,6 +33,11 @@ export function readBook(raw){
 }
 const sum=(r,k)=>Object.keys(MODES).reduce((n,m)=>n+r[m][k],0),bestOf=r=>Math.max(...Object.keys(MODES).map(m=>r[m].best));
 export const total=(book,mode)=>CHAR_IDS.reduce((n,id)=>n+(mode?book[id][mode].n:sum(book[id],'n')),0);
+/** 全キャラ・全モードを合わせた、これまでの記録。kp は、各キャラの最高記録で受け取ったごほうびの合計。 */
+export function career(book){
+ const all=CHAR_IDS.flatMap(id=>Object.keys(MODES).map(m=>book[id][m])),add=k=>all.reduce((n,r)=>n+r[k],0);
+ return {now:add('n'),win:add('win'),lose:add('lose'),streak:Math.max(...all.map(r=>r.streak)),kp:CHAR_IDS.reduce((n,id)=>n+rewardsFor(0,bestOf(book[id])).reduce((a,w)=>a+w.kp,0),0),titles:CHAR_IDS.reduce((n,id)=>n+titlesOf(id,bestOf(book[id])).length,0)};
+}
 /** 称号は、どちらのモードの最高記録でも開く。 */
 export const bestIn=bestOf;
 export const titlesOf=(id,best)=>TITLES[id].filter((_,i)=>best>=TITLE_AT[i]);

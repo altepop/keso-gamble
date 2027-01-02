@@ -23,20 +23,20 @@ export function segCircle(ax,ay,bx,by,cx,cy,rad){
  const b=fx*dx+fy*dy,q=b*b-a*c;if(q<0)return Infinity;
  const t=(-b-Math.sqrt(q))/a;return t>=0&&t<=1?t:Infinity;
 }
+// 1試合に何百万回も呼ぶので、配列を作らず、離れている物は先に外す。
 export function segRect(ax,ay,bx,by,r,pad=0){
- let lo=0,hi=1;
- for(const [a,b,min,max] of [[ax,bx,r.x-pad,r.x+r.w+pad],[ay,by,r.y-pad,r.y+r.h+pad]]){
-  const d=b-a;if(Math.abs(d)<1e-12){if(a<min||a>max)return Infinity;continue;}
-  let t0=(min-a)/d,t1=(max-a)/d;if(t0>t1)[t0,t1]=[t1,t0];
-  lo=Math.max(lo,t0);hi=Math.min(hi,t1);if(lo>hi)return Infinity;
- }
+ const x0=r.x-pad,x1=r.x+r.w+pad,y0=r.y-pad,y1=r.y+r.h+pad;
+ if(ax<x0&&bx<x0||ax>x1&&bx>x1||ay<y0&&by<y0||ay>y1&&by>y1)return Infinity;
+ let lo=0,hi=1;const dx=bx-ax,dy=by-ay;
+ if(Math.abs(dx)>=1e-12){let a=(x0-ax)/dx,b=(x1-ax)/dx;if(a>b){const t=a;a=b;b=t;}if(a>lo)lo=a;if(b<hi)hi=b;if(lo>hi)return Infinity;}
+ if(Math.abs(dy)>=1e-12){let a=(y0-ay)/dy,b=(y1-ay)/dy;if(a>b){const t=a;a=b;b=t;}if(a>lo)lo=a;if(b<hi)hi=b;if(lo>hi)return Infinity;}
  return lo;
 }
 export function distToSegment(p,a,b){
  const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);
  return hypot(p.x-a.x-dx*t,p.y-a.y-dy*t);
 }
-export const lineClear=(a,b,rects,pad=0)=>rects.every(r=>segRect(a.x,a.y,b.x,b.y,r,pad)===Infinity);
+export function lineClear(a,b,rects,pad=0){for(const r of rects)if(segRect(a.x,a.y,b.x,b.y,r,pad)!==Infinity)return false;return true;}
 export function triangle(x,y,size){
  return [90,210,330].map(d=>({x:x+cos(d*Math.PI/180)*size,y:y+sin(d*Math.PI/180)*size}));
 }

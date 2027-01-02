@@ -3,6 +3,7 @@
 import {TICK} from './config.js';
 import {Duel} from './duel.js';
 import {NO_INPUT,cleanInput} from './sim.js';
+import {cleanOrder} from './cpu.js';
 /** 1回に送る操作の数と、サーバーが待つ長さ（コマ数）。 */
 export const SOLO={chunk:TICK,ahead:TICK*10,patience:TICK*120,draft:TICK*60};
 // 0の側へ切り捨てる。四捨五入だと長さが1をわずかに超え、受け取った側でもう一度縮められてずれる。
@@ -38,7 +39,7 @@ export class SoloCheck extends Duel{
  receive(m,msg){
   if(!msg||typeof msg!=='object')return;
   if(msg.t==='ping'){m.send?.({t:'pong',c:msg.c});return;}
-  if(msg.t==='go'){if(this.phase!=='draft')return;const s=this.sides[0];if([0,1,2].includes(msg.i))s.lead=msg.i;s.lock=true;this.from=this.quietAt=this.wall;this.launch();return;}
+  if(msg.t==='go'){if(this.phase!=='draft')return;const s=this.sides[0];if([0,1,2].includes(msg.i))s.lead=msg.i;if(Array.isArray(msg.orders))s.orders=s.trio.map((_,i)=>cleanOrder(msg.orders[i]));s.lock=true;this.from=this.quietAt=this.wall;this.launch();return;}
   if(this.phase!=='play')return;
   if(msg.t==='quit'){this.abandon();return;}
   if(msg.t!=='run'||!Number.isSafeInteger(msg.at))return;
