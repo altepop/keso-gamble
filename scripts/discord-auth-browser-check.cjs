@@ -83,7 +83,7 @@ let browser;
    const body=legacy?readFileSync(resolve(__dirname,'../tests/fixtures/legacy-casino.js')):revision?require('node:child_process').execFileSync('git',['show',revision+':'+require('node:path').relative(resolve(__dirname,'..'),file)],{cwd:resolve(__dirname,'..')}):readFileSync(file);
    await route.fulfill({status:200,contentType:path.endsWith('.js')?'text/javascript':path.endsWith('.css')?'text/css':'text/html',body});
   });
-  if(['session-lost','relay-refusal'].includes(scenario))await page.clock.install(); // before the app starts its polls
+  if(['session-lost','relay-refusal'].includes(scenario)||scenario.includes('refresh-touch'))await page.clock.install(); // before the app starts its polls
   await page.goto('https://100000000000000000.discordsays.com/?frame_id=frame&instance_id=instance&platform='+(engineName==='webkit'||scenario.includes('touch')?'mobile&mobile_app_version=300.0':'desktop')+(scenario.startsWith('guild-')?'&guild_id=100000000000000100&channel_id=100000000000000101':''),scenario==='stalled-module'?{waitUntil:'commit'}:undefined);
   if(process.env.KESO_EXPECT_LEGACY_FAILURE){
    await legacyFailure;
@@ -139,7 +139,7 @@ let browser;
    const stored=await page.evaluate(()=>JSON.stringify({...localStorage,...sessionStorage}));assert.ok(!stored.includes('ephemeral-discord-access')&&!stored.includes('native-sdk-code'));assert.equal(await page.evaluate(()=>localStorage.getItem('keso-exchange-v0.2')),null);
    if(scenario.includes('touch')){
     if(scenario.includes('refresh-touch')){
-     await page.clock.install();const cdp=await ctx.newCDPSession(page),box=await page.locator('.title-start').boundingBox();
+     const cdp=await ctx.newCDPSession(page),box=await page.locator('.title-start').boundingBox();
      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2}]});
      const previousReads=stateReads,refreshed=page.waitForResponse(r=>r.url().endsWith('/state'));await page.clock.fastForward(15000);await refreshed;assert.ok(stateReads>previousReads);await page.waitForTimeout(50);
      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});

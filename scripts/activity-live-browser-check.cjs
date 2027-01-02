@@ -35,7 +35,8 @@ const server=spawn('python3',['-m','http.server','8768','--bind','127.0.0.1'],{c
  // Mリーグ predictions ended: the race group has no such tab.
  await page.locator('.nav-btn[data-screen=race]').click();assert.equal(await page.locator('.sub-tab[data-screen=mleague]').count(),0);
  // Polling: 15-second pulses; the full state only when the pulse changes or a minute has passed.
- const start=seen.length,tick=async()=>{const before=seen.length;await page.clock.runFor(15000);await new Promise(r=>setTimeout(r,300));return seen.slice(before).join('')||'-';};
+ // One second at a time: a poll that runs more often than every 15 s is still counted, without drawing 900 frames a tick.
+ const start=seen.length,tick=async()=>{const before=seen.length;for(let n=0;n<15;n++)await page.clock.fastForward(1000);await new Promise(r=>setTimeout(r,300));return seen.slice(before).join('')||'-';};
  const ticks=[];for(let i=1;i<=8;i++){if(i===6)pulse='p2';ticks.push(await tick());}
  assert.equal(seen.slice(start).filter(x=>x==='p').length,8,ticks.join(' '));
  const full=seen.slice(start).filter(x=>x==='S').length;assert.ok(full>=2&&full<=3,'full refreshes: once a minute and on the change, not every 15 s: '+ticks.join(' '));
