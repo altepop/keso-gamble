@@ -1,0 +1,30 @@
+name: KESO ARENA check
+
+on:
+  pull_request:
+    paths:
+      - 'arena/**'
+      - 'services/arena/**'
+      - 'tests/arena-*.test.js'
+      - '.github/workflows/arena-check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  arena:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: services/arena/package-lock.json
+      - run: npm --prefix services/arena ci --no-audit --no-fund
+      - run: npm --prefix services/arena run build:three -- --check
+      - run: node --test tests/arena-*.test.js
+      - run: npm --prefix services/arena run demo:prepare
+      - run: npm --prefix services/arena test

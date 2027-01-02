@@ -1,0 +1,15 @@
+{
+  // KESO PLAYとは別のCloudflareアカウントに置く（無料枠と鍵を分けるため）。D1や本番のデータには直接結び付けず、KPは署名つきの通知だけでやり取りする。
+  "name": "keso-arena-lab",
+  "main": "src/index.js",
+  "compatibility_date": "2026-10-24",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": false}, {"type": "Data", "globs": ["**/*.mp3"], "fallthrough": false}],
+  "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
+  // ROOM は記録の置き場所の名前。変えると、練習用のKPと仲間の記録が空から始まる。
+  // ARENA_KP_URL は本物のKPの接続先。秘密鍵 ARENA_KP_KEY（wrangler secret）と両方そろって動く。
+  "vars": {"PLACE": "apac-ne", "ROOM": "room-6", "ARENA_KP_URL": "https://valorant-results.tealeaforest.workers.dev"}
+}

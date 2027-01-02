@@ -53,6 +53,7 @@ import {NORMAL_CONSUMABLES,useNormalConsumable} from './relic-consumables.ts';
 import {STEAM_RELIC_PROOF_SQL,STEAM_RELIC_LIST_SQL,steamRelicListParams,STEAM_RELIC_COMMIT_GUARD,steamRelicDay,requireSteamRelicEligibility,type SteamRelicEvidence} from './steam-relic-eligibility.ts';
 import {relicCollection,type RelicCollection,type RelicItem} from './relics.ts';
 import {ensureQuizKp,receiveQuizKp,isKpParticipant,quizKpRates,quizKpLimits} from './quiz-kp.ts';
+import {arenaApi,arenaOffer,arenaTicket} from './arena-kp.ts';
 import {activityAuthAvailable,createActivityChallenge,authenticateActivity}from './discord-activity-auth.ts';
 import { initializeKp, exchangeKpCode, kpSession, revokeKpSession, kpHash } from './kp.ts';
 import type { KpEnv, KpMapping } from './kp.ts';
@@ -142,6 +143,7 @@ export async function readKpState(env:KpEnv,mapping:KpMapping,user:string){
  state.voiceRewards={...voiceState,...voicePolicy,earned:Math.max(0,Math.min(voicePolicy.slots,voiceState.paidSlots??0))*voicePolicy.amount};
  state.unite=await uniteStatus(env,mapping.guildId,user);
  state.duelCpu=await duelCpuDay(env,mapping.guildId,user);
+ state.arena=await arenaOffer(env,{guild:mapping.guildId,user});
  state.quizRates=quizKpRates;state.quizDay=new Date().toISOString().slice(0,10);state.quizLimits=quizKpLimits;state.quizCounts=Object.fromEntries(Object.keys(quizKpRates).map(mode=>[mode,quiz.filter(e=>e.day===state.quizDay&&e.mode===mode).length]));state.quizCompleted=Object.keys(quizKpLimits).filter(mode=>state.quizCounts[mode]>=quizKpLimits[mode]!);
  state.claims=rewards.map(e=>({id:e.id,activity:e.mode,reference:e.match,reward:e.amount,status:'approved',time:e.at})).concat(quiz.map(e=>({id:e.id,activity:'quiz.'+e.mode,reference:e.game,reward:e.amount,status:'approved',time:e.completed_at}))).concat(voice.map(e=>({id:e.id,activity:'voice',reference:'通話 '+e.slot+'回目',reward:e.amount,status:'approved',time:e.at}))).sort((a:{time:number},b:{time:number})=>b.time-a.time).slice(0,100);
  state.claims.push(...state.stockMarket.dividends.map((d:{day:string;amount:number;at:number})=>({id:'dividend:'+d.day,activity:'株配当',reference:d.day,reward:d.amount,status:'approved',time:d.at})));state.claims.sort((a:{time:number},b:{time:number})=>b.time-a.time);
@@ -506,6 +508,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   if(path.startsWith('/api/kp/voice/'))return voiceControl(request,env);
   if(request.method==='POST'&&path==='/api/kp/loop/reward')return receiveLoopKp(request,env,mapping);
   if(request.method==='POST'&&path==='/api/kp/quiz/reward')return receiveQuizKp(request,env,mapping);
+  if(path.startsWith('/api/kp/arena/')&&path!=='/api/kp/arena/ticket')return await arenaApi(request,env,mapping,path,response,deferPostCommit);
   if(request.method==='GET'&&path==='/api/kp/market'){const market=await prepareStocks(env,mapping.guildId);return response({...await stockView(env,market),prices:market.prices,history:market.history});}
   if(request.method==='GET'&&path==='/api/kp/status') {
     const linked=await env.DB.prepare('SELECT COUNT(*) AS n FROM kp_accounts WHERE guild=?').bind(mapping.guildId).first<{n:number}>();
@@ -532,6 +535,7 @@ export async function kpApi(request:Request,env:KpEnv,override?:KpMapping,deferP
   const token=/^Bearer ([a-f0-9]{48})$/.exec(request.headers.get('Authorization')??'')?.[1];
   const owner=token?await kpSession(env,token):null;
   if(!owner||owner.guild!==mapping.guildId||!await isKpParticipant(env,mapping,owner.user))return response({error:'接続が切れました。/valo status のコードで接続してください。'},401);
+  if(request.method==='POST'&&path==='/api/kp/arena/ticket'){const t=await arenaTicket(env,owner);return t?response(t):response({error:'アリーナのKPは準備中です。'},503);}
   if(mahjongEast)return await mahjongEastApi(request,env,owner,response);
   if(path==='/api/kp/pachinko')return pachinkoApi(request,env,owner,response);
   if(pachinkoRecords)return await pachinkoRecordsApi(request,env,owner,response);

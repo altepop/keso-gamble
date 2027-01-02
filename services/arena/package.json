@@ -1,0 +1,23 @@
+{
+  "name": "keso-arena-server",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node server.mjs",
+    "demo": "node demo.mjs",
+    "demo:prepare": "cd ../valorant-results && for f in players reward-accounts discord-config; do [ -f $f.json ] || cp $f.example.json $f.json; done",
+    "test": "node --test test/*.test.mjs",
+    "build:three": "node build-three.mjs"
+  },
+  "dependencies": {
+    "ws": "8.23.4"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2",
+    "three": "0.188.0"
+  }
+}

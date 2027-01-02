@@ -201,6 +201,20 @@ client.once('clientReady',()=>{
  setTimeout(()=>void music.warmSounds(),15_000).unref();
  if(stateOrigin)void beginRestore();
 });
+// Login can wait silently when Discord limits the host's shared address. Record why, never the token.
+client.rest.on('rateLimited',info=>console.warn('music_voice_discord_rate_limited',{route:info.route,global:info.global,scope:info.scope,retryMs:info.retryAfter??info.timeToReset}));
+client.on('error',error=>console.warn('music_voice_discord_error',{code:error?.code??error?.name??'unknown'}));
+client.on('shardDisconnect',event=>console.warn('music_voice_discord_closed',{code:event?.code??null}));
+async function reportSlowLogin(){
+ if(client.isReady())return;
+ try{
+  const response=await fetch('https://discord.com/api/v10/gateway/bot',{headers:{Authorization:'Bot '+DISCORD_BOT_TOKEN},signal:AbortSignal.timeout(8_000)});
+  const body=await response.json().catch(()=>null);
+  console.warn('music_voice_login_slow',{status:response.status,retryAfter:response.headers.get('retry-after'),global:body?.global??null,
+   code:body?.code??null,logins:body?.session_start_limit?.remaining??null,resetMs:body?.session_start_limit?.reset_after??null});
+ }catch(error){console.warn('music_voice_login_slow',{status:error?.name??'network'});}
+}
+if(configured)setTimeout(()=>void reportSlowLogin(),20_000).unref();
 if(configured)client.login(DISCORD_BOT_TOKEN).catch(()=>{
  console.error('music_voice_discord_login_failed');
  process.exitCode=1;server.close();client.destroy();

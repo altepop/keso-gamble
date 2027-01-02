@@ -1,6 +1,6 @@
 // Client-only replay of an already paid Hold & Respin bonus.
 // Every coin and respin came from the server's crypto draw inside the original single slot operation.
-import {TEMPLE_SIZE,TEMPLE_RESPINS,templeGridAt,templeCoinKP} from './slot-temple.js?v=web-f21a153b6372d2fe';
+import {TEMPLE_SIZE,TEMPLE_RESPINS,templeGridAt,templeCoinKP} from './slot-temple.js?v=web-61dea0f1e42c1699';
 const number=n=>Math.floor(n).toLocaleString('ja-JP');
 const coinFace=(bet,units)=>units>=100
  ?`<span class="maya-coin-top">${units>=300?'SOLAR':'GOLD'}</span><strong>${number(templeCoinKP(bet,units))}</strong><small>KP</small>`

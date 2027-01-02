@@ -1,0 +1,25 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {Drill,TASKS} from '../arena/shared/drill.js';
+import {CHARS,CHAR_IDS,MODES,ticks} from '../arena/shared/config.js';
+const open=char=>{const out=[],r=new Drill('T',{seed:5}),m=r.join(x=>out.push(structuredClone(x)),{name:'甲',char,newToken:'a'});let n=0;
+ return {r,out,p:()=>r.self(),foe:id=>r.match.players.find(p=>p.id===id),go(i={},k=1){for(let a=0;a<k;a++){r.receive(m,{t:'in',s:++n,...(a?{mx:i.mx,my:i.my}:i)});r.tick();}},say:x=>r.receive(m,x),last:()=>out.findLast(x=>x.t==='drill')};};
+const at=(p,x,y)=>Object.assign(p,{x,y});
+test('訓練場：全キャラに課題があり、通常の試合の地図には混ざらない',()=>{assert.deepEqual(Object.keys(TASKS).sort(),[...CHAR_IDS].sort());for(const m of Object.values(MODES))assert.ok(!m.maps.includes('drill'));for(const c of CHAR_IDS){const t=open(c);assert.equal(t.p().char,c);t.go({},60);assert.equal(t.r.phase,'play');assert.ok(t.last().tasks.every(x=>!x.done),c+'は何もしないと進まない');}});
+test('訓練場：的と味方は壁に埋まらず、撃ってくる相手は近づいた時だけ撃つ',()=>{const t=open('sasaki');for(const p of t.r.match.players)for(const w of t.r.match.wood)assert.ok(p.x<w.x-.3||p.x>w.x+w.w+.3||p.y<w.y-.3||p.y>w.y+w.h+.3,p.name);
+ t.go({},ticks(5));assert.equal(t.p().hp,CHARS.sasaki.hp);at(t.p(),16.5,10.5);t.go({},ticks(5));assert.ok(t.p().hp<CHARS.sasaki.hp);});
+test('訓練場：時間切れも勝敗もなく、ウルトは2秒でまたたまり、倒れてもすぐ戻る',()=>{const t=open('vdk');t.go({},ticks(200));assert.equal(t.r.phase,'play');assert.ok(!t.out.some(x=>x.t==='end'));t.go({sup:1,ay:2});assert.equal(t.p().charge,0);assert.ok(t.last().tasks[2].done);t.go({},ticks(2)+2);assert.equal(t.p().charge,CHARS.vdk.charge);
+ const foe=t.foe(11);foe.hp=1;at(t.p(),10.5,7);t.go({fire:1,ay:3},20);assert.equal(foe.alive,false);t.go({},ticks(2));assert.equal(foe.alive,true);assert.ok(Math.abs(foe.y-10.5)<1);});
+test('訓練場：キャラを替えると課題も替わり、知らない名前は受け付けない',()=>{const t=open('vdk');t.say({t:'pick',char:'kobe'});assert.equal(t.p().char,'kobe');assert.equal(t.last().char,'kobe');t.say({t:'pick',char:'__proto__'});assert.equal(t.p().char,CHAR_IDS[0]);});
+test('訓練場：各キャラの新しい技の課題を、実際の操作で達成できる',()=>{
+ const shoot=(t,n,x=0,y=4)=>{for(let i=0;i<n;i++){t.p().ammo=3;t.go({fire:1,ax:x,ay:y},32);}},done=t=>t.last().tasks.map(x=>x.done);
+ let t=open('vdk');at(t.p(),10.5,6.5);shoot(t,3);assert.deepEqual(done(t),[true,true,false]);
+ t=open('ishihara');at(t.p(),10.5,9);shoot(t,1,0,2);t.go({gad:1});at(t.p(),10.5,6);shoot(t,1);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('chiba');at(t.p(),10.5,9.3);shoot(t,3,0,2);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('matsumoto');at(t.p(),10.5,7);t.p().hp=1000;shoot(t,1,0,3);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('fujimura');at(t.p(),10.5,6);shoot(t,3);t.go({gad:1},25);assert.deepEqual(done(t).slice(0,3),[true,true,true]);
+ t=open('kobe');at(t.p(),10.5,4);t.go({},15);shoot(t,1,0,6);t.p().ammo=3;t.go({mx:1,fire:1,ax:0,ay:7},3);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('mechael');at(t.p(),9,10);t.go({gad:1},ticks(2)+2);at(t.p(),11,10);t.go({gad:1},2);at(t.p(),11,6);shoot(t,1);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('nagoya');at(t.p(),10.5,6.5);shoot(t,2);assert.deepEqual(done(t).slice(0,2),[true,true]);
+ t=open('sasaki');at(t.p(),16.5,11.5);t.go({},ticks(4));t.go({gad:1},ticks(2));assert.deepEqual(done(t).slice(0,2),[true,true]);
+});

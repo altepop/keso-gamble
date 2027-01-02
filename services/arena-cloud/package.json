@@ -1,0 +1,11 @@
+{
+  "name": "keso-arena-cloud-lab",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "assets": "node pack.mjs",
+    "dev": "npm run assets && wrangler dev",
+    "deploy": "npm run assets && wrangler deploy"
+  }
+}

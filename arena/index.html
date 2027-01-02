@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>KESO ARENA</title>
+<meta name="claude:search" content="Top-down 3-on-3 arena game in Japanese, held sideways like a phone brawler and playable against computer players in the browser. Pick one of nine characters with their own attack, super, gadget, trait and trophies, then play a two-goal street football match with shooting, or a mode where you crack the enemy safe before they crack yours. Bright mustard and vermilion toy-town look in 3D, with touch, mouse and keyboard controls.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c5f58">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="KESO ARENA">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./client/icon-180.png">
+<link rel="stylesheet" href="./client/style.css">
+</head>
+<body>
+<main id="app">
+ <section id="title" class="screen">
+  <header class="top">
+   <button id="tomenu" class="chip me"><b id="myname"></b><span id="total"></span></button>
+   <div id="purse" role="status" hidden></div>
+   <div id="money" aria-label="コインとワイルド点"></div>
+   <h1 aria-label="KESO ARENA"><svg class="mark" viewBox="0 0 236 112" aria-hidden="true"><g class="out"><path d="M8 14l22-4 3 17 15-20 26-3-20 27 24 25-27 4-16-17 2 18-22 4z"/><path d="M79 6l45-3 1 17-25 2 1 6 21-1v15l-20 1 1 7 25-1 1 17-46 2z"/><path d="M174 6l-3 18c-9-4-18-4-19-1 0 5 25 3 24 21-2 19-28 22-47 13l4-18c9 6 20 6 20 2 0-6-24-3-23-22 1-18 26-21 44-13z"/><circle cx="204" cy="34" r="29"/><path d="M14 72l208-10 6 38-216 8z"/></g><path class="a" d="M8 14l22-4 3 17 15-20 26-3-20 27 24 25-27 4-16-17 2 18-22 4z"/><path class="a" d="M79 6l45-3 1 17-25 2 1 6 21-1v15l-20 1 1 7 25-1 1 17-46 2z"/><path class="a" d="M174 6l-3 18c-9-4-18-4-19-1 0 5 25 3 24 21-2 19-28 22-47 13l4-18c9 6 20 6 20 2 0-6-24-3-23-22 1-18 26-21 44-13z"/><circle class="b" cx="204" cy="34" r="29"/><path class="k" d="M204 21l13 9-5 15h-16l-5-15zM199 5.500l10 0-5 7zM232 27l1 12-7-4zM218 59l-9 4 1-8zM190 59l9 4-1-8zM176 27l-1 12 7-4z"/><path class="r" d="M14 72l208-10 6 38-216 8z"/><path class="w" d="M30 101l10-26 13-1 13 25-12 1-2-5-9 1-1 5zM46 88h5l-3-7zM72 73l21-1c13 0 14 12 6 15l9 11-14 1-7-10v10l-13 1zM85 81v5c8 0 8-6 0-5zM114 71l27-1v8l-14 1v3l12-1v7l-12 1v3l15-1v8l-28 1zM147 70l12-1 11 14-1-14 12-1 2 27-12 1-12-15 1 15-12 1zM185 95l10-27 12-1 14 25-12 1-2-5-9 1-1 5zM200 82h5l-3-7z"/></svg></h1>
+   <button id="todrill" class="chip">訓練場</button>
+   <button id="full" class="chip ib" aria-label="画面を広げる" hidden></button>
+   <button id="gear" class="chip ib" aria-label="操作と設定"></button>
+  </header>
+  <nav class="side"><button id="tochars" class="tile"><b>キャラ</b><small id="triocount"></small></button><button id="togacha" class="tile"><i class="logo"></i><b>ルーレット</b></button><div id="road" role="status"></div><button id="tofriends" class="tile" hidden><b>友だち</b></button></nav>
+  <div id="stand" aria-label="連れて行く3人"></div>
+  <p id="message" role="status"></p>
+  <div id="welcome" role="dialog" aria-label="はじめての案内" hidden><b>はじめて？</b><p>1分で、動き方からゴールまで覚えられる。</p><div><button id="lessonyes" class="go">やってみる</button><button id="lessonno" class="plain">あとで</button></div></div>
+  <div id="homecall" hidden><button id="homego"><b>全画面で遊ぶ</b><span>ホーム画面に追加する</span></button><button id="homeno" aria-label="閉じる">×</button></div>
+  <div class="dock"><button id="mode" class="modecard"></button><button id="play" class="go big">対戦</button><button id="seek" class="go big">対戦</button></div>
+ </section>
+ <section id="roster" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>キャラ</h1><p id="pickhint"></p></header>
+  <div class="two"><div id="chars" role="group" aria-label="連れて行く3人"></div><div id="detail" aria-live="polite"></div></div>
+ </section>
+ <section id="modesel" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>モードを選ぶ</h1></header>
+  <div id="modes" role="radiogroup" aria-label="モード"></div>
+ </section>
+ <section id="gacha" class="screen" hidden>
+  <div class="bar"><button class="back" data-home>もどる</button><h1>ルーレット</h1><p id="wallet"></p></div>
+  <div class="spinner"><div class="wheel"><canvas id="wheel" width="560" height="560" aria-hidden="true"></canvas><svg class="pin" viewBox="0 0 40 48" aria-hidden="true"><path d="M5 5h30L20 44z"/><circle cx="20" cy="13" r="5"/></svg></div>
+   <div class="card"><p id="won" role="status"></p><button id="spin" class="go big"></button><details id="oddsbox"><summary>？ 出る確率</summary><p id="odds"></p></details><div id="wild"></div><button id="towild" class="go alt"></button></div></div>
+ </section>
+ <section id="friends" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>友だちと遊ぶ</h1></header>
+  <div class="card"><p>部屋を作って、コードを通話相手に伝えると集まれます。</p>
+   <form class="row"><label for="code">部屋コード<input id="code" maxlength="5" autocapitalize="characters" autocomplete="off" placeholder="空欄で新しい部屋"></label><button class="go">部屋に入る</button></form></div>
+ </section>
+ <section id="wider" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>大きい画面で遊ぶ</h1></header>
+  <div class="ways">
+   <div class="card"><h2>おすすめ：ホーム画面に追加</h2><ol id="homesteps"></ol><button id="install" class="go" hidden>ホーム画面に追加</button><p id="homenote"></p></div>
+   <div class="card"><h2>追加しないで、いま広げる</h2><div id="nowfull"><button id="fullnow" class="go alt">全画面にする</button><p>ほかのアプリに切り替えると、元の大きさに戻ります。</p></div><div id="nowlock"><ol><li>スマホの「画面の向きをロック」を入れる</li><li>スマホを横に持つ</li></ol><p>ゲームだけが横向きになり、アドレスやタブは端に寄ります。</p></div></div>
+  </div>
+ </section>
+ <section id="menu" class="screen" hidden>
+  <header class="bar"><button class="back" data-home>もどる</button><h1>設定と操作</h1></header>
+  <div class="card row">
+   <label for="name">名前<input id="name" maxlength="12" autocomplete="nickname"></label>
+   <label for="volume">効果音の音量<input id="volume" type="range" min="0" max="100"></label>
+   <label for="music">曲の音量<input id="music" type="range" min="0" max="100"></label>
+   <label for="padsize">ボタンの大きさ<input id="padsize" type="range" min="70" max="140"></label>
+   <label for="padlift">ボタンの高さ<input id="padlift" type="range" min="0" max="120"></label>
+   <label class="check" for="lefty"><input id="lefty" type="checkbox">左右を入れ替える</label>
+   <label class="check" for="shake"><input id="shake" type="checkbox">画面の揺れ</label>
+   <label class="check" for="buzz"><input id="buzz" type="checkbox">振動</label>
+   <label class="check" for="cross"><input id="cross" type="checkbox">PCとスマホで一緒に対戦する</label>
+   <label class="check" for="chat"><input id="chat" type="checkbox">スタンプを出す</label>
+   <label class="check" for="talk"><input id="talk" type="checkbox">せりふを出す</label>
+   <label class="check" for="low"><input id="low" type="checkbox">軽い表示</label>
+   <label class="check" for="meter"><input id="meter" type="checkbox">試合中に通信の速さを出す</label>
+  </div>
+  <div class="card" id="keycard"><div class="keyhead"><h2>キー配置（PC）</h2><button id="keyreset" class="plain">最初に戻す</button></div><div id="binds"></div><p id="keynote" role="status">変えたい操作を押してから、使いたいキーかマウスのボタンを押す。</p></div>
+  <div class="card"><button id="relesson" class="go alt">はじめての案内を見る</button></div>
+  <div class="card"><p>スマホは横画面。左半分のどこでも触れば移動。右半分を引いて狙い、離して発射。短く押すと近い敵を自動で狙う。中央へ戻して離すと取り消し。黄色がウルト、緑がガジェット（時間がたつと何度でも使える）。ボールを持つと攻撃はシュートに変わり、弾を1発使う。ウルトでのシュートは遠くまで飛ぶ。</p>
+   <p>PC：マウスで照準。キーは「キー配置」で変えられる。矢印キーでの移動と、右クリックのウルトも使える。</p></div>
+ </section>
+ <section id="match" class="screen" hidden>
+  <div id="search"><p id="searching" role="status"></p><button id="cancel" class="plain">やめる</button></div>
+  <div id="draft">
+   <header><h1>だれを動かす？</h1><p id="draftmode"></p><time id="left" aria-label="残り秒数">15</time></header>
+   <div class="gauge" aria-hidden="true"><i id="fuse"></i></div>
+   <div class="versus"><section><h2 id="n0"></h2><div id="mine" role="radiogroup" aria-label="自分が動かすキャラ"></div></section><section><h2 id="n1"></h2><div id="theirs"></div></section></div>
+   <div class="row"><button id="lock" class="go">これで決定</button><p id="draftnote" role="status"></p></div>
+  </div>
+ </section>
+ <section id="lobby" class="screen" hidden>
+  <header><h1>部屋 <span id="roomcode"></span></h1><p id="lobbynote"></p></header>
+  <div id="teams"></div>
+  <div class="row"><label for="mychar">キャラ<select id="mychar"></select></label><button id="ready" class="go"></button></div>
+  <div class="row" id="hostbox"><label for="rmode">モード<select id="rmode"></select></label><label for="rsize">人数<select id="rsize"><option value="1">1対1</option><option value="2">2対2</option><option value="3">3対3</option></select></label>
+   <button id="start" class="go">試合開始</button></div>
+  <button id="quit" class="plain">部屋を出る</button>
+ </section>
+ <section id="game" hidden>
+  <div id="stage"><canvas id="view"></canvas><canvas id="over"></canvas></div>
+  <div id="hud">
+   <div id="score"><button id="leave" aria-label="試合をやめる"></button><div id="board"><b class="t0" id="s0">0</b><div><time id="clock">2:30</time><small id="goal"></small></div><b class="t1" id="s1">0</b></div><b id="boost" hidden></b></div>
+   <div id="drillbox"><div><button id="drillprev" aria-label="前のキャラ">◀</button><b id="drillname"></b><button id="drillnext" aria-label="次のキャラ">▶</button><button id="tasktoggle" aria-expanded="false" aria-controls="tasks">お手本 <span id="taskcount"></span></button></div><small id="tasknow"></small><ol id="tasks" aria-label="やってみよう" hidden></ol></div>
+   <button id="emote" aria-label="スタンプ" aria-expanded="false"></button>
+   <div id="stamps" role="group" aria-label="スタンプを選ぶ" hidden></div>
+   <div id="bubbles" aria-hidden="true"></div>
+   <div id="lesson" role="status"><small id="lessonstep"></small><b id="lessonsay"></b><p id="lessonhint"></p></div>
+   <div id="learned" role="dialog" aria-label="案内おわり" hidden><b>これで全部！</b><p>先に2点取れば勝ち。技はキャラ画面のお手本で見られる。</p><div><button id="tofight" class="go">対戦する</button><button id="tolobby" class="plain">ロビーへ</button></div></div>
+   <div id="demobox"><b id="demoname"></b><small id="demostep"></small><p id="demosay"></p></div>
+   <div id="demotabs" role="group" aria-label="お手本を選ぶ"></div>
+   <button id="demotry" class="go">自分でやってみる</button>
+   <div id="banner" role="status"></div>
+   <div id="flash" role="alert" hidden></div>
+   <div id="pain"></div>
+   <ol id="kills" aria-label="撃破の記録"></ol>
+   <div id="call" hidden></div>
+   <div id="pop" role="status" hidden></div>
+   <small id="net"></small>
+   <div id="ask" role="dialog" aria-label="試合をやめる？" hidden><b>試合をやめる？</b><p>途中でやめると負けになり、KPももらえません。</p><div><button id="stay" class="go">続ける</button><button id="giveup" class="plain">やめる</button></div></div>
+  </div>
+  <div id="pads">
+   <div id="move" class="pad"><i></i></div>
+   <button id="gadget" class="act"><span class="logo"></span><span id="gadgetlabel"></span></button>
+   <div id="super" class="pad act"><i></i><span class="logo"></span></div>
+   <div id="attack" class="pad act"><i></i><span class="logo"></span></div>
+  </div>
+  <div id="hands" aria-hidden="true"><i id="thumb"></i><i id="finger"></i><b id="keys"></b></div>
+ </section>
+ <section id="result" class="screen" hidden>
+  <div class="podium"><h1 id="rtitle"></h1><p id="rsub"></p><div id="rteam"><canvas id="rhero" width="400" height="460"></canvas></div></div>
+  <div class="gains">
+   <div id="paid" role="status" hidden></div>
+   <div id="gain" role="status" hidden></div>
+   <div id="scouted" role="status" hidden></div>
+   <ol id="moments"></ol>
+   <details><summary>くわしい成績</summary><div class="scroll"><table><thead><tr id="heads"></tr></thead><tbody id="rows"></tbody></table></div></details>
+  </div>
+  <div class="dock" id="again"><button class="go alt" id="home">ロビーへ</button><button class="go big" id="next">もう一度</button></div>
+  <div class="dock" id="revote"><button class="go" data-vote="same">同じ組で再戦</button><button class="go alt" data-vote="mix">混ぜる</button><button class="plain" data-vote="leave">抜ける</button><p id="votes" role="status"></p></div>
+ </section>
+ <div id="sure" role="dialog" aria-label="確認" hidden></div>
+</main>
+<script src="./client/env.js"></script>
+<script type="module" src="./client/main.js"></script>
+</body>
+</html>

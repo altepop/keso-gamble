@@ -5,10 +5,11 @@ import {homeIcon} from '../js/home-icons.js';
 import {homeView} from '../js/progression-views.js';
 import {createInitialState,MARKET} from '../js/engine.js';
 import {openRaceStart,raceCard} from '../js/racing.js';
+import {ARCADE_NEW} from '../js/arcade-view.js';
 import {ICHIGEKI_SALE_START} from '../js/luxury.js';
 
 const heroOf=(...args)=>heroesOf(...args)[0];
-const LATER=ICHIGEKI_SALE_START+10*86400000,slot=openRaceStart(LATER); // no shop news then
+const LATER=Math.max(ICHIGEKI_SALE_START,ARCADE_NEW.until)+10*86400000,slot=openRaceStart(LATER); // no shop or 遊技場 news then
 const far=slot-60000-10*60000,near=slot-60000-60000,card=raceCard(slot);
 const win=(net,ago,id='w',label='アンレ')=>({id,name:'甲',label,net,time:far-ago});
 test('only wins are shown: losses, stakes and stock trades never are',()=>{
@@ -34,7 +35,7 @@ test('the page escapes names, keeps every entrance, and leaves ticking numbers o
  const state=createInitialState(far),wins=[{...win(50000,0),name:'<img src=x>'}];
  const html=homeView(state,'<nav class="bottom-nav"></nav>',{now:far,wins,race:card});
  assert.doesNotMatch(html,/<img/);
- for(const s of ['casino','race','duels','market','play','directives','stable','shop','relics','fund'])assert.match(html,new RegExp(`class="shortcut[^"]*" data-screen="${s}"`));
+ for(const s of ['casino','race','duels','market','arcade','play','directives','stable','shop','relics','fund'])assert.match(html,new RegExp(`class="shortcut[^"]*" data-screen="${s}"`));
  assert.match(html,/<nav class="shortcut-grid"/,'KESO COACH adds itself here');
  assert.equal(homeBody(state,{now:far,wins,race:card}),homeBody(state,{now:far+1000,wins,race:card}));
  assert.match(homeBody(state,{now:near,race:card}),/次のレース[\s\S]*馬券を買いに行く/);
@@ -48,7 +49,7 @@ test('countdowns and the rising stock',()=>{
 });
 
 test('every entrance line has its own picture, drawn on a full 14x14 grid',()=>{
- const names=['fund','casino','race','duels','market','play','directives','stable','shop','relics'],art=names.map(homeIcon);
+ const names=['fund','casino','race','duels','market','arcade','play','directives','stable','shop','relics'],art=names.map(homeIcon);
  assert.equal(new Set(art).size,names.length);
  for(const svg of art)assert.ok((svg.match(/<rect/g)??[]).length>50);
  const page=homeBody(createInitialState(),{now:far,race:card}),menu=page.slice(page.indexOf('shortcut-grid'));
@@ -84,7 +85,7 @@ test('the large entrances are what is hot now, each with its reason',()=>{
  assert.equal(top([...people,...one])[0],'play','one person playing a lot is not more people');
  assert.doesNotMatch(homeBody(createInitialState(far),{now:near,wins:[{...win(9000,0),label:'競馬の的中'}],race:card,sample:true}),/見本・まもなく締切/);
  const html=homeBody(createInitialState(far),{now:far,wins:people,race:card});
- assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,7);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今熱い/);
+ assert.equal((html.match(/shortcut hot-card/g)??[]).length,3);assert.equal((html.match(/shortcut board-line/g)??[]).length,8);assert.match(html,/hot-play" data-screen="play"><i class="hot-tag">今熱い/);
  assert.doesNotMatch(homeBody(createInitialState(far),{now:far,race:card}),/hot-tag/,'nothing is called hot without a reason');
 });
 test('the large cards keep their places while the member looks',()=>{
