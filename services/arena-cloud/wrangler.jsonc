@@ -7,8 +7,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "rules": [{"type": "Text", "globs": ["**/*.html"], "fallthrough": false}, {"type": "Data", "globs": ["**/*.mp3"], "fallthrough": false}],
-  "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}]},
-  "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}],
+  "durable_objects": {"bindings": [{"name": "ARENA", "class_name": "ArenaHub"}, {"name": "DECK", "class_name": "DeckRoom"}]},
+  "migrations": [{"tag": "v1", "new_sqlite_classes": ["ArenaHub"]}, {"tag": "v2", "new_sqlite_classes": ["DeckRoom"]}],
   // ROOM は記録の置き場所の名前。変えると、練習用のKPと仲間の記録が空から始まる。
   // ARENA_KP_URL は本物のKPの接続先。秘密鍵 ARENA_KP_KEY（wrangler secret）と両方そろって動く。
   "vars": {"PLACE": "apac-ne", "ROOM": "room-6", "ARENA_KP_URL": "https://valorant-results.tealeaforest.workers.dev"}

@@ -1,7 +1,7 @@
 // 本番のKPにつなぐ。試合の開始と終了、本人の入場は、署名つきでKESO PLAYのWorkerへ伝える。金額は送らない。
 // 秘密の鍵（ARENA_KP_KEY）はこのWorkerだけが持ち、対になる公開鍵は services/valorant-results/arena-kp-policy.json にある。
 const bytes=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)),b64=b=>btoa(String.fromCharCode(...new Uint8Array(b)));
-const PAGE=['session','state','aim','spin','gem','skin','wear'],DAY=86400000,AGAIN=60000;
+const PAGE=['session','state','aim','spin','gem','skin','wear','deckstate'],DAY=86400000,AGAIN=60000;
 /** 設定がなければnull（練習用の台帳を使う）。片方だけなら、練習用に見せかけて動かないよう止める。 */
 export function liveFrom(env,o={}){
  if(!env.ARENA_KP_URL&&!env.ARENA_KP_KEY)return null;if(!env.ARENA_KP_URL||!env.ARENA_KP_KEY)throw Error('KP settings are incomplete');
