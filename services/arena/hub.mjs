@@ -7,10 +7,11 @@ import {SoloCheck} from '../../arena/shared/solo.js';
 import {TICK,MODES,RULE_VERSION,ticks} from '../../arena/shared/config.js';
 import {skillOf} from '../../arena/shared/rating.js';
 import {ACTIVE,SUDDEN} from '../../arena/shared/pay.js';
+import {createWatch} from './watch.mjs';
 
 const CODE='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 export function createHub({maxRooms=20,kp=null,tracks=null,pace=10000,newMatch=randomUUID,log=()=>{}}={}){
- const rooms=new Map(),waiting=[],stats={ticks:[],bytes:0};
+ const rooms=new Map(),waiting=[],stats={ticks:[],bytes:0},watch=createWatch({rooms,log});
  // 1人ぶんの支払い。倍率と金額はWorkerが決め、ここは「誰が・何で・どう終わったか」だけを伝える。
  // 始めてはやめるを繰り返してもD1へ書き続けないよう、同じ人の開始は10秒に1回まで。
  const say=(m,msg)=>m.send?.(msg),recent=new Map(),ending=new Map(),active=new Map();
@@ -39,21 +40,21 @@ export function createHub({maxRooms=20,kp=null,tracks=null,pace=10000,newMatch=r
   ending.set(m.session,job);job.then(()=>{if(ending.get(m.session)===job)ending.delete(m.session);});return job;};
  /** トロフィーの増え方に使う、相手の強さ。 */
  const foeOf=(room,m)=>{const team=room.teamOf(m);if(room.match.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!room.sides)return room.config.level;if(room.sides[1].cpu&&room.foeSkill()>1)return 'hard';const k=skillOf(room.sides[1-team].rate);return k<.34?'easy':k<.8?'normal':'hard';};
- const onStart=room=>{room.boosted=0;room.boostAt=null;const match=newMatch();if(kp)for(const m of room.members)if(m.session&&m.inMatch)begin(room,m,room.match.players.find(p=>p.id===m.id).char,match).catch(()=>{});else if(m.look&&m.inMatch){const meta=room.meta;kp.look({session:m.look}).then(r=>{if(room.meta===meta)dress(room,m,r.wear);},()=>{});}};
- const onDone=(room,r)=>{for(const m of room.members)if(m.kp||tracks&&m.inMatch){
+ const onStart=room=>{room.boosted=0;room.boostAt=null;const match=newMatch();if(kp)for(const m of room.members)if(m.session&&m.inMatch)begin(room,m,room.match.players.find(p=>p.id===m.id).char,match).catch(()=>{});else if(m.look&&m.inMatch){const meta=room.meta;kp.look({session:m.look}).then(r=>{if(room.meta===meta)dress(room,m,r.wear);},()=>{});}watch.begun();};
+ const onDone=(room,r)=>{watch.ended(room,r);for(const m of room.members)if(m.kp||tracks&&m.inMatch){
   if(room.odd)log('solo mismatch',room.id);const len=room.match.tick,team=room.teamOf(m),here=!room.left&&(!!m.send||room.clock-m.gone<ticks(10));
   const outcome=!here?'quit':r.void?'void':m.busy<len*ACTIVE?'idle':r.winner===null?'draw':r.winner===team?'win':'lose',foe=foeOf(room,m);
   if(m.inMatch)tracks?.finish(room,m.id,outcome,foe);if(m.kp)settle(m,outcome,{mode:room.match.mode,foe});}};
  const newRoom=(Kind=Room,extra={})=>{if(rooms.size>=maxRooms)return null;let id;do id=Array.from({length:5},()=>CODE[randomInt(CODE.length)]).join('');while(rooms.has(id));
-  const o={...extra,onStart,onDone,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))},r=new Kind(id,o);if(tracks){const after=r.after.bind(r);r.after=()=>{after();tracks.watch(r);};}
+  const o={...extra,onStart,onDone,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))},r=new Kind(id,o),after=r.after.bind(r),all=r.all.bind(r);r.after=()=>{after();tracks?.watch(r);watch.take(r);};r.all=msg=>{all(msg);watch.note(r,msg);};
   rooms.set(id,r);log('room opened',id);wake();return r;};
  /** ws: send(text)・close(code,reason)・ready()・backlog() を持つ接続。受信と切断は、返した receive と closed へ渡す。 */
  function open(ws){
-  let room=null,member=null,ticket=null,budget=120,at=Date.now();wake();
+  let room=null,member=null,ticket=null,viewer=null,budget=120,at=Date.now();wake();
   const send=msg=>{if(!ws.ready())return;
    // 受信が追いつかない端末には古い状態を積まず、その回の写しを飛ばす。
    if(msg.t==='snap'&&ws.backlog()>65536)return;const text=JSON.stringify(msg);stats.bytes+=text.length;ws.send(text);};
-  const timer=setTimeout(()=>{if(!member)ws.close(4000,'join timeout');},10000);
+  let timer=setTimeout(()=>{if(!member)ws.close(4000,'join timeout');},10000);
   const enter=(to,msg,token=null)=>{const m=to.join(send,{name:msg.name,rate:msg.rate,trio:msg.trio,cups:msg.cups,orders:msg.orders,token,newToken:randomBytes(16).toString('hex')});if(!m)return false;
    // 同じ席への二重接続は後から来た方を残す。
    room=to;member=m;if(kp&&typeof msg.session==='string')m.session=msg.session;if(kp?.look&&typeof msg.look==='string')m.look=msg.look;m.replaced=()=>ws.close(4001,'replaced');if(m.kp?.mult&&!m.kp.done){send({t:'kp'});if(to.boosted)send({t:'boost',mult:to.boosted});}return true;};
@@ -63,6 +64,12 @@ export function createHub({maxRooms=20,kp=null,tracks=null,pace=10000,newMatch=r
    let msg;try{msg=JSON.parse(raw);}catch{return;}
    if(member){room.receive(member,msg);return;}
    if(msg?.t==='ping'){send({t:'pong',c:msg.c});return;}
+   // 観戦。一覧を見ている間は数秒ごとに聞き直す。聞かなくなった接続は閉じる。
+   if((msg?.t==='live'||msg?.t==='watch')&&!ticket){
+    clearTimeout(timer);viewer??={send,close:()=>ws.close(4000,'watch timeout')};
+    const no=msg.t==='watch'?watch.start(viewer,msg.id,msg.who):(watch.drop(viewer),null);if(no)send({t:'nowatch',code:no});
+    if(msg.t==='live'||no){timer=setTimeout(()=>ws.close(4000,'watch timeout'),20000);send({t:'live',list:watch.list()});}wake();return;}
+   if(viewer)return;
    if(msg?.t==='find'){
     // クロスプレイなしの人は、同じ種類の端末（PCどうし・スマホどうし）とだけ組む。端末の種類は自己申告。
     // 同じモードで待っている人のうち、レートが一番近い相手と組む。
@@ -82,17 +89,17 @@ export function createHub({maxRooms=20,kp=null,tracks=null,pace=10000,newMatch=r
    if(!to){send({t:'error',code:code?'no-room':'full'});return;}
    if(!enter(to,msg,typeof msg.token==='string'?msg.token:null))send({t:'error',code:'room-full'});
   };
-  return {receive,closed:()=>{clearTimeout(timer);quit();if(member)room.drop(member,send);member=null;}};
+  return {receive,closed:()=>{clearTimeout(timer);quit();if(viewer)watch.drop(viewer);if(member)room.drop(member,send);member=null;}};
  }
  // タイマーの誤差を溜めないよう、経過時間から回すべき回数を決める。部屋がない間は止める。
  let next=0,timer=null;
  function step(){
   timer=null;const now=performance.now();if(now-next>500)next=now;
-  while(next<=now){const t=performance.now();for(const r of [...rooms.values()])try{r.tick();sudden(r);}catch(e){console.error('room failed',r.id,e);for(const m of r.members)settle(m,'void');r.all({t:'error',code:'crashed'});rooms.delete(r.id);}
+  while(next<=now){const t=performance.now();for(const r of [...rooms.values()])try{r.tick();sudden(r);}catch(e){console.error('room failed',r.id,e);for(const m of r.members)settle(m,'void');r.all({t:'error',code:'crashed'});watch.lost(r);rooms.delete(r.id);}watch.tick();
    stats.ticks.push(performance.now()-t);if(stats.ticks.length>9000)stats.ticks.shift();next+=1000/TICK;}
   wake();
  }
- function wake(){if(timer||!rooms.size)return;const now=performance.now();if(now-next>500)next=now;timer=setTimeout(step,Math.max(1,next-now));}
- const close=async()=>{await Promise.race([Promise.all([...rooms.values()].flatMap(r=>r.phase==='play'?r.members.map(m=>settle(m,'void')):[])),new Promise(r=>setTimeout(r,4000))]);clearTimeout(timer);rooms.clear();};
+ function wake(){if(timer||!rooms.size&&!watch.busy)return;const now=performance.now();if(now-next>500)next=now;timer=setTimeout(step,Math.max(1,next-now));}
+ const close=async()=>{await Promise.race([Promise.all([...rooms.values()].flatMap(r=>r.phase==='play'?r.members.map(m=>settle(m,'void')):[])),new Promise(r=>setTimeout(r,4000))]);clearTimeout(timer);rooms.clear();watch.clear();};
  return {rooms,stats,open,close};
 }

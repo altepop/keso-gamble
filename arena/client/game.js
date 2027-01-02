@@ -5,7 +5,7 @@ import {moveStep,solidOf} from '../shared/sim.js';
 // 他者は少し過去を描く。届き方が乱れる回線ほど、止まって見えないように過去を長くする（コマ数。1コマは1/30秒）。
 const DELAY={min:2.6,max:8,ahead:3},STALL=.45;
 export class Game{
- constructor(start,link){this.meta=start.meta;this.team=start.team;this.me=start.me;this.map=MAPS[start.meta.mapId];this.info=Object.fromEntries(start.meta.players.map(p=>[p.id,p]));
+ constructor(start,link){this.meta=start.meta;this.team=start.team;this.me=start.me;this.watch=start.watch;this.map=MAPS[start.meta.mapId];this.info=Object.fromEntries(start.meta.players.map(p=>[p.id,p]));
   Object.assign(this,{link,snaps:[],clock:0,seq:0,pending:[],pred:null,prev:null,off:{x:0,y:0},acc:0,events:[],corrections:[],time:0,heard:0,best:null,late:0,delay:3,shots:[],lag:.1,rate:start.meta.demo?PACE:1});}
  get view(){return this.snaps.at(-1);}
  self(){return this.view?.players.find(p=>p.id===this.me);}
