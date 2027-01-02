@@ -9,7 +9,7 @@ import {skillOf} from '../../arena/shared/rating.js';
 import {ACTIVE,SUDDEN} from '../../arena/shared/pay.js';
 
 const CODE='ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,log=()=>{}}={}){
+export function createHub({maxRooms=20,kp=null,tracks=null,pace=10000,newMatch=randomUUID,log=()=>{}}={}){
  const rooms=new Map(),waiting=[],stats={ticks:[],bytes:0};
  // 1人ぶんの支払い。倍率と金額はWorkerが決め、ここは「誰が・何で・どう終わったか」だけを伝える。
  // 始めてはやめるを繰り返してもD1へ書き続けないよう、同じ人の開始は10秒に1回まで。
@@ -40,11 +40,12 @@ export function createHub({maxRooms=20,kp=null,pace=10000,newMatch=randomUUID,lo
  /** トロフィーの増え方に使う、相手の強さ。 */
  const foeOf=(room,m)=>{const team=room.teamOf(m);if(room.match.players.some(p=>p.team!==team&&!p.cpu))return 'human';if(!room.sides)return room.config.level;if(room.sides[1].cpu&&room.foeSkill()>1)return 'hard';const k=skillOf(room.sides[1-team].rate);return k<.34?'easy':k<.8?'normal':'hard';};
  const onStart=room=>{room.boosted=0;room.boostAt=null;const match=newMatch();if(kp)for(const m of room.members)if(m.session&&m.inMatch)begin(room,m,room.match.players.find(p=>p.id===m.id).char,match).catch(()=>{});else if(m.look&&m.inMatch){const meta=room.meta;kp.look({session:m.look}).then(r=>{if(room.meta===meta)dress(room,m,r.wear);},()=>{});}};
- const onDone=(room,r)=>{for(const m of room.members)if(m.kp){
+ const onDone=(room,r)=>{for(const m of room.members)if(m.kp||tracks&&m.inMatch){
   if(room.odd)log('solo mismatch',room.id);const len=room.match.tick,team=room.teamOf(m),here=!room.left&&(!!m.send||room.clock-m.gone<ticks(10));
-  settle(m,!here?'quit':r.void?'void':m.busy<len*ACTIVE?'idle':r.winner===null?'draw':r.winner===team?'win':'lose',{mode:room.match.mode,foe:foeOf(room,m)});}};
+  const outcome=!here?'quit':r.void?'void':m.busy<len*ACTIVE?'idle':r.winner===null?'draw':r.winner===team?'win':'lose',foe=foeOf(room,m);
+  if(m.inMatch)tracks?.finish(room,m.id,outcome,foe);if(m.kp)settle(m,outcome,{mode:room.match.mode,foe});}};
  const newRoom=(Kind=Room,extra={})=>{if(rooms.size>=maxRooms)return null;let id;do id=Array.from({length:5},()=>CODE[randomInt(CODE.length)]).join('');while(rooms.has(id));
-  const o={...extra,onStart,onDone,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))},r=new Kind(id,o);
+  const o={...extra,onStart,onDone,seed:randomInt(2**30),onEmpty:()=>{rooms.delete(id);log('room closed',id);},onResult:x=>log('result',JSON.stringify({id:x.matchId,winner:x.winner,score:x.score,ticks:x.ticks,void:!!x.void}))},r=new Kind(id,o);if(tracks){const after=r.after.bind(r);r.after=()=>{after();tracks.watch(r);};}
   rooms.set(id,r);log('room opened',id);wake();return r;};
  /** ws: send(text)・close(code,reason)・ready()・backlog() を持つ接続。受信と切断は、返した receive と closed へ渡す。 */
  function open(ws){
