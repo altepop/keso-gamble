@@ -4,7 +4,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {kpSchema} from '../src/kp.ts';
 import type {KpEnv} from '../src/kp.ts';
 import {arenaApi,arenaOffer,arenaTicket,boostOf,ensureArenaKp} from '../src/arena-kp.ts';
-import {DECK_RELEASE_UNTIL,queueDeckRelease} from '../src/deck-posts.ts';
+import {DECK_RELEASE_FROM,DECK_RELEASE_UNTIL,queueDeckRelease} from '../src/deck-posts.ts';
 import {ensurePosts} from '../src/racing-posts.ts';
 import {ledgerHistory} from '../src/kp-history.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
@@ -68,7 +68,7 @@ test('KESOMINION：募集は本人の名前で投稿し、3分に1回まで。�
  }finally{globalThis.fetch=real;}
 });
 test('KESOMINION：公開のお知らせは1回だけ。期限を過ぎたら出さない',async()=>{
- const f=fixture();await ensurePosts(f.env);await queueDeckRelease(f.env,DECK_RELEASE_UNTIL);assert.equal(f.posts().length,0);
+ const f=fixture();await ensurePosts(f.env);await queueDeckRelease(f.env,DECK_RELEASE_FROM-1);await queueDeckRelease(f.env,DECK_RELEASE_UNTIL);assert.equal(f.posts().length,0);
  for(let i=0;i<3;i++)await queueDeckRelease(f.env,DECK_RELEASE_UNTIL-1000+i);assert.equal(f.posts().length,1);assert.ok(f.posts()[0]!.length<2000);
 });
 /** 出したい倍率になる試合IDを探す。本物の抽選をそのまま使う。 */

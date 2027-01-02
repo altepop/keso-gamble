@@ -13,7 +13,7 @@ const yen=(n:number)=>n.toLocaleString('ja-JP');
 const button=(label:string,url:string)=>[{type:1,components:[{type:2,style:5,label,emoji:{name:'🃏'},url}]}];
 const count=(n:unknown,min:number,max:number):n is number=>Number.isInteger(n)&&(n as number)>=min&&(n as number)<=max;
 
-export const DECK_RELEASE_ID='deck-release:20270102',DECK_RELEASE_UNTIL=Date.parse('2027-01-10T00:00:00+09:00');
+export const DECK_RELEASE_ID='deck-release:20270102',DECK_RELEASE_FROM=Date.parse('2027-01-02T00:00:00+09:00'),DECK_RELEASE_UNTIL=Date.parse('2027-01-10T00:00:00+09:00');
 export const DECK_RELEASE=[
  '🃏 **新作カードゲーム『KESOMINION（ケソミニオン）』公開！**',
  '小銭7枚と空き家3枚から始めて、カードを買い足し、集落を丸ごと買い占めるデッキ構築ゲーム。',
@@ -26,7 +26,7 @@ export const DECK_RELEASE=[
  '📍 下のボタンか、KESO PLAYの「遊ぶ → 遊技場」から',
 ].join('\n');
 export async function queueDeckRelease(env:KpEnv,now:number){
- if(now<DECK_RELEASE_UNTIL)await enqueue(env,DECK_RELEASE_ID,DECK_RELEASE,now,undefined,button('KESOMINIONで遊ぶ',DECK_PAGE));
+ if(now>=DECK_RELEASE_FROM&&now<DECK_RELEASE_UNTIL)await enqueue(env,DECK_RELEASE_ID,DECK_RELEASE,now,undefined,button('KESOMINIONで遊ぶ',DECK_PAGE));
 }
 /** 募集を1件ためる。続けて押された時は投稿しない。 */
 export async function queueDeckCall(env:KpEnv,user:string,body:Record<string,unknown>,now:number):Promise<{error:string}|{posted:boolean}>{
