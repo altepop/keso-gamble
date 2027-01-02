@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.40';
+export const RULE_VERSION='arena-0.41';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -34,10 +34,10 @@ export const CHARS={
   trait:{type:'mark',name:'2番手',need:3,last:4,damage:800,text:'VDKが当てた敵に印が付く。続けて味方かVDKが当てるたびに増え、3つたまるとはじけて800ダメージ。味方と同じ敵を撃つほど早い。'}},
  ishihara:{color:'#7ed03c',play:'殴ってためて、銃に替えて撃ち抜く',name:'石原',kind:'尖り',hard:3,weapon:'近接＋銃',skill:'スタック管理。近接でためた段階を、銃に替えて使う',title:'リセマラ中のアセンダント',role:'殴ってためて撃つ',hp:5500,speed:2.85,reload:1.15,charge:5,range:2.4,
   attack:{type:'slash',name:'職場ぎらいパンチ',damage:700,arc:.8,text:'狭い範囲を殴るので、しっかり狙う必要がある。最初はとても弱いが、当てるたびにエスカレーションが1段階上がって強くなる。'},
-  alt:{weapon:'銃',range:7.5,reload:1.2,attack:{type:'single',name:'アセンダント撃ち',damage:850,spend:.8,speed:17,radius:.13,text:'リセマラで銃に替えた時の攻撃。遠くまで届く1発。段階を1つ使って威力が80%増える。段階がないと弱い。'}},
+  alt:{weapon:'銃',range:7.5,reload:1.2,attack:{type:'single',name:'アセンダント撃ち',damage:850,spend:.8,speed:17,radius:.13,text:'リセマラで銃に替えた時の攻撃。遠くまで届く1発。段階が高いほど重く、撃つたびに1段階使う。最大の5段階で撃った1発は、敵も壁も貫く。段階がないと弱い。'}},
   super:{type:'horse',name:'不労所得',damage:1500,rise:.12,width:1.5,distance:8,push:2,delay:.7,speed:12,range:8,text:'職場が嫌いなので自分は働かず、馬が走る。敵を2マス押し出し、壁も壊す。エスカレーションの段階を全部使い、1段階ごとに威力が12%増える。'},
   gadget:{type:'reroll',name:'リセマラ',cool:1.5,every:10,heal:.3,charge:2,text:'引き直して近接と銃を入れ替える。10秒に1回は抽選も付き、「弾が満タン」「HP30%回復」「ウルトゲージ2回ぶん」「はずれ」のどれかが出る。'},
-  trait:{type:'escalate',name:'エスカレーション',max:5,kill:2,last:4,damage:.25,cut:.07,speed:.05,text:'近接を当てると1段階、敵を倒すと2段階上がる。最大5段階で、ダメージ125%増・足25%増・受けるダメージ35%減。4秒ためないと1段階ずつ下がる。銃と不労所得で使う。'}},
+  trait:{type:'escalate',name:'エスカレーション',max:5,kill:2,last:4,damage:.25,cut:.07,speed:.05,text:'近接を当てると1段階、敵を倒すと2段階上がる。最大5段階で、ダメージ125%増・足25%増・受けるダメージ35%減。4秒ためないと1段階ずつ下がる。最大で銃に替えると、最初の1発が敵も壁も貫く。'}},
  chiba:{color:'#1f7a5a',play:'近づくほど、扇がまとめて当たる',name:'千葉ゆうや',kind:'無難',hard:2,weapon:'扇撃ち',title:'文句の多いコメ天',role:'扇形にばらまく',hp:5000,speed:2.8,reload:1.6,charge:6,range:6,
   attack:{type:'burst',name:'文句打牌',damage:335,count:3,fan:3,arc:.62,gap:.16,speed:10,radius:.13,text:'文句と一緒に、牌を扇形に3枚ずつ3回続けて投げる。遠くでは広がり、近いほどまとめて当たる。'},
   super:{type:'triangle',name:'聴牌',damage:2400,size:2.4,edge:.25,delay:.9,range:7,text:'三角形の「辺」だけが痛い。中心は安全。中の壁と草は消える。'},
