@@ -333,3 +333,10 @@ body:not(.short) .side{width:150px;gap:26px;padding-top:40px}body:not(.short) #t
 .short #mine .pickme canvas{aspect-ratio:2/1}.short #mine .pickme{padding-bottom:4px}.tiny #mine .pickme canvas{aspect-ratio:5/2}
 .short #draft header h1{white-space:nowrap}
 .tiny #draft header h1{flex:none}
+/* 観戦 */
+#towatch em{font-style:normal;min-width:22px;height:22px;line-height:22px;padding:0 6px;border-radius:11px;background:#e2452c;text-align:center;font-size:14px}#towatch[hidden],#towatch em[hidden]{display:none}
+#lives{display:grid;gap:12px}#lives .empty{text-align:center;padding:40px 0;font-size:17px}.livecard{display:flex;align-items:center;gap:16px;flex-wrap:wrap}.livecard>div:first-child{display:grid;gap:2px;min-width:170px;flex:1}.livecard>div:first-child>b{font-size:26px;line-height:1.1;color:var(--sun)}.livecard>div:first-child span{font-size:14px;font-family:var(--ui);font-weight:700}
+.who{display:flex;gap:10px;flex-wrap:wrap}.watchme{display:grid;grid-template-columns:52px auto auto;grid-template-rows:auto auto;column-gap:10px;align-items:center;min-height:64px;padding:5px 12px 5px 6px;border:3px solid var(--ink);border-radius:6px;background:var(--paper);color:var(--ink);text-align:left;cursor:pointer}.watchme canvas{grid-row:1/3;width:52px;height:52px;border:2px solid var(--ink);border-radius:5px;background:var(--look)}.watchme b{font-size:17px;line-height:1.2;max-width:9em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.watchme small{grid-column:2;font-size:13px}.watchme em{grid-column:3;grid-row:1/3;font-style:normal;font-weight:900;background:#ffc414;border:2px solid var(--ink);border-radius:5px;padding:6px 12px}
+#eyes{position:absolute;left:calc(max(8px,var(--sl)) + 56px);top:calc(max(6px,var(--st)) + 52px);font-size:14px;font-weight:700;text-shadow:0 1px 3px #000}#eyes[hidden]{display:none}
+.watching #pads,.watching #emote,.watching #pain{display:none}.watching #leave{width:48px;height:48px}.watching #leave .ico{width:24px;height:24px}
+#rewatch p{margin:0;flex:1;font-size:14px;font-family:var(--ui);font-weight:700}#rewatch[hidden]{display:none}

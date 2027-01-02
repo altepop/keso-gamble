@@ -73,7 +73,7 @@ export class Renderer{
  }
  /** 1人を組み立てて舞台に置く。スキンが後から届いた時は、その人だけ作り直す。 */
  dress(p){
-  const old=this.actors[p.id],m=character(p.char,p.team,p.skin),ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===this.game.me?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);
+  const old=this.actors[p.id],m=character(p.char,p.team,p.skin),ring=this.flat(p.team?new T.RingGeometry(.4,.5,28):new T.RingGeometry(.4,.52,3),p.id===(this.game.watch??this.game.me)?'#ffffff':TEAM_COLORS[p.team],.035);ring.material.depthTest=false;ring.renderOrder=2;m.scale.setScalar(1.18);m.add(ring);
   if(old){m.position.copy(old.position);m.rotation.copy(old.rotation);m.visible=old.visible;const {body,legs,tank,arms,white,lit,...keep}=old.userData;Object.assign(m.userData,keep);this.scene.remove(old);old.traverse(o=>{if(o.userData.own){o.geometry.dispose();o.material.dispose();}});}
   this.scene.add(m);this.actors[p.id]=m;
  }
@@ -86,14 +86,14 @@ export class Renderer{
   const dpr=Math.min(devicePixelRatio||1,this.low?1:2);this.gl.setPixelRatio(dpr);this.gl.setSize(w,h,false);this.over.width=w*dpr;this.over.height=h*dpr;this.ctx.setTransform(dpr,0,0,dpr,0,0);
  }
  camera(dt,aim){
-  const {map}=this.game,p=this.shown?.find(x=>x.id===this.game.me&&x.x!==undefined);let tx=map.w/2,ty=map.h/2;
+  const {map}=this.game,p=this.shown?.find(x=>x.id===(this.game.watch??this.game.me)&&x.x!==undefined);let tx=map.w/2,ty=map.h/2;
   if(p){tx=p.x;ty=p.y;
    // 狙撃は射程が画面より長いので、狙った方向へ視点を寄せる。
-   const far=!this.game.meta.demo&&aim?.key==='fire'&&CHARS[this.game.info[p.id].char].range>8&&this.game.view.ball?.o!==p.id;if(far)ty+=aim.y/(Math.hypot(aim.x,aim.y)||1)*4;}else if(this.focus&&this.game.me!==null){tx=this.focus.x;ty=this.focus.y;}
-  // 観戦中はボールを追う。
+   const far=!this.game.meta.demo&&aim?.key==='fire'&&CHARS[this.game.info[p.id].char].range>8&&this.game.view.ball?.o!==p.id;if(far)ty+=aim.y/(Math.hypot(aim.x,aim.y)||1)*4;}else if(this.focus&&(this.game.me!==null||!this.game.view?.ball)){tx=this.focus.x;ty=this.focus.y;}
+  // 見ている人が倒れている間と、友だちの部屋で次を待っている間は、ボールを追う。
   else if(this.game.me===null&&this.game.view?.ball){tx=this.game.view.ball.x;ty=this.game.view.ball.y;}
   tx=map.w/2+Math.max(-1,Math.min(1,(tx-map.w/2)*.12));const lead=this.flip?-1.5:1.5;ty=Math.min(map.h-4.3,Math.max(4.3,ty+lead));
-  if(!this.focus)this.focus={x:tx,y:ty};const k=1-Math.exp(-dt*(this.game.me===null?3.5:10));this.focus.x+=(tx-this.focus.x)*k;this.focus.y+=(ty-this.focus.y)*k;
+  if(!this.focus)this.focus={x:tx,y:ty};const k=1-Math.exp(-dt*(this.game.watch!==undefined?7:this.game.me===null?3.5:10));this.focus.x+=(tx-this.focus.x)*k;this.focus.y+=(ty-this.focus.y)*k;
   this.punch=(this.punch??0)*Math.exp(-dt*7);const d=(map.w+2)/2/Math.tan(FOV/2)*9/16*(1-.07*this.punch),a=LIFT,s=this.flip?-1:1;this.shake*=Math.exp(-dt*9);const j=()=>(Math.random()-.5)*this.shake;
   this.cam.position.set(this.focus.x+j(),Math.sin(a)*d,-this.focus.y+Math.cos(a)*d*s);this.cam.lookAt(this.focus.x+j()*.3,.3,-this.focus.y);this.cam.updateMatrixWorld();
  }
