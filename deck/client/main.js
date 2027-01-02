@@ -20,8 +20,11 @@ const who=s=>s===S()?'あなた':esc(room.members[s]?.name??'');
 // ---- 札 ----
 const ALL=Object.keys(CARDS),BACK='<span class="back" aria-hidden="true"></span>';
 const tone=c=>is(c,'curse')?'curse':is(c,'attack')?'attack':is(c,'reaction')?'reaction':is(c,'treasure')?'treasure':is(c,'victory')?'victory':'action';
+/** 名前を折ってよい所。ほかでは折らず、入りきらない札では、いちばん長い行（--len、全角1字＝1）に合わせて字を小さくする。 */
+const FOLD=/の(?=.)|訳は/;
+const nameLen=t=>Math.max(...t.replace(FOLD,'$&\n').split('\n').map(x=>[...x.replace(/\uFE0F/g,'')].reduce((n,ch)=>n+(ch<'\u0080'?.66:/[‼⁉]/.test(ch)?1.35:1),0))).toFixed(2);
 function tag(n,{attr='',cls='',count=null,cost=true,label=''}={}){
- const c=CARDS[n],at=ALL.indexOf(n);return `<button type="button" class="tag ${tone(n)} ${c.set==='keso'?'new':''} ${cls}" ${attr} aria-label="${esc(c.name)}${cost?`、${c.cost}コイン`:''}${count!==null?`、残り${count}枚`:''}${label}"><span class="art" style="--x:${at%8};--y:${Math.floor(at/8)}"></span><span class="name"><span>${esc(c.name).replace(/の(?=.)/,'の<wbr>')}</span></span><span class="kind">${c.types.map(t=>TYPE_NAMES[t]).join('・')}</span>${cost?`<span class="cost">${c.cost}</span>`:''}${count!==null?`<span class="count">${count}</span>`:''}</button>`;
+ const c=CARDS[n],at=ALL.indexOf(n);return `<button type="button" class="tag ${tone(n)} ${c.set==='keso'?'new':''} ${cls}" ${attr} aria-label="${esc(c.name)}${cost?`、${c.cost}コイン`:''}${count!==null?`、残り${count}枚`:''}${label}"><span class="art" style="--x:${at%8};--y:${Math.floor(at/8)}"></span><span class="name"><span style="--len:${nameLen(c.name)}">${esc(c.name).replace(FOLD,'$&<wbr>')}</span></span><span class="kind">${c.types.map(t=>TYPE_NAMES[t]).join('・')}</span>${cost?`<span class="cost">${c.cost}</span>`:''}${count!==null?`<span class="count">${count}</span>`:''}</button>`;
 }
 const rules=n=>{const c=CARDS[n];return `<p class="types">${c.types.map(t=>TYPE_NAMES[t]).join('・')}・${c.cost}コイン${c.set==='keso'?'・新弾':''}</p><p class="text">${esc(c.text).replace(/\n――\n/g,'<hr>').replace(/\n/g,'<br>')}</p>`;};
 function toast(t){toastBox.textContent=t;toastBox.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>toastBox.classList.remove('on'),2200);}
@@ -62,7 +65,7 @@ function hear(m){
  if(view&&!view.over)paid=null;if(!view){seen=-1;known=new Set();lastMove=-1;draw();return;}
  if(view.move!==lastMove||!was){focus=null;picked=[];lastMove=view.move;}
  const fresh=seen<0?[]:view.log.filter(e=>e.i>seen);if(view.log.length&&view.log.at(-1).i<seen){known=new Set();}seen=view.log.at(-1)?.i??0;moves=fresh;
- for(const e of fresh){if(e.k==='spin')spin(e,who(e.s));else if(e.k==='block')toast(`${room.members[e.s].name}は居留守`);else if(e.k==='push'&&e.to===view.seat){toast(`${room.members[e.s].name}から「${CARDS[e.c[0]].name}」を押しつけられた`);play('bad');}}
+ for(const e of fresh){if(e.k==='spin')spin(e,who(e.s));else if(e.k==='block')toast(`${room.members[e.s].name}は正式に逃げ`);else if(e.k==='push'&&e.to===view.seat){toast(`${room.members[e.s].name}から「${CARDS[e.c[0]].name}」を押しつけられた`);play('bad');}}
  const last=fresh.at(-1);if(fresh.some(e=>e.k==='buy'))play('buy');else if(fresh.some(e=>e.k==='pay'))play('coin');else if(fresh.some(e=>e.k==='play'))play('card');
  const mine=view.ask?.seat===view.seat;if(mine&&view.ask.kind==='turn'&&was?.ask?.seat!==view.seat&&was)play('mine');
  if(view.over&&last&&last.k==='end'){play(view.over.winners.includes(view.seat)?'win':'bad');draw();result();return;}
@@ -150,7 +153,7 @@ const HOWTO=`<h2>遊び方</h2><p class="lead">小銭7枚と空き家3枚から�
 <ol class="steps"><li><b>アクション</b>手札のアクションを1枚使えます。「アクション +1」と書いてあれば、続けてもう1枚。</li><li><b>購入</b>財宝を出してコインにし、場のカードを1枚買います。買ったカードは捨て札へ。</li><li><b>片づけ</b>使った物も残った手札も全部捨てて、5枚引きます。山札が切れたら、捨て札を切り直します。買ったカードは、ここで回ってきます。</li></ol>
 <h3>KP</h3><p>KESO PLAYから入って最後まで遊ぶと、KPがもらえます。勝つと、人か「つよい」CPUが相手で +${WIN.hard.toLocaleString()}、「ふつう」で +${WIN.normal}、「やさしい」で +${WIN.easy}。負けても +${PLAY}。その日の初勝利は +${FIRST.toLocaleString()}（朝9時に更新）、はじめての1勝は +${DEBUT.toLocaleString()}。途中で出た時と、番の半分以上をCPUに任せた時はもらえません。</p><h3>終わり方</h3><p>「ケソタウン」が売り切れるか、どれか3つの山が売り切れたら、その番で終わりです。</p>
 <h3>こつ</h3><p>勝利点のカードは、点になるだけで途中は何もしません。早く買うと手札が重くなるので、まず「お札」「札束」とアクションで稼ぎ、8コインが出るようになったら「ケソタウン」へ。</p>
-<h3>言葉</h3><dl><dt>廃棄</dt><dd>デッキから完全になくす。弱い札を減らすと、強い札がよく回る。</dd><dt>獲得</dt><dd>場の山から、ただでもらう。</dd><dt>アタック</dt><dd>ほかの人のじゃまをする。「居留守」で防げる。</dd></dl>
+<h3>言葉</h3><dl><dt>廃棄</dt><dd>デッキから完全になくす。弱い札を減らすと、強い札がよく回る。</dd><dt>獲得</dt><dd>場の山から、ただでもらう。</dd><dt>アタック</dt><dd>ほかの人のじゃまをする。「正式に逃げ」で防げる。</dd></dl>
 <h3>新弾「限界集落の13人」の決まり</h3><dl><dt>ルーレット</dt><dd>8マスで、どのマスも同じ確率。目は 0・1・1・2・2・2・3・5（大当たり）。</dd><dt>へそくり</dt><dd>番が終わってもなくならないお金。自分の購入の時に、1つでコイン +1。</dd><dt>押しつけ</dt><dd>手札を左どなりの人の捨て札へ移す。</dd></dl><p class="fine">人物の札は、仲間内のネタをもとにした創作です。</p>`;
 const book=()=>openSheet(`<h2>カード図鑑</h2>${[['base','土台'],['first','第1弾'],['keso','新弾「限界集落の13人」']].map(([s,t])=>`<h3>${t}</h3><ul class="book">${Object.keys(CARDS).filter(n=>CARDS[n].set===s).map(n=>`<li>${tag(n,{attr:'tabindex="-1"'})}<div><h4>${esc(CARDS[n].name)}</h4>${rules(n)}</div></li>`).join('')}</ul>`).join('')}`,'tall');
 const ownDeck=()=>{const all=Object.entries(view.mine).sort((a,b)=>byBook(a[0],b[0]));openSheet(`<h2>あなたのデッキ</h2><p>山札・手札・捨て札・出した札の合計です。</p><div class="ten">${all.map(([n,c])=>tag(n,{count:c,attr:`data-info="${n}"`})).join('')}</div>${view.trash.length?`<h3>廃棄されたカード（全員）</h3><p>${Object.entries(view.trash.reduce((o,n)=>({...o,[n]:(o[n]??0)+1}),{})).map(([n,c])=>`${CARDS[n].name}×${c}`).join('、')}</p>`:''}`);};

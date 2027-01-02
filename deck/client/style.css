@@ -18,7 +18,7 @@ h1,.code strong,.logo h1{font-family:"Keso Fuda","Hiragino Sans",sans-serif;font
 .tag.treasure{--bg:#f4bd3a}.tag.victory{--bg:#2f9466;--fg:#fff}.tag.attack{--bg:#dd3a2a;--fg:#fff}.tag.reaction{--bg:#7cc3e0}.tag.curse{--bg:#5b4580;--fg:#fff}
 .art{position:relative;container-type:size;border-radius:3px;overflow:hidden;min-height:0}.art::before{content:"";position:absolute;left:50%;top:0;translate:-50% 0;width:max(100cqw,118cqh);height:100cqh;background:url(art.webp) calc(var(--x)*100%/7) calc(var(--y)*100%/5)/800% 600%}.art::after{content:"";position:absolute;inset:0;border-radius:3px;box-shadow:inset 0 0 0 1.5px #0005}
 .tag.new{box-shadow:inset 0 0 0 1.5px #0003,inset 0 0 0 3px #fff8,0 3px 6px #0006}
-.name{display:grid;place-items:center;min-height:2.2em;font-size:clamp(9px,13cqw,15px);letter-spacing:-.05em;line-height:1.1;font-weight:800;text-align:center;word-break:keep-all;overflow-wrap:anywhere}.kind{display:none}
+.name{display:grid;place-items:center;min-height:2.2em;font-size:clamp(9px,13cqw,15px);letter-spacing:-.05em;line-height:1.1;font-weight:800;text-align:center;word-break:keep-all}.name span{font-size:min(1em,(100cqw - 2px)/var(--len))}.kind{display:none}
 .cost,.count{position:absolute;min-width:19px;height:19px;padding:0 4px;display:grid;place-items:center;font-size:12px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}
 .cost{left:-2px;top:-2px;width:21px;height:21px;padding:0;border-radius:50%;background:var(--yama);color:var(--sumi);box-shadow:inset 0 0 0 2px #8a5a10,0 1px 2px #0007}.count{right:0;top:0;background:var(--sumi);color:#fff;border-radius:0 6px 0 7px}
 .tag.can{box-shadow:0 0 0 2.5px var(--yama),0 0 12px #f2b63299,0 3px 6px #0006}.tag.out{filter:grayscale(1);opacity:.35}.tag.dim{filter:brightness(.6)}
@@ -77,7 +77,7 @@ h1,.code strong,.logo h1{font-family:"Keso Fuda","Hiragino Sans",sans-serif;font
 
 /* 開く物 */
 dialog{width:min(560px,calc(100vw - 20px));max-height:calc(100dvh - 40px);padding:0;border:0;border-radius:8px;background:var(--ai2);color:#fff;overflow-y:auto}dialog::backdrop{background:#08131dcc}
-.sheet-in{padding:20px 18px 8px;display:grid;gap:12px}.sheet-in h2{font-size:20px}.sheet-in h2.big{font-size:27px;line-height:1.3}.sheet-in h3{font-size:15px;color:var(--yama);margin-top:8px}.close{position:sticky;bottom:0;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:var(--ai2);color:#fff;z-index:4}
+.sheet-in{padding:20px 18px 8px;display:grid;gap:12px}.sheet-in h2{font-size:20px}.sheet-in h2.big{font-size:27px;line-height:1.3}.sheet-in h3{font-size:15px;color:var(--yama);margin-top:8px}.close{position:sticky;bottom:0;width:100%;min-height:52px;border:0;border-top:1px solid var(--line);background:var(--ai2);color:#fff;z-index:31}
 .steps{counter-reset:s;display:grid;gap:10px}.steps li{counter-increment:s;padding-left:40px;position:relative}.steps li::before{content:counter(s);position:absolute;left:0;top:0;font:400 30px/1.1 "Keso Fuda",sans-serif;color:var(--yama)}.steps b{display:block}
 dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}dt{color:var(--yama)}.fine{font-size:12px;color:var(--dim)}
 .book{display:grid;gap:14px}.book li,.one{display:grid;grid-template-columns:76px 1fr;gap:14px;align-items:start}.book .tag,.one .tag{pointer-events:none}.book h4{margin:0;font-size:15px}

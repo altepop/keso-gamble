@@ -50,7 +50,7 @@ export class Game{
  add({actions=0,buys=0,coins=0}){const t=this.turn;t.actions+=actions;t.buys+=buys;t.coins+=coins;}
  save(s,n){if(n){this.players[s].savings+=n;this.note({k:'save',s,n});}}
  others(s){return Array.from({length:this.seats-1},(_,i)=>(s+1+i)%this.seats);}
- /** アタックが効く人。「居留守」を持つ人は外す。 */
+ /** アタックが効く人。「正式に逃げ」を持つ人は外す。 */
  victims(s,list=this.others(s)){return list.filter(o=>{const safe=this.players[o].hand.some(c=>c.n==='rusu');if(safe)this.note({k:'block',s:o});return !safe;});}
  empties(){return Object.values(this.supply).filter(n=>n===0).length;}
  // ---- 人に聞く ----

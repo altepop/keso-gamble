@@ -22,7 +22,7 @@ const count=(l,n)=>l.filter(x=>x===n).length;
 test('カードは第1弾26種・新弾13種。全部に動きと説明があり、組み合わせは10種ずつ',()=>{
  assert.equal(KINGDOM.filter(n=>CARDS[n].set==='first').length,26);assert.equal(KINGDOM.filter(n=>CARDS[n].set==='keso').length,13);
  for(const n of KINGDOM){assert.ok(CARDS[n].text);assert.equal(!!EFFECTS[n],is(n,'action'),n);}
- const c=Object.values(CARDS);for(const k of ['name','glyph'])assert.equal(new Set(c.map(x=>x[k])).size,c.length,k);
+ const c=Object.values(CARDS);for(const k of ['name','text'])assert.equal(new Set(c.map(x=>x[k])).size,c.length,k);
  for(const s of SETS)assert.ok(validKingdom(s.cards),s.name);for(const p of ['all','first','keso'])assert.ok(validKingdom(randomKingdom(p)));
 });
 test('始まりは小銭7枚と空き家3枚。山の枚数は人数で変わる',()=>{
@@ -73,7 +73,7 @@ run('mecha',()=>{const g=put(['mecha','koba'],{deck:['zeni','shaku']});g.use('me
 test('メカエルの点検：回した後に見せると、1枚につき1回だけ回し直せる',()=>{const g=put(['komichi','mecha'],{spins:[0,5]});g.use('komichi');assert.equal(g.ask.why,'respin');g.say('yes');assert.equal(g.ask.why,'gain');assert.equal(g.ask.max,7);assert.ok(g.names('hand').includes('mecha'));});
 run('komichi',()=>{const g=put(['komichi'],{spins:[3]});g.use('komichi');assert.equal(g.ask.max,5);g.say(null);assert.equal(g.names('discard').length,0);});
 run('riso',()=>{const g=put(['riso','shaku'],{deck:Z(4),spins:[2]});g.use('riso');g.say('2');g.sel('shaku');assert.equal(g.names('hand').length,3);assert.deepEqual(g.foe.discard.map(c=>c.n),['shaku']);
- const h=put(['riso','shaku'],{deck:Z(4),spins:[1],foe:['rusu']});h.use('riso');h.say('3');assert.equal(h.names('hand').length,2);h.sel('shaku');assert.ok(h.names('hand').includes('shaku'),'居留守には押しつけられず、手札に残る');});
+ const h=put(['riso','shaku'],{deck:Z(4),spins:[1],foe:['rusu']});h.use('riso');h.say('3');assert.equal(h.names('hand').length,2);h.sel('shaku');assert.ok(h.names('hand').includes('shaku'),'正式に逃げには押しつけられず、手札に残る');});
 run('yano',()=>{const g=put(['yano','satsu','zeni','koba']);g.use('yano');g.sel('satsu','zeni');assert.equal(g.players[0].savings,4);g.act(0,{next:true});assert.throws(()=>g.act(0,{spend:5}));g.act(0,{spend:4});assert.equal(g.turn.coins,4);assert.equal(g.players[0].savings,0);});
 run('sasaki',()=>{const g=put(['sasaki','koba'],{discard:['shaku','akiya','taba']});g.use('sasaki');g.sel('shaku','akiya');assert.deepEqual(g.names('discard'),['taba']);assert.equal(g.turn.actions,1);});
 run('vdk',()=>{const g=put(['vdk'],{deck:Z(9),kingdom:['vdk','koba',...SETS[0].cards.filter(n=>n!=='koba').slice(0,8)]});for(const n of g.kingdom)if(!['vdk','koba','komin'].includes(n))g.supply[n]=0;g.use('vdk');g.say('koba');assert.equal(g.names('hand').length,3);assert.equal(g.supply.koba,10);assert.deepEqual(g.names('play'),['vdk']);});
