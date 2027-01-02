@@ -8,7 +8,7 @@ mkdir -p "$fonts"
 export FONTCONFIG_FILE="$HOME/.fonts/playwright.conf"
 cat > "$FONTCONFIG_FILE" <<XML
 <?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd">
-<fontconfig><dir>$fonts</dir><cachedir>$HOME/.cache/fontconfig-playwright</cachedir><include ignore_missing="yes">/etc/fonts/conf.d</include></fontconfig>
+<fontconfig><dir>$fonts</dir><cachedir>$HOME/.cache/fontconfig-playwright</cachedir><include ignore_missing="yes">$fonts/conf.d</include></fontconfig>
 XML
 ready(){ node -e 'const {chromium}=require("playwright");(async()=>{const b=await chromium.launch();await b.close();})().catch(e=>{console.error(e.message);process.exit(1);});' && fc-list "$1" | grep -q IPA; }
 fc-cache -f
@@ -20,6 +20,7 @@ if test -s "$fonts/.complete" && ready :lang=ja; then echo 'CI_CHROMIUM cached';
  for p in fonts-ipafont-gothic fonts-wqy-zenhei fonts-noto-color-emoji fonts-liberation fonts-freefont-ttf fonts-unifont fonts-tlwg-loma-otf; do
   dpkg -L "$p" | grep -E '\.(ttf|ttc|otf)$' | xargs -r -I{} cp -L {} "$fonts/"
  done
+ rm -rf "$fonts/conf.d"; cp -rL /etc/fonts/conf.d "$fonts/conf.d"
  fc-cache -f
  ready :lang=ja
  date > "$fonts/.complete"
@@ -30,5 +31,5 @@ sudo rm -f /usr/bin/chromium /usr/bin/chromium-browser
 shell="$(find "$shells" -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -1)"
 test -x "$shell"
 printf '%s\n' "CHROMIUM_PATH=$shell" "FONTCONFIG_FILE=$FONTCONFIG_FILE" >> "$GITHUB_ENV"
-bash scripts/ci-fonts.sh
+CI_FONT_RULES="$fonts/conf.d" bash scripts/ci-fonts.sh
 "$shell" --version

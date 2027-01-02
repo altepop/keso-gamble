@@ -290,7 +290,7 @@ jobs:
           path: |
             ~/.cache/ms-playwright
             ~/.fonts/playwright
-          key: playwright-1.63.0-noble-chromium-v1
+          key: playwright-1.63.0-noble-chromium-v2
       - name: Prepare Chromium on the runner
         if: matrix.image == ''
         timeout-minutes: 5
