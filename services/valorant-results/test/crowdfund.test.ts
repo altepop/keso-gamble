@@ -10,7 +10,7 @@ import {settleDebts,debtOf} from '../src/kp-debt.ts';
 import {kpApi,operateKp} from '../src/kp-api.ts';
 import {discordInteractions} from '../src/discord-interactions.ts';
 import type {Env} from '../src/index.ts';
-import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPrice,closeFund,fundBoard,fundPage,readFund,runFunds,startFund,stockChoices} from '../src/crowdfund.ts';
+import {FUND_CATEGORIES,FUND_ITEMS,claimNeed,fundBox,fundGrants,fundItem,fundPrice,closeFund,fundBoard,fundPage,readFund,openWeekendFund,runFunds,startFund,stockChoices} from '../src/crowdfund.ts';
 import {FUND_COMPONENT,fundModal,runFundInteraction} from '../src/crowdfund-discord.ts';
 import type {FundInteraction} from '../src/crowdfund-discord.ts';
 import {ensureFund} from '../src/crowdfund-store.ts';
@@ -354,4 +354,21 @@ test('over HTTP: starting, the page, the home\'s board and a pledge, only with a
  const paid=await call(a,'operation',{id:'fund-pledge-'+id(3),action:'fund-pledge',args:{project,item:'horse-normal',qty:1}});assert.equal(paid.status,200);
  assert.equal(f.balance(a),5_000_000-1_800);assert.equal((await call(a,'funds')).json.projects[0].backers,1);
  assert.match((await call(owner,'operation',{id:'fund-pledge-'+id(4),action:'fund-pledge',args:{project,item:'cheer',amount:1_000}})).json.error,/自分の募集/);
+});
+
+test('weekly official project opens once, pays no member and refunds a failed week',async t=>{
+ const f=await fixture(t),start=Date.parse('2027-01-01T18:00:00+09:00');
+ const tick=async(now:number)=>{f.at(now);await openWeekendFund(f.env,guild);await runFunds(f.env,guild);};
+ const projects=()=>f.sql.prepare('SELECT id,status FROM kp_fund_projects ORDER BY created_at').all();
+ await tick(start-1);assert.equal(projects().length,0);
+ await tick(start);await tick(start+DAY);assert.equal(projects().length,1);
+ const before=f.balance(a);
+ await f.cheer(a,String(projects()[0].id),10_000);
+ await tick(start+3*DAY);assert.equal(projects()[0].status,'done');
+ assert.equal(f.sql.prepare("SELECT * FROM kp_ledger WHERE id LIKE 'fund-payout:%'").all().length,0);
+ assert.ok(f.posts().every(p=>!p.text.includes('@everyone')&&!p.text.includes('<@system')));
+ await tick(start+8*DAY);assert.equal(projects().length,2);
+ await f.cheer(a,String(projects()[1].id),1000);
+ await tick(start+10*DAY);assert.equal(projects()[1].status,'failed');
+ assert.equal(f.balance(a),before-10_000);
 });
