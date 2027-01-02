@@ -5,15 +5,15 @@ import {randomKingdom,validKingdom,validPacks} from './cards.js';
 import {LEVELS,decide} from './cpu.js';
 import {strongest} from './pay.js';
 import {pickResident,resident} from './residents.js';
-export const LIMITS=Object.freeze({away:45000,name:10,rounds:99});
+export const LIMITS=Object.freeze({away:45000,call:180000,name:10,rounds:99});
 const cleanName=s=>String(s??'').replace(/[\p{C}<>&"'`]/gu,'').trim().slice(0,LIMITS.name)||'名なし';
 const token=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
 const TOKEN=/^[a-f0-9]{32}$/,SESSION=/^[a-f0-9]{48}$/;
 
 export class Room{
  /** pace: CPUの間の長さ（1＝標準）。keep: 保存する時に呼ばれる。pay: KPの対象になる試合が終わった時に1回だけ呼ばれる。 */
- constructor(code,{now=Date.now,later=(ms,f)=>setTimeout(f,ms),cancel=clearTimeout,keep=()=>{},pace=1,pay=null}={}){
-  Object.assign(this,{code,now,later,cancel,keep,pace,pay,hurry:false,match:null,members:[],host:null,serial:0,packs:['first','keso'],kingdom:randomKingdom(),short:false,game:null,timer:null,note:null});
+ constructor(code,{now=Date.now,later=(ms,f)=>setTimeout(f,ms),cancel=clearTimeout,keep=()=>{},pace=1,pay=null,call=null}={}){
+  Object.assign(this,{code,now,later,cancel,keep,pace,pay,call,calledAt:-Infinity,hurry:false,match:null,members:[],host:null,serial:0,packs:['first','keso'],kingdom:randomKingdom(),short:false,game:null,timer:null,note:null});
  }
  static load(d,o){
   const r=new Room(d.code,o);Object.assign(r,{serial:d.serial,host:d.host,kingdom:d.kingdom,packs:d.packs??null,short:!!d.short,hurry:!!d.hurry,match:d.match??null,owed:d.owed??null});
@@ -58,6 +58,7 @@ export class Room{
   }
   if(!boss)return no('部屋を作った人だけができます。');if(!idle)return no('試合中は変えられません。');
   switch(x.t){
+   case 'call':return this.invite(m,no);
    case 'kingdom':if(!validKingdom(x.cards))return no('カードは10種類えらんでください。');this.kingdom=[...x.cards];this.packs=null;break;
    // ランダム。packs は出す弾。「もう一度」でも引き直すので、毎回ちがう10種になる。
    case 'random':if(!validPacks(x.packs))return;this.packs=[...x.packs];this.kingdom=randomKingdom(this.packs);break;
@@ -85,14 +86,21 @@ export class Room{
   }
   this.changed();
  }
+ /** Discordで対戦相手を募集する。call は {posted} を返す。続けては出せない。 */
+ invite(m,no){
+  const seats=MAX_PLAYERS-this.members.length,wait=Math.ceil((this.calledAt+LIMITS.call-this.now())/60000);if(!this.call||!m.session)return no('募集は、KESO PLAYから入った時だけ使えます。');
+  if(!seats)return no('席がいっぱいです。CPUを外すと募集できます。');if(wait>0)return no(`募集したばかりです。あと${wait}分で、また出せます。`);
+  this.calledAt=this.now();const fail=()=>{this.calledAt=-Infinity;no('募集を出せませんでした。少し待って、もう一度お試しください。');};
+  return Promise.resolve(this.call({code:this.code,session:m.session,seats,...(this.short&&{short:true})})).then(r=>r?.posted?m.send?.({t:'called'}):fail(),fail);
+ }
  // ---- 送る ----
  show(m){if(!m.send)return;const s=this.seat(m);
   m.send({t:'room',code:this.code,you:m.id,seat:s,host:this.host,kingdom:this.kingdom,packs:this.packs,short:this.short,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,...(x.who&&{who:x.who}),online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
  /** 終わった試合を1回だけ伝える。半分以上をCPUに任せた人と、途中で出た人は載せない。 */
  settle(){
-  if(!this.match||!this.game?.over)return;const id=this.match,won=this.game.over.winners;this.match=null;
+  if(!this.match||!this.game?.over)return;const id=this.match,won=this.game.over.winners,points=seat=>this.game.over.scores.find(x=>x.seat===seat)?.total??null;this.match=null;
   const real=this.members.map((m,seat)=>({m,seat})).filter(({m})=>!m.cpu&&!m.left&&m.session&&(m.did??0)>(m.auto??0));this.owed={id,to:real.map(x=>x.m.id)};
-  if(real.length)this.pay({id,...(this.game.short&&{short:true}),cpu:strongest(this.members.filter(m=>m.cpu&&!m.left).map(m=>m.cpu)),players:real.map(({m,seat})=>({session:m.session,win:won.includes(seat)}))});
+  if(real.length)this.pay({id,...(this.game.short&&{short:true}),cpu:strongest(this.members.filter(m=>m.cpu&&!m.left).map(m=>m.cpu)),players:real.map(({m,seat})=>({session:m.session,win:won.includes(seat),score:points(seat)})),cpus:this.members.flatMap((m,seat)=>m.who?[{who:m.who,win:won.includes(seat),score:points(seat)}]:[])});
  }
  /** 支払いの結果を本人へ。r が null なら、受け取れなかった。 */
  deliver(id,r){if(this.owed?.id!==id)return;this.owed.to.forEach((who,i)=>{const m=this.members.find(m=>m.id===who);if(!m)return;m.paid=r?.players?.[i]??{error:true};m.send?.({t:'paid',...m.paid});});this.owed=null;this.keep(this.dump());}

@@ -56,6 +56,15 @@ KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を�
 - 途中で出た人と、自分で決めた回数が、席を外している間のCPUの回数以下だった人には払わない。同じ人が2つの画面で入っても「人が相手」にはならない。
 - 止め方はARENAと共通で、`arena-kp-policy.json` の `enabled` を `false` にする（ARENAの支払いも止まる）。KPなしではそのまま遊べる。
 
+## Discordへの投稿
+
+KPの投稿先（`KP_EARNINGS_WEBHOOK_URL`）へ、`services/valorant-results/src/deck-posts.ts` が出す。だれにも通知音は鳴らさない。
+
+- **公開のお知らせ**：1回だけ（2027-01-10より後は出ない）。
+- **対戦相手の募集**：「みんなで」の部屋で、部屋主が「Discordで相手を募集する」を押した時。参加ボタンつき。同じ人は3分に1回まで。
+- **試合の結果**：KPにつながった人が2人以上、最後まで遊んだ時だけ。CPU戦は出さない。
+- **はじめての1勝**：1人1回。
+
 ## 絵
 
 `deck/client/art.webp`（8列6段、`cards.js` の並び順）。ARENAと同じ基本図形で組み立てた自作の絵で、`scripts/deck-art/scenes.js` を直して `node scripts/deck-art/build.cjs` で描き直す。**札を足したり並び順を変えたりしたら必ず描き直す**。
