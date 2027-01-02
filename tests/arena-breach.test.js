@@ -15,7 +15,7 @@ test('上手いCPUは、相手ゴール前の壁をウルトで壊しに行く',
   if(char==='kobe'){const d=Math.hypot(r.o.ax,r.o.ay),hit=MAPS.field.wood.filter(w=>segRect(r.me.x,r.me.y,r.me.x+r.o.ax/d*14,r.me.y+r.o.ay/d*14,w,.5)<=1&&w.y<9);assert.ok(hit.length>0);}}
 });
 test('壁を壊せないキャラと、狙いが下手なCPUは、壁のためにウルトを使わない',()=>{
- assert.equal(ask('chiba',{hp:0}),null);assert.equal(ask('kobe',{hp:0,level:'easy'}),null);
+ assert.equal(ask('matsumoto',{hp:0}),null);assert.equal(ask('kobe',{hp:0,level:'easy'}),null);
 });
 test('敵をねらうウルトでも、自分のゴール前の壁は壊さない',()=>{
  const r=ask('kobe',{at:{x:10.5,y:20},foe:{x:10.5,y:28}});assert.ok(!r||r.o.ay<0);

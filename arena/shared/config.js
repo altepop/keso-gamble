@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.37';
+export const RULE_VERSION='arena-0.38';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -40,7 +40,7 @@ export const CHARS={
   trait:{type:'escalate',name:'エスカレーション',max:5,kill:2,last:4,damage:.25,cut:.07,speed:.05,text:'近接を当てると1段階、敵を倒すと2段階上がる。最大5段階で、ダメージ125%増・足25%増・受けるダメージ35%減。4秒ためないと1段階ずつ下がる。銃と不労所得で使う。'}},
  chiba:{color:'#1f7a5a',play:'近づくほど、扇がまとめて当たる',name:'千葉ゆうや',kind:'無難',hard:2,weapon:'扇撃ち',title:'文句の多いコメ天',role:'扇形にばらまく',hp:5000,speed:2.8,reload:1.6,charge:6,range:6,
   attack:{type:'burst',name:'文句打牌',damage:335,count:3,fan:3,arc:.62,gap:.16,speed:10,radius:.13,text:'文句と一緒に、牌を扇形に3枚ずつ3回続けて投げる。遠くでは広がり、近いほどまとめて当たる。'},
-  super:{type:'triangle',name:'聴牌',damage:2400,size:2.4,edge:.25,delay:.9,range:7,text:'三角形の「辺」だけが痛い。中心は安全。'},
+  super:{type:'triangle',name:'聴牌',damage:2400,size:2.4,edge:.25,delay:.9,range:7,text:'三角形の「辺」だけが痛い。中心は安全。中の壁と草は消える。'},
   gadget:{type:'retire',name:'引退します',cool:16,time:1.2,ammo:1,text:'1.2秒だけ引退する。姿が消えて攻撃も受けないが、何もできない。すぐ復帰して弾が1発戻る。'},
   trait:{type:'tiles',name:'白發中',bonus:.3,heal:.3,slow:.65,last:1.2,text:'投げる牌が、白・發・中の順に変わる。白は30%痛い。發は与えたダメージの30%を回復。中は敵を1.2秒遅くする。次の牌は頭の上に出る。'}},
  matsumoto:{color:'#9a5fd0',play:'声を敵と味方の間で跳ね返らせる',name:'松本等しい',kind:'回復',hard:2,weapon:'跳ね返る声',title:'しばかれない男',role:'回復役',hp:4800,speed:2.75,reload:1.4,charge:5,range:6,
@@ -49,9 +49,9 @@ export const CHARS={
   gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールも落とす。'},
   trait:{type:'distance',name:'良かったこの距離で',far:4,cut:.25,radius:3,text:'4マス以上離れた敵からの攻撃は、離れているおかげで25%減る。3マス以内の味方にも同じように効く。'}},
  fujimura:{color:'#ff8fa0',play:'皿をならべて、一気に手元へ呼び戻す',name:'藤村',kind:'尖り',hard:3,weapon:'寿司皿',skill:'皿の置き場所。敵が、残した皿と自分の間に来た時に呼び戻す',title:'何事も偏る男',role:'遠くから一点狙い',hp:4600,speed:2.7,reload:1.6,charge:5,range:8.7,
-  attack:{type:'single',name:'サーモン一択',damage:1200,speed:12.5,radius:.16,plate:6,text:'偏食なのでサーモンしか投げない。敵を突き抜けて遠くまで飛び、届いた場所に皿が6秒残る。'},
-  super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前には壁が立たない。'},
-  gadget:{type:'recall',name:'帰還',cool:5,damage:550,speed:20,text:'残っている皿を、全部まとめて手元へ呼び戻す。壁も越えて帰ってきて、途中の敵1人に1皿550ダメージ。'},
+  attack:{type:'single',name:'サーモン一択',damage:1200,speed:12.5,radius:.28,plate:6,text:'偏食なのでサーモンしか投げない。敵を突き抜けて遠くまで飛び、届いた場所に皿が6秒残る。'},
+  super:{type:'frame',name:'くにがまえ',side:3.4,thick:.3,time:3.5,hp:1500,damage:1000,range:5.5,text:'狙った場所を「囗」の形に囲み、中の敵に1000ダメージ。3.5秒閉じ込めて、弾もボールも止める。ゴール前には壁が立たない。囲んだ所の壁と草は消える。'},
+  gadget:{type:'recall',name:'帰還',cool:5,damage:550,speed:20,radius:.36,text:'残っている皿を、全部まとめて手元へ呼び戻す。壁も越えて帰ってきて、途中の敵1人に1皿550ダメージ。'},
   trait:{type:'bias',name:'偏りまくり',need:3,root:1,text:'1回の帰還で皿が3枚当たった敵は、1秒間その場から動けない。'}},
  kobe:{color:'#a3193f',play:'止まって直線、横に動いてカーブ。1発が最重量',name:'神戸',kind:'尖り',hard:3,weapon:'狙撃銃',skill:'カーブショットと位置取り。足が一番遅いので、狙われたら逃げきれない',title:'オペを持つ男',role:'一番の長射程',hp:4300,speed:2.4,reload:2.2,charge:6,range:11,
   attack:{type:'snipe',name:'オペ',damage:2500,still:.3,moving:.55,open:.6,cross:4,speed:22,radius:.12,text:'一番遠くまで届く、一番重い1発。止まって撃つとまっすぐ。横に動きながら撃つとカーブショットになり、壁の横を回って、狙った所でちょうど戻ってくる。前後に動きながらだと威力が55%に落ちる。'},
@@ -65,7 +65,7 @@ export const CHARS={
   trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
  nagoya:{color:'#f0902e',play:'お湯につけて、もう1杯でのぼせさせる',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
   attack:{type:'lob',name:'熱湯どうぞ',damage:950,radius:1.6,delay:.75,linger:2,every:.6,burn:380,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
-  super:{type:'taunt',name:'煽り散らかす',distance:5,time:.35,range:5,radius:2.6,damage:1300,slow:.55,last:2.5,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵に大ダメージ。2.5秒遅くして、足元に熱湯も残す。1.5秒後に元の場所へ帰る。'},
+  super:{type:'taunt',name:'煽り散らかす',distance:5,time:.35,range:5,radius:2.6,damage:1300,slow:.55,last:2.5,stay:1.5,text:'5マス先まで突っ込んで煽り、まわりの敵に大ダメージ。2.5秒遅くして、足元に熱湯も残す。まわりの壁と草も消え、1.5秒後に元の場所へ帰る。'},
   gadget:{type:'cloak',name:'一人で温泉',cool:16,time:2,heal:.2,text:'2秒間、離れた敵から見えなくなり、マッサージでHPが20%回復する。撃つか近づくとばれる。'},
   trait:{type:'boil',name:'弱い者いじめ',stun:1,guard:4,text:'自分のお湯につかっている敵に、もう1杯当てるとのぼせて、1秒何もできなくなる。同じ敵には4秒に1回まで。'}},
  sasaki:{color:'#ffd023',play:'殴られた分を腹にためて、まとめて返す',name:'佐々木',kind:'渋い',hard:2,weapon:'近接',title:'青森に幽閉された男',role:'突っ込む壁役',hp:6500,speed:2.75,reload:1.35,charge:5,range:2.3,

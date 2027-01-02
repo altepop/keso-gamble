@@ -16,6 +16,14 @@ export function resolveCircle(p,rad,rects,map){
  }
  p.x=clamp(p.x,rad,map.w-rad);p.y=clamp(p.y,rad,map.h-rad);return p;
 }
+/** 草むらを1マスずつに分けたもの。刈られるのはこの単位。 */
+const turfs=new Map();
+export function turf(map){
+ let t=turfs.get(map);if(!t){t=[];for(const b of map.bush)for(let y=0;y<b.h;y++)for(let x=0;x<b.w;x++)t.push({x:b.x+x,y:b.y+y,w:Math.min(1,b.w-x),h:Math.min(1,b.h-y)});turfs.set(map,t);}return t;
+}
+/** 刈られたマスの番号の並びを、送る時だけ短い16進の文字にする。 */
+export function packCut(cut,n){let s='';for(let i=0;i<n;i+=4){let v=0;for(let k=0;k<4;k++)if(cut.includes(i+k))v|=1<<k;s+=v.toString(16);}return s;}
+export const isCut=(s,i)=>!!(s&&parseInt(s[i>>2]??'0',16)>>(i&3)&1);
 // 線分が当たる最初の割合 0..1。当たらなければ Infinity。
 export function segCircle(ax,ay,bx,by,cx,cy,rad){
  const dx=bx-ax,dy=by-ay,fx=ax-cx,fy=ay-cy,c=fx*fx+fy*fy-rad*rad;if(c<=0)return 0;
