@@ -20,7 +20,15 @@ function roam(mode,order){
 for(const mode of ['ball','vault'])test(`立ち回りの指定で、味方の居場所が変わる：${MODES[mode].name}`,()=>{
  const r=Object.fromEntries(ORDERS.map(o=>[o,roam(mode,o)]));
  const say=JSON.stringify(r);for(const o of ['auto','push','guard','near'])assert.ok(r.side.wide>r[o].wide+.8,'サイドが一番外 '+say);
- assert.ok(r.push.ahead>r.guard.ahead+2,'突っ込むは守るより前 '+say);for(const o of ['auto','push','side','guard'])assert.ok(r.near.near<r[o].near,'いっしょにが一番近い '+say);
+ // サッカーの守る役は味方と一緒に上がるので、居場所は下の試験で場面ごとに見る。
+ if(mode==='vault')assert.ok(r.push.ahead>r.guard.ahead+2,'突っ込むは守るより前 '+say);for(const o of ['auto','push','side','guard'])assert.ok(r.near.near<r[o].near,'いっしょにが一番近い '+say);
+});
+test('サッカーの「守る」は、味方が持てば上がり、敵に持たれたら球より後ろへ戻る',()=>{
+ const spot=owner=>{const s=createMatch({seats:['vdk','matsumoto','chiba','sasaki','kobe','fujimura'].map((char,i)=>({id:i,name:char,team:i<3?0:1,char,cpu:i>0})),size:3,mode:'ball',map:'kasen',seed:3}),meta=metaOf(s),cpu=createCpu(5,'hard',{1:'guard',2:'auto'});s.hold=0;s.tick=99;
+  // 球は owner が持ったまま動かない。敵は遠く。守る役だけを動かす。
+  const at=owner===0?{x:10.5,y:21}:{x:10.5,y:11};s.players.forEach((p,i)=>Object.assign(p,{x:3+i*3,y:i<3?12:31}));Object.assign(s.players[owner],at);Object.assign(s.players[1],{x:6,y:13});Object.assign(s.ball,{...at,owner,team:s.players[owner].team});
+  let y=0;for(let i=0;i<150;i++){s.players[1].hp=99999;step(s,{1:{...think(cpu,meta,viewFor(s,0,1),1),fire:0,sup:0,gad:0}});y=s.players[1].y;}return y;};
+ const up=spot(0),back=spot(4);assert.ok(up>17,`上がる ${up}`);assert.ok(back<11,`戻る ${back}`);
 });
 test('指定は選ぶ画面で変えられ、知らない値は「おまかせ」になり、相手には見えない',()=>{
  const seen=[[],[]],d=new Duel('X',{seed:5,humans:2}),[a,b]=[0,1].map(i=>d.join(m=>seen[i].push(m),{name:'p'+i,newToken:'t'+i,trio:['vdk','sasaki','matsumoto'],orders:{sasaki:'side',matsumoto:'<b>'}}));
