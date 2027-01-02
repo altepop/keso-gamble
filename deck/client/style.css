@@ -103,7 +103,7 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}dt{color:var(--yama)
 /* スマホの横持ち */
 @media (max-height:560px) and (orientation:landscape){
  .table{max-width:none;grid-template:"bar bar" 38px "supply stage" 76px "supply info" minmax(0,1fr) "mine info" auto "mine act" auto/minmax(0,1.15fr) minmax(0,1fr);gap:4px 12px;padding-inline:calc(10px + env(safe-area-inset-left)) calc(10px + env(safe-area-inset-right))}
- .table .bar{grid-area:bar;min-height:0}.supply{grid-area:supply;align-content:start;gap:4px}.stage{grid-area:stage}.info{grid-area:info}.mine{grid-area:mine;grid-template-columns:40px minmax(0,1fr) 40px;padding-bottom:4px}.table>.act{grid-area:act;max-width:none;width:auto}
+ .table .bar{grid-area:bar;min-height:0}.supply{grid-area:supply;align-content:start;gap:4px}.stage{grid-area:stage}.info{grid-area:info}.mine{grid-area:mine;grid-template-columns:40px minmax(0,1fr) 40px;padding-bottom:4px;align-self:end}.act .two{padding:6px 10px}.act .two small{font-size:10.5px;line-height:1.3}.table>.act{grid-area:act;max-width:none;width:auto}
  .supply .ten{gap:4px 5px}.supply .tag{height:clamp(56px,19dvh,92px);padding:3px}.basics .tag{height:clamp(36px,11dvh,46px);grid-template-rows:1fr}.basics .name{display:none}
  .supply .name{min-height:1.2em;font-size:9.5px}.played .tag{height:42px;padding:2px}.hand{--w:clamp(48px,15dvh,62px);height:calc(var(--w)*1.4 + 20px)}.hand .tag{top:8px;transform:rotate(calc(var(--i)*10deg/var(--n)))}.heap i{display:inline;margin-left:2px;font-size:13px}.heap small{font-size:10px}
  .look{left:auto;width:min(560px,100%);right:0;max-height:88dvh}.look .ten{grid-template-columns:repeat(auto-fill,62px)}
