@@ -23,8 +23,8 @@ export function legalActions(q){
 export async function createEastSession({seed,entry,chooseCpu,checkpoint=null,onFrame=()=>{}}){
  entry=entryKP(entry);
  if(typeof chooseCpu!=='function')throw Error('configured CPU required');
- // Unversioned checkpoints must reconstruct the original, unadjusted deal.
- const dealVersion=checkpoint?(checkpoint.dealVersion??0):1;
+ // New matches deal to all four alike (0). Those begun with the CPU adjustment (1) are replayed with it to their end.
+ const dealVersion=checkpoint?(checkpoint.dealVersion??0):0;
  if(![0,1].includes(dealVersion))throw Error('invalid deal version');
  // A match already under way keeps the rules it started with, or its journal could no longer be replayed.
  const ruleVersion=checkpoint?(checkpoint.ruleVersion??0):1;
