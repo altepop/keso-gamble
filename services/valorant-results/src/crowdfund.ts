@@ -217,7 +217,7 @@ export function weekendGoal(ticket:number){
  const units=ticket<500?1+ticket%10:
   ticket<800?11+ticket%20:
   ticket<950?31+(ticket-800)%30:
-  61+(ticket-950);
+  61+(ticket-950)%40; // 40 goals up to 1,000,000 KP, the most one member can cheer with
  return units*10_000;
 }
 
