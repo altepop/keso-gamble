@@ -10,7 +10,7 @@ import {createOutbox,liveFrom} from './live.js';
 import speed from '../speed.html';
 import {createTracks} from '../../arena/tracks.mjs';
 import {trackStore} from './tracks.js';
-import {DeckRoom,deckSocket} from './deck.js';
+import {DeckRoom,deckSocket,deckLive} from './deck.js';
 import files,{VERSION} from '../dist/files.js';
 
 const HEAD={'x-robots-tag':'noindex, nofollow','cache-control':'no-store','referrer-policy':'no-referrer'};
@@ -83,6 +83,7 @@ export default {async fetch(request,env){
   if(request.headers.get('upgrade')!=='websocket'||request.headers.get('origin')!==url.origin)return text('forbidden',403);
   return deckSocket(request,env);
  }
+ if(path==='/deck-live')return Response.json(await (await deckLive(env)).json(),{headers:HEAD});
  const api=/^\/api\/kp\/arena\/([a-z]+)$/.exec(path)?.[1];
  if(api){if(request.method!=='POST')return text('not found',404);const o=request.headers.get('origin');if(o&&o!==url.origin)return text('forbidden',403);const raw=await request.text();if(raw.length>4096)return text('too large',413);const r=live?await live.page(api,raw):await hub.fetch('http://x/kp/'+api,{method:'POST',body:raw});return new Response(r.body,{status:r.status,headers:{...HEAD,'content-type':'application/json'}});}
  if(path==='/health'){const r=await (await hub.fetch('http://x/health')).json();return Response.json({...r,entry:request.cf?.colo??null},{headers:HEAD});}

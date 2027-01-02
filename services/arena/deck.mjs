@@ -9,6 +9,7 @@ export function hand(room,member,send,raw,refuse){
  if(typeof raw!=='string'||raw.length>2048)return refuse('通信の形が正しくありません。');
  if(raw==='ping'){send('pong');return member;}
  let m;try{m=JSON.parse(raw);}catch{return refuse('通信の形が正しくありません。');}
+ if(member?.watch){if(m?.t==='leave')room.drop(member,send);return member;}
  if(member){if(room.members.includes(member))room.receive(member,m);return member;}
  if(m?.t!=='join')return null;const r=room.join(send,m);if(r.error)return refuse(r.error);return r.member;
 }
@@ -17,6 +18,8 @@ export function createDeck({maxRooms=40,pace=1,kp=null,again=[1000,5000,30000,12
  // 届かなければ間をあけて送り直す。同じ試合は何度届いても1回しか払われない。
  const pay=kp?.deck&&(async function(body){for(let i=0;;i++)try{return this.deliver(body.id,await kp.deck(body));}catch(e){if(i>=again.length||e.final&&!/HTTP 404|Not found/.test(e.message))return this.deliver(body.id,null);await new Promise(r=>setTimeout(r,again[i]).unref?.());}});
  return {rooms,
+  /** いま遊んでいる試合。観戦の一覧に出す。 */
+  live:()=>[...rooms.values()].flatMap(r=>{const s=r.summary();return s?[{code:r.code,...s}]:[];}),
   /** ws: send(文字列) と close() を持つ相手。params: 部屋コード（room）か、新しく作る（new）。 */
   open(ws,params){
    let code=params.get('room'),bye=why=>{ws.send(JSON.stringify({t:'bye',why}));ws.close();return null;};const nothing={receive(){},closed(){}};

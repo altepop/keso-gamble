@@ -5,32 +5,34 @@ import {randomKingdom,validKingdom,validPacks} from './cards.js';
 import {LEVELS,decide} from './cpu.js';
 import {strongest} from './pay.js';
 import {pickResident,resident} from './residents.js';
-export const LIMITS=Object.freeze({away:45000,call:180000,name:10,rounds:99});
+export const LIMITS=Object.freeze({away:45000,call:180000,name:10,rounds:99,watch:16});
 const cleanName=s=>String(s??'').replace(/[\p{C}<>&"'`]/gu,'').trim().slice(0,LIMITS.name)||'名なし';
 const token=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
 const TOKEN=/^[a-f0-9]{32}$/,SESSION=/^[a-f0-9]{48}$/;
 
 export class Room{
- /** pace: CPUの間の長さ（1＝標準）。keep: 保存する時に呼ばれる。pay: KPの対象になる試合が終わった時に1回だけ呼ばれる。 */
- constructor(code,{now=Date.now,later=(ms,f)=>setTimeout(f,ms),cancel=clearTimeout,keep=()=>{},pace=1,pay=null,call=null}={}){
-  Object.assign(this,{code,now,later,cancel,keep,pace,pay,call,calledAt:-Infinity,hurry:false,match:null,members:[],host:null,serial:0,packs:['first','keso'],kingdom:randomKingdom(),short:false,game:null,timer:null,note:null});
+ /** pace: CPUの間の長さ（1＝標準）。keep: 保存する時に呼ばれる。pay: KPの対象になる試合が終わった時に1回だけ呼ばれる。tell: 観戦の一覧に出す中身が変わった時に呼ばれる。 */
+ constructor(code,{now=Date.now,later=(ms,f)=>setTimeout(f,ms),cancel=clearTimeout,keep=()=>{},pace=1,pay=null,call=null,tell=null}={}){
+  Object.assign(this,{code,now,later,cancel,keep,pace,pay,call,calledAt:-Infinity,tell,told:'null',watchers:[],shut:false,hurry:false,match:null,members:[],host:null,serial:0,packs:['first','keso'],kingdom:randomKingdom(),short:false,game:null,timer:null,note:null});
  }
  static load(d,o){
-  const r=new Room(d.code,o);Object.assign(r,{serial:d.serial,host:d.host,kingdom:d.kingdom,packs:d.packs??null,short:!!d.short,hurry:!!d.hurry,match:d.match??null,owed:d.owed??null});
+  const r=new Room(d.code,o);Object.assign(r,{serial:d.serial,host:d.host,kingdom:d.kingdom,packs:d.packs??null,short:!!d.short,shut:!!d.shut,told:null,hurry:!!d.hurry,match:d.match??null,owed:d.owed??null});
   r.members=d.members.map(m=>({...m,send:null,goneAt:m.cpu?null:r.now()}));
   if(d.game)try{r.game=Game.load(d.game);}catch{r.match=null;r.note='ゲームが更新されたので、前の試合は続けられませんでした。';}
   return r;
  }
- dump(){return {code:this.code,serial:this.serial,host:this.host,kingdom:this.kingdom,packs:this.packs,short:this.short,hurry:this.hurry,match:this.match,owed:this.owed??null,members:this.members.map(({id,token,name,cpu,who,left,session,did,auto,paid})=>({id,token,name,cpu,...(who&&{who}),...(left&&{left}),...(session&&{session,did,auto,paid})})),game:this.game?.dump()??null};}
+ dump(){return {code:this.code,serial:this.serial,host:this.host,kingdom:this.kingdom,packs:this.packs,short:this.short,shut:this.shut,hurry:this.hurry,match:this.match,owed:this.owed??null,members:this.members.map(({id,token,name,cpu,who,left,session,did,auto,paid})=>({id,token,name,cpu,...(who&&{who}),...(left&&{left}),...(session&&{session,did,auto,paid})})),game:this.game?.dump()??null};}
  get playing(){return !!this.game&&!this.game.over;}
  get online(){return this.members.filter(m=>m.send);}
  seat(m){return this.members.indexOf(m);}
  // ---- 出入り ----
- join(send,{name,token:t,session}={}){
+ join(send,{name,token:t,session,watch}={}){
+  if(watch===true)return this.watch(send);
   let m=TOKEN.test(t??'')?this.members.find(x=>x.token===t&&!x.cpu):null;
   if(m){const old=m.send;m.send=send;m.goneAt=null;if(old&&old!==send)old({t:'bye',why:'別の画面で開いたので、こちらは止めました。'});if(name&&!this.playing)m.name=cleanName(name);}
   else{
-   if(this.playing)return {error:'この部屋は試合中です。終わるまで待ってください。'};
+   // 始まった後に来た人は、観戦に回す。
+   if(this.playing)return this.watch(send);if(this.shut)return {error:'ひとりで遊んでいる部屋なので、入れません。'};
    if(this.members.length>=MAX_PLAYERS)return {error:'この部屋は満員です。'};
    m={id:++this.serial,token:token(),name:cleanName(name),cpu:null,send,goneAt:null};this.members.push(m);this.game=null;
   }
@@ -38,8 +40,13 @@ export class Room{
   if(!this.members.some(x=>x.id===this.host&&x.send))this.host=m.id;
   send({t:'hello',code:this.code,id:m.id,token:m.token});if(m.paid&&this.game?.over)send({t:'paid',...m.paid});this.changed();return {member:m};
  }
+ /** 観戦。席には数えず、だれの手札も送らない。CPUの時計にも触らない。 */
+ watch(send){
+  if(this.watchers.length>=LIMITS.watch)return {error:'観戦の人数がいっぱいです。'};
+  const m={id:'w'+token(),watch:true,send};this.watchers.push(m);send({t:'hello',code:this.code,watch:true});this.showAll();return {member:m};
+ }
  /** 通信が切れた。席は残す。 */
- drop(m,send){if(m.send!==send)return;m.send=null;m.goneAt=this.now();this.passHost();if(!this.game)this.members=this.members.filter(x=>x!==m);this.changed();}
+ drop(m,send){if(m.send!==send)return;if(m.watch){this.watchers=this.watchers.filter(x=>x!==m);return this.showAll();}m.send=null;m.goneAt=this.now();this.passHost();if(!this.game)this.members=this.members.filter(x=>x!==m);this.changed();}
  /** 自分から出る。試合中なら、残りはCPUが引き継ぐ。 */
  leave(m){m.send=null;if(this.playing){m.cpu='normal';m.left=true;m.token=null;}else{this.members=this.members.filter(x=>x!==m);this.game=null;}this.passHost();this.changed();}
  passHost(){const h=this.members.find(x=>x.id===this.host);if(!h?.send)this.host=this.online[0]?.id??h?.id??null;}
@@ -53,6 +60,7 @@ export class Room{
     try{this.game.act(this.seat(m),x.a);}catch(e){if(!e.illegal)throw e;no(e.message);return this.show(m);}
     m.did=(m.did??0)+1;return this.changed();
    case 'leave':return this.leave(m);
+   case 'shut':this.shut=true;return;
    case 'pace':this.hurry=x.fast===true;return;
    case 'name':if(idle){m.name=cleanName(x.name);this.changed();}return;
   }
@@ -94,8 +102,8 @@ export class Room{
   return Promise.resolve(this.call({code:this.code,session:m.session,seats,...(this.short&&{short:true})})).then(r=>r?.posted?m.send?.({t:'called'}):fail(),fail);
  }
  // ---- 送る ----
- show(m){if(!m.send)return;const s=this.seat(m);
-  m.send({t:'room',code:this.code,you:m.id,seat:s,host:this.host,kingdom:this.kingdom,packs:this.packs,short:this.short,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,...(x.who&&{who:x.who}),online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
+ show(m){if(!m.send)return;const s=m.watch?null:this.seat(m);
+  m.send({t:'room',code:m.watch&&this.shut?null:this.code,you:m.watch?0:m.id,...(m.watch&&{watch:true,shut:this.shut}),watching:this.watchers.length,seat:s,host:this.host,kingdom:this.kingdom,packs:this.packs,short:this.short,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,...(x.who&&{who:x.who}),online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
  /** 終わった試合を1回だけ伝える。半分以上をCPUに任せた人と、途中で出た人は載せない。 */
  settle(){
   if(!this.match||!this.game?.over)return;const id=this.match,won=this.game.over.winners,points=seat=>this.game.over.scores.find(x=>x.seat===seat)?.total??null;this.match=null;
@@ -104,7 +112,10 @@ export class Room{
  }
  /** 支払いの結果を本人へ。r が null なら、受け取れなかった。 */
  deliver(id,r){if(this.owed?.id!==id)return;this.owed.to.forEach((who,i)=>{const m=this.members.find(m=>m.id===who);if(!m)return;m.paid=r?.players?.[i]??{error:true};m.send?.({t:'paid',...m.paid});});this.owed=null;this.keep(this.dump());}
- changed(){this.settle();this.advance();for(const m of this.members)this.show(m);}
+ changed(){this.settle();this.advance();this.showAll();}
+ showAll(){for(const m of [...this.members,...this.watchers])this.show(m);if(!this.tell)return;const s=this.summary(),k=JSON.stringify(s);if(k!==this.told){this.told=k;this.tell(s);}}
+ /** 観戦の一覧に出す中身。遊んでいる人がいない時は null。 */
+ summary(){return this.playing&&this.online.length?{round:Math.max(1,...this.game.players.map(p=>p.turns)),town:this.game.supply.town,short:this.game.short===true,watching:this.watchers.length,players:this.members.map(m=>({name:m.name,...(m.who&&{who:m.who}),...(m.cpu&&{cpu:true})}))}:null;}
  // ---- CPUと、席を外した人の代わり ----
  advance(){
   if(this.timer!==null){this.cancel(this.timer);this.timer=null;}
