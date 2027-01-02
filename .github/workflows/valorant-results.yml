@@ -38,6 +38,8 @@ on:
       - 'scripts/build-activity.mjs'
       - 'scripts/*browser-check.cjs'
       - 'scripts/ci-browser-lanes.mjs'
+      - 'scripts/ci-chromium.sh'
+      - 'scripts/ci-fonts.sh'
       - 'scripts/race-video/**'
       - 'scripts/ci-check-overlap.sh'
       - '.github/workflows/race-video.yml'
@@ -70,6 +72,8 @@ on:
       - 'scripts/build-activity.mjs'
       - 'scripts/*browser-check.cjs'
       - 'scripts/ci-browser-lanes.mjs'
+      - 'scripts/ci-chromium.sh'
+      - 'scripts/ci-fonts.sh'
       - 'scripts/race-video/**'
       - 'scripts/ci-check-overlap.sh'
       - '.github/workflows/race-video.yml'
@@ -91,7 +95,13 @@ jobs:
         working-directory: services/valorant-results
     steps:
       - uses: actions/checkout@v7
-        with: {fetch-depth: 2}
+        with:
+          fetch-depth: 2
+          # Nothing here plays or checks the songs (140 MB); 'check-activity' does, and checks out everything.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/music/assets/
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -166,7 +176,13 @@ jobs:
         working-directory: services/valorant-results
     steps:
       - uses: actions/checkout@v7
-        with: {fetch-depth: 2}
+        with:
+          fetch-depth: 2
+          # Nothing here plays or checks the songs (140 MB); 'check-activity' does, and checks out everything.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/music/assets/
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -222,8 +238,7 @@ jobs:
           npm --prefix ../.. test
   # Activity flows in a real browser against mocked Worker answers (demo, live wallet, racing, Discord login,
   # casino, stocks, Mリーグ/履歴/pulse). No secrets and no network beyond the runner.
-  # Keep every existing Chromium/WebKit browser case; run independent fifths on
-  # separate runners. The 'browser' fan-in below keeps the required CI status stable.
+  # Keep every existing Chromium/WebKit browser case, spread over separate runners. 'deploy' waits for all of them.
   browser-shards:
     name: Browser (${{ matrix.suite }})
     # Keep Playwright dependencies on a supported LTS image. The newer latest
@@ -231,17 +246,29 @@ jobs:
     runs-on: ubuntu-24.04
     # Exact Playwright release image includes the matching browsers and Ubuntu dependencies.
     container:
-      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      # Without an image (Chromium only) the job runs on the runner itself, see scripts/ci-chromium.sh.
+      image: ${{ matrix.image }}
       options: --ipc=host
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        suite: ['1', '2', '3', '4', '5']
+        include:
+          - {suite: '1', image: 'mcr.microsoft.com/playwright:v1.63.0-noble'}
+          - {suite: '2', image: 'mcr.microsoft.com/playwright:v1.63.0-noble'}
+          - {suite: '3', image: 'mcr.microsoft.com/playwright:v1.63.0-noble'}
+          - {suite: '4', image: ''}
+          - {suite: '5', image: ''}
+          - {suite: '6', image: ''}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 1
+          # Nothing here plays or checks the songs (140 MB); 'check-activity' does, and checks out everything.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/music/assets/
       - uses: actions/setup-node@v7
         with:
           node-version: '24'
@@ -255,10 +282,24 @@ jobs:
           # Browser snapshots also read the legacy Activity. Pin the exact tree.
           git fetch --no-tags --depth=1 origin 0bbf0af055b9b3ea527910c1cf5efffd0a97790a
           git cat-file -e '0bbf0af:index.html'
+      - run: npm install --no-save playwright@1.63.0
+      - name: Restore the pinned Chromium and the fonts of the Playwright image
+        if: matrix.image == ''
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.fonts/playwright
+          key: playwright-1.63.0-noble-chromium-v2
+      - name: Prepare Chromium on the runner
+        if: matrix.image == ''
+        timeout-minutes: 5
+        run: bash scripts/ci-chromium.sh
       - name: Verify pinned Playwright and preinstalled Chromium and WebKit
+        if: matrix.image != ''
         timeout-minutes: 5
         run: |
-          npm install --no-save playwright@1.63.0
+          bash scripts/ci-fonts.sh
           node -e 'const assert=require("node:assert/strict");assert.equal(require("playwright/package.json").version,"1.63.0");const p=require("playwright");(async()=>{for(const name of ["chromium","webkit"]){const b=await p[name].launch();try{const page=await b.newPage();await page.setContent("<title>CI browser probe</title>");assert.equal(await page.title(),"CI browser probe");console.log("PLAYWRIGHT_READY "+name);}finally{await b.close();}}})().catch(e=>{console.error(e);process.exitCode=1;});'
       - name: Run every browser case in two bounded parallel lanes
         run: node scripts/ci-browser-lanes.mjs ${{ matrix.suite }}
@@ -266,27 +307,17 @@ jobs:
           COACH_V6_SCREENSHOTS_DIR: ${{ runner.temp }}/coach-v6-comparison
           COACH_JAPANESE_AUDIT: ${{ runner.temp }}/coach-v6-comparison/japanese.json
       - name: Keep prototype comparison and Japanese check evidence
-        # The coach page is checked on runner 1 (WebKit) and runner 2 (Chromium); each keeps its own pictures.
-        if: always() && (matrix.suite == '1' || matrix.suite == '2')
+        # The coach page is checked on runner 1 (WebKit) and runner 4 (Chromium); each keeps its own pictures.
+        if: always() && (matrix.suite == '1' || matrix.suite == '4')
         uses: actions/upload-artifact@v7
         with:
           name: coach-v6-comparison-${{ matrix.suite == '1' && 'webkit' || 'chromium' }}
           path: ${{ runner.temp }}/coach-v6-comparison
           if-no-files-found: error
           retention-days: 7
-  # A failed or cancelled shard must fail the original 'browser' status.
-  browser:
-    needs: browser-shards
-    if: always()
-    runs-on: ubuntu-latest
-    steps:
-      - name: Require every browser shard to pass
-        env:
-          SHARDS_RESULT: ${{ needs.browser-shards.result }}
-        run: test "$SHARDS_RESULT" = "success"
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [check, check-deploy, check-activity, browser]
+    needs: [check, check-deploy, check-activity, browser-shards]
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -295,7 +326,13 @@ jobs:
       WRANGLER_SEND_METRICS: 'false'
     steps:
       - uses: actions/checkout@v7
-        with: {fetch-depth: 2}
+        with:
+          fetch-depth: 2
+          # Nothing here plays or checks the songs (140 MB); 'check-activity' does, and checks out everything.
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/music/assets/
       - name: Limit version-only deployment to Pachinko spec files
         if: contains(github.event.head_commit.message, '[pachinko-spec-only]')
         env:

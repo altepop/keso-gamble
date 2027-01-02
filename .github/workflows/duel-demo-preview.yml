@@ -42,14 +42,23 @@ jobs:
       image: mcr.microsoft.com/playwright:v1.63.0-noble
       options: --ipc=host
     timeout-minutes: 25
-    # Every browser runs both parts, each on its own runner, so the demo's fixed port is never shared.
+    # Both browsers run every check; WebKit is slower and spreads them over three runners, so the demo's fixed port is never shared.
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
-        part: [modes, flows]
+        include:
+          - {engine: chromium, part: all, run: modes othello touch cpu}
+          - {engine: webkit, part: modes, run: modes}
+          - {engine: webkit, part: othello, run: othello}
+          - {engine: webkit, part: touch and CPU, run: touch cpu}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # These pages play no songs (140 MB).
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /*
+            !/music/assets/
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -59,21 +68,21 @@ jobs:
         run: node --test tests/duel-othello-quality.test.js
       - run: npm install --no-save playwright@1.63.0
       - name: Walk through all 6 modes
-        if: matrix.part == 'modes'
+        if: contains(matrix.run, 'modes')
         env:
           DUEL_DEMO_SHOTS: ${{ runner.temp }}/duel-screens
         run: node scripts/duel-demo-browser-check.cjs ${{ matrix.engine }}
       - name: Verify automatic Othello pass continues
-        if: matrix.part == 'flows'
+        if: contains(matrix.run, 'othello')
         run: node scripts/duel-othello-pass-browser-check.cjs ${{ matrix.engine }}
       - name: Verify production Activity Gomoku touch flow
-        if: matrix.part == 'modes'
+        if: contains(matrix.run, 'touch')
         run: node scripts/duel-live-touch-browser-check.cjs ${{ matrix.engine }}
       - name: Test CPU practice
-        if: matrix.part == 'flows'
+        if: contains(matrix.run, 'cpu')
         run: node scripts/duel-cpu-browser-check.cjs ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
-        if: always() && matrix.part == 'modes'
+        if: always() && contains(matrix.run, 'modes')
         with:
           name: duel-demo-six-modes-${{ matrix.engine }}
           path: ${{ runner.temp }}/duel-screens/*.png
