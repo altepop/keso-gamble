@@ -2,17 +2,19 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 
-// Keep the canonical npm scripts unchanged. Five runners with two sequential lanes each, balanced by the
-// durations measured in CI (2027-01-02: 35-60 s a lane, before 63-79 s on four runners).
+// Keep the canonical npm scripts unchanged. Six runners with two sequential lanes each, balanced by the
+// durations measured in CI (2027-01-02: 30-50 s a lane).
 // A script that runs twice (Chromium and WebKit) writes the same files, so it never runs in both lanes of one runner.
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const shards={
- '1':[['coach webkit'],['casino','casino-more','discord-auth','hoyo','race-festival']],
- '2':[['coach'],['fund','desktop','valo-mode','relic-summon-stress','hoyo webkit']],
- '3':[['pachinko-editor','pachinko-editor webkit'],['desktop webkit','valo-mode webkit','stock']],
- '4':[['browser','d1-ten-user'],['mobile-startup','sfx','kp','race-festival webkit','trend']],
- '5':[['community webkit','community','music-layout webkit','music-layout','steam','steam webkit','activity-live','pachinko-physics','pachinko-physics webkit'],
-      ['private-casino webkit','private-casino','race-live']],
+ // 1-3 run in the Playwright image (WebKit), 4-6 on the runner itself (Chromium).
+ '1':[['coach webkit'],[]],
+ '2':[['private-casino webkit','steam webkit'],['desktop webkit','music-layout webkit','race-festival webkit']],
+ '3':[['mobile-startup','community webkit'],['pachinko-editor webkit','valo-mode webkit','hoyo webkit','pachinko-physics webkit']],
+ '4':[['coach'],['casino','casino-more','discord-auth','music-layout','hoyo']],
+ '5':[['pachinko-editor','kp'],['browser','d1-ten-user','activity-live']],
+ '6':[['sfx','community','fund','steam','pachinko-physics'],
+      ['desktop','valo-mode','private-casino','relic-summon-stress','race-live','stock','trend','race-festival']],
 };
 function expand(name,seen=[]){
  if(seen.includes(name)||typeof pkg.scripts[name]!=='string')throw Error('invalid browser script '+name);
