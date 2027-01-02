@@ -207,7 +207,7 @@ jobs:
           npm --prefix ../.. test
   # Activity flows in a real browser against mocked Worker answers (demo, live wallet, racing, Discord login,
   # casino, stocks, Mリーグ/履歴/pulse). No secrets and no network beyond the runner.
-  # Keep every existing Chromium/WebKit browser case; run independent quarters on
+  # Keep every existing Chromium/WebKit browser case; run independent fifths on
   # separate runners. The 'browser' fan-in below keeps the required CI status stable.
   browser-shards:
     name: Browser (${{ matrix.suite }})
@@ -222,7 +222,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ['1', '2', '3', '4']
+        suite: ['1', '2', '3', '4', '5']
     steps:
       - uses: actions/checkout@v7
         with:

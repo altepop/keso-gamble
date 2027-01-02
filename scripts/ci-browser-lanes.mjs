@@ -2,18 +2,20 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 
-// Keep the canonical npm scripts unchanged. Four runners with two sequential lanes each, balanced by the
-// durations measured in CI (2026-12-26: 62-74 s a lane, before 118-164 s on two runners).
+// Keep the canonical npm scripts unchanged. Five runners with two sequential lanes each, balanced by the
+// durations measured in CI (2027-01-02: 51-58 s a lane expected, before 63-79 s on four runners).
 // A script that runs twice (Chromium and WebKit) writes the same files, so it never runs in both lanes of one runner.
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const shards={
- '1':[['coach webkit'],['activity-live','music-layout webkit','steam webkit']],
- '2':[['coach','valo-mode webkit','private-casino','hoyo'],
-      ['discord-auth','community','race-live','music-layout','pachinko-physics','pachinko-physics webkit']],
- '3':[['pachinko-editor','pachinko-editor webkit','d1-ten-user','valo-mode','steam'],
-      ['desktop webkit','community webkit','sfx','relic-summon-stress','stock','trend']],
- '4':[['browser','casino','casino-more','kp','hoyo webkit'],
-      ['private-casino webkit','mobile-startup','fund','desktop','race-festival','race-festival webkit']],
+ '1':[['coach webkit'],['activity-live']],
+ '2':[['coach','casino','pachinko-physics','pachinko-physics webkit'],
+      ['discord-auth','private-casino']],
+ '3':[['pachinko-editor','pachinko-editor webkit','race-festival'],
+      ['desktop webkit','valo-mode webkit','hoyo webkit']],
+ '4':[['browser','mobile-startup','hoyo'],
+      ['private-casino webkit','sfx','casino-more','relic-summon-stress']],
+ '5':[['community webkit','community','music-layout webkit','music-layout','steam','steam webkit','desktop','trend'],
+      ['fund','d1-ten-user','valo-mode','race-live','stock','kp','race-festival webkit']],
 };
 function expand(name,seen=[]){
  if(seen.includes(name)||typeof pkg.scripts[name]!=='string')throw Error('invalid browser script '+name);

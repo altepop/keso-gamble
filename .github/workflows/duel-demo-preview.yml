@@ -35,14 +35,19 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   six-modes:
-    name: Screenshot and test all six PvP games (${{ matrix.engine }})
+    name: Screenshot and test all six PvP games (${{ matrix.engine }}, ${{ matrix.part }})
     runs-on: ubuntu-24.04
+    # The same release image as the Activity's browser checks: both browsers and their Ubuntu dependencies are in it.
+    container:
+      image: mcr.microsoft.com/playwright:v1.63.0-noble
+      options: --ipc=host
     timeout-minutes: 25
-    # One runner per browser: each installs only its own engine, and the demo's fixed port is never shared.
+    # Every browser runs both parts, each on its own runner, so the demo's fixed port is never shared.
     strategy:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        part: [modes, flows]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -53,28 +58,22 @@ jobs:
       - name: Verify safe Othello board transition classification
         run: node --test tests/duel-othello-quality.test.js
       - run: npm install --no-save playwright@1.63.0
-      - name: Use official Ubuntu archive with bounded download waits
-        run: |
-          # Avoid slow regional mirrors during Playwright system dependency setup.
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-          fi
-          printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
-      - name: Install the browser with signed Ubuntu dependencies
-        timeout-minutes: 5
-        run: npx playwright install --with-deps ${{ matrix.engine }}
       - name: Walk through all 6 modes
+        if: matrix.part == 'modes'
         env:
           DUEL_DEMO_SHOTS: ${{ runner.temp }}/duel-screens
         run: node scripts/duel-demo-browser-check.cjs ${{ matrix.engine }}
       - name: Verify automatic Othello pass continues
+        if: matrix.part == 'flows'
         run: node scripts/duel-othello-pass-browser-check.cjs ${{ matrix.engine }}
       - name: Verify production Activity Gomoku touch flow
+        if: matrix.part == 'modes'
         run: node scripts/duel-live-touch-browser-check.cjs ${{ matrix.engine }}
       - name: Test CPU practice
+        if: matrix.part == 'flows'
         run: node scripts/duel-cpu-browser-check.cjs ${{ matrix.engine }}
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: always() && matrix.part == 'modes'
         with:
           name: duel-demo-six-modes-${{ matrix.engine }}
           path: ${{ runner.temp }}/duel-screens/*.png
