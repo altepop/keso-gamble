@@ -71,3 +71,10 @@ test('保存から戻すと、同じ試合がそのまま続く',()=>{
  const r=Room.load(kept.at(-1),o),back=guest(r,{token:a.m.token});assert.deepEqual(back.view,a.view);
  const broken=Room.load({...kept.at(-1),game:{...kept.at(-1).game,rules:-1}},o),x=guest(broken,{token:a.m.token});assert.equal(x.view,null);assert.match(x.last('room').note,/更新/);
 });
+
+test('CPUの席には住民が座る。強さはその人で決まり、同じ人は2人にならず、保存しても残る',()=>{
+ const {room,guest}=lab(),a=guest();a.say({t:'cpu',who:'hide'});a.say({t:'cpu',who:'hide'});assert.equal(room.members.length,2);
+ const h=room.members[1];assert.deepEqual([h.name,h.cpu,h.who],['h1d3g1g4s','hard','hide']);a.say({t:'cpu',id:h.id,who:'hori'});assert.deepEqual([h.name,h.cpu],['堀','easy']);
+ a.say({t:'cpu',who:'toString'});a.say({t:'cpu',level:'hard'});a.say({t:'cpu',level:'hard'});a.say({t:'cpu',level:'hard'});assert.equal(room.members.length,4);assert.equal(new Set(room.members.map(m=>m.who)).size,4);assert.equal(room.members[2].cpu,'hard');
+ a.say({t:'start'});const back=Room.load(JSON.parse(JSON.stringify(room.dump())),{later:()=>0,cancel(){}});assert.deepEqual(back.members.map(m=>m.who),room.members.map(m=>m.who));
+});

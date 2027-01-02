@@ -5,6 +5,7 @@ import {Game} from '../deck/shared/engine.js';
 import {CARDS,KINGDOM,SETS,WHEEL,is,randomKingdom,validKingdom} from '../deck/shared/cards.js';
 import {EFFECTS} from '../deck/shared/effects.js';
 import {decide} from '../deck/shared/cpu.js';
+import {RESIDENTS} from '../deck/shared/residents.js';
 import {ASK,CHOOSE,line} from '../deck/client/words.js';
 const SEED=[1,2,3,4];
 /** 好きな手札・山札から始める。deck は先頭が一番上。spins を渡すと、その目が順に出る。 */
@@ -86,13 +87,21 @@ run('chiba',()=>{const g=put(['chiba','koba'],{deck:Z(1)});g.use('chiba');assert
 test('ルーレットは、どのマスも同じくらい出る',()=>{const g=new Game({seed:SEED,kingdom:SETS[0].cards,seats:2}),n=Array(8).fill(0);for(let i=0;i<40000;i++)n[g.int(8)]++;for(const x of n)assert.ok(Math.abs(x-5000)<300,String(n));});
 
 test('どの組み合わせ・人数・強さでも最後まで進み、カードは増えも減りもしない。やり直しても同じ結果になり、聞かれることには全部言葉がある',()=>{
- const lv=['easy','normal','hard'],asked=new Set(),kinds=new Set();
+ const WHO=Object.keys(RESIDENTS),lv=['easy','normal','hard'],asked=new Set(),kinds=new Set();
  for(let i=0;i<150;i++){const seats=2+i%3,g=new Game({seed:[i,7,7,7],kingdom:i<12?SETS[i%6].cards:randomKingdom(['all','keso','first'][i%3]),seats});
   const total=()=>g.players.reduce((n,_,s)=>n+g.all(s).length,0)+g.trashed.length+Object.values(g.supply).reduce((a,b)=>a+b),all=total();
-  while(!g.over){assert.ok(g.moves.length<5000,'終わらない');const s=g.ask.seat,v=g.view(s),q=v.ask;if(q.kind==='option')assert.ok(CHOOSE[q.why](q));else if(q.kind!=='turn')assert.ok(ASK[q.why](q,()=>'人')[1]);asked.add(q.why);g.act(s,decide(v,lv[(s+i)%3]));assert.equal(total(),all);assert.ok(g.turn.actions>=0&&g.turn.coins>=0&&g.turn.buys>=0&&!g.players.some(p=>p.aside.length&&g.ask?.kind==='turn'));}
+  while(!g.over){assert.ok(g.moves.length<5000,'終わらない');const s=g.ask.seat,v=g.view(s),q=v.ask;if(q.kind==='option')assert.ok(CHOOSE[q.why](q));else if(q.kind!=='turn')assert.ok(ASK[q.why](q,()=>'人')[1]);asked.add(q.why);g.act(s,decide(v,lv[(s+i)%3],i%2?WHO[(s*5+i)%WHO.length]:null));assert.equal(total(),all);assert.ok(g.turn.actions>=0&&g.turn.coins>=0&&g.turn.buys>=0&&!g.players.some(p=>p.aside.length&&g.ask?.kind==='turn'));}
   for(const e of g.log){kinds.add(e.k);assert.ok(line(e,()=>'人'),e.k);}
   if(i%10===0)assert.deepEqual(Game.load(JSON.parse(JSON.stringify(g.dump()))).view(0),g.view(0));
  }
  assert.ok(asked.size>=24,String([...asked]));assert.ok(kinds.size>=22,String([...kinds]));
 });
 test('つよいCPUは、やさしいCPUに大きく勝ち越す',()=>{let w=0;for(let i=0;i<60;i++){const me=i%2,g=new Game({seed:[i,1,2,3],kingdom:SETS[i%6].cards,seats:2});while(!g.over){const s=g.ask.seat;g.act(s,decide(g.view(s),s===me?'hard':'easy'));}w+=g.over.winners.includes(me)?1/g.over.winners.length:0;}assert.ok(w>=45,String(w));});
+
+/** a と b を、6つの組み合わせで席を入れかえながら n 回。a の勝率と、終わりのデッキを返す。 */
+function duel(a,b,n){let w=0;const decks=[];for(let i=0;i<n;i++){const me=i%2,g=new Game({seed:[i,4,2,1],kingdom:SETS[i%6].cards,seats:2});while(!g.over){const s=g.ask.seat;g.act(s,decide(g.view(s),'normal',s===me?a:b));}w+=g.over.winners.includes(me)?1/g.over.winners.length:0;decks.push(g.all(me).map(c=>c.n??c));}return {w:w/n,decks};}
+test('住民13人の強さは、表示どおりの順になる',()=>{const by=l=>Object.keys(RESIDENTS).filter(k=>RESIDENTS[k].level===l),rate=(x,y)=>{let w=0,n=0;for(const a of by(x))for(const b of by(y)){w+=duel(a,b,12).w;n++;}return w/n;};
+ assert.equal(Object.keys(RESIDENTS).length,13);assert.ok(rate('hard','normal')>.53);assert.ok(rate('normal','easy')>.75);});
+test('住民のくせが、終わりのデッキに出る',()=>{const avg=(id,f)=>{const {decks}=duel(id,null,36);return decks.reduce((n,d)=>n+f(d),0)/decks.length;},count=(...k)=>d=>d.filter(n=>k.includes(n)).length,kinds=d=>new Set(d).size;
+ assert.ok(avg('yano',count('satsu','taba'))>avg('gezo',count('satsu','taba')));assert.ok(avg('gezo',count('komin','matsuri','gezo','asaichi'))>avg('yano',count('komin','matsuri','gezo','asaichi')));
+ assert.ok(avg('hide',d=>d.length)<avg('riso',d=>d.length));assert.ok(avg('komichi',kinds)>avg('yano',kinds)+2);});

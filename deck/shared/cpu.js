@@ -1,5 +1,6 @@
 // CPU。見てよい物（Game.view）だけで決める。同じ盤面と種からは同じ手を返すので、途中から読み直しても試合がずれない。
 import {CARDS,is} from './cards.js';
+import {fancy,resident} from './residents.js';
 export const LEVELS=Object.freeze({easy:'やさしい',normal:'ふつう',hard:'つよい'});
 /** 手番のアクションを減らさない札（使って損がないので先に出す）。 */
 const FREE=new Set(['monooki','kairan','hanbai','komin','tsuri','matsuri','tsuwa','asaichi','yomawari','hori','mecha','yano','sasaki','gezo','hide','yuya','chiba']);
@@ -18,7 +19,7 @@ const use=n=>n==='shaku'||is(n,'victory')?-1:is(n,'treasure')?CARDS[n].coin*2-.5
 const lateOf=v=>v.supply.town<=(v.players.length>2?4:3)||Object.values(v.supply).filter(n=>!n).length>=2;
 const money=v=>(v.mine.zeni??0)+(v.mine.satsu??0)*2+(v.mine.taba??0)*3;
 const size=v=>Object.values(v.mine).reduce((a,b)=>a+b,0);
-let taste=WANT;
+let taste=WANT,who=null;
 /** 調整用：好みを一時的に差し替えて1手決める。 */
 export const decideWith=(want,v,level)=>{taste=want;try{return decide(v,level);}finally{taste=WANT;}};
 function worth(n,v,level){
@@ -26,15 +27,16 @@ function worth(n,v,level){
  if(n==='town')return 100;if(n==='shaku')return -1;
  // お金を削りすぎて何も買えなくなった時だけ、小銭から立て直す。
  if(n==='zeni')return money(v)<4?2:-1;
- if(n==='shoten')return town<=(level==='easy'?2:v.players.length>2?5:4)?30:.1;
+ if(n==='shoten')return town<=(level==='easy'?2:v.players.length>2?5:4)+(who?.early??0)?30:.1;
  if(n==='akiya')return town<=2?8:-.5;
  if(n==='hatake')return late?9+all/10:all>28?3.5:-.2;
  if(n==='hajimari'){const k=Object.keys(v.mine).filter(x=>is(x,'action')).length;return k>=4&&late?8+k:-.2;}
- if(n==='satsu')return late?2:3;if(n==='taba')return 9;
- if(level==='easy')return have<2?1+CARDS[n].cost:0;
+ const extra=who?fancy(who,n,have,v.players[v.seat].turns):0;
+ if(n==='satsu')return (late?2:3)+extra;if(n==='taba')return 9+extra;
+ if(level==='easy')return have<2?1+CARDS[n].cost+extra:0;
  // 終盤は、使う前に終わるので買わない。
  if(town<=2||have>=(CAP[n]??(FREE.has(n)?5:2)))return -.3;
- let w=taste[n]??CARDS[n].cost;
+ let w=(taste[n]??CARDS[n].cost)+extra;
  const acts=Object.entries(v.mine).filter(([x])=>is(x,'action')),ends=acts.reduce((s,[x,c])=>s+(FREE.has(x)?0:c),0),more=acts.reduce((s,[x,c])=>s+(ADDS.has(x)?c:0),0);
  if(!FREE.has(n)&&ends>=1+more+Math.floor(all/12))w-=4;
  if(ADDS.has(n)&&n==='komin')w+=Math.min(3,(ends-more-1)*1.6);
@@ -60,9 +62,12 @@ function order(n,v){
  return (WANT[n]??3)*6+(spare&&['koba','hoso','hosho','rusu','manga','kobe','riso'].includes(n)?20:0);
 }
 function turn(q,v,level,rnd){
+ // うっかり：使えるアクションを出し忘れる。
+ if(who?.slip&&q.phase==='action'&&rnd()<who.slip)return {next:true};
+ const noise=who?who.noise:level==='easy'?3:level==='normal'?2.4:0;
  if(q.phase==='action'){const c=v.hand.filter(c=>q.plays.includes(c.id)),[x,s]=best(c,c=>level==='easy'?rnd():order(c.n,v));return s>0?{play:x.id}:{next:true};}
  if(q.plays.length)return {treasures:true};
- const t=v.turn,pick=coins=>best(Object.keys(v.supply).filter(n=>v.supply[n]>0&&CARDS[n].cost<=coins),n=>worth(n,v,level)+(level==='easy'?rnd()*3:level==='normal'?rnd()*2.4:0));
+ const t=v.turn,pick=coins=>best(Object.keys(v.supply).filter(n=>v.supply[n]>0&&CARDS[n].cost<=coins),n=>worth(n,v,level)+rnd()*noise);
  let [n,w]=pick(t.coins);
  // へそくりは、あと少しで大きい物に届く時だけ使う。
  if(q.savings){for(let s=1;s<=q.savings;s++){const [m,x]=pick(t.coins+s);if(x>w+1.5&&(CARDS[m].cost>=6||x-w>=3))return {spend:s};}}
@@ -77,8 +82,9 @@ function race(v,n){
  const gone=k=>full-v.supply[k]-v.trash.filter(x=>x===k).length,rest=6*gone('town')+3*gone('shoten')+gone('akiya')+3*v.players.length-(mine-Math.max(0,CARDS[n].vp))-(10*(v.players.length-1)-v.supply.shaku-(v.mine.shaku??0));
  return mine-rest/(v.players.length-1);
 }
-/** いまの問い（view.ask）への答え。 */
-export function decide(v,level='normal'){
+/** いまの問い（view.ask）への答え。id は住民（residents.js）。いなければ、くせのない level どおりの手。 */
+export function decide(v,level='normal',id=null){
+ who=resident(id);if(who)level=who.level;
  const q=v.ask,rnd=dice(v,level.length),late=lateOf(v);
  if(q.kind==='turn')return turn(q,v,level,rnd);
  const ids=c=>({pick:c.map(x=>x.id)}),cards=Array.isArray(q.cards)?q.cards:[],low=f=>[...cards].sort((a,b)=>f(a.n)-f(b.n)),need=q.min??0;
@@ -111,9 +117,9 @@ export function decide(v,level='normal'){
   case 'set-aside':return {pick:v.turn.actions&&FREE.has(q.card)?'keep':v.turn.actions&&!v.hand.some(c=>is(c.n,'action'))?'keep':'skip'};
   case 'inspect':return {pick:q.card==='shaku'||!late&&q.card==='akiya'?'trash':is(q.card,'victory')||q.card==='zeni'&&(v.mine.taba??0)>0?'discard':'keep'};
   case 'respin':return {pick:q.n<2?'yes':'no'};
-  case 'declare':return {pick:level==='easy'?String(1+Math.floor(rnd()*3)):'2'};
+  case 'declare':return {pick:who?.declare??(level==='easy'?String(1+Math.floor(rnd()*3)):'2')};
   // 次の1回の見込みは「(ためた分×5＋14)÷8」。5以上なら、やめた方が得。
-  case 'gamble':return {pick:q.pot>=(level==='easy'?3:5)?'stop':'go'};
+  case 'gamble':return {pick:q.pot>=(who?.stop??(level==='easy'?3:5))?'stop':'go'};
   case 'riddle':return {pick:best(q.options.map(o=>o[0]),n=>order(n,{...v,turn:{...v.turn,actions:v.turn.actions}}))[0]};
   // 使えるアクションが残っていれば、たくさん引く。なければコインを多くする。
   case 'split':{const more=q.a>q.b?'ab':'ba',coins=more==='ab'?'ba':'ab';return {pick:v.turn.actions||v.hand.reduce((s,c)=>s+CARDS[c.n].coin,0)<5?more:coins};}

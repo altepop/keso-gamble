@@ -1,6 +1,7 @@
 // 画面。届いた部屋の様子（room）をそのまま描き、押されたことを部屋へ伝えるだけ。勝ち負けや手の可否は決めない。
 import {CARDS,BASICS,KINGDOM,SETS,TYPE_NAMES,byCost,is,randomKingdom} from '../shared/cards.js';
 import {LEVELS} from '../shared/cpu.js';
+import {RESIDENTS,resident,pickResident} from '../shared/residents.js';
 import {ASK,CHOOSE,line} from './words.js';
 import {soloLink,roomLink,hasSolo,kpSolo,AWAY} from './link.js';
 import {purse,enter} from './purse.js';
@@ -74,13 +75,21 @@ function hear(m){
 const say=(a)=>{link.say({t:'act',n:view.move,a});};
 
 // ---- 部屋 ----
+/** 住民の顔の代わりに、その人の札の絵を丸く出す。 */
+const face=id=>{const at=ALL.indexOf(id);return `<span class="face" aria-hidden="true"><span class="art" style="--x:${at%8};--y:${Math.floor(at/8)}"></span></span>`;};
+const power=l=>`<span class="power ${l}">${LEVELS[l]}</span>`;
+/** CPUを選ぶ。id があれば、その席の人と入れかえる。 */
+function residents(id=null){
+ const taken=room.members.filter(m=>m.who&&m.id!==id).map(m=>m.who),now=room.members.find(m=>m.id===id)?.who;
+ openSheet(`<h2>だれと遊ぶ？</h2><p>人によって、強さも集めるカードも違います。</p><button type="button" class="go" data-a="sit" data-id="${id??''}" data-who="">おまかせ</button>${['hard','normal','easy'].map(l=>`<h3>${LEVELS[l]}${link.kp?`<small>勝つと +${WIN[l].toLocaleString()} KP</small>`:''}</h3><ul class="people">${Object.entries(RESIDENTS).filter(([,r])=>r.level===l).map(([k,r])=>`<li><button type="button" data-a="sit" data-id="${id??''}" data-who="${k}" aria-pressed="${k===now}" ${taken.includes(k)?'disabled':''}>${face(k)}<b>${esc(r.name)}</b><span>${taken.includes(k)?'もう席にいます':esc(r.style)}</span></button></li>`).join('')}</ul>`).join('')}`,'tall');
+}
 const setName=k=>{const key=[...k].sort().join();return SETS.find(s=>[...s.cards].sort().join()===key);};
 function lobby(){
  const boss=room.host===room.you,cur=setName(room.kingdom),mem=room.members;app.className='lobby';
  app.innerHTML=`<header class="bar"><button type="button" data-a="leave">← やめる</button><h1>${link.solo?'ひとりで':'みんなで'}</h1><button type="button" data-a="howto">遊び方</button></header>
  ${room.note?`<p class="err">${esc(room.note)}</p>`:''}${down?'<p class="err">つなぎ直しています…</p>':''}
  ${link.solo?'':`<section class="code"><span>部屋コード</span><strong>${room.code}</strong><button type="button" class="sub" data-a="copy">招待リンクをコピー</button></section>`}
- <section><h2>席（${mem.length}/4）</h2><ul class="seats">${mem.map(m=>`<li><span class="who ${m.online?'':'off'}">${esc(m.name)}${m.id===room.you?'（あなた）':''}${m.id===room.host&&!link.solo?'<em>部屋主</em>':''}</span>${m.cpu?boss?`<select data-cpu="${m.id}" aria-label="${esc(m.name)}の強さ">${Object.entries(LEVELS).map(([k,v])=>`<option value="${k}" ${k===m.cpu?'selected':''}>CPU ${v}</option>`).join('')}</select><button type="button" data-a="drop" data-id="${m.id}" aria-label="${esc(m.name)}を外す">外す</button>`:`<span>CPU ${LEVELS[m.cpu]}</span>`:boss&&m.id!==room.you?`<button type="button" data-a="kick" data-id="${m.id}">外す</button>`:m.online?'':'<span>接続待ち</span>'}</li>`).join('')}</ul>${boss&&mem.length<4?'<button type="button" class="sub" data-a="add">＋ CPUを入れる</button>':''}</section>
+ <section><h2>席（${mem.length}/4）</h2><ul class="seats">${mem.map(m=>`<li>${m.who?face(m.who):''}<span class="who ${m.online?'':'off'}">${esc(m.name)}${m.cpu?power(m.cpu):''}${m.who?`<small>${esc(resident(m.who)?.style??'')}</small>`:''}${m.id===room.you?'（あなた）':''}${m.id===room.host&&!link.solo?'<em>部屋主</em>':''}</span>${m.cpu?boss?`<button type="button" data-a="swap" data-id="${m.id}" aria-label="${esc(m.name)}をほかの人にかえる">かえる</button><button type="button" data-a="drop" data-id="${m.id}" aria-label="${esc(m.name)}を外す">外す</button>`:'':boss&&m.id!==room.you?`<button type="button" data-a="kick" data-id="${m.id}">外す</button>`:m.online?'':'<span>接続待ち</span>'}</li>`).join('')}</ul>${boss&&mem.length<4?'<button type="button" class="sub" data-a="add">＋ CPUを入れる</button>':''}</section>
  <section><h2>今回の10種<small>${cur?esc(cur.name):'えらんだ組み合わせ'}</small></h2>${boss?`<div class="chips">${SETS.map(s=>`<button type="button" data-a="set" data-id="${s.id}" aria-pressed="${s===cur}"><b>${esc(s.name)}</b><span>${esc(s.note)}</span></button>`).join('')}<button type="button" data-a="rand" data-id="all"><b>でたらめ</b><span>全部から10種</span></button><button type="button" data-a="rand" data-id="first"><b>でたらめ</b><span>第1弾から</span></button><button type="button" data-a="rand" data-id="keso"><b>でたらめ</b><span>新弾から</span></button><button type="button" data-a="pick10"><b>自分で選ぶ</b><span>10種えらぶ</span></button></div>`:''}
  <div class="ten">${[...room.kingdom].sort(byCost).map(n=>tag(n,{attr:`data-info="${n}"`})).join('')}</div></section>
  <footer class="act">${odds()}${boss?`<button type="button" class="go" data-a="start" ${mem.length<2?'disabled':''}>${mem.length<2?'あと1人必要です':'始める'}</button>`:'<p class="wait">部屋主が始めるのを待っています</p>'}</footer>`;
@@ -101,7 +110,7 @@ function table(){
  const others=v.players.map((p,s)=>({p,s})).filter(x=>x.s!==v.seat);const order=[...others.filter(x=>x.s>v.seat),...others.filter(x=>x.s<v.seat)];
  const act=v.players[t.seat],stage=act.play;
  const over=!!v.over;app.className='table'+(myTurn&&!over?' my':'');const was=before(app);
- app.innerHTML=`<header class="bar"><button type="button" data-a="menu">メニュー</button><ul class="foes">${order.map(({p,s})=>`<li data-seat="${s}" class="${t.seat===s?'now':''} ${room.members[s].online?'':'off'}"><b>${who(s)}</b><span class="mini" title="手札">${BACK}手札${p.hand}</span><span class="mini pile" title="山札">${BACK}山札${p.deck}</span>${p.savings?`<span>へそ${p.savings}</span>`:''}</li>`).join('')}</ul></header>
+ app.innerHTML=`<header class="bar"><button type="button" data-a="menu">メニュー</button><ul class="foes">${order.map(({p,s})=>`<li data-seat="${s}" class="${t.seat===s?'now':''} ${room.members[s].online?'':'off'}"><b>${who(s)}</b><span class="mini" title="手札">${BACK}<em>手札</em>${p.hand}</span><span class="mini pile" title="山札">${BACK}<em>山札</em>${p.deck}</span>${p.savings?`<span>へそ${p.savings}</span>`:''}</li>`).join('')}</ul></header>
  <section class="supply" aria-label="場に売っているカード"><div class="basics">${BASICS.map(pile).join('')}</div><div class="ten">${[...v.kingdom].sort(byCost).map(pile).join('')}</div></section>
  <section class="stage" aria-label="出したカード"><div class="meters"><b>${over?'終わり':myTurn?'あなたの番':who(t.seat)+'の番'}</b><span class="${t.phase==='action'?'hot':''}">アクション<i>${t.actions}</i></span><span class="${t.phase==='buy'?'hot':''}">購入<i>${t.buys}</i></span><span class="coin">コイン<i>${t.coins}</i></span></div><div class="played">${stage.length?stage.map(c=>tag(c.n,{cost:false,attr:`data-info="${c.n}" data-c="${c.id}"`})).join(''):'<p>まだ何も出ていません</p>'}</div></section>
  <section class="info" aria-live="polite">${down?'<p class="err">つなぎ直しています…</p>':info(q,mine)}</section>
@@ -167,7 +176,8 @@ const ACTS={
  fast:()=>{prefs.fast=!prefs.fast;savePrefs();link.pace(prefs.fast?.35:1);menu();},
  leave:()=>{if(!link.solo)link.say({t:'leave'});leave();},'ask-leave':()=>openSheet(`<h2>部屋から出ますか？</h2><p>${view&&!view.over?'試合の途中なので、あなたの席はCPUが引き継ぎます。戻ることはできません。':'もう一度入る時は、部屋コードが必要です。'}</p><button type="button" class="go" data-a="leave">出る</button>`),
  copy:async()=>{const u=`${location.origin}${location.pathname}?room=${room.code}`;try{await navigator.clipboard.writeText(u);toast('コピーしました');}catch{openSheet(`<h2>招待リンク</h2><p class="url">${esc(u)}</p>`);}},
- add:()=>link.say({t:'cpu',level:'normal'}),drop:b=>link.say({t:'cpu',id:Number(b.dataset.id),level:null}),kick:b=>link.say({t:'kick',id:Number(b.dataset.id)}),
+ add:()=>residents(),swap:b=>residents(Number(b.dataset.id)),
+ sit:b=>{const id=Number(b.dataset.id)||undefined,who=b.dataset.who||pickResident(room.members.filter(m=>m.who).map(m=>m.who));sheet.close();link.say({t:'cpu',...(id&&{id}),who});},drop:b=>link.say({t:'cpu',id:Number(b.dataset.id),level:null}),kick:b=>link.say({t:'kick',id:Number(b.dataset.id)}),
  set:b=>link.say({t:'kingdom',cards:SETS.find(s=>s.id===b.dataset.id).cards}),rand:b=>link.say({t:'kingdom',cards:randomKingdom(b.dataset.id)}),pick10:()=>{picking=new Set(room.kingdom);picker();},picked:()=>{link.say({t:'kingdom',cards:[...picking]});sheet.close();},
  start:()=>{if(sheet.open)sheet.close();link.say({t:'start'});},lobby:()=>{sheet.close();link.say({t:'lobby'});},
  do:()=>{const d=deed(focus);if(d)say(d[1]);},next:()=>say({next:true}),pay:()=>say({treasures:true}),spend:()=>say({spend:1}),choose:b=>say({pick:b.dataset.id}),none:()=>say({pick:null}),sure:()=>say({pick:picked}),
@@ -181,7 +191,7 @@ function click(e){
 }
 document.addEventListener('click',click);
 sheet.addEventListener('click',e=>{if(e.target===sheet)sheet.close();});
-document.addEventListener('change',e=>{if(e.target.id==='name'){prefs.name=e.target.value.trim().slice(0,10);savePrefs();}if(e.target.dataset.cpu)link.say({t:'cpu',id:Number(e.target.dataset.cpu),level:e.target.value});});
+document.addEventListener('change',e=>{if(e.target.id==='name'){prefs.name=e.target.value.trim().slice(0,10);savePrefs();}});
 document.addEventListener('submit',e=>{e.preventDefault();const c=document.getElementById('code').value.toUpperCase().replace(/[^A-Z]/g,'');if(c.length!==5)return toast('部屋コードは英字5文字です');start('room',c);});
 const ofButton=b=>b.dataset.pile?{n:b.dataset.pile}:{id:Number(b.dataset.hand),n:view?.hand.find(c=>c.id===Number(b.dataset.hand))?.n};
 watchDrag(app,b=>{const d=view&&deed(ofButton(b));return d?()=>say(d[1]):null;});

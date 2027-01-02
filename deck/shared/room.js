@@ -4,8 +4,8 @@ import {Game,MAX_PLAYERS,newSeed} from './engine.js';
 import {SETS,validKingdom} from './cards.js';
 import {LEVELS,decide} from './cpu.js';
 import {strongest} from './pay.js';
+import {pickResident,resident} from './residents.js';
 export const LIMITS=Object.freeze({away:45000,name:10,rounds:99});
-const CPU_NAMES=['町内会長','隣の人','回覧板係'];
 const cleanName=s=>String(s??'').replace(/[\p{C}<>&"'`]/gu,'').trim().slice(0,LIMITS.name)||'名なし';
 const token=()=>[...crypto.getRandomValues(new Uint8Array(16))].map(n=>n.toString(16).padStart(2,'0')).join('');
 const TOKEN=/^[a-f0-9]{32}$/,SESSION=/^[a-f0-9]{48}$/;
@@ -21,7 +21,7 @@ export class Room{
   if(d.game)try{r.game=Game.load(d.game);}catch{r.match=null;r.note='ゲームが更新されたので、前の試合は続けられませんでした。';}
   return r;
  }
- dump(){return {code:this.code,serial:this.serial,host:this.host,kingdom:this.kingdom,hurry:this.hurry,match:this.match,owed:this.owed??null,members:this.members.map(({id,token,name,cpu,left,session,did,auto,paid})=>({id,token,name,cpu,...(left&&{left}),...(session&&{session,did,auto,paid})})),game:this.game?.dump()??null};}
+ dump(){return {code:this.code,serial:this.serial,host:this.host,kingdom:this.kingdom,hurry:this.hurry,match:this.match,owed:this.owed??null,members:this.members.map(({id,token,name,cpu,who,left,session,did,auto,paid})=>({id,token,name,cpu,...(who&&{who}),...(left&&{left}),...(session&&{session,did,auto,paid})})),game:this.game?.dump()??null};}
  get playing(){return !!this.game&&!this.game.over;}
  get online(){return this.members.filter(m=>m.send);}
  seat(m){return this.members.indexOf(m);}
@@ -60,8 +60,14 @@ export class Room{
   switch(x.t){
    case 'kingdom':if(!validKingdom(x.cards))return no('カードは10種類えらんでください。');this.kingdom=[...x.cards];break;
    case 'cpu':
-    if(x.id){const c=this.members.find(c=>c.id===x.id&&c.cpu);if(!c)return;if(x.level===null)this.members=this.members.filter(y=>y!==c);else if(Object.hasOwn(LEVELS,x.level))c.cpu=x.level;else return;}
-    else if(this.members.length<MAX_PLAYERS&&Object.hasOwn(LEVELS,x.level))this.members.push({id:++this.serial,token:null,name:CPU_NAMES.find(n=>!this.members.some(y=>y.name===n))??'CPU',cpu:x.level,send:null,goneAt:null});else return;
+    // who は住民の名前。なければ、level の中からでたらめに選ぶ。同じ人は2つの席に座れない。
+    const c=x.id?this.members.find(c=>c.id===x.id&&c.cpu):null;if(x.id&&!c)return;
+    if(c&&x.level===null)this.members=this.members.filter(y=>y!==c);
+    else{
+     if(!c&&this.members.length>=MAX_PLAYERS)return;const taken=this.members.filter(y=>y!==c&&y.who).map(y=>y.who);
+     const who=resident(x.who)?x.who:Object.hasOwn(LEVELS,x.level)?pickResident(taken,x.level):null;if(!who)return;if(taken.includes(who))return no('その人は、もう席にいます。');
+     const {name,level}=resident(who);if(c)Object.assign(c,{who,name,cpu:level});else this.members.push({id:++this.serial,token:null,name,cpu:level,who,send:null,goneAt:null});
+    }
     this.game=null;break;
    case 'kick':{const k=this.members.find(y=>y.id===x.id&&y!==m&&!y.cpu);if(!k)return;k.send?.({t:'bye',why:'部屋から外れました。'});k.send=null;this.members=this.members.filter(y=>y!==k);this.game=null;break;}
    case 'start':
@@ -76,7 +82,7 @@ export class Room{
  }
  // ---- 送る ----
  show(m){if(!m.send)return;const s=this.seat(m);
-  m.send({t:'room',code:this.code,you:m.id,seat:s,host:this.host,kingdom:this.kingdom,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
+  m.send({t:'room',code:this.code,you:m.id,seat:s,host:this.host,kingdom:this.kingdom,note:this.note,members:this.members.map(x=>({id:x.id,name:x.name,cpu:x.cpu,...(x.who&&{who:x.who}),online:!!x.cpu||!!x.send,...(x.left&&{left:true})})),view:this.game?.view(s)??null});}
  /** 終わった試合を1回だけ伝える。半分以上をCPUに任せた人と、途中で出た人は載せない。 */
  settle(){
   if(!this.match||!this.game?.over)return;const id=this.match,won=this.game.over.winners;this.match=null;
@@ -93,7 +99,7 @@ export class Room{
   const q=this.playing&&this.online.length?this.game.ask:null,m=q&&this.members[q.seat];
   if(!q||!m.cpu){this.keep(this.dump());if(!q||m.send)return;}
   const wait=m.cpu?this.delay(q):Math.max(400,LIMITS.away-(this.now()-m.goneAt));
-  this.timer=this.later(wait,()=>{this.timer=null;if(this.game?.ask!==q)return;this.game.act(q.seat,decide(this.game.view(q.seat),m.cpu??'normal'));if(!m.cpu)m.auto=(m.auto??0)+1;this.changed();});
+  this.timer=this.later(wait,()=>{this.timer=null;if(this.game?.ask!==q)return;this.game.act(q.seat,decide(this.game.view(q.seat),m.cpu??'normal',m.who));if(!m.cpu)m.auto=(m.auto??0)+1;this.changed();});
  }
  delay(q){const spun=this.game.log.slice(-3).some(e=>e.k==='spin');return this.pace*(this.hurry&&this.members.filter(m=>!m.cpu).length===1?.35:1)*((spun?1500:0)+(q.kind==='turn'?(q.phase==='action'?800:q.plays.length?500:650):450));}
  close(){if(this.timer!==null)this.cancel(this.timer);this.timer=null;}
