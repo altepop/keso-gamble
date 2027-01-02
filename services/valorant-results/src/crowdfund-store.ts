@@ -51,7 +51,7 @@ export async function ensureFund(env:KpEnv){
    INSERT INTO kp_fund_effects(id,guild,user,kind,text,armed_at,until,since) SELECT ${J('fundClaim.id')},NEW.guild,NEW.user,${J('fundEffect.kind')},${J('fundEffect.text')},NEW.at,${J('fundEffect.until')},NEW.at-1 WHERE ${J('fundEffect.kind')} IS NOT NULL;
   END`,
   `CREATE TRIGGER IF NOT EXISTS kp_fund_close AFTER UPDATE OF status ON kp_fund_projects WHEN NEW.status IN('done','failed') AND OLD.status IN('open','funded') BEGIN
-   INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-payout:'||NEW.id,NEW.guild,NEW.owner,NEW.raised,'crowdfund',NEW.closed_at WHERE NEW.status='done' AND NEW.raised>0;
+   INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-payout:'||NEW.id,NEW.guild,NEW.owner,NEW.raised,'crowdfund',NEW.closed_at WHERE NEW.status='done' AND NEW.raised>0 AND NEW.owner!='system-weekend';
    INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT 'fund-refund:'||NEW.id||':'||user,NEW.guild,user,SUM(paid),'crowdfund-refund',NEW.closed_at FROM kp_fund_pledges WHERE project=NEW.id AND NEW.status='failed' GROUP BY user;
   END`,
  ];
@@ -59,6 +59,7 @@ export async function ensureFund(env:KpEnv){
  const old=await env.DB.prepare("SELECT sql FROM sqlite_master WHERE type='trigger' AND name='kp_fund_pledge_apply'").first<{sql:string}>(),replace=!!old&&!old.sql.includes(`backers>=${FUND_BACKERS};`);
  const NOW=Date.now();
  await env.DB.batch([...[
+  'DROP TRIGGER IF EXISTS kp_fund_close',
   ...(replace?['DROP TRIGGER IF EXISTS kp_fund_pledge_apply']:[]),
   ...schema,
   // A project that already had the KP but was waiting for more people reaches its goal now, with its rewards.
