@@ -8,6 +8,8 @@ import {PAGE_ENV} from '../../arena/practice.mjs';
 import {createLedger} from './ledger.js';
 import {createOutbox,liveFrom} from './live.js';
 import speed from '../speed.html';
+import {createTracks} from '../../arena/tracks.mjs';
+import {trackStore} from './tracks.js';
 import {DeckRoom,deckSocket} from './deck.js';
 import files,{VERSION} from '../dist/files.js';
 
@@ -26,7 +28,9 @@ export class ArenaHub extends DurableObject{
   ctx.blockConcurrencyWhile(async()=>{const live=liveFrom(env);
    if(live){this.outbox=createOutbox(ctx.storage,live.post);this.ledger={ready:()=>{},kp:{start:b=>live.post('start',b),finish:b=>{const job=this.outbox.finish(b);ctx.waitUntil(job.catch(()=>{}));return job;},boost:b=>live.post('boost',b),look:b=>live.post('look',b)}};}
    else this.ledger=await createLedger(ctx.storage);
-   this.hub=createHub({maxRooms:12,kp:this.ledger.kp,newMatch:this.ledger.newMatch,log:(...a)=>{if(/failed|mismatch/.test(a[0]))console.log(...a);}});});}
+   // 動きの記録が作れなくても、対戦は動かす。
+   try{this.store=trackStore(ctx.storage.sql);}catch(e){console.log('tracks failed',e.message);}
+   this.hub=createHub({maxRooms:12,tracks:this.store?createTracks({save:this.store.save,log:console.log}):null,kp:this.ledger.kp,newMatch:this.ledger.newMatch,log:(...a)=>{if(/failed|mismatch/.test(a[0]))console.log(...a);}});});}
  async alarm(){await this.outbox?.retry();}
  async fetch(request){
   const {pathname,searchParams}=new URL(request.url);
@@ -41,6 +45,7 @@ export class ArenaHub extends DurableObject{
    const trace=await fetch('https://www.cloudflare.com/cdn-cgi/trace',{signal:AbortSignal.timeout(4000)}).then(r=>r.text(),()=>'');
    return Response.json({ok:true,rooms:this.hub.rooms.size,at:/colo=(\w+)/.exec(trace)?.[1]??null});
   }
+  if(pathname==='/tracks')return Response.json(this.store?.read()??[]);
   if(this.sockets.size>=MAX_SOCKETS)return new Response('full',{status:503});
   const [client,ws]=Object.values(new WebSocketPair());ws.accept();this.sockets.add(ws);
   const conn=this.hub.open({send:t=>{try{ws.send(t);}catch{}},close:(code,why)=>{try{ws.close(code,why);}catch{}},ready:()=>ws.readyState===1,backlog:()=>0});
@@ -55,6 +60,8 @@ const GUEST=/(?:^|;\s*)guest=(g[a-f0-9]{24})(?:;|$)/;
 export default {async fetch(request,env){
  const url=new URL(request.url),path=url.pathname,secure=url.protocol==='https:'?'; Secure':'',header=request.headers.get('cookie')??'';
  if(path==='/robots.txt')return text('User-agent: *\nDisallow: /\n',200);
+ // 動きの記録を読む。鍵（wrangler secret の STATS_KEY）がない時と、合わない時は、住所ごとないことにする。
+ if(path==='/tracks'){const key=env.STATS_KEY??'';if(key.length<24||!await same(request.headers.get('x-stats-key')??'',key))return text('not found',404);const r=await env.ARENA.get(env.ARENA.idFromName(env.ROOM||'main'),{locationHint:env.PLACE||'apac-ne'}).fetch('http://x/tracks');return new Response(r.body,{headers:{...HEAD,'content-type':'application/json'}});}
  let live;try{live=liveFrom(env);}catch{return text('準備中です。',503);}
  const door=doorFrom({...env,ARENA_URL:env.ARENA_URL||url.origin},{log:console.log,real:!!live});let user=null;if(live&&!door)return text('準備中です。',503);
  if(door){
