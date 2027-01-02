@@ -7,7 +7,7 @@ import {ensurePosts,enqueue,flushRacePosts} from './racing-posts.ts';
 import type {PostEnv} from './racing-posts.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
-import {FIRST,PAY,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
+import {DEBUT,FIRST,PAY,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {readRoster,applyScout,aimAt,recruit,canRecruit,spin,ROAD} from '../../../arena/shared/roster.js';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
@@ -17,7 +17,7 @@ import {readBook,applyMatch,bestIn,rewardsFor} from '../../../arena/shared/troph
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {applyLevel} from '../../../arena/shared/level.js';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
-import {MODES} from '../../../arena/shared/config.js';
+import {CHARS,MODES} from '../../../arena/shared/config.js';
 
 interface Owner {guild:string;user:string}
 interface Player {roster:string}
@@ -74,6 +74,9 @@ async function exchange(env:KpEnv,o:Owner,n:number,op:string,now:number):Promise
  }return 'busy';
 }
 const player=(env:KpEnv,o:Owner)=>env.DB.prepare('SELECT roster FROM kp_arena_players WHERE guild=? AND user=?').bind(o.guild,o.user).first<Player>();
+const debutId=(o:Owner)=>`arena-debut:${o.guild}:${o.user}`;
+/** はじめての勝ちのボーナスを、もう受け取ったか。 */
+const debuted=async(env:KpEnv,o:Owner)=>!!await env.DB.prepare('SELECT 1 FROM kp_ledger WHERE id=?').bind(debutId(o)).first();
 const firstId=(o:Owner,day:string,char:string)=>`arena-first:${o.guild}:${o.user}:${day}:${char}`;
 async function firsts(env:KpEnv,o:Owner,now:number):Promise<string[]>{
  const day=payDay(now),ids=(ROAD as string[]).map(c=>firstId(o,day,c));
@@ -81,9 +84,19 @@ async function firsts(env:KpEnv,o:Owner,now:number):Promise<string[]>{
  return rows.map(r=>r.id.slice(r.id.lastIndexOf(':')+1));
 }
 async function view(env:KpEnv,o:Owner,now:number){
- const [p,done,wallet]=await Promise.all([player(env,o),firsts(env,o,now),env.DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(o.guild,o.user).first<{balance:number}>()]);
- return {roster:parse(p),firsts:done,balance:wallet?.balance??0};
+ const [fresh,p,done,wallet]=await Promise.all([debuted(env,o).then(x=>!x),player(env,o),firsts(env,o,now),env.DB.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').bind(o.guild,o.user).first<{balance:number}>()]);
+ return {roster:parse(p),firsts:done,balance:wallet?.balance??0,debutLeft:fresh?DEBUT:0};
 }
+/** KESO PLAYの入口に出す、本人がまだ取れるKP。今日の初勝利と、トロフィーのごほうびの残り。アリーナを止めている間や、読めない時はnull。 */
+export async function arenaOffer(env:KpEnv,o:Owner,now=Date.now()):Promise<{debut:number;first:number;wins:number;prize:number}|null>{
+ try{
+  if(!await configuration(env))return null;await ensureArenaKp(env);const [p,done,had]=await Promise.all([player(env,o),firsts(env,o,now),debuted(env,o)]),r=parse(p);
+  const prize=(ROAD as string[]).reduce((n,c)=>n+(rewardsFor(r.book[c]?bestIn(r.book[c]):0,Infinity) as {kp:number}[]).reduce((a,w)=>a+w.kp,0),0),wins=(r.open as string[]).filter(c=>!done.includes(c)).length;
+  return {debut:had?0:DEBUT,first:wins*FIRST,wins,prize};
+ }catch{console.warn('arena_offer_unavailable');return null;}
+}
+/** 速報に出すトロフィーのごほうびの下限。小さいものまで流すと、速報が埋まる。 */
+const LOUD_PRIZE=10000;
 async function issue(env:KpEnv,o:Owner,kind:'ticket'|'session',now:number){
  const token=kpRandom();
  await env.DB.batch([
@@ -193,7 +206,7 @@ async function finish(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,re
  const load=()=>env.DB.prepare('SELECT * FROM kp_arena_matches WHERE id=? AND guild=?').bind(body.id,mapping.guildId).first<Match>();
  // モードと相手の強さは、署名つきで対戦サーバーが知らせる。古いサーバーからの通知にはないので、その時はトロフィーを動かさない。
  const mode=typeof body.mode==='string'&&Object.hasOwn(MODES,body.mode)?body.mode:null,foe=typeof body.foe==='string'&&['human','easy','normal','hard'].includes(body.foe)?body.foe:null;
- let scout=null,trophy=null,level=null,prizes:{at:number;kp:number}[]=[];
+ let scout=null,trophy=null,level=null,bonus=0,prizes:{at:number;kp:number}[]=[];
  for(let i=0;i<5;i++){
   const m=await load();if(!m)return reply({error:'Unknown match'},404);if(m.outcome!==null)break;
   const o={guild:m.guild,user:m.user},p=(await player(env,o))!,valid=['win','draw','lose'].includes(outcome),day=payDay(now);
@@ -201,18 +214,25 @@ async function finish(env:KpEnv,mapping:KpMapping,body:Record<string,unknown>,re
   // 途中でやめた試合は、負けとして数える。
   const cups=mode&&foe&&(valid||outcome==='quit')?applyMatch(was.book,m.char,mode,outcome==='quit'?'lose':outcome,foe):null;
   const won=cups?rewardsFor(bestIn(was.book[m.char]),bestIn(cups.book[m.char])) as {at:number;kp:number}[]:[];
+  const debut=outcome==='win'&&!await debuted(env,o);
   const next=grown||cups?JSON.stringify({...(grown?.roster??was),...(cups&&{book:cups.book})}):p.roster;
   const first=outcome==='win'?FIRST:0,mark=crypto.randomUUID();
   const [done]=await env.DB.batch([
    env.DB.prepare(`UPDATE kp_arena_matches SET outcome=?,ended_at=?,amount=?,settle=?,first=CASE WHEN ?>0 AND NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) THEN ? ELSE 0 END
     WHERE id=? AND outcome IS NULL AND EXISTS(SELECT 1 FROM kp_arena_players WHERE guild=? AND user=? AND roster=?)`).bind(outcome,now,basePay(outcome,m.mult),mark,first,firstId(o,day,m.char),first,m.id,m.guild,m.user,p.roster),
    env.DB.prepare('UPDATE kp_arena_players SET roster=? WHERE guild=? AND user=? AND roster=? AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)').bind(next,m.guild,m.user,p.roster,m.id,mark),
+   ...(debut?[env.DB.prepare("INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,?,'arena-debut',? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)").bind(debutId(o),m.guild,m.user,DEBUT,now,debutId(o),m.id,mark)]:[]),
    ...won.map(w=>{const key=`arena-trophy:${m.guild}:${m.user}:${m.char}:${w.at}`;return env.DB.prepare("INSERT INTO kp_ledger(id,guild,user,delta,kind,at) SELECT ?,?,?,?,'arena-trophy',? WHERE NOT EXISTS(SELECT 1 FROM kp_ledger WHERE id=?) AND EXISTS(SELECT 1 FROM kp_arena_matches WHERE id=? AND settle=?)").bind(key,m.guild,m.user,w.kp,now,key,m.id,mark);})
   ]);
-  if(done?.meta.changes){scout=step?.change??null;trophy=cups?.change??null;level=grown?.change??null;prizes=won;
+  if(done?.meta.changes){scout=step?.change??null;trophy=cups?.change??null;level=grown?.change??null;prizes=won;bonus=debut?DEBUT:0;
    if(m.mult>1&&valid&&posting(env))try{await ensurePosts(env);await enqueue(env,'arena-result:'+m.id,`${outcome==='win'?'🏆':'💥'} <@${m.user}> の${m.mult}倍マッチは **${outcome==='win'?'勝ち':outcome==='draw'?'引き分け':'負け'}**！　＋${yen(basePay(outcome,m.mult))} KP`,now);}catch{console.warn('arena_post_pending');}
+   const loud=won.filter(w=>w.kp>=LOUD_PRIZE);
+   if((debut||loud.length)&&posting(env))try{await ensurePosts(env);const name=CHARS[m.char as keyof typeof CHARS].name;
+    if(debut)await enqueue(env,`arena-debut:${m.guild}:${m.user}`,`🎮 <@${m.user}> が **KESO ARENA** で${name}を使って勝利！　最初の1勝ボーナス **＋${yen(DEBUT)} KP**（1人1回）`,now);
+    for(const w of loud)await enqueue(env,`arena-trophy:${m.guild}:${m.user}:${m.char}:${w.at}`,`🏅 <@${m.user}> の${name}がKESO ARENAのトロフィー **${w.at}** に到達！　ごほうび **＋${yen(w.kp)} KP**`,now);
+   }catch{console.warn('arena_post_pending');}
    break;}
  }
  const m=await load();if(!m||m.outcome===null)return reply({error:'Busy'},503);
- return reply({outcome:m.outcome,amount:m.amount,first:m.first,mult:m.mult,char:m.char,scout,trophy,level,prizes,...await view(env,{guild:m.guild,user:m.user},now)});
+ return reply({outcome:m.outcome,amount:m.amount,first:m.first,mult:m.mult,char:m.char,scout,trophy,level,prizes,debut:bonus,...await view(env,{guild:m.guild,user:m.user},now)});
 }

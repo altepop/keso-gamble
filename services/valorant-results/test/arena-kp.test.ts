@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {kpSchema} from '../src/kp.ts';
 import type {KpEnv} from '../src/kp.ts';
-import {arenaApi,arenaTicket,boostOf,ensureArenaKp} from '../src/arena-kp.ts';
+import {arenaApi,arenaOffer,arenaTicket,boostOf,ensureArenaKp} from '../src/arena-kp.ts';
 import {ledgerHistory} from '../src/kp-history.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {BOOSTS,rollBoost} from '../../../arena/shared/pay.js';
@@ -23,7 +23,9 @@ function fixture(){
   const r=await arenaApi(new Request('https://w.example/api/kp/arena/'+name,{method:'POST',headers,body:raw}),env,mapping,'/api/kp/arena/'+name,reply,undefined,clock);return {status:r.status,body:await r.json() as Any};
  };
  const enter=async(who=user)=>{const t=await arenaTicket(env,{guild,user:who},clock);return (await call('session',{ticket:t!.ticket},{sign:false})).body.session as string;};
- return {sql,env,call,enter,later:(ms:number)=>{clock+=ms;},balance:()=>Number(sql.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').get(guild,user)?.balance??0),
+ return {sql,env,call,enter,later:(ms:number)=>{clock+=ms;},wallet:()=>Number(sql.prepare('SELECT balance FROM kp_wallets WHERE guild=? AND user=?').get(guild,user)?.balance??0),
+  /** The wallet without the once-in-a-lifetime bonus, which has its own test. */
+  balance(){return this.wallet()-Number(sql.prepare("SELECT COALESCE(SUM(delta),0) AS n FROM kp_ledger WHERE kind='arena-debut'").get()!.n);},
   posts:()=>sql.prepare('SELECT id,body FROM kp_posts ORDER BY rowid').all().map(r=>JSON.parse(String(r.body)).content as string)};
 }
 const id=()=>crypto.randomUUID();
@@ -96,7 +98,7 @@ test('D1の負担：2試合目からは1試合あたり問い合わせ13回以�
 });
 
 test('ルーレットは30コインで1回。足りないと回せず、同時に押しても二重に減らない',async()=>{const f=fixture(),s=await ready(f),spin=()=>f.call('spin',{session:s},{sign:false});assert.equal((await spin()).status,409);
- const r=await play(f,s,'win');assert.equal(r.end.roster.coin,30);const both=await Promise.all([spin(),spin()]);assert.deepEqual(both.map(x=>x.status).sort(),[200,409]);const ok=both.find(x=>x.status===200)!;assert.ok([1,2,3,5,20].includes(ok.body.won));assert.equal(ok.body.roster.pt,ok.body.won);assert.equal(ok.body.roster.coin,0);assert.equal(f.balance(),r.end.balance,'KPは減らない');});
+ const r=await play(f,s,'win');assert.equal(r.end.roster.coin,30);const both=await Promise.all([spin(),spin()]);assert.deepEqual(both.map(x=>x.status).sort(),[200,409]);const ok=both.find(x=>x.status===200)!;assert.ok([1,2,3,5,20].includes(ok.body.won));assert.equal(ok.body.roster.pt,ok.body.won);assert.equal(ok.body.roster.coin,0);assert.equal(f.wallet(),r.end.balance,'KPは減らない');});
 
 const ask=(f:ReturnType<typeof fixture>,name:string,body:unknown)=>f.call(name,body,{sign:false});
 const give=(f:ReturnType<typeof fixture>,n:number)=>f.sql.prepare('INSERT INTO kp_ledger VALUES(?,?,?,?,?,?)').run('test:'+id(),guild,user,n,'test',NOW);
@@ -139,4 +141,19 @@ test('the live policy works from the existing Worker secret alone and never expo
  (f.env as {KP_BOOTSTRAP_PRIVATE_KEY?:string}).KP_BOOTSTRAP_PRIVATE_KEY='private';const t=await arenaTicket(f.env,{guild,user});assert.match(t!.ticket,/^[a-f0-9]{48}$/);
  // The test key is not the published one, so its signature is refused.
  assert.equal((await f.call('enter',{guild,user})).status,401);
+});
+test('the first win ever and each large trophy prize are announced once; ordinary wins are not',async()=>{
+ const f=fixture();f.env.KP_EARNINGS_WEBHOOK_URL='https://discord.invalid/x';const session=await f.enter();
+ const play=async(outcome:string)=>{f.later(20000);const m=id();let match=id();while(await boostOf(SALT,match)!==1)match=id();await f.call('start',{session,id:m,match,char:'vdk'});await f.call('finish',{id:m,outcome,mode:'ball',foe:'hard'});await f.call('finish',{id:m,outcome,mode:'ball',foe:'hard'});};
+ const posts=()=>{try{return f.posts().filter(p=>/KESO ARENA/.test(p));}catch{return [];}};
+ await play('lose');assert.equal(posts().length,0);await play('win');assert.equal(posts().length,1);assert.match(posts()[0]!,/VDK.*最初の1勝ボーナス.*5,000 KP/);await play('win');assert.equal(posts().length,1);
+ const paid=()=>f.sql.prepare("SELECT delta FROM kp_ledger WHERE kind='arena-debut'").all().map(r=>Number(r.delta));assert.deepEqual(paid(),[5000]);assert.equal(f.wallet(),f.balance()+5000);
+ const set=(n:number)=>{const r=JSON.parse(String(f.sql.prepare('SELECT roster FROM kp_arena_players WHERE user=?').get(user)!.roster));r.book.vdk.ball={n,best:n,streak:0,win:9,lose:0};f.sql.prepare('UPDATE kp_arena_players SET roster=? WHERE user=?').run(JSON.stringify(r),user);};
+ set(119);await play('win');assert.equal(posts().length,1,'5,000 KP stays quiet');set(219);await play('win');assert.equal(posts().length,2);assert.match(posts()[1]!,/VDK.*220.*10,000 KP/);
+});
+test('the entrance knows what is left: first wins of the day and trophy prizes of every character',async()=>{
+ const f=fixture(),o={guild,user};assert.deepEqual(await arenaOffer(f.env,o,NOW),{debut:5000,first:3000,wins:3,prize:9*218000});
+ const session=await f.enter(),m=id();await f.call('start',{session,id:m,match:id(),char:'vdk'});await f.call('finish',{id:m,outcome:'win',mode:'ball',foe:'hard'});
+ assert.deepEqual(await arenaOffer(f.env,o,NOW),{debut:0,first:2000,wins:2,prize:9*218000});assert.equal((await arenaOffer(f.env,o,NOW+86400000))!.first,3000);
+ f.env.KP_ARENA_CONFIG=undefined;assert.equal(await arenaOffer(f.env,o,NOW),null);
 });

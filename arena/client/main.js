@@ -116,7 +116,7 @@ function stand(){
 }
 /** 左のボタンの絵。仲間の顔をそのまま切り抜いて使う。 */
 function faces(){
- for(const id of ['seek','play']){const b=$(id);b.querySelector('.first')?.remove();if(purse.on&&prefs.trio.some(x=>!purse.firsts.includes(x)))b.append(el('small',`初勝利 +${FIRST.toLocaleString()}`,'first'));}
+ for(const id of ['seek','play']){const b=$(id);b.querySelector('.first')?.remove();if(purse.on&&purse.debutLeft)b.append(el('small',`最初の1勝 +${purse.debutLeft.toLocaleString()}`,'first'));else if(purse.on&&prefs.trio.some(x=>!purse.firsts.includes(x)))b.append(el('small',`初勝利 +${FIRST.toLocaleString()}`,'first'));}
  const T=prefs.trio,draw=(b,ids)=>{const cv=b.querySelector('canvas')??b.insertBefore(el('canvas'),b.firstChild);cv.width=ids.length*96+44;cv.height=150;const c=cv.getContext('2d');ids.forEach((id,i)=>{const src=art(id);if(src.width===400)c.drawImage(src,60,40,280,280,i*96-10,i%2?0:10,150,150);});};
  draw($('tochars'),[T[1]??T[0],T[0]]);draw($('tofriends'),[T[2]??T[0],T[1]??T[0]]);
 }
@@ -436,7 +436,8 @@ function drawPaid(){
  if(m.error){box.replaceChildren(el('span','KPの反映が遅れています。少したってからKESO PLAYの履歴で確かめてください。'));return;}
  const extra=[],L=m.level,G=m.prizes??[];for(const g of G)extra.push(el('strong',`トロフィー${g.at}のごほうび ＋${g.kp.toLocaleString()}`));
  if(L){const bar=el('i',undefined,'ladder');bar.style.setProperty('--v',L.left/L.need*100+'%');const got=[['coin','コイン'],['pt','ワイルド'],['gem','ケソ玉']].filter(([k])=>L.prize[k]).map(([k,t])=>`${t}＋${L.prize[k]}`).join('　'),x=el('div',undefined,'level');x.append(el('strong',L.to>L.from?`レベル${L.to}に上がった！`:`レベル${L.to}`),bar,...(got?[el('span',got)]:[]));extra.push(x);}
- const sum=m.amount+m.first+G.reduce((n,g)=>n+g.kp,0);if(!sum){box.replaceChildren(el('b','＋0 KP'),el('span',m.outcome==='idle'?'操作が少なかったので対象外です。':'途中で抜けたので対象外です。'));return;}
+ if(m.debut)extra.unshift(el('strong',`最初の1勝ボーナス ＋${m.debut.toLocaleString()}`));
+ const sum=m.amount+m.first+(m.debut??0)+G.reduce((n,g)=>n+g.kp,0);if(!sum){box.replaceChildren(el('b','＋0 KP'),el('span',m.outcome==='idle'?'操作が少なかったので対象外です。':'途中で抜けたので対象外です。'));return;}
  if(m.mult>1)box.className='big';box.replaceChildren(el('b',`＋${sum.toLocaleString()} KP`),el('span',`${m.outcome==='win'?'勝ち':m.outcome==='draw'?'引き分け':'参加'} ${m.amount.toLocaleString()}${m.mult>1?`（${m.mult}倍マッチ）`:''}`),...(m.first?[el('strong',`${CHARS[m.char].name}の今日の初勝利 ＋${m.first.toLocaleString()}`)]:[]),...extra.filter(x=>x.className!=='level'),el('span',`残高 ${m.balance.toLocaleString()} KP`),...extra.filter(x=>x.className==='level'));
  sfx.play('deposit');if(m.scout)drawScout(m.scout);
 }

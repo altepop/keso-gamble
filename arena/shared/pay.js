@@ -1,5 +1,6 @@
 // KPの額と条件。金額を決めるのはKP側のWorkerだけで、画面はここの値を説明に使う。
-export const PAY={play:100,win:200},FIRST=1000;
+/** DEBUT: はじめて勝った時に1人1回だけ。倍率は掛けない。 */
+export const PAY={play:100,win:200},FIRST=1000,DEBUT=5000;
 /** 倍率と確率。大きい方から順に判定する。初勝利の1000KPには掛けない。 */
 export const BOOSTS=[{mult:100,chance:.001},{mult:10,chance:.02}];
 /** 倍率は試合の始めには知らせない。試合が動き出してから、この秒数のどこか（先に得点が入ればその直後）で突然始まる。 */
