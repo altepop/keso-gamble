@@ -76,12 +76,20 @@ function orient(){
  app.style.width=(turned?H:W)+'px';app.style.height=(turned?W:H)+'px';const w=turned?H:W,h=turned?W:H,B=document.body.classList;B.toggle('short',h<520);B.toggle('tiny',h<345);B.toggle('narrow',w<760);offerWide();if(renderer?.game)renderer.resize();
 }
 // ブラウザの帯で画面が狭い時だけ、広げ方を案内する。
-function offerWide(){$('full').hidden=!matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches||!!navigator.standalone||!!document.fullscreenElement||self!==top;callHome();}
+// PCでは、同じボタンがその場で全画面と元の大きさを切り替える。試合中も左上に出す。
+const desk=()=>!matchMedia('(pointer:coarse)').matches&&!!document.fullscreenEnabled&&!matchMedia('(display-mode:standalone)').matches;
+function offerWide(){
+ const pc=desk(),on=!!document.fullscreenElement;$('gamefull').hidden=!pc;
+ if(pc){const key=actionOf(prefs.keys,'KeyF')?'':'（F）',say=(on?'元の大きさに戻す':'全画面にする')+key;for(const id of ['full','gamefull']){const b=$(id);b.hidden=false;b.innerHTML=icon(on?UI.shrink:UI.full);b.title=say;b.setAttribute('aria-label',say);}$('homecall').hidden=true;return;}
+ $('full').hidden=!matchMedia('(pointer:coarse)').matches||matchMedia('(display-mode:standalone)').matches||matchMedia('(display-mode:fullscreen)').matches||!!navigator.standalone||!!document.fullscreenElement||self!==top;callHome();
+}
 // 1試合終えた人に1回だけ、ホーム画面への追加をすすめる。閉じたら、もう出さない。案内は右上のボタンからいつでも開ける。
-function callHome(){$('homecall').hidden=$('full').hidden||prefs.homed||!CHAR_IDS.some(id=>Object.values(book.value[id]??{}).some(m=>m?.n>0));}
+function callHome(){$('homecall').hidden=desk()||$('full').hidden||prefs.homed||!CHAR_IDS.some(id=>Object.values(book.value[id]??{}).some(m=>m?.n>0));}
 const local=e=>turned?{x:e.clientY,y:innerWidth-e.clientX}:{x:e.clientX,y:e.clientY};
 const input=new Input($('game'),{haptic,local,lefty:()=>prefs.lefty,binds:()=>prefs.keys,superReady:()=>$('super').classList.contains('full')});
 addEventListener('resize',orient);document.addEventListener('fullscreenchange',orient);orient();
+async function swapFull(){try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen({navigationUI:'hide'});}catch{}}
+addEventListener('keydown',e=>{if(e.code!=='KeyF'||e.repeat||e.ctrlKey||e.metaKey||e.altKey||waiting||!desk()||actionOf(prefs.keys,'KeyF')||e.target.matches?.('input:not([type=checkbox]):not([type=range]),select,textarea'))return;e.preventDefault();swapFull();});
 async function wide(){if(!matchMedia('(pointer:coarse)').matches)return;try{await document.documentElement.requestFullscreen?.({navigationUI:'hide'});await screen.orientation?.lock?.('landscape');}catch{}}
 
 // 設定
@@ -230,7 +238,7 @@ function drawWider(){
 function openWider(){sfx.play('pick');prefs.homed=true;save();callHome();drawWider();show('wider');}
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installer=e;drawWider();});addEventListener('appinstalled',()=>{installer=null;prefs.homed=true;save();callHome();drawWider();});
 $('install').onclick=async()=>{const e=installer;installer=null;try{await e?.prompt();}catch{}drawWider();};$('fullnow').onclick=async()=>{await wide();if(document.fullscreenElement)show('title');};
-$('full').onclick=$('homego').onclick=openWider;$('homeno').onclick=()=>{sfx.play('back');prefs.homed=true;save();callHome();};
+$('homego').onclick=openWider;$('full').onclick=()=>{if(!desk())return openWider();sfx.play('pick');swapFull();};$('gamefull').onclick=e=>{e.currentTarget.blur();swapFull();};$('homeno').onclick=()=>{sfx.play('back');prefs.homed=true;save();callHome();};
 // キー配置。操作を押してから、使いたいキーかマウスのボタンを押すと登録する。
 const NOTE=$('keynote').textContent,nameOf=a=>keyName(prefs.keys[a],prefs.marks),binds=new Map();
 for(const [a,label] of COMMANDS){const b=el('button');b.type='button';b.append(el('span',label),el('kbd'));b.onclick=e=>{if(listen.skip){listen.skip=false;return;}listen(waiting===a?null:a);};binds.set(a,b);$('binds').append(b);}
@@ -238,13 +246,13 @@ function drawBinds(){for(const [a,b] of binds){b.lastChild.textContent=waiting==
 function listen(a,note=NOTE){waiting=a;$('keynote').textContent=a?`「${COMMANDS.find(x=>x[0]===a)[1]}」に使うキーを押す。左クリックにするなら、ここをもう一度押す。Escでやめる。`:note;drawBinds();}
 function enroll(code,mark){
  const a=waiting,label=x=>COMMANDS.find(y=>y[0]===x)[1];if(!usable(code)){$('keynote').textContent='そのキーは使えない。別のキーを押す。';return;}
- if(mark)prefs.marks[code]=mark;const r=bind(prefs.keys,a,code);prefs.keys=r.keys;save();sfx.play('deposit');listen(null,r.swapped?`「${label(a)}」を ${nameOf(a)} にした。「${label(r.swapped)}」は ${nameOf(r.swapped)} に入れ替えた。`:`「${label(a)}」を ${nameOf(a)} にした。`);
+ if(mark)prefs.marks[code]=mark;const r=bind(prefs.keys,a,code);prefs.keys=r.keys;save();offerWide();sfx.play('deposit');listen(null,r.swapped?`「${label(a)}」を ${nameOf(a)} にした。「${label(r.swapped)}」は ${nameOf(r.swapped)} に入れ替えた。`:`「${label(a)}」を ${nameOf(a)} にした。`);
 }
 // 登録待ちの間は、押したキーやクリックをほかの動きに渡さない。
 addEventListener('keydown',e=>{if(!waiting)return;e.preventDefault();e.stopImmediatePropagation();if(e.repeat)return;if(e.code==='Escape')return listen(null);enroll(e.code,/^(Key|Digit|Numpad)/.test(e.code)||!/^[!-~¥]$/.test(e.key)?null:e.key);},true);
 addEventListener('mousedown',e=>{listen.skip=false;if(!waiting||$('menu').hidden||e.target.closest('.back,#keyreset'))return;if(e.button===0&&!binds.get(waiting).contains(e.target)){if(!e.target.closest('#binds'))listen(null);return;}e.preventDefault();e.stopImmediatePropagation();listen.skip=e.button===0;enroll('Mouse'+e.button);},true);
 addEventListener('mouseup',e=>{if(e.button>2&&!$('menu').hidden)e.preventDefault();});addEventListener('contextmenu',e=>{if(!$('menu').hidden&&e.target.closest?.('#keycard'))e.preventDefault();});
-$('keyreset').onclick=()=>{prefs.keys={...STOCK};prefs.marks={};save();listen(null,'最初の配置に戻した。');};drawBinds();callHome();
+$('keyreset').onclick=()=>{prefs.keys={...STOCK};prefs.marks={};save();offerWide();listen(null,'最初の配置に戻した。');};drawBinds();callHome();
 for(const [b,to] of [['tomenu','menu'],['gear','menu'],['tochars','roster'],['tofriends','friends'],['mode','modesel']])$(b).onclick=()=>{sfx.unlock();sfx.play('pick');show(to);};
 for(const b of document.querySelectorAll('[data-home]'))b.onclick=()=>{sfx.play('back');pick();show('title');};
 

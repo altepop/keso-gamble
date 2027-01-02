@@ -43,6 +43,7 @@ export const UI={
  gacha:'<circle cx="24" cy="26" r="18"/>'+ink('M24 8v36M8 17l32 18M40 17L8 35',2.5)+'<circle cx="24" cy="26" r="5"/><path d="M17 3h14l-7 11z"/>',
  friends:'<circle cx="33" cy="16" r="7.500"/><path d="M22 41c0-10 4-14 11-14s12 4 12 14z"/><circle cx="16" cy="18" r="9"/><path d="M3 44c0-10 5-14 13-14s13 4 13 14z"/>',
  gear:'<path d="M20 4h8l1 6 5 2 5-3 5 6-4 5 1 4 5 3-3 8-6-1-4 4 1 6h-9l-2-5h-3l-4 4-7-4 1-6-3-4-6-1v-8l6-2 2-5-3-5 6-6 5 3 4-2z"/>'+'<circle class="k" cx="24" cy="24" r="7"/>',
+ shrink:line('M17 6v11H6M31 6v11h11M31 42V31h11M17 42V31H6',5),
  full:line('M6 17V6h11M31 6h11v11M42 31v11H31M17 42H6V31',5),
  exit:line('M12 12l24 24M36 12L12 36',6),
 };
