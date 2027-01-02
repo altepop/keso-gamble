@@ -26,6 +26,6 @@ export async function createLedger(storage){
  const call=(name,raw,headers={})=>arenaApi(new Request('http://x/',{method:'POST',headers,body:raw}),env,MAPPING,'/api/kp/arena/'+name,reply);
  return {newMatch:maker.next,ready:maker.fill,ticket:user=>arenaTicket(env,{guild:MAPPING.guildId,user}).then(t=>t.ticket),
   /** 画面から呼べるのはこれだけ。試合の開始と終了は、この中の対戦サーバーだけが伝える。 */
-  page:(name,raw)=>['session','state','aim','spin','gem','skin','wear'].includes(name)?call(name,raw):Promise.resolve(reply({error:'Not found'},404)),
-  kp:{start:b=>notify('start',b),finish:b=>notify('finish',b),boost:b=>notify('boost',b),look:b=>notify('look',b)}};
+  page:(name,raw)=>['session','state','aim','spin','gem','skin','wear','deckstate'].includes(name)?call(name,raw):Promise.resolve(reply({error:'Not found'},404)),
+  kp:{start:b=>notify('start',b),finish:b=>notify('finish',b),boost:b=>notify('boost',b),look:b=>notify('look',b),deck:b=>notify('deck',b)}};
 }

@@ -104,3 +104,9 @@ test('the private deploy copy contains sibling JSON dependencies of Worker sourc
  }
  assert(checked>0,'at least the music catalogue is checked');
 });
+
+test('the runner copy holds every shared game folder that the Worker and the page modules import',()=>{
+ const flow=readFileSync(new URL('../../../.github/workflows/valorant-results.yml',import.meta.url),'utf8'),need=new Set();
+ for(const dir of ['../src/','../../../js/'])for(const f of readdirSync(new URL(dir,import.meta.url)))if(/\.(ts|js)$/.test(f))for(const m of readFileSync(new URL(dir+f,import.meta.url),'utf8').matchAll(/from '(?:\.\.\/)+(\w+)\/shared\//g))need.add(m[1]);
+ assert.deepEqual([...need].sort(),['arena','deck']);for(const n of need)assert.ok(flow.includes(`cp ${n}/shared/*.js "$RUNNER_TEMP/kp-app/${n}/shared/"`),n);
+});

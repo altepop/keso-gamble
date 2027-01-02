@@ -10,6 +10,7 @@ export function createKp({url,key,request=fetch,delays=[500,2000,5000,15000,6000
  }
  return {
   start:body=>post('start',body),
+  deck:body=>post('deck',body),
   /** 倍率が始まった瞬間の速報。届かなくても試合と支払いには影響しない。 */
   boost:body=>post('boost',body),
   /** 届かなければ間をあけて送り直す。同じ試合IDなので二重には払われない。 */

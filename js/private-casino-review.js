@@ -1,5 +1,5 @@
 // Operator only: what the casino really took and paid.
-import {escapeHTML} from './progression-views.js?v=web-61dea0f1e42c1699';
+import {escapeHTML} from './progression-views.js?v=web-92ff2d919d33f628';
 const kp=n=>Number(n).toLocaleString('ja-JP'),signed=n=>(n>0?'+':n<0?'−':'±')+kp(Math.abs(n));
 const back=x=>x.bet?((x.bet+x.net)/x.bet*100).toFixed(1)+'%':'—';
 const table=(head,rows)=>'<div class="review-scroll"><table><thead><tr>'+head.map(h=>'<th scope="col">'+h+'</th>').join('')+'</tr></thead><tbody>'+rows.map(([first,...rest])=>'<tr><th scope="row">'+first+'</th>'+rest.map(c=>'<td>'+c+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>';

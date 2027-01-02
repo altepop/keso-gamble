@@ -3,7 +3,7 @@ import {operateKp} from './kp-api.ts';
 import {prepareStocks} from './stock-market.ts';
 import {debtOf,DEBT_BLOCKED} from './kp-debt.ts';
 import {changeCry,mayorWord,standingGoods} from './crowdfund-goods.ts';
-import {CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundCounts,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
+import {fundHost,CHEER_MAX,CHEER_MIN,FUND_CATEGORIES,FUND_ITEMS,activeFunds,claimNeed,closeFund,dodgeable,fundBox,fundCounts,fundItem,fundPrice,itemOnSale,kp,readFund,startFund,stockChoices} from './crowdfund.ts';
 import type {Claim,FundItem,Project} from './crowdfund.ts';
 // @ts-expect-error The shared pure browser engine has no TypeScript declarations.
 import {TITLES} from '../../../js/luxury.js';
@@ -29,11 +29,11 @@ export const fundPriceText=(i:FundItem)=>i.limited?`**${kp(fundPrice(i))}**（�
 async function listCard(env:KpEnv,guild:string):Promise<Card>{
  const funds=await activeFunds(env,guild);
  if(!funds.length)return {content:'🚀 **クラウドファンディング**\nいま募集はないで。`/kurafan start` で始められるで（1人月1回）。',components:[row(button('受取箱を見る','box'))]};
- return {content:['🚀 **クラウドファンディング**　支援のお返しは、普通に買うより安いで！','',...funds.slice(0,8).map(p=>`**『${p.title}』**　<@${p.owner}>\n${kp(p.raised)} / ${kp(p.goal)}（${Math.floor(p.raised*100/p.goal)}%）・締切 <t:${Math.floor(p.ends_at/1000)}:R>${p.status==='funded'?' 🎉達成':''}`)].join('\n'),
+ return {content:['🚀 **クラウドファンディング**　支援のお返しは、普通に買うより安いで！','',...funds.slice(0,8).map(p=>`**『${p.title}』**　${fundHost(p)}\n${kp(p.raised)} / ${kp(p.goal)}（${Math.floor(p.raised*100/p.goal)}%）・締切 <t:${Math.floor(p.ends_at/1000)}:R>${p.status==='funded'?' 🎉達成':''}`)].join('\n'),
   components:[menu('open','👇 募集を選ぶ',funds.map(p=>({label:p.title,value:p.id,description:`${kp(p.raised)} / ${kp(p.goal)}・支援者${p.backers}人`}))),row(button('受取箱を見る','box'))]};
 }
 function projectCard(p:Project,user:string,note=''):Card{
- const head=`${note?note+'\n\n':''}🚀 **『${p.title}』**\n発起人 <@${p.owner}>　締切 ${when(p.ends_at)}\n\n${fundProgress(p)}`;
+ const head=`${note?note+'\n\n':''}🚀 **『${p.title}』**\n発起人 ${fundHost(p)}　締切 ${when(p.ends_at)}\n\n${fundProgress(p)}`;
  if(!['open','funded'].includes(p.status)||p.ends_at<=Date.now())return {content:head.split('\n🔥')[0]+'\n\nこの募集は終わったで。',components:[row(button('募集の一覧へ','list'),button('受取箱を見る','box'))]};
  if(p.owner===user)return {content:head+'\n\n-# 集まったKPは締切の時にまとめて届くで（借KPがあれば先に返済）',components:[row(...(p.status==='funded'?[button('ここで締め切る','end:'+p.id,1)]:[]),button('募集の一覧へ','list'))]};
  return {content:head+'\n\n👇 リターンの種類を選んでな\n-# 目標に届いた瞬間、受取箱にリターンが届く。届かなかったら全額返金',components:[

@@ -4,8 +4,10 @@ on:
   pull_request:
     paths:
       - 'arena/**'
+      - 'deck/**'
       - 'services/arena/**'
       - 'tests/arena-*.test.js'
+      - 'tests/deck-*.test.js'
       - '.github/workflows/arena-check.yml'
   workflow_dispatch:
 
@@ -25,6 +27,6 @@ jobs:
           cache-dependency-path: services/arena/package-lock.json
       - run: npm --prefix services/arena ci --no-audit --no-fund
       - run: npm --prefix services/arena run build:three -- --check
-      - run: node --test tests/arena-*.test.js
+      - run: node --test tests/arena-*.test.js tests/deck-*.test.js
       - run: npm --prefix services/arena run demo:prepare
       - run: npm --prefix services/arena test
