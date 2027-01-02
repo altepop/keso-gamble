@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 12" width="200" height="12" preserveAspectRatio="none">
+  <!-- D2 cabinet part: glass edge stratum (cross-section of the laminated
+       glass rim, drawn to stretch along a frame's top edge). Bright bevel
+       catches the unified top-left light; strata below read as glass thickness. -->
+  <rect x="0" y="0" width="200" height="1.6" fill="#ffffff" opacity=".85"/>
+  <rect x="0" y="1.6" width="200" height="2.2" fill="#bfe6ff" opacity=".5"/>
+  <rect x="0" y="3.8" width="200" height="2.6" fill="#5d84a8" opacity=".45"/>
+  <rect x="0" y="6.4" width="200" height="2.2" fill="#16233c" opacity=".9"/>
+  <rect x="0" y="8.6" width="200" height="1.2" fill="#e6c877" opacity=".75"/>
+  <rect x="0" y="9.8" width="200" height="2.2" fill="#05070d"/>
+</svg>
