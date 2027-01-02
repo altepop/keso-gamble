@@ -94,6 +94,10 @@ test('佐々木は名古屋のお湯で傷つかず、のぼせず、足が速�
  const b=CHARS.sasaki.trait.bath,x=soak('sasaki'),y=soak('mechael');assert.equal(x.burn,0);assert.ok(Math.abs(x.spd-CHARS.sasaki.speed*b.haste)<1e-9,String(x.spd));assert.equal(x.stun,false);assert.ok(x.lob<=950*b.hit+1&&x.lob>0,String(x.lob));
  assert.ok(y.burn>0);assert.equal(y.stun,true);
 });
+test('佐々木の戦車は6.5マス進み、VDKはダイヤの間だけ足が1.45倍になる',()=>{
+ const a=arena('sasaki');put(a.p,12,2,{charge:5});once(a.s,1,{sup:1,ay:4},30);assert.ok(Math.abs(a.p.y-8.5)<.1,String(a.p.y));
+ const b=arena('vdk');put(b.p,12,2,{diamondUntil:b.s.tick+60});run(b.s,2);assert.ok(Math.abs(b.p.spd-CHARS.vdk.speed*1.45)<1e-9);
+});
 test('佐々木：戦車で敵とボールを飛ばす',()=>{const x=arena('sasaki','ishihara');put(x.p,12,6,{charge:5});put(x.e,12,8);once(x.s,1,{sup:1,ay:4},25);assert.equal(CHARS.ishihara.hp-x.e.hp,CHARS.sasaki.super.damage);assert.ok(x.e.y>9.5);assert.equal(x.p.dive,null);
  const s=createMatch({seats:[{id:1,name:'甲',team:0,char:'sasaki'},{id:2,name:'乙',team:1,char:'vdk'}],size:1,seed:3,mode:'ball'});s.hold=0;const [p,e]=s.players;put(p,10.5,12,{charge:5});put(e,1.5,31);Object.assign(s.ball,{x:10.5,y:13.5,vx:0,vy:0,owner:null,team:1,last:2});once(s,1,{sup:1,ay:4},4);assert.ok(s.ball.vy>7);assert.equal(s.ball.team,0);});
 test('佐々木：殴られた半分を腹にため、幽閉のあと、まわりへまとめて返す',()=>{const g=CHARS.sasaki.gadget,{s,p,e}=arena('sasaki','kobe');put(p,12,13);put(e,12,15);once(s,2,{fire:1,ay:-2},10);const took=CHARS.sasaki.hp-p.hp;assert.ok(took>1000);assert.equal(p.grit,took/2);assert.equal(viewFor(s,1,2).players.find(q=>q.id===1).gr,Math.round(took/2));const at=p.x;once(s,1,{gad:1});run(s,5,{1:{...still,mx:1}});assert.equal(p.x,at,'こもっている間は動けない');const ev=run(s,ticks(g.time));assert.ok(ev.some(v=>v.type==='vent'));assert.equal(CHARS.kobe.hp-e.hp,Math.round(g.damage+took/2));assert.ok(e.y>15);assert.equal(p.grit,0);

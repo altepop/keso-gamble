@@ -346,7 +346,7 @@ export function think(cpu,meta,view,meId){
  if(chance&&full&&sup.type==='rail'&&mark&&(!pro||setup(mark)||mark.hp<=sup.damage||random(cpu)<.3)){const t=sup.delay+cpu.react,e=()=>(random(cpu)-.5)*2*cpu.error*mark.d;out.sup=1;out.fire=0;out.ax=mark.ox+mark.vx*t*Math.min(cpu.rate,1)*.7-me.x+e();out.ay=mark.oy+mark.vy*t*Math.min(cpu.rate,1)*.7-me.y+e();}
  // 回復役は、撃つ相手がいなければ傷ついた味方へ音波を届ける。
  if(char.attack.mend&&!out.fire&&me.ammo>=1&&me.cool<=0&&view.ball?.o!==me.id){const m=mates.filter(m=>ratio(m)<.85&&dist(m,me)<char.range*.95&&lineClear(me,m,rects,.1)).sort((p,q)=>ratio(p)-ratio(q))[0];if(m&&random(cpu)<cpu.rate*.2){out.fire=1;out.ax=m.x-me.x;out.ay=m.y-me.y;}}
- if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<4)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
+ if(chance&&full&&close&&(sup.type==='taunt'&&close.d>1.5&&close.d<5.5&&ratio(me)>.4||sup.type==='dive'&&close.d<sup.distance*.8)&&lineClear(me,close,rects,.4)){out.sup=1;out.fire=0;out.ax=close.x-me.x;out.ay=close.y-me.y;}
  // 壁を壊せるキャラは、味方のシュートや射線の道を開ける。自分のゴール前の壁は、球を持つ敵が迫っている時のほかは壊さない。
  // 狙いが下手なCPUは、敵に当てる分まで壁に使って弱くなるので、上手いCPUだけが狙って壊す。
  if(full&&cpu.rate>.7&&BREAKERS.includes(sup.type)){

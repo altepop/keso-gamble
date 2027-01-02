@@ -29,7 +29,7 @@ export const KINDS={無難:'素直で使いやすい',尖り:'くせが強く、
 export const CHARS={
  vdk:{color:'#35b6d8',play:'味方と同じ敵を撃って、印をはじけさせる',name:'VDK',kind:'無難',hard:1,weapon:'連射銃',title:'実力でプラチナ',role:'2番手の火力',hp:4900,speed:2.9,reload:1.4,charge:5,range:6.5,
   attack:{type:'burst',name:'プラチナチナチナ',damage:450,count:3,gap:.09,speed:11,radius:.12,text:'まっすぐ飛ぶ3連射。全部当てると強い。'},
-  super:{type:'diamond',name:'ダイヤに戻るだけ',distance:2.4,time:.2,range:2.4,last:4,count:6,haste:1.2,after:2,slow:.85,text:'弾を満タンにして踏み込み、4秒だけダイヤに戻る。3連射が6連射の爆盛りになり、足も速い。切れると降格して2秒遅くなる。'},
+  super:{type:'diamond',name:'ダイヤに戻るだけ',distance:2.4,time:.2,range:2.4,last:4,count:6,haste:1.45,after:2,slow:.85,text:'弾を満タンにして踏み込み、4秒だけダイヤに戻る。3連射が6連射の爆盛りになり、足も1.45倍速い。切れると降格して2秒遅くなる。'},
   gadget:{type:'relist',name:'倒産・新規上場',cool:18,heal:.3,text:'残りの弾をすべて手放して上場し直す。HPを30%回復し、降格も帳消し。'},
   trait:{type:'mark',name:'2番手',need:3,last:4,damage:800,text:'VDKが当てた敵に印が付く。続けて味方かVDKが当てるたびに増え、3つたまるとはじけて800ダメージ。味方と同じ敵を撃つほど早い。'}},
  ishihara:{color:'#7ed03c',play:'殴ってためて、銃に替えて撃ち抜く',name:'石原',kind:'尖り',hard:3,weapon:'近接＋銃',skill:'スタック管理。近接でためた段階を、銃に替えて使う',title:'リセマラ中のアセンダント',role:'殴ってためて撃つ',hp:5500,speed:2.85,reload:1.15,charge:5,range:2.4,
@@ -70,7 +70,7 @@ export const CHARS={
   trait:{type:'boil',name:'弱い者いじめ',stun:.5,guard:4,text:'自分のお湯につかっている敵に、もう1杯当てるとのぼせて、0.5秒何もできなくなる。同じ敵には4秒に1回まで。'}},
  sasaki:{color:'#ffd023',play:'殴られた分を腹にためて、まとめて返す',name:'佐々木',kind:'渋い',hard:2,weapon:'近接',title:'青森に幽閉された男',role:'突っ込む壁役',hp:6500,speed:2.75,reload:1.35,charge:5,range:2.3,
   attack:{type:'slash',name:'ガチャ押し',damage:305,count:4,gap:.12,wobble:.3,arc:1.2,text:'目の前へ素早く4連打。ゲームが下手なのでボタンを適当に押していて、向きが毎回少しぶれる。'},
-  super:{type:'dive',name:'西府の戦車',distance:5,time:.55,range:5,width:.85,damage:1300,push:1.8,text:'地元の戦車で5マス突き進む。触れた敵を突き飛ばし、ボールを前へ飛ばし、壁も踏みつぶして道を開く。'},
+  super:{type:'dive',name:'西府の戦車',distance:6.5,time:.7,range:6.5,width:.85,damage:1300,push:1.8,text:'地元の戦車で6.5マス突き進む。触れた敵を突き飛ばし、ボールを前へ飛ばし、壁も踏みつぶして道を開く。'},
   gadget:{type:'guard',name:'青森に幽閉',cool:12,time:1.2,cut:.6,radius:2.8,damage:400,push:1.2,text:'1.2秒こもって、受けるダメージを60%減らす。出てくる時に、腹にためたダメージをまとめて、まわりの敵へ返す。'},
   trait:{type:'grit',name:'まるでお寿司を食べていた',store:.5,max:2600,last:6,bath:{haste:1.2,last:1.5,hit:.8},text:'殴られても、受けたダメージの半分を腹にためる（2600まで）。6秒殴られないと消える。「青森に幽閉」で返す。寒い所の育ちなので、熱湯につかると逆に足が速くなり、湯桶も効きにくい。'}},
 };
