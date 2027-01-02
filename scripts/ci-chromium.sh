@@ -19,7 +19,8 @@ if test -s "$fonts/.complete" && ready :lang=ja; then echo 'CI_CHROMIUM cached';
  date > "$fonts/.complete"
  echo 'CI_CHROMIUM installed'
 fi
-# The runner has its own newer Chromium at /usr/bin/chromium, which the checks would prefer.
+# The runner has its own newer Chromium, which some checks prefer when it exists. Only the pinned one is used here.
+sudo rm -f /usr/bin/chromium /usr/bin/chromium-browser
 shell="$(find "$shells" -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -1)"
 test -x "$shell"
 echo "CHROMIUM_PATH=$shell" >> "$GITHUB_ENV"
