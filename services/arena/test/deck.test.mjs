@@ -25,7 +25,7 @@ test('実際の通信で、2人とCPUが最後まで遊べる',async()=>{
  }finally{await arena.close();}
 });
 test('KP：本物の支払いのコードと署名つきでつながり、最後まで遊ぶと1回だけ入る',async()=>{
- const {createDemo}=await import('../demo.mjs'),port=await new Promise(r=>{const a=createArena();a.http.listen(0,async()=>{const p=a.http.address().port;await a.close();r(p);});}),demo=await createDemo({port,luck:{10:0,100:0}});await new Promise(r=>demo.http.listen(port,r));const at=`http://localhost:${port}`;
+ const {createDemo}=await import('../demo.mjs'),port=await new Promise(r=>{const a=createArena();a.http.listen(0,async()=>{const p=a.http.address().port;await a.close();r(p);});}),demo=await createDemo({port,luck:{10:0,100:0},pace:0});await new Promise(r=>demo.http.listen(port,r));const at=`http://localhost:${port}`;
  try{
   const go=await fetch(at+'/deck?room=ABCDE',{redirect:'manual'}),where=go.headers.get('location');assert.match(where,/^\/deck\/\?room=ABCDE#t=[a-f0-9]{48}$/);assert.match(await (await fetch(at+'/deck/')).text(),/KESO_KP/);
   const api=async(name,body)=>(await fetch(`${at}/api/kp/arena/${name}`,{method:'POST',body:JSON.stringify(body)})).json(),{session}=await api('session',{ticket:where.split('#t=')[1]});

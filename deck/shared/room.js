@@ -101,7 +101,7 @@ export class Room{
   const wait=m.cpu?this.delay(q):Math.max(400,LIMITS.away-(this.now()-m.goneAt));
   this.timer=this.later(wait,()=>{this.timer=null;if(this.game?.ask!==q)return;this.game.act(q.seat,decide(this.game.view(q.seat),m.cpu??'normal',m.who));if(!m.cpu)m.auto=(m.auto??0)+1;this.changed();});
  }
- /** 何をしたか読めるよう、使う・買うの後は長め、財宝を出す前は短めに空ける。 */
- delay(q){const late=this.game.log.slice(-8),spun=late.slice(-3).some(e=>e.k==='spin'),bought=late.some(e=>e.k==='buy'&&e.s!==q.seat);return this.pace*(this.hurry&&this.members.filter(m=>!m.cpu).length===1?.35:1)*((spun?1500:0)+(bought?700:0)+(q.kind==='turn'?(q.phase==='action'?1050:q.plays.length?450:900):550));}
+ /** CPUの間。使う札は読めるよう長め、財宝は短め。買った札は画面に残るので、そこでは待たせない。 */
+ delay(q){const spun=this.game.log.slice(-3).some(e=>e.k==='spin');return this.pace*(this.hurry&&this.members.filter(m=>!m.cpu).length===1?.35:1)*((spun?1500:0)+(q.kind==='turn'?(q.phase==='action'?900:q.plays.length?250:700):450));}
  close(){if(this.timer!==null)this.cancel(this.timer);this.timer=null;}
 }

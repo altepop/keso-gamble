@@ -1,5 +1,6 @@
 // 仲間内で試すためのサーバー。対戦サーバーと、練習用のKP台帳を1つで動かす。
 // 台帳は本番のWorkerと同じ支払いコードをメモリ内のDBで動かすだけで、本番のKP・D1・Discordにはつながらない。止まると記録は消える。
+import {createDeck} from './deck.mjs';
 import {DatabaseSync} from 'node:sqlite';
 import {generateKeyPairSync,randomBytes} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
@@ -20,7 +21,7 @@ function memory(){
  // 途中で待つと別の処理が同じ取引に混ざるため、まとめて同期で実行する。
  return {prepare:t=>new Query(t),batch:async qs=>{sql.exec('BEGIN');try{const r=qs.map(q=>({meta:{changes:Number(sql.prepare(q.text).run(...q.values).changes)}}));sql.exec('COMMIT');return r;}catch(e){sql.exec('ROLLBACK');throw e;}}};
 }
-export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=()=>{}}={}){
+export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=()=>{},pace=1}={}){
  const {privateKey,publicKey}=generateKeyPairSync('ed25519'),salt=randomBytes(16).toString('hex'),mapping={guildId:'demo',accounts:[]};
  const env={DB:memory(),KP_ARENA_CONFIG:JSON.stringify({enabled:true,salt,publicKey:publicKey.export({format:'der',type:'spki'}).toString('base64')})};await ensureArenaKp(env);
  const maker=matchMaker(salt,{luck,log});await maker.fill();
@@ -49,7 +50,7 @@ export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=(
   res.writeHead(r.status,{...HEAD,'content-type':'application/json'}).end(await r.text());return true;
  };
  const kp=createKp({url:`http://127.0.0.1:${port}`,key:privateKey.export({format:'der',type:'pkcs8'}).toString('base64'),log});
- arena=createArena({maxRooms:12,maxSockets:60,origins,own:true,kp,newMatch:maker.next,page,guard:door?req=>!!door.who(req):null,log});return arena;
+ arena=createArena({deck:createDeck({kp,pace}),maxRooms:12,maxSockets:60,origins,own:true,kp,newMatch:maker.next,page,guard:door?req=>!!door.who(req):null,log});return arena;
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  const port=Number(process.env.PORT)||8787,arena=await createDemo({port,door:doorFrom(process.env,{log:console.log}),origins:(process.env.ARENA_ORIGINS??'').split(',').map(s=>s.trim()).filter(Boolean),log:console.log});arena.http.listen(port,()=>console.log('KESO ARENA demo',port));
