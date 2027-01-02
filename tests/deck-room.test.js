@@ -67,7 +67,7 @@ test('だれも見ていない間は進まない。自分から出たらCPUが�
  for(let i=0;i<3000&&room.playing;i++){run(60000);if(room.playing)act(c);}assert.ok(room.game.over);c.say({t:'lobby'});assert.equal(room.members.length,1);
 });
 test('保存から戻すと、同じ試合がそのまま続く',()=>{
- const {room,guest,kept,o,run}=lab(),a=guest();a.say({t:'cpu',level:'normal'});a.say({t:'start'});for(let i=0;i<40;i++){run(60000);act(a);}run(60000);
+ const {room,guest,kept,o,run}=lab(),a=guest();a.say({t:'cpu',level:'normal'});a.say({t:'start'});for(let i=0;i<20;i++){run(60000);act(a);}run(60000);assert.ok(room.playing); // 早い試合は33手ほどで終わる
  const r=Room.load(kept.at(-1),o),back=guest(r,{token:a.m.token});assert.deepEqual(back.view,a.view);
  const broken=Room.load({...kept.at(-1),game:{...kept.at(-1).game,rules:-1}},o),x=guest(broken,{token:a.m.token});assert.equal(x.view,null);assert.match(x.last('room').note,/更新/);
 });
