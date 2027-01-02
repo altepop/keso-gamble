@@ -11,6 +11,27 @@ function lab(){
  const guest=(r=room,opt={})=>{const box=[],send=m=>box.push(JSON.parse(JSON.stringify(m))),{member,error}=r.join(send,{name:'客',...opt});return {m:member,error,send,box,last:t=>box.findLast(x=>x.t===t),say:x=>r.receive(member,x),get view(){return box.findLast(x=>x.t==='room').view;}};};
  return {clock,kept,o,run,room,guest};
 }
+/** KPつきの部屋。届いた支払いの知らせを bills に残す。 */
+function bank(){const l=lab(),bills=[];l.o.pay=b=>bills.push(JSON.parse(JSON.stringify(b)));const room=new Room('ABCDE',l.o);return {...l,room,bills,guest:(opt={})=>l.guest(room,opt)};}
+const S=n=>String(n).repeat(48);
+test('KP：終わった時に1回だけ伝える。勝ち負けと相手の強さはサーバーが決め、つながっていない人は載せない',()=>{
+ const {room,guest,bills,run,kept}=bank(),a=guest({session:S(1)}),b=guest(),c=guest({session:'x'});a.say({t:'cpu',level:'easy'});a.say({t:'start'});
+ while(room.playing){const s=room.game.ask.seat;if(s===3)run(60000);else act([a,b,c][s]);}
+ assert.equal(bills.length,1);assert.equal(bills[0].cpu,'easy');assert.deepEqual(bills[0].players,[{session:S(1),win:room.game.over.winners.includes(0)}]);
+ const paid={amount:300,balance:300};room.deliver('other',{players:[paid]});assert.equal(a.last('paid'),undefined);
+ // 眠って起きても、結果は本人に届く。
+ const again=Room.load(JSON.parse(JSON.stringify(room.dump())),{...room,pay:()=>bills.push('again')}),d2=[];again.join(m=>d2.push(m),{token:a.m.token});
+ again.deliver(bills[0].id,{players:[paid]});assert.equal(d2.findLast(x=>x.t==='paid').amount,300);assert.equal(bills.length,1);
+ room.deliver(bills[0].id,{players:[paid]});assert.equal(a.last('paid').amount,300);assert.equal(b.last('paid'),undefined);
+ assert.ok(!JSON.stringify([...a.box,...b.box]).includes(S(1)),'接続の印はだれの画面にも送らない');assert.ok(kept.length);
+});
+test('KP：CPUに任せきりの人と、途中で出た人は対象にしない',()=>{
+ const one=bank(),a=one.guest({session:S(1)}),b=one.guest({session:S(2)});a.say({t:'start'});one.room.drop(b.m,b.send);
+ while(one.room.playing){if(one.room.game.ask.seat===0)act(a);else one.run(LIMITS.away+1000);}
+ assert.deepEqual(one.bills[0].players.map(p=>p.session),[S(1)]);
+ const two=bank(),c=two.guest({session:S(1)}),d=two.guest({session:S(2)});c.say({t:'start'});d.say({t:'leave'});while(two.room.playing){if(two.room.game.ask.seat===0)act(c);else two.run(60000);}
+ assert.deepEqual(two.bills[0].players.map(p=>p.session),[S(1)]);assert.equal(two.bills[0].cpu,null);
+});
 const act=g=>g.say({t:'act',n:g.view.move,a:decide(g.view)});
 
 test('2人で最後まで遊べて、だれの手元にも相手の手札や山札の中身は届かない',()=>{

@@ -1,12 +1,12 @@
-import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-334f553a81a472aa';
-import {taunt,endTaunt,clipOf} from './taunts.js?v=web-334f553a81a472aa';
-import {goalText} from './goal.js?v=web-334f553a81a472aa';
-import {prefs} from './prefs.js?v=web-334f553a81a472aa';
-import {boardStyle} from './board-style.js?v=web-334f553a81a472aa';
+import {tileSoundOn,announce,announceResult,scoreText,connectTable,startClock,timeoutIndex,voiceOn} from './table-controls.js?v=web-92ff2d919d33f628';
+import {taunt,endTaunt,clipOf} from './taunts.js?v=web-92ff2d919d33f628';
+import {goalText} from './goal.js?v=web-92ff2d919d33f628';
+import {prefs} from './prefs.js?v=web-92ff2d919d33f628';
+import {boardStyle} from './board-style.js?v=web-92ff2d919d33f628';
 // Adapted from altepop/m-league-manager Mode B (views/modeb.js and assets/style.css).
-import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-334f553a81a472aa';
-import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-334f553a81a472aa';
-import { scoreHand } from './vendor/src/modeb/score.js?v=web-334f553a81a472aa';
+import { kindOf, isRed, isHonor, toCounts, doraFromIndicator } from './vendor/src/modeb/tiles.js?v=web-92ff2d919d33f628';
+import { waits as waitsOf } from './vendor/src/modeb/shanten.js?v=web-92ff2d919d33f628';
+import { scoreHand } from './vendor/src/modeb/score.js?v=web-92ff2d919d33f628';
 // 牌の顔。FluffyStuff「riichi-mahjong-tiles」（CC0 1.0・パブリックドメイン）のSVGを軽量化して assets/tiles/ に収録。
 // 牌の土台（白い面・厚み）はCSSで描き、その上に牌面の画像を重ねる。
 const NAMES = ['Man', 'Pin', 'Sou'];

@@ -20,7 +20,7 @@ test('遊技場 shows KESO ARENA with its real mode names, opens it, and says wh
 });
 test('遊技場 also opens the card game, without promising KP',()=>{
  const html=arcadeScreen({cash:'1 KP',now:during}),deck=html.slice(html.indexOf('deck-name'));
- assert.equal((html.match(/data-companion="deck"/g)??[]).length,2);assert.match(deck,/KPは動きません/);assert.doesNotMatch(deck,/\+\d/);
+ assert.equal((html.match(/data-companion="deck"/g)??[]).length,2);for(const n of ['5,000','2,000','1,000','200'])assert.ok(deck.includes(`+${n} KP`),n);
  for(const [,src] of html.matchAll(/src="\.\/([^"]+)"/g))assert.ok(existsSync(new URL('../'+src,import.meta.url)),src);
 });
 test('the home calls it new only for its first month; the entrance stays',()=>{

@@ -24,6 +24,15 @@ test('実際の通信で、2人とCPUが最後まで遊べる',async()=>{
   a.ws.send('ping');await a.wait(t('pong'));
  }finally{await arena.close();}
 });
+test('KP：本物の支払いのコードと署名つきでつながり、最後まで遊ぶと1回だけ入る',async()=>{
+ const {createDemo}=await import('../demo.mjs'),port=await new Promise(r=>{const a=createArena();a.http.listen(0,async()=>{const p=a.http.address().port;await a.close();r(p);});}),demo=await createDemo({port,luck:{10:0,100:0}});await new Promise(r=>demo.http.listen(port,r));const at=`http://localhost:${port}`;
+ try{
+  const go=await fetch(at+'/deck?room=ABCDE',{redirect:'manual'}),where=go.headers.get('location');assert.match(where,/^\/deck\/\?room=ABCDE#t=[a-f0-9]{48}$/);assert.match(await (await fetch(at+'/deck/')).text(),/KESO_KP/);
+  const api=async(name,body)=>(await fetch(`${at}/api/kp/arena/${name}`,{method:'POST',body:JSON.stringify(body)})).json(),{session}=await api('session',{ticket:where.split('#t=')[1]});
+  const a=client(port,'new=1',{name:'甲',session});await a.wait(t('hello'));a.say({t:'pace',fast:true});a.say({t:'cpu',level:'normal'});a.on=m=>{if(m.t==='room'&&m.view?.ask?.seat===m.seat)a.say({t:'act',n:m.view.move,a:decide(m.view)});};
+  a.say({t:'start'});const paid=await a.wait(t('paid'),50000),won=a.view.over.winners.includes(0);assert.equal(paid.amount,won?600:200);assert.deepEqual(await api('deckstate',{session}),{balance:won?7600:200,first:won?0:2000,debut:won?0:5000});
+ }finally{await demo.close();}
+});
 test('切れても同じ席へ戻れる。ない部屋・壊れた通信は断る',async()=>{
  const arena=createArena(),port=await listen(arena);
  try{
@@ -44,6 +53,6 @@ test('入口：デッキから来た人は、本人確認の後に同じ部屋�
  const door=createDoor({id:'111111111111111111',secret:'s',guild:'222222222222222222',origin:'https://a.example',request}),ask=(url,cookies='')=>door.check({method:'GET',url,cookies}),jar=r=>r.cookies.map(c=>c.split(';')[0]).join('; ');
  const page=await ask('/deck/?room=abcde');assert.equal(page.status,401);assert.match(page.body,/href="\/login\?to=deck-ABCDE"/);assert.match((await ask('/deck/?room="><b>')).body,/to=deck"/);assert.equal((await ask('/deck/shared/cards.js')).status,401);
  const go=async(to,old='')=>{const k=await ask('/login'+to,old),c=jar(k),state=/knock=(\w+)/.exec(c)[1];return (await ask(`/login/back?code=a&state=${state}`,c)).headers.location;};
- assert.equal(await go('?to=deck-ABCDE'),'/deck/?room=ABCDE');assert.equal(await go('?to=deck'),'/deck/');
+ assert.equal(await go('?to=deck-ABCDE'),'/deck?room=ABCDE');assert.equal(await go('?to=deck'),'/deck');
  for(const bad of ['','?to=//evil.example','?to=deck-ABCDE/../x','?to=https://evil.example'])assert.equal(await go(bad),'/');assert.equal(await go('','to=deck'),'/');
 });

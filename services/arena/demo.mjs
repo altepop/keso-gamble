@@ -31,10 +31,11 @@ export async function createDemo({port=8787,luck=LUCK,door=null,origins=[],log=(
   if(path==='/robots.txt'){res.writeHead(200,{...HEAD,'content-type':'text/plain'}).end('User-agent: *\nDisallow: /\n');return true;}
   // 1コマの計算にかかった時間。33ミリ秒を超え続けると試合が遅れる。
   if(path==='/stats'){const x=[...arena.stats.ticks].sort((a,b)=>a-b),at=q=>+(x[Math.floor(x.length*q)]??0).toFixed(2);res.writeHead(200,{...HEAD,'content-type':'application/json'}).end(JSON.stringify({rooms:arena.rooms.size,ticks:x.length,p50:at(.5),p95:at(.95),p99:at(.99),max:at(.9999)}));return true;}
-  if(path==='/'&&req.method==='GET'){
+  if((path==='/'||path==='/deck')&&req.method==='GET'){
    const user=door?.who(req)??GUEST.exec(req.headers.cookie??'')?.[1]??'g'+randomBytes(12).toString('hex'),t=await arenaTicket(env,{guild:mapping.guildId,user});
-   res.writeHead(302,{...HEAD,location:'/arena/'+(t?'#t='+t.ticket:''),'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${https?'; Secure':''}`}).end();return true;
+   res.writeHead(302,{...HEAD,location:(path==='/'?'/arena/':'/deck/'+url.search)+(t?'#t='+t.ticket:''),'set-cookie':`guest=${user}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax${https?'; Secure':''}`}).end();return true;
   }
+  if(path==='/deck/'&&req.method==='GET'){res.writeHead(200,{...HEAD,'content-type':'text/html; charset=utf-8'}).end((await readFile(new URL('../../deck/index.html',import.meta.url),'utf8')).replace('<head>','<head><script>window.KESO_KP=location.origin;window.KESO_KP_TEST=true</script>'));return true;}
   if(path==='/arena/client/env.js'){
    res.writeHead(200,{...HEAD,'content-type':'text/javascript; charset=utf-8'}).end(PAGE_ENV('テスト版・KPは練習用'));return true;
   }

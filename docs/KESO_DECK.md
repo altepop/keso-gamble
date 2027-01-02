@@ -1,14 +1,14 @@
-# 限界集落デッキ（デッキ構築カードゲーム）
+# KESOMINION（ケソミニオン・デッキ構築カードゲーム）
 
-ドミニオンの遊び方（アクション→購入→片づけ）で、カードをkesotownに置きかえたゲーム。名前・説明文・絵はすべて自作で、本家の文章や絵は使っていない。タイトルと札の名前は仮。
+ドミニオンの遊び方（アクション→購入→片づけ）で、カードをkesotownに置きかえたゲーム。名前・説明文・絵はすべて自作で、本家の文章や絵は使っていない。札の名前は仮。フォルダ名とURLは `deck` のまま。
 
-- 1〜4人。「ひとりで」は端末の中だけで動き、途中から続けられる。「みんなで」は部屋コードで集まり、空いた席にCPUを入れられる。
-- KPは動かない。LOOP・VCT QUIZにも触れない。
+- 1〜4人。「ひとりで」は途中から続けられる。KPにつながっている時はサーバーの部屋で、つながっていない時は端末の中だけで動く。「みんなで」は部屋コードで集まり、空いた席にCPUを入れられる。
+- 最後まで遊ぶとKPが入る（下の「KP」）。KPを賭けること、KPで強くなることはできない。LOOP・VCT QUIZには触れない。
 - カードは第1弾26種（本家の基本セット第2版と同じ働き）と、新弾「限界集落の13人」13種。試合ごとに10種を選ぶ。
 
 ## オーナーの決定（2027-01-02）
 
-KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を用意する／本家どおりのカードセットに新弾を1つ足す。
+KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を用意する／本家どおりのカードセットに新弾を1つ足す／KPを絡める／kesotownとドミニオンを掛け合わせたタイトルにする（「KESOMINION」は開発側の案）。
 
 ## 第1弾と本家の対応
 
@@ -35,6 +35,29 @@ KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を�
 
 札ごとの効果と値段は `deck/shared/cards.js` が正本。人物の札は創作で、性格や役割はKESO LOOPの人物台帳に合わせた。ちばさんは役割が未決定なので、特徴を付けていない。文章を変える・足す時は、本人たちに見せてからにする。
 
+## KP（額はすべて仮）
+
+| 内容 | KP |
+|---|---:|
+| 勝ち：人、または「つよい」CPUが相手 | 1,000 |
+| 勝ち：「ふつう」CPUが相手 | 600 |
+| 勝ち：「やさしい」CPUが相手 | 300 |
+| 負け（最後まで遊んだ時） | 200 |
+| その日の初勝利（朝9時に更新） | +2,000 |
+| はじめての1勝（1人1回） | +5,000 |
+
+- 額の正本は `deck/shared/pay.js`。相手が何人もいる時は、いちばん強い相手で決まる。同点で勝ちを分けた時は、どちらも勝ち。回数の上限はない。
+- 入場券と接続はKESO ARENAと同じもの。額を決めて台帳に書くのは `services/valorant-results/src/deck-kp.ts` だけで、対戦サーバーは「だれが・どのCPUと・勝ったか」を署名つきで伝える。画面からは支払いを頼めない。
+- 二重払いは台帳のID（`deck:試合:本人`、`deck-first:…:日`、`deck-debut:…`）で防ぐ。届かなければ、部屋が控えを残して1分ごとに送り直す（3日まで）。
+- 途中で出た人と、自分で決めた回数が、席を外している間のCPUの回数以下だった人には払わない。同じ人が2つの画面で入っても「人が相手」にはならない。
+- 止め方はARENAと共通で、`arena-kp-policy.json` の `enabled` を `false` にする（ARENAの支払いも止まる）。KPなしではそのまま遊べる。
+
+## 絵
+
+`deck/client/art.webp`（8列6段、`cards.js` の並び順）。ARENAと同じ基本図形で組み立てた自作の絵で、`scripts/deck-art/scenes.js` を直して `node scripts/deck-art/build.cjs` で描き直す。**札を足したり並び順を変えたりしたら必ず描き直す**。
+
+人物の姿は、ARENAに同じ名前のキャラがいるVDK・神戸・メカエル・佐々木だけに使った。ほかの人の見た目は決めず、店や道具で描いている。ちばさんは「予約」の札が置かれた空席。
+
 ## 構成
 
 | 場所 | 役割 |
@@ -44,7 +67,8 @@ KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を�
 | `deck/shared/engine.js` | ルール。画面・通信・時計を知らない |
 | `deck/shared/cpu.js` | CPU。本人に見える情報だけで決める |
 | `deck/shared/room.js` | 部屋。ひとりとみんなで同じものを使う |
-| `deck/client/` | 画面 |
+| `deck/shared/pay.js` | KPの額 |
+| `deck/client/` | 画面。`motion.js` が札の動きと引っぱり操作、`purse.js` が本人のKP |
 | `services/arena/deck.mjs` | 部屋のサーバー（Node） |
 | `services/arena-cloud/src/deck.js` | 部屋のサーバー（Cloudflare。部屋1つがDurable Object 1つ） |
 
@@ -56,12 +80,13 @@ KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を�
 
 ## 起動と検証
 
+- KPつきの試し：`npm --prefix services/arena run demo:prepare` → `npm --prefix services/arena run demo` → `http://localhost:8787/deck/`（練習用の台帳）。
 - 手元：`npm --prefix services/arena ci && npm --prefix services/arena start` → `http://localhost:8787/deck/`（通信対戦も動く）。ひとりだけなら `npm start` → `http://localhost:8000/deck/`。
 - `node --test tests/deck-*.test.js`（全カードの動き・部屋）、`npm --prefix services/arena test`（実通信と入口）。
 
 ## 公開の手順
 
-対戦サーバーはKESO ARENAと同じWorker（`keso-arena-lab`）に相乗りする。Discordの本人確認も同じものを使い、鍵の追加はいらない。
+対戦サーバーはKESO ARENAと同じWorker（`keso-arena-lab`）に相乗りする。Discordの本人確認も同じものを使い、鍵の追加はいらない。KPの支払いはKESO PLAY側のWorker（`valorant-results`）にあり、mainへ入れると自動で更新される。1と3の間はKPの表示が「準備中」になり、その間に終わった試合の分は更新後に入る。
 
 1. `npm --prefix services/arena-cloud run deploy`（Durable Object `DeckRoom` が増える。ARENAの記録には触れない）
 2. `https://keso-arena-lab.keso-arena.workers.dev/deck/` で遊べることを確かめる
@@ -75,4 +100,4 @@ KESO PLAYの中の独立ゲームにする／ひとりとみんなの両方を�
 
 - 本物のスマホと回線での人同士の試し、Discordの中からの確認
 - 新弾の数字の調整（仲間の感想を見て）
-- KPとのつなぎ、戦績。入れるかどうかはオーナーが決める
+- KPの額の調整、戦績

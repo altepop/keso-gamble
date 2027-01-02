@@ -1,6 +1,6 @@
 // 稼ぐ and 資産: what the member's own ledger says. Pure functions and markup; every number comes from the server's rows.
-import {pageBoard} from './page-board.js?v=web-334f553a81a472aa';
-import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-334f553a81a472aa';
+import {pageBoard} from './page-board.js?v=web-92ff2d919d33f628';
+import {DUEL_BONUS_MAX,DUEL_CPU_KP,DUEL_CPU_TODAY_MULTIPLE,DUEL_CPU_TRIO_KP,DUEL_GAME_NAMES,DUEL_PICKUP_MULTIPLE,duelCpuLeft,duelCpuTodayGame,duelPickupGame} from './duel-bonus.js?v=web-92ff2d919d33f628';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const kp=n=>Math.round(n).toLocaleString('ja-JP')+' KP';
 export const signedKp=n=>n>0?'+'+kp(n):n<0?'−'+kp(-n):'±0 KP';
@@ -62,7 +62,7 @@ export function earnTodayPanel(state,now=Date.now()){
   row('🀄','鬼神卓','1位で参加費の3倍。遺物でさらに増える','',go('casino','カジノへ'))}${
   row('🔮','遺物','装備すると試合のKPが増える','',go('relics','遺物へ'))}</div></div>`;
 }
-const SOURCES=[['VALORANT',r=>r.kind==='match'||r.kind==='skirmish'||r.kind==='pvp'],['遺物',r=>r.kind==='relic'],['麻雀',r=>r.kind==='mahjong'||String(r.kind).startsWith('mahjong-east')],['ユナイト',r=>r.kind==='unite'],['決闘',r=>r.kind==='duel'||r.kind==='duel-bonus'||r.kind==='duel-pve'],['アリーナ',r=>String(r.kind).startsWith('arena')],['一撃札',r=>r.kind==='ichigeki'],['通話・QUIZ',r=>r.kind==='voice'||r.kind==='quiz'],['借KPの返済',r=>r.kind==='debt'],['株・競馬・カジノ・買い物',r=>['game','dividend','prize','pachinko-start','pachinko-settle'].includes(r.kind)]];
+const SOURCES=[['VALORANT',r=>r.kind==='match'||r.kind==='skirmish'||r.kind==='pvp'],['遺物',r=>r.kind==='relic'],['麻雀',r=>r.kind==='mahjong'||String(r.kind).startsWith('mahjong-east')],['ユナイト',r=>r.kind==='unite'],['決闘',r=>r.kind==='duel'||r.kind==='duel-bonus'||r.kind==='duel-pve'],['アリーナ',r=>String(r.kind).startsWith('arena')],['KESOMINION',r=>String(r.kind).startsWith('deck')],['一撃札',r=>r.kind==='ichigeki'],['通話・QUIZ',r=>r.kind==='voice'||r.kind==='quiz'],['借KPの返済',r=>r.kind==='debt'],['株・競馬・カジノ・買い物',r=>['game','dividend','prize','pachinko-start','pachinko-settle'].includes(r.kind)]];
 /** Today's net KP (JST) and where it came from. partial: the oldest row we have is already from today. */
 export function todayFlow(ledger=[],now=Date.now()){
  const from=dayStart(now),rows=ledger.filter(r=>r.time>=from),sums=new Map();

@@ -12,7 +12,7 @@ const same=(a,b)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.l
 const screen=(text,button='Discordで入る',title='KESO ARENA テスト版',h1='KESO ARENA',to='')=>`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>${title}</title><style>body{margin:0;min-height:100vh;min-height:100dvh;display:grid;place-items:center;background:#1c6fc4;color:#fff;font:700 16px/1.7 system-ui,sans-serif;text-align:center}main{padding:24px;max-width:26em}h1{font-size:30px;margin:0 0 8px}p{margin:0 0 20px}a{display:inline-block;padding:14px 28px;border:3px solid #111;border-radius:12px;background:#ffd21f;color:#111;text-decoration:none;font-size:18px}a:focus-visible{outline:4px solid #fff}</style><main><h1>${h1}</h1><p>${text}</p>${button?`<a href="/login${to}">${button}</a>`:''}</main></html>`;
 
 /** 入った後に戻る先。決まった形だけを受け取り、よそへは飛ばさない。 */
-const DECK=/^deck(?:-([A-HJ-NP-Z]{5}))?$/,after=to=>{const m=DECK.exec(to??'');return m?'/deck/'+(m[1]?'?room='+m[1]:''):'/';};
+const DECK=/^deck(?:-([A-HJ-NP-Z]{5}))?$/,after=to=>{const m=DECK.exec(to??'');return m?'/deck'+(m[1]?'?room='+m[1]:''):'/';};
 /** 設定を環境変数から読む。1つもなければ認証なし(null)、足りなければ誰も通さない。 */
 export function doorFrom(env,o={}){
  const c={id:env.ARENA_DISCORD_ID,secret:env.ARENA_DISCORD_SECRET,guild:env.ARENA_DISCORD_GUILD};
@@ -54,7 +54,7 @@ export function createDoor({id,secret,guild,origin:site,request=fetch,now=Date.n
   }
   if(known(header))return null;
   if(method==='GET'&&/^\/deck(?:\/(?:index\.html)?)?$/.test(path)){const code=(url.searchParams.get('room')??'').toUpperCase(),to='deck'+(DECK.test('deck-'+code)?'-'+code:'');
-   return {status:401,headers:{...HEAD,'content-type':'text/html; charset=utf-8'},cookies:[],body:screen('仲間内のカードゲームです。Discordで本人を確かめてから入ります。','Discordで入る','限界集落デッキ','限界集落デッキ','?to='+to)};}
+   return {status:401,headers:{...HEAD,'content-type':'text/html; charset=utf-8'},cookies:[],body:screen('仲間内のカードゲームです。Discordで本人を確かめてから入ります。','Discordで入る','KESOMINION','KESOMINION','?to='+to)};}
   if(method==='GET'&&(path==='/'||path==='/arena/'||path==='/arena/index.html'))return html(401,real?'集落のみんなで3対3。Discordで本人を確かめてから始まります。':'仲間内のテスト版です。Discordで本人を確かめてから入ります。');
   return {status:401,headers:{...HEAD,'content-type':'application/json'},cookies:[],body:'{"error":"Discordで入り直してください。"}'};
  }

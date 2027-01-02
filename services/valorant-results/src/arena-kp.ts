@@ -5,6 +5,7 @@ import policy from '../arena-kp-policy.json' with {type:'json'};
 import {kpHash,kpRandom,newKpState} from './kp.ts';
 import {ensurePosts,enqueue,flushRacePosts} from './racing-posts.ts';
 import type {PostEnv} from './racing-posts.ts';
+import {deckFinish,deckState} from './deck-kp.ts';
 import type {KpEnv,KpMapping} from './kp.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {DEBUT,FIRST,PAY,basePay,payDay,rollBoost} from '../../../arena/shared/pay.js';
@@ -131,6 +132,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   await prepare(env,o);
   return reply({session:await issue(env,o,'session',now),...await view(env,o,now)});
  }
+ if(name==='deckstate'){const o=await sessionOwner(env,mapping,body.session,now);return o?reply(await deckState(env,o,now)):reply({error:'KESO PLAYからもう一度開いてください。'},401);}
  if(['state','aim','spin','gem','skin','wear'].includes(name)){
   const o=await sessionOwner(env,mapping,body.session,now);if(!o)return reply({error:'KESO PLAYからもう一度開いてください。'},401);
   if(name==='aim'){
@@ -158,7 +160,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   }
   return reply({...await view(env,o,now),...(name==='spin'&&{won})});
  }
- if(name!=='start'&&name!=='finish'&&name!=='boost'&&name!=='look'&&name!=='enter')return reply({error:'Not found'},404);
+ if(name!=='start'&&name!=='finish'&&name!=='boost'&&name!=='look'&&name!=='enter'&&name!=='deck')return reply({error:'Not found'},404);
  // ここから下は対戦サーバーだけ。
  const time=request.headers.get('X-Arena-Time')??'',signature=request.headers.get('X-Arena-Signature')??'';
  if(!/^\d{13}$/.test(time)||Math.abs(now-Number(time))>300000||! /^[A-Za-z0-9+/]{86}==$/.test(signature))return reply({error:'Unauthorized'},401);
@@ -171,6 +173,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
  // KPの付かない部屋でも、着ているスキンは見せられる。
  if(name==='look'){const o=await sessionOwner(env,mapping,body.session,now),p=o&&await player(env,o);return p?reply({wear:wearing(parse(p))}):reply({error:'session'},401);}
  if(typeof body.id!=='string'||! /^[a-f0-9-]{36}$/.test(body.id))return reply({error:'Invalid match'},400);
+ if(name==='deck'){const r=await deckFinish(env,body,s=>sessionOwner(env,mapping,s,now),now);return reply(r,'error' in r?400:200);}
  return name==='start'?start(env,mapping,config,body,reply,now):name==='boost'?boost(env,mapping,body,reply,now,defer):finish(env,mapping,body,reply,now);
 }
 const yen=(n:number)=>n.toLocaleString('ja-JP');

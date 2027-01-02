@@ -29,6 +29,26 @@ function fixture(){
   posts:()=>sql.prepare('SELECT id,body FROM kp_posts ORDER BY rowid').all().map(r=>JSON.parse(String(r.body)).content as string)};
 }
 const id=()=>crypto.randomUUID();
+const other='200000000000000002',deck=(f:ReturnType<typeof fixture>,players:unknown[],cpu:string|null='normal',m=id())=>f.call('deck',{id:m,cpu,players});
+test('KESOMINION：相手の強さで額が変わり、初勝利は1日1回、はじめての1勝は1人1回',async()=>{
+ const f=fixture(),s=await f.enter(),state=async()=>(await f.call('deckstate',{session:s},{sign:false})).body;assert.deepEqual(await state(),{balance:0,first:2000,debut:5000});
+ let r=(await deck(f,[{session:s,win:false}])).body.players[0];assert.deepEqual([r.amount,r.firstPaid,r.debutPaid,r.balance],[200,0,0,200]);
+ r=(await deck(f,[{session:s,win:true}])).body.players[0];assert.deepEqual([r.amount,r.firstPaid,r.debutPaid,r.balance],[600,2000,5000,7800]);assert.deepEqual(await state(),{balance:7800,first:0,debut:0});
+ for(const [cpu,n] of [['easy',300],['hard',1000],[null,300]] as const)assert.equal((await deck(f,[{session:s,win:true}],cpu)).body.players[0].amount,n);
+ f.later(86400000);const t=await f.enter();r=(await deck(f,[{session:t,win:true}])).body.players[0];assert.deepEqual([r.firstPaid,r.debutPaid],[2000,0]);
+ assert.ok(JSON.stringify(await ledgerHistory(f.env,guild,user)).includes('KESOMINION'));
+});
+test('KESOMINION：同じ試合は何度届いても1回。同じ人の2画面は「人との対戦」にならない',async()=>{
+ const f=fixture(),s=await f.enter(),m=id(),first=await deck(f,[{session:s,win:true}],'easy',m);f.later(60000);
+ const again=await deck(f,[{session:s,win:true}],'hard',m);assert.deepEqual(again.body,first.body);assert.equal(f.wallet(),7300);await Promise.all([deck(f,[{session:s,win:true}],'easy',m),deck(f,[{session:s,win:true}],'easy',m)]);assert.equal(f.wallet(),7300);
+ const twin=await f.enter(),m2=id(),r=(await deck(f,[{session:s,win:true},{session:twin,win:false}],null,m2)).body.players;assert.equal(r[0].amount,300);assert.equal(f.wallet(),7600);
+ const o=await f.enter(other),duel=(await deck(f,[{session:s,win:true},{session:o,win:false}],null)).body.players;assert.deepEqual(duel.map((p:Any)=>p.amount),[1000,200]);
+});
+test('KESOMINION：署名のない通知・おかしな中身・切れた接続には払わない',async()=>{
+ const f=fixture(),s=await f.enter(),body={id:id(),cpu:'easy',players:[{session:s,win:true}]};assert.equal((await f.call('deck',body,{sign:false})).status,401);
+ for(const bad of [{...body,players:[]},{...body,players:[{session:s}]},{...body,cpu:'god'},{...body,id:'x'},{...body,players:Array(5).fill(body.players[0])}])assert.equal((await f.call('deck',bad)).status,400);
+ assert.deepEqual((await deck(f,[{session:'a'.repeat(48),win:true}])).body.players,[null]);f.later(43200001);assert.deepEqual((await deck(f,[{session:s,win:true}])).body.players,[null]);assert.equal(f.wallet(),0);
+});
 /** 出したい倍率になる試合IDを探す。本物の抽選をそのまま使う。 */
 const roll=async(mult:number)=>{for(;;){const m=id();if(await boostOf(SALT,m)===mult)return m;}};
 /** 1試合。倍率は指定がなければ1に固定する。 */

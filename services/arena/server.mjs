@@ -9,12 +9,12 @@ import {createKp} from './kp.mjs';
 import {createDeck} from './deck.mjs';
 
 const folder=name=>resolve(fileURLToPath(new URL(`../../${name}/`,import.meta.url))),ROOTS={arena:folder('arena'),deck:folder('deck')};
-const TYPES={'.png':'image/png','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
+const TYPES={'.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json','.woff2':'font/woff2','.mp3':'audio/mpeg','.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8'};
 
 /** guard: 入ってよい接続かを決める。なければ誰でも入れる。
  * origins: 許可する接続元。空なら同じホストからの接続だけを許可する。own: originsがあっても、同じホストは許可する。 */
-export function createArena({origins=[],own=false,maxSockets=120,page=null,guard=null,deck=createDeck(),...o}={}){
- const hub=createHub(o),{rooms,stats}=hub;
+export function createArena({origins=[],own=false,maxSockets=120,page=null,guard=null,deck=null,...o}={}){
+ deck??=createDeck({kp:o.kp});const hub=createHub(o),{rooms,stats}=hub;
  const http=createServer(async(req,res)=>{
   const path=new URL(req.url,'http://x').pathname;
   if(page&&await page(req,res))return;
