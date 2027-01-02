@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {Room,LIMITS} from '../deck/shared/room.js';
-import {SETS} from '../deck/shared/cards.js';
+import {CARDS,SETS} from '../deck/shared/cards.js';
 import {decide} from '../deck/shared/cpu.js';
 function lab(){
  const clock={t:0,jobs:new Map(),n:0},kept=[];
@@ -77,4 +77,16 @@ test('CPUの席には住民が座る。強さはその人で決まり、同じ�
  const h=room.members[1];assert.deepEqual([h.name,h.cpu,h.who],['h1d3g1g4s','hard','hide']);a.say({t:'cpu',id:h.id,who:'hori'});assert.deepEqual([h.name,h.cpu],['堀','easy']);
  a.say({t:'cpu',who:'toString'});a.say({t:'cpu',level:'hard'});a.say({t:'cpu',level:'hard'});a.say({t:'cpu',level:'hard'});assert.equal(room.members.length,4);assert.equal(new Set(room.members.map(m=>m.who)).size,4);assert.equal(room.members[2].cpu,'hard');
  a.say({t:'start'});const back=Room.load(JSON.parse(JSON.stringify(room.dump())),{later:()=>0,cancel(){}});assert.deepEqual(back.members.map(m=>m.who),room.members.map(m=>m.who));
+});
+test('10種：はじめはランダム。もう一度で引き直し、同じ10種も選べる。自分で決めた物は変わらない',()=>{
+ const {room,guest}=lab(),a=guest();guest();const key=()=>room.kingdom.join(),again=(x={})=>{room.game.over={winners:[0],scores:[]};a.say({t:'start',...x});return key();};
+ assert.deepEqual(room.packs,['first','keso']);const shown=key();a.say({t:'start'});assert.equal(key(),shown,'見せた10種で始まる');
+ assert.equal(again({same:true}),shown);assert.notEqual(again(),shown);room.game.over={winners:[0],scores:[]};a.say({t:'lobby'});
+ a.say({t:'random',packs:['keso']});assert.ok(room.kingdom.every(n=>CARDS[n].set==='keso'));for(const p of [[],['base'],'keso'])a.say({t:'random',packs:p});assert.deepEqual(room.packs,['keso']);
+ a.say({t:'kingdom',cards:SETS[2].cards});assert.equal(room.packs,null);a.say({t:'start'});assert.equal(again(),SETS[2].cards.join());
+});
+test('長さ：短い試合は保存しても残り、KPの知らせにも載る',()=>{
+ const {room,guest,bills}=bank(),a=guest({session:S(1)}),b=guest();b.say({t:'short',on:true});assert.equal(room.short,false);a.say({t:'short',on:true});a.say({t:'start'});
+ const back=Room.load(JSON.parse(JSON.stringify(room.dump())),{later:()=>0,cancel(){}});assert.equal(back.short,true);assert.equal(back.game.supply.town,5);
+ while(room.playing)act([a,b][room.game.ask.seat]);assert.equal(bills[0].short,true);
 });

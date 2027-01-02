@@ -34,6 +34,8 @@ test('KESOMINION：相手の強さで額が変わり、初勝利は1日1回、�
  const f=fixture(),s=await f.enter(),state=async()=>(await f.call('deckstate',{session:s},{sign:false})).body;assert.deepEqual(await state(),{balance:0,first:2000,debut:5000});
  let r=(await deck(f,[{session:s,win:false}])).body.players[0];assert.deepEqual([r.amount,r.firstPaid,r.debutPaid,r.balance],[200,0,0,200]);
  r=(await deck(f,[{session:s,win:true}])).body.players[0];assert.deepEqual([r.amount,r.firstPaid,r.debutPaid,r.balance],[600,2000,5000,7800]);assert.deepEqual(await state(),{balance:7800,first:0,debut:0});
+ // 短い試合は半分。true 以外は、ふつうの試合として扱う。
+ for(const [win,short,n] of [[true,true,300],[false,true,100],[true,'x',600]] as const)assert.equal((await f.call('deck',{id:id(),cpu:'normal',short,players:[{session:s,win}]})).body.players[0].amount,n);
  for(const [cpu,n] of [['easy',300],['hard',1000],[null,300]] as const)assert.equal((await deck(f,[{session:s,win:true}],cpu)).body.players[0].amount,n);
  f.later(86400000);const t=await f.enter();r=(await deck(f,[{session:t,win:true}])).body.players[0];assert.deepEqual([r.firstPaid,r.debutPaid],[2000,0]);
  assert.ok(JSON.stringify(await ledgerHistory(f.env,guild,user)).includes('KESOMINION'));

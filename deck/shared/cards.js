@@ -1,5 +1,5 @@
 // カードの正本。名前・値段・説明文はここだけに書く。動きは effects.js。
-// set: base＝土台の6種と借KP、first＝第1弾（定番の26種）、keso＝新弾「限界集落の13人」。内部の名前（id）は絵と保存に使うので、札の名前を変えても変えない。
+// set: base＝土台の6種と借KP、first＝第1弾（定番の26種）、keso＝第2弾「限界集落の13人」。内部の名前（id）は絵と保存に使うので、札の名前を変えても変えない。
 // 人物の札は、KESO PLAY の中だけの創作。本人の発言や実生活の記録ではない。
 const T='treasure',V='victory',A='action',X='attack',R='reaction',C='curse';
 const list=[
@@ -38,7 +38,7 @@ const list=[
  ['yomawari','first','台本',5,[A],'カードを1枚引く。アクション +1\n山札の上から2枚を見る。好きな枚数を廃棄し、好きな枚数を捨て、残りは好きな順で戻す'],
  ['hosho','first','連帯保証人',5,[A,X],'カードを2枚引く\nほかの人は全員、「借KP」を1枚獲得する'],
  ['toryo','first','棟梁',6,[A],'5コイン以下のカードを1枚、手札に獲得する\n手札を1枚、山札の上に置く'],
- // ---- 新弾「限界集落の13人」 ----
+ // ---- 第2弾「限界集落の13人」 ----
  ['hori','keso','堀のまちがい掘り',3,[A],'アクション +1\n山札の上から2枚を見る。1枚を手札に入れ、もう1枚を捨てる。捨てたのが勝利点か借KPなら、コイン +1'],
  ['mecha','keso','メカエルの点検',3,[A,R],'カードを1枚引く。アクション +1\n山札の一番上を見る。廃棄、捨てる、戻すのどれかを選ぶ\n――\n自分が回した後、これが手札にあれば、見せて1回だけ回し直してもよい'],
  ['komichi','keso','小路の旅みやげ',3,[A],'ルーレットを回す\n値段が「出目＋2」以下のカードを1枚獲得してもよい'],
@@ -63,17 +63,23 @@ export const WHEEL=Object.freeze([0,2,1,3,2,1,2,5]);
 /** すぐ遊べる10種の組み合わせ。 */
 export const SETS=Object.freeze([
  {id:'start',name:'はじめての集落',note:'第1弾だけ。まずはこれ',cards:['monooki','rusu','komin','hanbai','daiku','shukin','reform','koba','asaichi','shokyu']},
- {id:'people',name:'13人、集まる',note:'新弾だけ',cards:['hori','mecha','komichi','riso','yano','sasaki','gezo','kobe','hide','yuya']},
- {id:'mix',name:'合同町内会',note:'第1弾と新弾を半分ずつ',cards:['rusu','komin','koba','isshu','hosho','mecha','komichi','gezo','yuya','hajimari']},
+ {id:'people',name:'13人、集まる',note:'第2弾だけ',cards:['hori','mecha','komichi','riso','yano','sasaki','gezo','kobe','hide','yuya']},
+ {id:'mix',name:'合同町内会',note:'第1弾と第2弾を半分ずつ',cards:['rusu','komin','koba','isshu','hosho','mecha','komichi','gezo','yuya','hajimari']},
+ {id:'chain',name:'つないで、つないで',note:'アクションを何枚も使う。組むのが好きな人に',cards:['gomi','komin','mecha','koba','isshu','matsuri','tsuwa','asaichi','gezo','hide']},
  {id:'wheel',name:'回せ、回せ',note:'ルーレットが多め',cards:['isshu','komin','asaichi','kairan','mecha','komichi','riso','kobe','yuya','chiba']},
  {id:'fight',name:'ご近所トラブル',note:'アタックが多め',cards:['rusu','gomi','komin','kaihi','shukin','akisu','hosho','riso','sasaki','vdk']},
  {id:'big',name:'大掃除と大勝負',note:'デッキを削って長く回す',cards:['gomi','ryogae','isshu','tsuwa','matsuri','yomawari','hide','vdk','yano','hajimari']},
 ]);
 export const byCost=(a,b)=>CARDS[a].cost-CARDS[b].cost||KINGDOM.indexOf(a)-KINGDOM.indexOf(b);
-/** でたらめに10種。pool: all / first / keso */
-export function randomKingdom(pool='all',random=Math.random){
- const from=KINGDOM.filter(id=>pool==='all'||CARDS[id].set===pool);
- for(let i=from.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[from[i],from[j]]=[from[j],from[i]];}
- return from.slice(0,10).sort(byCost);
+/** 弾。ランダムでは、どれから出すかを選べる。 */
+export const PACKS=Object.freeze({first:'第1弾',keso:'第2弾'});
+export const validPacks=p=>Array.isArray(p)&&p.length>0&&p.length<=2&&new Set(p).size===p.length&&p.every(x=>Object.hasOwn(PACKS,x));
+/** 引く札と、アクションを増やす札。ランダムでも1種類ずつは必ず入れ、アクションをつなげられる10種にする。 */
+const LINK=[['komin','matsuri','gezo'],['koba','hoso','tsuwa','manga','hosho','gezo','kobe']];
+/** ランダムに10種。アタックは4種まで。 */
+export function randomKingdom(packs=['first','keso'],random=Math.random){
+ const from=KINGDOM.filter(id=>packs.includes(CARDS[id].set));
+ for(;;){for(let i=from.length-1;i>0;i--){const j=Math.floor(random()*(i+1));[from[i],from[j]]=[from[j],from[i]];}
+  const k=from.slice(0,10);if(LINK.every(l=>l.some(n=>k.includes(n)))&&k.filter(n=>is(n,'attack')).length<=4)return k.sort(byCost);}
 }
 export const validKingdom=k=>Array.isArray(k)&&k.length===10&&new Set(k).size===10&&k.every(id=>KINGDOM.includes(id));

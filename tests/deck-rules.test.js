@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {Game} from '../deck/shared/engine.js';
-import {CARDS,KINGDOM,SETS,WHEEL,is,randomKingdom,validKingdom} from '../deck/shared/cards.js';
+import {CARDS,KINGDOM,SETS,WHEEL,is,randomKingdom,validKingdom,validPacks} from '../deck/shared/cards.js';
 import {EFFECTS} from '../deck/shared/effects.js';
 import {decide} from '../deck/shared/cpu.js';
 import {RESIDENTS} from '../deck/shared/residents.js';
@@ -24,7 +24,10 @@ test('カードは第1弾26種・新弾13種。全部に動きと説明があり
  assert.equal(KINGDOM.filter(n=>CARDS[n].set==='first').length,26);assert.equal(KINGDOM.filter(n=>CARDS[n].set==='keso').length,13);
  for(const n of KINGDOM){assert.ok(CARDS[n].text);assert.equal(!!EFFECTS[n],is(n,'action'),n);}
  const c=Object.values(CARDS);for(const k of ['name','text'])assert.equal(new Set(c.map(x=>x[k])).size,c.length,k);
- for(const s of SETS)assert.ok(validKingdom(s.cards),s.name);for(const p of ['all','first','keso'])assert.ok(validKingdom(randomKingdom(p)));
+ for(const s of SETS)assert.ok(validKingdom(s.cards),s.name);
+ // ランダムは、選んだ弾だけから出る。アクションをつなげられて、アタックばかりにもならない。
+ for(let i=0;i<300;i++){const p=[['first','keso'],['first'],['keso']][i%3],k=randomKingdom(p);assert.ok(validKingdom(k)&&k.every(n=>p.includes(CARDS[n].set)));assert.ok(k.some(n=>['komin','matsuri','gezo'].includes(n)));assert.ok(k.filter(n=>is(n,'attack')).length<=4);}
+ for(const p of [[],['base'],['first','first'],'first',null])assert.ok(!validPacks(p));
 });
 test('始まりは小銭7枚と空き家3枚。山の枚数は人数で変わる',()=>{
  for(const [seats,v,curse] of [[2,8,10],[3,12,20],[4,12,30]]){const g=new Game({seed:SEED,kingdom:[...SETS[0].cards.slice(1),'hatake'],seats});assert.deepEqual([g.supply.town,g.supply.hatake,g.supply.shaku,g.supply.zeni],[v,v,curse,60-7*seats]);assert.equal(count(g.all(0),'zeni'),7);assert.equal(g.players[0].hand.length,5);}
@@ -88,7 +91,7 @@ test('ルーレットは、どのマスも同じくらい出る',()=>{const g=ne
 
 test('どの組み合わせ・人数・強さでも最後まで進み、カードは増えも減りもしない。やり直しても同じ結果になり、聞かれることには全部言葉がある',()=>{
  const WHO=Object.keys(RESIDENTS),lv=['easy','normal','hard'],asked=new Set(),kinds=new Set();
- for(let i=0;i<150;i++){const seats=2+i%3,g=new Game({seed:[i,7,7,7],kingdom:i<12?SETS[i%6].cards:randomKingdom(['all','keso','first'][i%3]),seats});
+ for(let i=0;i<150;i++){const seats=2+i%3,g=new Game({seed:[i,7,7,7],kingdom:i<12?SETS[i%6].cards:randomKingdom([['first','keso'],['keso'],['first']][i%3]),seats,short:i%5===0});
   const total=()=>g.players.reduce((n,_,s)=>n+g.all(s).length,0)+g.trashed.length+Object.values(g.supply).reduce((a,b)=>a+b),all=total();
   while(!g.over){assert.ok(g.moves.length<5000,'終わらない');const s=g.ask.seat,v=g.view(s),q=v.ask;if(q.kind==='option')assert.ok(CHOOSE[q.why](q));else if(q.kind!=='turn')assert.ok(ASK[q.why](q,()=>'人')[1]);asked.add(q.why);g.act(s,decide(v,lv[(s+i)%3],i%2?WHO[(s*5+i)%WHO.length]:null));assert.equal(total(),all);assert.ok(g.turn.actions>=0&&g.turn.coins>=0&&g.turn.buys>=0&&!g.players.some(p=>p.aside.length&&g.ask?.kind==='turn'));}
   for(const e of g.log){kinds.add(e.k);assert.ok(line(e,()=>'人'),e.k);}
@@ -105,3 +108,13 @@ test('住民13人の強さは、表示どおりの順になる',()=>{const by=l=
 test('住民のくせが、終わりのデッキに出る',()=>{const avg=(id,f)=>{const {decks}=duel(id,null,36);return decks.reduce((n,d)=>n+f(d),0)/decks.length;},count=(...k)=>d=>d.filter(n=>k.includes(n)).length,kinds=d=>new Set(d).size;
  assert.ok(avg('yano',count('satsu','taba'))>avg('gezo',count('satsu','taba')));assert.ok(avg('gezo',count('komin','matsuri','gezo','asaichi'))>avg('yano',count('komin','matsuri','gezo','asaichi')));
  assert.ok(avg('hide',d=>d.length)<avg('riso',d=>d.length));assert.ok(avg('komichi',kinds)>avg('yano',kinds)+2);});
+test('短い試合：ケソタウンが少なく、お札2枚から始まる。続きからでも同じで、ふつうよりずっと早く終わる',()=>{
+ const opt={seed:SEED,kingdom:SETS[0].cards,seats:2},g=new Game({...opt,short:true}),n=new Game(opt);assert.equal(g.supply.town,5);assert.equal(count(g.all(0),'satsu'),2);assert.equal(g.all(0).length,10);assert.equal(n.supply.town,8);assert.ok(!('short' in n.dump()));
+ assert.deepEqual(Game.load(JSON.parse(JSON.stringify(g.dump()))).view(0),g.view(0));assert.equal(g.view(0).score,3);assert.equal(g.view(0).towns,5);
+ const turns=short=>{let t=0;for(let i=0;i<24;i++){const g=new Game({seed:[i,5,5,5],kingdom:SETS[i%6].cards,seats:2,short});while(!g.over)g.act(g.ask.seat,decide(g.view(g.ask.seat),'hard'));t+=g.players[0].turns;}return t/24;};assert.ok(turns(true)<turns(false)*.72);
+});
+test('げぞは、アクションをつないで長い番を作る',()=>{
+ const plays=who=>{let p=0,t=0;for(let i=0;i<30;i++){const g=new Game({seed:[i,8,8,8],kingdom:SETS.find(s=>s.id===['chain','big','mix'][i%3]).cards,seats:2});while(!g.over){const s=g.ask.seat;g.act(s,decide(g.view(s),'normal',s?'mecha':who));}p+=g.log.filter(e=>e.k==='play'&&e.s===0).length;t+=g.players[0].turns;}return p/t;};
+ const [a,b]=[plays('gezo'),plays('yano')];assert.ok(a>1.7&&a>b*1.7,a+' '+b);
+});
+test('住民には、場面ごとのひとことがある',()=>{for(const [k,r] of Object.entries(RESIDENTS)){assert.equal(r.say.length,5,k);for(const t of r.say.flatMap(x=>x.split('|')))assert.ok(t&&[...t].length<=16,t);}});

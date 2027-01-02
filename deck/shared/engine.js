@@ -10,21 +10,24 @@ const bad=m=>Object.assign(Error(m),{illegal:true});
 function generator([a,b,c,d]){const next=()=>{a|=0;b|=0;c|=0;d|=0;const t=(a+b|0)+d|0;d=d+1|0;a=b^b>>>9;b=c+(c<<3)|0;c=(c<<21|c>>>11)+t|0;return (t>>>0);};for(let i=0;i<15;i++)next();return next;}
 export const newSeed=()=>[...crypto.getRandomValues(new Uint32Array(4))];
 
+/** ケソタウンの枚数。短い試合は、これが少なく、最初の小銭2枚が「お札」になる（約12周で終わる）。 */
+export const townsOf=(seats,short)=>short?{2:5,3:6,4:8}[seats]:seats===2?8:12;
+
 export class Game{
- constructor({seed,kingdom,seats}){
+ constructor({seed,kingdom,seats,short=false}){
   if(!validKingdom(kingdom))throw Error('kingdom');if(!(seats>=2&&seats<=MAX_PLAYERS))throw Error('seats');
   if(!Array.isArray(seed)||seed.length!==4||!seed.every(n=>Number.isInteger(n)&&n>=0&&n<2**32))throw Error('seed');
-  Object.assign(this,{seed:[...seed],kingdom:[...kingdom],seats,moves:[],log:[],trashed:[],over:null,ids:0,src:[]});
-  this.next=generator(seed);const v=seats===2?8:12;
-  this.supply={zeni:60-7*seats,satsu:40,taba:30,akiya:v,shoten:v,town:v,shaku:10*(seats-1)};
+  Object.assign(this,{seed:[...seed],kingdom:[...kingdom],seats,short:!!short,moves:[],log:[],trashed:[],over:null,ids:0,src:[]});
+  this.next=generator(seed);const v=seats===2?8:12,silver=short?2:0;
+  this.supply={zeni:60-7*seats,satsu:40,taba:30,akiya:v,shoten:v,town:townsOf(seats,short),shaku:10*(seats-1)};
   for(const n of kingdom)this.supply[n]=is(n,'victory')?v:10;
-  this.players=Array.from({length:seats},()=>({deck:[...Array(7).fill('zeni'),...Array(3).fill('akiya')].map(n=>this.make(n)),hand:[],discard:[],play:[],aside:[],savings:0,turns:0}));
+  this.players=Array.from({length:seats},()=>({deck:[...Array(7-silver).fill('zeni'),...Array(silver).fill('satsu'),...Array(3).fill('akiya')].map(n=>this.make(n)),hand:[],discard:[],play:[],aside:[],savings:0,turns:0}));
   for(const p of this.players)this.shuffle(p.deck);this.players.forEach((_,i)=>this.draw(i,5,true));
   this.first=this.int(seats);this.turn={seat:this.first,no:1,phase:'action',actions:1,buys:1,coins:0,vans:0,bought:false,silver:false};
   this.flow=this.run();this.step();
  }
- static load({rules,seed,kingdom,seats,moves}){if(rules!==RULES)throw Error('rules changed');const g=new Game({seed,kingdom,seats});for(const [s,a] of moves)g.act(s,asMove(a));return g;}
- dump(){return {rules:RULES,seed:this.seed,kingdom:this.kingdom,seats:this.seats,moves:this.moves};}
+ static load({rules,seed,kingdom,seats,short,moves}){if(rules!==RULES)throw Error('rules changed');const g=new Game({seed,kingdom,seats,short});for(const [s,a] of moves)g.act(s,asMove(a));return g;}
+ dump(){return {rules:RULES,seed:this.seed,kingdom:this.kingdom,seats:this.seats,...(this.short&&{short:true}),moves:this.moves};}
  // ---- 乱数・カードの移動 ----
  /** 0以上n未満。割り切れない端の分は引き直し、どの目も同じ確率にする。 */
  int(n){const top=2**32-2**32%n;let x;do x=this.next();while(x>=top);return x%n;}
@@ -115,7 +118,7 @@ export class Game{
   const q=this.ask,mine={};if(s!==null&&s!==undefined)for(const n of this.all(s))mine[n]=(mine[n]??0)+1;
   const card=c=>({id:c.id,n:c.n}),shown=q&&q.seat===s?{...q,...(q.cards&&{cards:Array.isArray(q.cards)?q.cards.map(card):q.cards}),...(q.plays&&{plays:q.plays.map(c=>c.id)})}:q?{kind:'wait',seat:q.seat,src:q.src??null}:null;
   const {seat,no,phase,actions,buys,coins,vans,silver}=this.turn;
-  return {seat:s??null,move:this.moves.length,kingdom:this.kingdom,supply:{...this.supply},trash:[...this.trashed],turn:{seat,no,phase,actions,buys,coins,vans:silver?0:vans},first:this.first,
+  return {seat:s??null,move:this.moves.length,kingdom:this.kingdom,supply:{...this.supply},trash:[...this.trashed],turn:{seat,no,phase,actions,buys,coins,vans:silver?0:vans},first:this.first,towns:townsOf(this.seats,this.short),score:this.players[s]?this.score(s).total:null,
    players:this.players.map(p=>({deck:p.deck.length,hand:p.hand.length,discard:p.discard.length,top:p.discard.at(-1)?.n??null,play:p.play.map(card),savings:p.savings,turns:p.turns})),
    hand:this.players[s]?.hand.map(card)??[],mine,ask:shown,log:this.log.slice(-tail).map(({own,...e})=>own&&e.s===s?{...e,c:own}:e),over:this.over};
  }

@@ -16,14 +16,29 @@ function dice(v,salt){let h=2166136261^salt;for(const c of `${v.move}:${v.seat}:
 function keep(n,v,late){if(n==='shaku')return -5;if(n==='akiya')return late?6:-2;if(n==='zeni')return 1;if(is(n,'victory'))return late?50:20;if(n==='satsu')return 5;if(n==='taba')return 12;return 3+CARDS[n].cost;}
 /** 手札を捨てる時の順。点の札は働かないので先に捨てる。 */
 const use=n=>n==='shaku'||is(n,'victory')?-1:is(n,'treasure')?CARDS[n].coin*2-.5:CARDS[n].cost+.5;
-const lateOf=v=>v.supply.town<=(v.players.length>2?4:3)||Object.values(v.supply).filter(n=>!n).length>=2;
+/** ケソタウンの残り。短い試合では、ふつうの枚数に直して見る（半分しかない時から終盤と思わないように）。 */
+const townsLeft=v=>Math.ceil(v.supply.town*(v.players.length===2?8:12)/v.towns);
+const lateOf=v=>townsLeft(v)<=(v.players.length>2?4:3)||Object.values(v.supply).filter(n=>!n).length>=2;
 const money=v=>(v.mine.zeni??0)+(v.mine.satsu??0)*2+(v.mine.taba??0)*3;
 const size=v=>Object.values(v.mine).reduce((a,b)=>a+b,0);
 let taste=WANT,who=null;
 /** 調整用：好みを一時的に差し替えて1手決める。 */
 export const decideWith=(want,v,level)=>{taste=want;try{return decide(v,level);}finally{taste=WANT;}};
+/** 手札が何枚増えるか（自分の分を引いた正味ではなく、引く枚数）。 */
+const DRAWS={rusu:2,koba:3,hoso:4,hosho:2,tsuwa:2,manga:3,gezo:2,kobe:2,riso:2};
+/** アクションを組む人の数字。cpu 同士の対戦で合わせた。 */
+const PLAN={free:1.1,more:1,draw:1,pair:1.5,room:1,jam:3,trash:1,rich:14,cut:1,cap:1};
+/** アクションを組む人の上乗せ。much は組みたい度合い（residents.js の plan）。引く札と「増やす札」の数をそろえて、番を長くする。 */
+function build(n,v,w,much){
+ const P=PLAN,sum=f=>Object.entries(v.mine).reduce((s,[k,c])=>s+f(k)*c,0),more=sum(k=>ADDS.has(k)?1:0),ends=sum(k=>is(k,'action')&&!FREE.has(k)?1:0);
+ if(!is(n,'action'))return w-(money(v)>=P.rich?P.cut*much:0);
+ if(ADDS.has(n))return w+(P.more+Math.max(0,ends-more)*P.pair)*much;
+ if(['gomi','hide','yomawari','sasaki'].includes(n))return w+P.trash*much;
+ if(FREE.has(n))return w+(P.free+(DRAWS[n]?P.draw:0))*much;
+ return w+(DRAWS[n]?P.draw*much:0)-(ends<more+P.room?0:P.jam);
+}
 function worth(n,v,level){
- const have=v.mine[n]??0,all=size(v),town=v.supply.town,late=lateOf(v);
+ const have=v.mine[n]??0,all=size(v),town=townsLeft(v),late=lateOf(v);
  if(n==='town')return 100;if(n==='shaku')return -1;
  // お金を削りすぎて何も買えなくなった時だけ、小銭から立て直す。
  if(n==='zeni')return money(v)<4?2:-1;
@@ -32,20 +47,21 @@ function worth(n,v,level){
  if(n==='hatake')return late?9+all/10:all>28?3.5:-.2;
  if(n==='hajimari'){const k=Object.keys(v.mine).filter(x=>is(x,'action')).length;return k>=4&&late?8+k:-.2;}
  const extra=who?fancy(who,n,have,v.players[v.seat].turns):0;
- if(n==='satsu')return (late?2:3)+extra;if(n==='taba')return 9+extra;
+ const plan=late?0:who?.plan??0;
+ if(n==='satsu'||n==='taba'){const w=(n==='taba'?9:late?2:3)+extra;return plan?build(n,v,w,plan):w;}
  if(level==='easy')return have<2?1+CARDS[n].cost+extra:0;
  // 終盤は、使う前に終わるので買わない。
- if(town<=2||have>=(CAP[n]??(FREE.has(n)?5:2)))return -.3;
+ if(town<=2||have>=(CAP[n]??(FREE.has(n)?5:2))+(plan&&(ADDS.has(n)||DRAWS[n])?PLAN.cap:0))return -.3;
  let w=(taste[n]??CARDS[n].cost)+extra;
  const acts=Object.entries(v.mine).filter(([x])=>is(x,'action')),ends=acts.reduce((s,[x,c])=>s+(FREE.has(x)?0:c),0),more=acts.reduce((s,[x,c])=>s+(ADDS.has(x)?c:0),0);
- if(!FREE.has(n)&&ends>=1+more+Math.floor(all/12))w-=4;
+ if(!plan&&!FREE.has(n)&&ends>=1+more+Math.floor(all/12))w-=4;
  if(ADDS.has(n)&&n==='komin')w+=Math.min(3,(ends-more-1)*1.6);
  if(n==='hosho'&&!v.supply.shaku)w=5;
  if((n==='gomi'||n==='sasaki'||n==='hide')&&(v.players[v.seat].turns>6))w-=3;
  if(n==='rusu'&&v.kingdom.some(k=>is(k,'attack')))w+=1;
  // お金の薄いデッキに、安い札を足さない。
  if(CARDS[n].cost<=4&&money(v)<all*.85)w-=1.2;
- return w-have*.35;
+ return (plan?build(n,v,w,plan):w)-have*.35;
 }
 const best=(list,f)=>{let top=null,t=-Infinity;for(const x of list){const y=f(x);if(y>t){t=y;top=x;}}return [top,t];};
 /** アクションを出す順。増やす札→引く札→残り。 */
@@ -79,7 +95,7 @@ const ends=(v,n)=>n==='town'?v.supply.town===1:v.supply[n]===1&&Object.values(v.
 /** 終わらせると勝つか。相手の点は分からないので、減った点の札から多めに見積もる。 */
 function race(v,n){
  const two=v.players.length===2,full=two?8:12,mine=Object.entries(v.mine).reduce((s,[k,c])=>s+c*CARDS[k].vp,0)+Math.max(0,CARDS[n].vp);
- const gone=k=>full-v.supply[k]-v.trash.filter(x=>x===k).length,rest=6*gone('town')+3*gone('shoten')+gone('akiya')+3*v.players.length-(mine-Math.max(0,CARDS[n].vp))-(10*(v.players.length-1)-v.supply.shaku-(v.mine.shaku??0));
+ const gone=k=>(k==='town'?v.towns:full)-v.supply[k]-v.trash.filter(x=>x===k).length,rest=6*gone('town')+3*gone('shoten')+gone('akiya')+3*v.players.length-(mine-Math.max(0,CARDS[n].vp))-(10*(v.players.length-1)-v.supply.shaku-(v.mine.shaku??0));
  return mine-rest/(v.players.length-1);
 }
 /** いまの問い（view.ask）への答え。id は住民（residents.js）。いなければ、くせのない level どおりの手。 */
