@@ -4,6 +4,8 @@ import {DatabaseSync} from 'node:sqlite';
 import {kpSchema} from '../src/kp.ts';
 import type {KpEnv} from '../src/kp.ts';
 import {arenaApi,arenaOffer,arenaTicket,boostOf,ensureArenaKp} from '../src/arena-kp.ts';
+import {DECK_RELEASE_UNTIL,queueDeckRelease} from '../src/deck-posts.ts';
+import {ensurePosts} from '../src/racing-posts.ts';
 import {ledgerHistory} from '../src/kp-history.ts';
 // @ts-expect-error The shared arena rules have no TypeScript declarations.
 import {BOOSTS,rollBoost} from '../../../arena/shared/pay.js';
@@ -50,6 +52,24 @@ test('KESOMINION：署名のない通知・おかしな中身・切れた接続�
  const f=fixture(),s=await f.enter(),body={id:id(),cpu:'easy',players:[{session:s,win:true}]};assert.equal((await f.call('deck',body,{sign:false})).status,401);
  for(const bad of [{...body,players:[]},{...body,players:[{session:s}]},{...body,cpu:'god'},{...body,id:'x'},{...body,players:Array(5).fill(body.players[0])}])assert.equal((await f.call('deck',bad)).status,400);
  assert.deepEqual((await deck(f,[{session:'a'.repeat(48),win:true}])).body.players,[null]);f.later(43200001);assert.deepEqual((await deck(f,[{session:s,win:true}])).body.players,[null]);assert.equal(f.wallet(),0);
+});
+test('KESOMINION：人どうしの結果だけを1回投稿する。CPU戦と、点のない古い通知では投稿しない',async()=>{
+ const f=fixture();f.env.KP_EARNINGS_WEBHOOK_URL='https://discord.com/api/webhooks/1/x';const s=await f.enter(),o=await f.enter(other),m=id(),results=()=>f.posts().filter(x=>x.includes('対戦結果'));
+ const body={id:m,cpu:'normal',players:[{session:s,win:false,score:21},{session:o,win:true,score:30}],cpus:[{who:'gezo',win:false,score:25},{who:'<@1>',win:false,score:9}]};
+ await f.call('deck',body);await f.call('deck',body);assert.equal(results().length,1);assert.equal(results()[0],`🃏 **KESOMINION** 対戦結果\n🏆 <@${other}>　**30点**\n▫️ げぞ（CPU）　**25点**\n▫️ <@${user}>　**21点**`);
+ await deck(f,[{session:s,win:true,score:40}]);await deck(f,[{session:s,win:true,score:40},{session:await f.enter(),win:false,score:3}]);await deck(f,[{session:s,win:true},{session:o,win:false}]);assert.equal(results().length,1);
+});
+test('KESOMINION：募集は本人の名前で投稿し、3分に1回まで。署名のない依頼やおかしな部屋は断る',async()=>{
+ const f=fixture(),real=globalThis.fetch,sent:Any[]=[];f.env.KP_EARNINGS_WEBHOOK_URL='https://discord.com/api/webhooks/1/'+'x'.repeat(68);globalThis.fetch=(async(_:unknown,init:RequestInit)=>{sent.push(JSON.parse(String(init.body)));return new Response(null,{status:204});}) as typeof fetch;
+ try{
+  const s=await f.enter(),call=(x={},o={})=>f.call('deckcall',{id:id(),session:s,code:'ABCDE',seats:2,...x},o);assert.equal((await call({},{sign:false})).status,401);for(const bad of [{code:'AB'},{code:'ABCD@'},{seats:0},{seats:9}])assert.equal((await call(bad)).status,400);assert.equal((await call({session:'a'.repeat(48)})).status,401);
+  assert.deepEqual((await call()).body,{posted:true});assert.deepEqual((await call()).body,{posted:false});f.later(180001);assert.deepEqual((await call({short:true})).body,{posted:true});
+  const mine=sent.filter(x=>x.content.includes('募集中'));assert.equal(mine.length,2);assert.match(mine[0]!.content,new RegExp(`<@${user}>.*あと \\*\\*2人`));assert.deepEqual(mine[0]!.allowed_mentions.parse,[]);assert.match(mine[0]!.components[0].components[0].url,/\/deck\?room=ABCDE$/);assert.match(mine[1]!.content,/短い試合/);
+ }finally{globalThis.fetch=real;}
+});
+test('KESOMINION：公開のお知らせは1回だけ。期限を過ぎたら出さない',async()=>{
+ const f=fixture();await ensurePosts(f.env);await queueDeckRelease(f.env,DECK_RELEASE_UNTIL);assert.equal(f.posts().length,0);
+ for(let i=0;i<3;i++)await queueDeckRelease(f.env,DECK_RELEASE_UNTIL-1000+i);assert.equal(f.posts().length,1);assert.ok(f.posts()[0]!.length<2000);
 });
 /** 出したい倍率になる試合IDを探す。本物の抽選をそのまま使う。 */
 const roll=async(mult:number)=>{for(;;){const m=id();if(await boostOf(SALT,m)===mult)return m;}};

@@ -1,6 +1,7 @@
 import {festivalReminders,festivalAnnouncement,festivalHypeRace,festivalHypeAnnouncement} from './festival-announcements.ts';
 import {festivalTerms} from './race-festival.ts';
 import {activityLaunchComponents} from './activity-link.ts';
+import {queueDeckRelease} from './deck-posts.ts';
 // Horse racing posts for the earnings channel. Posts are queued once under a fixed ID and sent by
 // the minute cron. Queue IDs deduplicate registration; an interrupted delivery can remain unknown.
 // Nothing is queued until the webhook is set.
@@ -90,7 +91,7 @@ export function worthPosting(card:Card,bets:Bet[],crowned=false,ownerWon=false){
 async function raceBets(env:KpEnv,guild:string,id:number){
  return (await env.DB.prepare("SELECT s.user,b.value FROM kp_state s,json_each(s.data,'$.raceBets') b WHERE s.guild=? AND json_extract(b.value,'$.raceId')=?").bind(guild,id).all<{user:string;value:string}>()).results.map(r=>({...JSON.parse(r.value) as Bet,user:r.user}));
 }
-export async function enqueue(env:KpEnv,id:string,body:string,now:number,embeds?:Array<{title?:string;description:string}>){await env.DB.prepare('INSERT OR IGNORE INTO kp_posts(id,body,at) VALUES(?,?,?)').bind(id,JSON.stringify({content:body,allowed_mentions:{parse:['race-festival-hype:','race-festival-reminder:','fund-open:','fund-goal:'].some(x=>id.startsWith(x))&&body.startsWith('@everyone\n')?['everyone']:[]},...(embeds?.length?{embeds}:{})}),now).run();}
+export async function enqueue(env:KpEnv,id:string,body:string,now:number,embeds?:Array<{title?:string;description:string}>,components?:unknown[]){await env.DB.prepare('INSERT OR IGNORE INTO kp_posts(id,body,at) VALUES(?,?,?)').bind(id,JSON.stringify({content:body,allowed_mentions:{parse:['race-festival-hype:','race-festival-reminder:','fund-open:','fund-goal:'].some(x=>id.startsWith(x))&&body.startsWith('@everyone\n')?['everyone']:[]},...(embeds?.length?{embeds}:{}),...(components?.length?{components}:{})}),now).run();}
 export function crownPost(c:{race:number;name:string;user:string;reason:string;kind?:string;special?:boolean}){
  if(c.kind===FUJIMURA_LATE_KIND)return [
   '🚨🏇 **藤村20分遅刻・終日反省競馬祭｜11月16日限定**',
@@ -127,6 +128,7 @@ export async function queueRacePosts(env:PostEnv,mapping:KpMapping,now=Date.now(
  if(!earningsWebhook(env))return;
  await ensureRacing(env);await ensurePosts(env);
  await queueFestivalAnnouncements(env,now);
+ await queueDeckRelease(env,now);
  // Dated satire news, delivered once by the existing durable post queue.
  if(now>=FUJIMURA_LATE_NEWS_FROM&&now<FUJIMURA_LATE_DAY_END&&Math.floor(now/60000)%5===0)
   await enqueue(env,'fujimura-late-breaking:20261115',FUJIMURA_LATE_BREAKING_NEWS,now);
