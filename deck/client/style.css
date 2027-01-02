@@ -25,7 +25,7 @@ h1,.code strong,.logo h1{font-family:"Keso Fuda","Hiragino Sans",sans-serif;font
 .tag.focus,.tag.on{box-shadow:0 0 0 3px #fff,0 0 0 6px var(--yama),0 8px 16px #0008;z-index:30}
 .back{display:block;aspect-ratio:5/7;border-radius:6px;background:radial-gradient(circle,#f2b632 0 17%,#0000 18% 23%,#f2b632 24% 28%,#0000 29%),repeating-linear-gradient(45deg,#b92e20 0 5px,#a32518 5px 10px);box-shadow:inset 0 0 0 3px #f6f1e4,inset 0 0 0 4.5px #7c1a10,0 2px 4px #0006}
 .back.flip{position:absolute;inset:0;aspect-ratio:auto;z-index:4}
-#fly{position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden}#fly>*{position:absolute;aspect-ratio:auto;margin:0}
+#fly{position:fixed;inset:0;pointer-events:none;z-index:12;overflow:hidden}#fly>*{position:absolute;aspect-ratio:auto;margin:0}#fly>.bare{grid-template-rows:1fr}#fly>.bare :is(.name,.kind){display:none}
 @container (min-width:88px){.kind{display:block;grid-row:3;font-size:9.5px;letter-spacing:-.06em;white-space:nowrap;overflow:hidden;line-height:1.3;text-align:center;opacity:.8}}
 .ten{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 
