@@ -131,7 +131,7 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
   await prepare(env,o);
   return reply({session:await issue(env,o,'session',now),...await view(env,o,now)});
  }
- if(['state','aim','spin','gem','skin','wear'].includes(name)){
+ if(['state','aim','spin','gem','skin','wear','team'].includes(name)){
   const o=await sessionOwner(env,mapping,body.session,now);if(!o)return reply({error:'KESO PLAYからもう一度開いてください。'},401);
   if(name==='aim'){
    if(typeof body.char!=='string'||!(ROAD as string[]).includes(body.char))return reply({error:'キャラを確認できません。'},400);
@@ -141,6 +141,11 @@ export async function arenaApi(request:Request,env:KpEnv,mapping:KpMapping,path:
    }
   }
   const busy=()=>reply({error:'混み合っています。もう一度お試しください。'},503);
+  // 直前に使った3人。次に開いた時、どの端末でも同じパーティーから始める。
+  if(name==='team'){
+   const t=body.trio;if(!Array.isArray(t)||t.length!==3||new Set(t).size!==3||!t.every(c=>typeof c==='string'&&(ROAD as string[]).includes(c)))return reply({error:'チームを確認できません。'},400);
+   const r=await revise(env,o,q=>t.every(c=>q.open.includes(c))&&String((q as {team?:string[]}).team)!==String(t)?{...q,team:t} as Roster:q);return r==='busy'?busy():reply({ok:true});
+  }
   if(name==='gem'){
    const n=body.n,op=body.op;if(typeof n!=='number'||!Number.isSafeInteger(n)||n<GEM_MIN||n>GEM_MAX||typeof op!=='string'||! /^[a-f0-9-]{36}$/.test(op))return reply({error:'交換する数を確認できません。'},400);
    const r=await exchange(env,o,n,op,now);if(r==='poor')return reply({error:'KPが足りません。'},409);if(r==='busy')return busy();

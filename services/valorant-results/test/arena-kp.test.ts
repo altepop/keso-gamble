@@ -128,6 +128,14 @@ test('トロフィーはサーバーで数え、段のごほうびはキャラ�
  const m=id();await f.call('start',{session:s,id:m,match:await roll(1),char:'vdk'});assert.equal((await f.call('finish',{id:m,outcome:'win',mode:'x',foe:'human'})).body.trophy,null);
 });
 test('レベルは負けても上がり、ごほうびが記録に入る',async()=>{const f=fixture(),s=await ready(f);let ups=0,last:Any={};for(let i=0;i<20;i++){last=(await play(f,s,'lose')).end;if(last.level.to>last.level.from)ups++;}assert.ok(ups>=2);assert.equal(last.roster.xp,200);assert.ok(last.roster.coin>200);});
+test('直前に使った3人は口座に残り、試合や買い物をしても消えない。持っていない人や変な値では変わらない',async()=>{
+ const f=fixture(),s=await ready(f),team=async()=>(await ask(f,'state',{session:s})).body.roster.team;
+ assert.equal((await ask(f,'team',{session:s,trio:['matsumoto','vdk','sasaki']})).status,200);assert.deepEqual(await team(),['matsumoto','vdk','sasaki']);
+ await play(f,s,'win');assert.deepEqual(await team(),['matsumoto','vdk','sasaki']);
+ await ask(f,'team',{session:s,trio:['ishihara','vdk','sasaki']});assert.deepEqual(await team(),['matsumoto','vdk','sasaki']);
+ for(const trio of [null,['vdk'],['vdk','vdk','sasaki'],['vdk','sasaki','x']])assert.equal((await ask(f,'team',{session:s,trio})).status,400);
+ assert.equal((await ask(f,'team',{session:'0'.repeat(48),trio:['vdk','sasaki','matsumoto']})).status,401);
+});
 test('部屋用の着替えの確認は、対戦サーバーだけが呼べて、何も書き換えない',async()=>{const f=fixture(),s=await ready(f);give(f,3000);await ask(f,'gem',{session:s,n:300,op:id()});await ask(f,'skin',{session:s,char:'vdk'});const n=f.sql.prepare('SELECT total_changes() n').get()!.n;assert.deepEqual((await f.call('look',{session:s})).body,{wear:{vdk:'alt'}});assert.equal((await f.call('look',{session:'a'.repeat(48)})).status,401);assert.notEqual((await ask(f,'look',{session:s})).status,200);assert.equal(f.sql.prepare('SELECT total_changes() n').get()!.n,n);});
 test('the arena server can admit a Discord-verified member of the configured server, and only with its signature',async()=>{
  const f=fixture(),r=await f.call('enter',{guild,user});assert.equal(r.status,200);

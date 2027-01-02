@@ -18,6 +18,8 @@ export function createPurse(onChange){
  };
  p.aim=async char=>{try{p.take(await post('aim',{session:p.session,char}));}catch(e){fail(e);}};
  p.spin=async()=>{try{const d=await post('spin',{session:p.session});p.take(d);return d.won;}catch(e){fail(e);return 0;}};
+ /** 直前に使った3人を記録する。遊ぶのには影響しないので、失敗しても何も出さない。 */
+ p.team=trio=>{post('team',{session:p.session,trio}).catch(()=>{});};
  /** ケソ玉の交換・スキンの購入と着替え。できたかどうかと、できない理由を返す。KPの表示は閉じない。 */
  p.ask=async(name,body)=>{try{p.take(await post(name,{session:p.session,...body}));return '';}catch(e){if(e.status===401)fail(e);return e.status?e.message:'サーバーにつながりません。もう一度お試しください。';}};
  return p;
