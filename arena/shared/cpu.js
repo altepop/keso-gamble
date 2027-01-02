@@ -58,6 +58,18 @@ function steer(map,rects,key,from,to){
 }
 /** おまかせの中で横へ回る1人。守りに残る人のほかで、いちばん前にいるCPU。 */
 const flanker=(team3,info,orderOf,b,home)=>{const g={x:home.x+home.w/2,y:home.line},free=team3.filter(p=>info[p.id].cpu&&p.id!==b.o&&orderOf(p)==='auto').sort((p,q)=>dist(p,g)-dist(q,g)||p.id-q.id),keep=team3.some(p=>orderOf(p)==='guard')?0:1;return free.length>keep?free.at(-1).id:null;};
+/**
+ * お湯や落ちてくる技を、止まらずに避ける向き。行きたい向きから少しずつ左右へずらし、進みと危なさのつり合いが一番良い向きを返す。
+ * 真後ろへ下がるだけだと、離れるたびにまた進み、手前で足踏みしてしまう。
+ */
+function skirt(cpu,map,rects,me,want,pools,cost,speed){
+ const l=hypot(want.x,want.y),base=l>.1?atan2(want.y,want.x):atan2(me.y-pools[0].y,me.x-pools[0].x),deep=p=>pools.reduce((n,z)=>n+Math.max(0,Math.min(1,(z.r+.35-dist(p,z))/.6)),0);let best=-Infinity,m=null;
+ for(const a of [0,.4,-.4,.8,-.8,1.2,-1.2,1.6,-1.6,2.2,-2.2,3.1]){
+  const x=cos(base+a),y=sin(base+a),at=d=>({x:me.x+x*d,y:me.y+y*d}),far=at(speed*.35);if(far.x<.4||far.y<.4||far.x>map.w-.4||far.y>map.h-.4||!lineClear(me,far,rects,.34))continue;
+  const n=(l>.1?cos(a)*1.2:0)-cost*[.15,.35,.6,.9].reduce((k,t)=>k+deep(at(speed*t)),0)/4+(cpu.skirt===Math.sign(a)?.3:0);if(n>best){best=n;m={x,y,d:1};cpu.skirt=Math.sign(a)||cpu.skirt;}
+ }
+ return m??{...want,d:1};
+}
 /** 壁の、自分のゴール側。at の近くで身を隠して止まれる所を返す。なければ null。 */
 function shade(map,rects,at,dir,far){
  let best=null,n=far;for(const w of rects){const p={x:Math.min(w.x+w.w-.3,Math.max(w.x+.3,at.x)),y:dir>0?w.y-.75:w.y+w.h+.75},d=dist(p,at);if(d<n&&p.x>.7&&p.x<map.w-.7&&p.y>1&&p.y<map.h-1&&!rects.some(q=>circleHitsRect(p.x,p.y,.45,q))){n=d;best=p;}}
@@ -278,14 +290,16 @@ export function think(cpu,meta,view,meId){
  // 投擲役は詰められたら下がりながら投げる。
  if(char.attack.type==='lob'&&threat&&threat.d<4&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
- for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
-  if(h.type==='lob'&&dist(me,h)<h.r+.5&&!(char.trait.bath&&info[h.by]?.char==='nagoya')){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
+ const wet=[];for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
+  if(h.type==='lob'&&dist(me,h)<h.r+1.6&&!(char.trait.bath&&info[h.by]?.char==='nagoya'))wet.push(h);
   if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
   if(h.type==='horse'||h.type==='rail'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
  }
  // 本気のCPUは、自分に当たる弾を横へよける。
  if(pro&&view.ball?.o!==me.id){let soon=.45;for(const b of view.shots)if(b.t!==team){const v=hypot(b.vx,b.vy)||1,x=b.vx/v,y=b.vy/v,t=((me.x-b.x)*x+(me.y-b.y)*y)/v,side=(me.x-b.x)*-y+(me.y-b.y)*x;if(t>.05&&t<soon&&Math.abs(side)<.75&&notices(cpu,b)){soon=t;const k=side<0?-1:1;m={x:-y*k,y:x*k,d:1};}}}
- const pool=!char.trait.bath&&view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
+ if(!char.trait.bath)for(const z of view.zones)if(z.t!==team&&dist(me,z)<z.r+1.6&&notices(cpu,z))wet.push(z);
+ // 球を運ぶ時は、体力があれば浅く突っ切る。ほかの時は大きく回る。
+ if(wet.length)m=skirt(cpu,map,rects,me,m,wet,view.ball?.o===me.id?(me.hp>char.hp*.5?2.2:3.6):7,char.speed);else cpu.skirt=0;
  // 狙撃役は、射線が通った離れた敵を見つけたら足を止めて構える。
  if(char.attack.type==='snipe'&&!plan.chase&&me.ammo>=1&&view.ball?.o!==me.id&&foes.some(f=>f.ready&&f.d>3.5&&f.d<char.range*.95&&lineClear(me,f,rects,.1)))m={x:0,y:0,d:0};
  const len=hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
