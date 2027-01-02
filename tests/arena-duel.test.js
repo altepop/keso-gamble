@@ -38,9 +38,10 @@ test('レートはモードごと、対人とCPUで別々に動く',()=>{
 });
 test('壊れた保存値は初期値にし、知らないモードの記録は残す',()=>{const r=readRates({ball:{cpu:{n:-3,best:'x',win:4}},old:{z:1}});assert.equal(r.ball.cpu.n,START);assert.equal(r.ball.cpu.win,4);assert.deepEqual(r.old,{z:1});for(const v of ['a',[],3])assert.equal(readRates(v).vault.human.n,START);});
 test('CPUだけの試合が、守りの空いたまま一瞬で終わらない',()=>{
- const time=[];for(let g=0;g<9;g++){const seats=[0,1].flatMap(t=>[0,1,2].map(i=>({id:t*10+i+1,name:'c',team:t,char:CHAR_IDS[(g*3+t*4+i*2)%9],cpu:true}))),s=createMatch({id:'x',mode:'ball',size:3,seats,seed:g*31+7,map:['field','danchi','kasen'][g%3]}),meta=metaOf(s),cpus=Object.fromEntries(seats.map(q=>[q.id,createCpu(g*97+q.id,q.team?skillOf(START):1)]));
+ // 9試合の中央値は、強さが同じでも76〜150秒まで動く。まぐれで落ちない数だけ試す。
+ const time=[];for(let g=0;g<18;g++){const seats=[0,1].flatMap(t=>[0,1,2].map(i=>({id:t*10+i+1,name:'c',team:t,char:CHAR_IDS[(g*3+t*4+i*2)%9],cpu:true}))),s=createMatch({id:'x',mode:'ball',size:3,seats,seed:g*31+7,map:['field','danchi','kasen'][g%3]}),meta=metaOf(s),cpus=Object.fromEntries(seats.map(q=>[q.id,createCpu(g*97+q.id,q.team?skillOf(START):1)]));
   while(s.phase!=='end'){const i={};for(const p of s.players)i[p.id]=think(cpus[p.id],meta,viewFor(s,p.team,p.id),p.id);step(s,i);}time.push((s.tick-s.stopped)/30);}
- time.sort((a,b)=>a-b);assert.ok(time[4]>=80,'中央の長さ '+time[4]);
+ time.sort((a,b)=>a-b);const mid=(time[8]+time[9])/2;assert.ok(mid>=80,'中央の長さ '+mid);
 });
 
 test('操作するキャラのトロフィーが500に届くと、相手のCPUが本気になり、味方も少し強くなる',async()=>{

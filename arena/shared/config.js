@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.41';
+export const RULE_VERSION='arena-0.42';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -58,10 +58,10 @@ export const CHARS={
   super:{type:'rail',name:'ルーレット',damage:3200,delay:.75,width:1,range:14,refund:1,text:'0.75秒かまえて、赤黒の特大の一発に全部賭ける。14マス先まで全部の壁と敵を貫き、壊せる壁は壊す。1人でも当たると、払い戻しでオペの弾が1発戻る。撃つ線は相手にも見える。'},
   gadget:{type:'meal',name:'大盛り完食',cool:16,time:2,heal:.4,slow:.6,text:'2秒かけて食べ、HPを40%回復する。食べている間は足がさらに遅い。'},
   trait:{type:'geo',name:'ジオゲッサー',radius:6,kick:1.3,text:'6マス以内なら、草むらに隠れた敵の居場所を当てる。パワー系なのでシュートも30%遠くへ飛ぶ。足は遅い。'}},
- mechael:{color:'#2f62c9',play:'札束の山を並べて、まとめて爆発させる',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:5.5,
-  attack:{type:'blast',name:'札束',damage:1250,blast:1.15,speed:9.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
+ mechael:{color:'#2f62c9',play:'札束の山を並べて、まとめて爆発させる',name:'メカエル',kind:'無難',hard:2,weapon:'爆弾',title:'急に数十万',role:'爆発力',hp:5000,speed:2.75,reload:1.6,charge:5,range:6.2,
+  attack:{type:'blast',name:'札束',damage:1250,blast:1.15,speed:11.5,radius:.16,text:'当たるか届き切ると破裂し、まわりの敵もまとめて巻き込む。'},
   super:{type:'cash',name:'数十万課金',count:5,gap:.18,delay:.55,spread:1.7,radius:1.2,damage:950,range:6.5,text:'急に札束を5つ投げ込む。壁を越えて次々に破裂し、まわりの壁も壊す。'},
-  gadget:{type:'pile',name:'急な課金',cool:4,cost:.06,max:3,time:12,radius:1.8,damage:1300,link:3.4,text:'HPを6%払って、足元に札束の山を置く（3つまで、12秒）。自分の札束を当てると大爆発し、近くの山にもつながって爆発する。'},
+  gadget:{type:'pile',name:'急な課金',cool:4,cost:.06,max:3,time:12,radius:1.8,damage:1900,link:3.4,text:'HPを6%払って、足元に札束の山を置く（3つまで、12秒）。自分の札束を当てると大爆発し、近くの山にもつながって爆発する。'},
   trait:{type:'scary',name:'怖くないよ',radius:3,slow:.88,text:'本人は怖くない。でも姿が見えると、3マス以内の敵が勝手にびびって12%遅くなる。'}},
  nagoya:{color:'#f0902e',play:'お湯につけて、もう1杯でのぼせさせる',name:'名古屋',kind:'尖り',hard:3,weapon:'投擲',skill:'場所取り。動く先を読んで、通れない場所を作る',title:'煽り散らかす人',role:'場所を奪う',hp:4600,speed:2.9,reload:1.55,charge:4,range:7.2,
   attack:{type:'lob',name:'熱湯どうぞ',damage:950,radius:1.6,delay:.75,linger:2,every:.6,burn:380,text:'壁の向こうへ温泉の湯桶を投げる。着弾した所に2秒間お湯がたまり、入っている敵は0.6秒ごとにダメージ。'},
