@@ -358,7 +358,8 @@ test('over HTTP: starting, the page, the home\'s board and a pledge, only with a
 
 test('weekend draw covers all 100 goals with the intended weights',()=>{
  const goals=Array.from({length:1000},(_,i)=>weekendGoal(i));
- for(let n=1;n<=100;n++)assert.equal(goals.filter(g=>g===n*10_000).length,n<=10?50:n<=30?15:n<=60?5:1);
+ for(let n=1;n<=100;n++)assert.equal(goals.filter(g=>g===n*10_000).length,n<=10?50:n<=30?15:n<=60?5:n<=70?2:1);
+ assert.ok(goals.every(g=>g>=10_000&&g<=1_000_000),'every ticket, the last ones too');
 });
 
 test('weekly official project opens once, pays no member and refunds a failed week',async t=>{
