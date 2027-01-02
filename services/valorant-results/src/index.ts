@@ -88,7 +88,7 @@ import configuredPlayers from '../players.json' with { type: 'json' };
 import { resultMessage, groupNotification } from './results.ts';
 import { settleDebts, queueDebtPosts } from './kp-debt.ts';
 import { ensureIchigeki } from './ichigeki.ts';
-import { runFunds } from './crowdfund.ts';
+import { openWeekendFund, runFunds } from './crowdfund.ts';
 import { runFundGoods } from './crowdfund-goods.ts';
 import { queueIchigekiSale } from './ichigeki-launch.ts';
 import { track } from './health.ts';
@@ -893,7 +893,7 @@ export default {
       await track(env,'horse_gift',async()=>{const gift=await maybeGiftHorse(env,mapping,openRaceStart(Date.now()));if(gift&&env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await enqueue(env,'horse-gift:'+gift.horse.id,gift.text,Date.now());}});
       await track(env,'race_settlement',async()=>{await settleKpRaces(env,mapping);});
       // Before the 借KP repayment, so a payout to an owner who owes is repaid in the same run.
-      await track(env,'crowdfund',async()=>{await runFunds(env,mapping.guildId);});
+      await track(env,'crowdfund',async()=>{await runFunds(env,mapping.guildId);await openWeekendFund(env,mapping.guildId);});
       await track(env,'crowdfund_goods',async()=>{await runFundGoods(env,mapping.guildId);});
       // 借KP: repay from what came in, then the day's interest. Reaching the cap and paying it all back go to 稼ぎch.
       await track(env,'debt_settlement',async()=>{await ensureIchigeki(env).catch(()=>console.warn('ichigeki_setup_pending'));await settleDebts(env,mapping.guildId);if(env.KP_EARNINGS_WEBHOOK_URL){await ensurePosts(env);await queueDebtPosts(env,mapping.guildId);}});
