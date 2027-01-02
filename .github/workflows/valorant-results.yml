@@ -39,6 +39,7 @@ on:
       - 'scripts/*browser-check.cjs'
       - 'scripts/ci-browser-lanes.mjs'
       - 'scripts/ci-chromium.sh'
+      - 'scripts/ci-fonts.sh'
       - 'scripts/race-video/**'
       - 'scripts/ci-check-overlap.sh'
       - '.github/workflows/race-video.yml'
@@ -72,6 +73,7 @@ on:
       - 'scripts/*browser-check.cjs'
       - 'scripts/ci-browser-lanes.mjs'
       - 'scripts/ci-chromium.sh'
+      - 'scripts/ci-fonts.sh'
       - 'scripts/race-video/**'
       - 'scripts/ci-check-overlap.sh'
       - '.github/workflows/race-video.yml'
@@ -297,6 +299,7 @@ jobs:
         if: matrix.image != ''
         timeout-minutes: 5
         run: |
+          bash scripts/ci-fonts.sh
           node -e 'const assert=require("node:assert/strict");assert.equal(require("playwright/package.json").version,"1.63.0");const p=require("playwright");(async()=>{for(const name of ["chromium","webkit"]){const b=await p[name].launch();try{const page=await b.newPage();await page.setContent("<title>CI browser probe</title>");assert.equal(await page.title(),"CI browser probe");console.log("PLAYWRIGHT_READY "+name);}finally{await b.close();}}})().catch(e=>{console.error(e);process.exitCode=1;});'
       - name: Run every browser case in two bounded parallel lanes
         run: node scripts/ci-browser-lanes.mjs ${{ matrix.suite }}

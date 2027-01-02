@@ -30,5 +30,5 @@ sudo rm -f /usr/bin/chromium /usr/bin/chromium-browser
 shell="$(find "$shells" -type f \( -name chrome-headless-shell -o -name headless_shell \) | head -1)"
 test -x "$shell"
 printf '%s\n' "CHROMIUM_PATH=$shell" "FONTCONFIG_FILE=$FONTCONFIG_FILE" >> "$GITHUB_ENV"
-fc-match sans-serif; fc-list : family | sort -u | wc -l
+bash scripts/ci-fonts.sh
 "$shell" --version
