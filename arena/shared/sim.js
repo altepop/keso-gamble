@@ -1,7 +1,7 @@
 // 1試合の規則。DOM・通信・時計を参照せず、同じ入力から同じ結果になる。
 import {hypot,sin,cos,atan2} from './math.js';
 import {armOf,TICK,DT,ticks,RADIUS,SPEED,AMMO,COMBAT,RULES,CHARS,MAPS,RULE_VERSION,BALL,MODES,TEAMS,ruleOf} from './config.js';
-import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToSegment,lineClear,triangle,random,connected} from './geometry.js';
+import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToSegment,lineClear,triangle,random,connected,turf,packCut} from './geometry.js';
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
@@ -21,7 +21,7 @@ export function createMatch({seats,size=3,seed=1,mode='vault',map:chosen,id='loc
  const mapId=drill?'drill':MODES[mode]?.maps.includes(chosen)?chosen:MODES[mode]?.maps[0],map=MAPS[mapId],rule=RULES[size];if(!map||!rule)throw Error('Unknown arena rule');
  const s={v:RULE_VERSION,id,size,mode,mapId,hold:0,stopped:0,ball:null,seed,rng:seed|0,tick:0,phase:'play',winner:null,score:[0,0],
   walls:[],zones:[],plates:[],piles:[],melee:[],volleys:new Map(),nextId:1,players:[],shots:[],hazards:[],events:[],log:[],
-  wood:map.wood.map(r=>({...r,hp:map.woodHp})),overtimeAt:null,drill,safes:mode==='vault'&&!drill?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
+  wood:map.wood.map(r=>({...r,hp:map.woodHp})),cut:[],overtimeAt:null,drill,safes:mode==='vault'&&!drill?map.safes.map((r,team)=>({...r,team,safe:1,hp:rule.hp,max:rule.hp})):[]};
  if(s.safes.length)s.score=[100,100];
  const counts=[0,0];
  for(const seat of seats){
@@ -62,7 +62,7 @@ export function isHidden(s,p){
  if(isAway(s,p))return true;
  if(s.ball?.owner===p.id)return false; // ボールを持つと隠れられない
  if(p.alive&&s.tick<p.cloakUntil&&s.tick>=p.revealUntil)return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=COMBAT.bushReveal);
- if(!p.alive||s.tick<p.revealUntil||!MAPS[s.mapId].bush.some(b=>inRect(p,b)))return false;
+ if(!p.alive||s.tick<p.revealUntil||!turf(MAPS[s.mapId]).some((b,i)=>inRect(p,b)&&!s.cut.includes(i)))return false;
  return !s.players.some(e=>e.team!==p.team&&e.alive&&dist(e,p)<=(CHARS[e.char].trait.type==='geo'?CHARS[e.char].trait.radius:COMBAT.bushReveal));
 }
 /** 四角のうち、いちばん近い点。 */
@@ -129,6 +129,10 @@ function shunt(s,p,aim,speed){
  const b=s.ball;if(!b||b.owner!==null)return;if(b.last!==p.id){b.prev=b.team===p.team?b.last:null;b.last=p.id;}if(b.team!==null&&b.team!==p.team)p.stats.steal++;
  Object.assign(b,{vx:aim.x*speed,vy:aim.y*speed,slow:speed,team:p.team,barred:p.id,until:s.tick+ticks(BALL.regrab)});emit(s,'kick',{id:p.id,x:b.x,y:b.y,power:false});
 }
+/** ウルトが通った所の草を刈る。hit は、その四角に当たったかどうか。 */
+function mow(s,hit){turf(MAPS[s.mapId]).forEach((b,i)=>{if(!s.cut.includes(i)&&hit(b))s.cut.push(i);});}
+/** ウルトが当たった所の壁と草を、まとめて消す。 */
+function raze(s,by,hit){mow(s,hit);for(const w of standing(s))if(w.team!==by.team&&hit(w))chip(s,w,by,0,1);}
 /** 壁や金庫を削る。hard の壁は必殺（smash）だけで一度に壊れる。金庫はどの攻撃でも、その攻撃のダメージぶんだけ減る。 */
 function chip(s,w,by,damage,smash,volley){
  if(w.safe)return crack(s,w,by,damage,volley);if(w.hard&&!smash)return;w.hp-=smash?w.hp:damage;if(w.hp<=0){if(w.id)s.walls=s.walls.filter(x=>x!==w);emit(s,'break',{x:w.x+w.w/2,y:w.y+w.h/2});}
@@ -205,9 +209,10 @@ function stepMoves(s,p){
  if(p.dive){
   for(const e of s.players)if(e.alive&&e.team!==p.team&&!p.dive.hit.includes(e.id)&&dist(e,p)<=u.width+RADIUS){p.dive.hit.push(e.id);s.melee.push({target:e,by:p.id,damage:u.damage,push:{x:p.dive.x,y:p.dive.y,distance:u.push}});}
   for(const w of breakables(s))if(w.team!==p.team&&circleHitsRect(p.x,p.y,u.width,w)){if(w.safe){if(p.dive.hit.includes('safe'))continue;p.dive.hit.push('safe');}chip(s,w,p,u.damage,1);}
+  mow(s,b=>circleHitsRect(p.x,p.y,u.width,b));
   if(s.ball&&dist(s.ball,p)<=u.width+BALL.radius)shunt(s,p,p.dive,BALL.power.speed*.8);if(!p.dash)p.dive=null;
  }
- if(p.taunt&&!p.dash){p.taunt=null;emit(s,'taunt',{id:p.id,x:p.x,y:p.y,r:u.radius});for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=u.radius+RADIUS)s.melee.push({target:e,by:p.id,damage:u.damage,mock:u});for(const w of s.safes)if(circleHitsRect(p.x,p.y,u.radius,w))chip(s,w,p,u.damage);puddle(s,p,p);}
+ if(p.taunt&&!p.dash){p.taunt=null;emit(s,'taunt',{id:p.id,x:p.x,y:p.y,r:u.radius});for(const e of s.players)if(e.alive&&e.team!==p.team&&dist(e,p)<=u.radius+RADIUS)s.melee.push({target:e,by:p.id,damage:u.damage,mock:u});for(const w of s.safes)if(circleHitsRect(p.x,p.y,u.radius,w))chip(s,w,p,u.damage);raze(s,p,b=>circleHitsRect(p.x,p.y,u.radius,b));puddle(s,p,p);}
 }
 function dash(s,p,aim,c){const n=ticks(c.time),v=c.distance/(n*DT);p.dash={vx:aim.x*v,vy:aim.y*v,left:n};p.face=aim.ang;p.invulnUntil=0;emit(s,'dash',{id:p.id,x:p.x,y:p.y});}
 function useSuper(s,p,input,mode,walls){
@@ -218,7 +223,7 @@ function useSuper(s,p,input,mode,walls){
  p.charge=0;p.face=aim.ang;acted(s,p,!['share','diamond','frame'].includes(u.type));emit(s,'super',{id:p.id,x:p.x,y:p.y,name:u.name});
  if(u.type==='share'){const list=allies(s,p,u.radius),plan=sharePlan(list.map(q=>({hp:q.hp,max:CHARS[q.char].hp})));list.forEach((q,i)=>{const to=Math.min(CHARS[q.char].hp,plan[i]+u.heal),d=to-q.hp;if(d>0)p.stats.heal+=d;q.hp=to;emit(s,'share',{id:q.id,x:q.x,y:q.y});});return true;}
  if(u.type==='diamond'){p.diamondUntil=s.tick+ticks(u.last);p.slumpUntil=p.diamondUntil+ticks(u.after);p.ammo=AMMO;dash(s,p,aim,u);return true;}
- if(u.type==='frame'){for(const r of spots)s.walls.push({...r,id:s.nextId++,team:p.team,hp:u.hp,until:s.tick+ticks(u.time)});const x=p.x+aim.x*aim.len,y=p.y+aim.y*aim.len;for(const e of s.players)if(e.alive&&e.team!==p.team&&!isAway(s,e)&&Math.abs(e.x-x)<u.side/2&&Math.abs(e.y-y)<u.side/2)s.melee.push({target:e,by:p.id,damage:u.damage});return true;}
+ if(u.type==='frame'){const box={x:p.x+aim.x*aim.len-u.side/2,y:p.y+aim.y*aim.len-u.side/2,w:u.side,h:u.side};raze(s,p,b=>b.x<box.x+box.w&&b.x+b.w>box.x&&b.y<box.y+box.h&&b.y+b.h>box.y);for(const r of spots)s.walls.push({...r,id:s.nextId++,team:p.team,hp:u.hp,until:s.tick+ticks(u.time)});const x=p.x+aim.x*aim.len,y=p.y+aim.y*aim.len;for(const e of s.players)if(e.alive&&e.team!==p.team&&!isAway(s,e)&&Math.abs(e.x-x)<u.side/2&&Math.abs(e.y-y)<u.side/2)s.melee.push({target:e,by:p.id,damage:u.damage});return true;}
  if(u.type==='dive'){p.dive={x:aim.x,y:aim.y,hit:[]};dash(s,p,aim,u);return true;}
  if(u.type==='taunt'){p.home={x:p.x,y:p.y,at:s.tick+ticks(u.time+u.stay)};p.taunt=true;dash(s,p,aim,{...u,distance:Math.max(1.5,aim.len)});return true;}
  if(u.type==='cash'){for(let i=0;i<u.count;i++){const a=i*2.4,d=i?u.spread*(.55+.45*(i%2)):0,at=s.tick+ticks(u.delay+u.gap*i);s.hazards.push({id:s.nextId++,type:'lob',team:p.team,by:p.id,fx:p.x,fy:p.y,x:p.x+aim.x*aim.len+cos(a)*d,y:p.y+aim.y*aim.len+sin(a)*d,r:u.radius,damage:u.damage,smash:1,start:s.tick+ticks(u.gap*i),at});}return true;}
@@ -333,7 +338,7 @@ function stepPlates(s,hits){
  s.plates=s.plates.filter(q=>{
   const p=s.players.find(x=>x.id===q.by);if(!p.alive||s.tick>=q.until)return false;if(!q.back)return true;
   const g=CHARS.fujimura.gadget,d=dist(q,p),len=Math.min(d,g.speed*DT),nx=d?q.x+(p.x-q.x)/d*len:q.x,ny=d?q.y+(p.y-q.y)/d*len:q.y;
-  for(const e of s.players)if(e.alive&&e.team!==q.team&&!q.hit.includes(e.id)&&!isAway(s,e)&&segCircle(q.x,q.y,nx,ny,e.x,e.y,RADIUS+.2)<=1){q.hit.push(e.id);q.back.n[e.id]??=0;hits.push({target:e,by:q.by,damage:g.damage,volley:q.back.volley,plate:q.back.n});}
+  for(const e of s.players)if(e.alive&&e.team!==q.team&&!q.hit.includes(e.id)&&!isAway(s,e)&&segCircle(q.x,q.y,nx,ny,e.x,e.y,RADIUS+g.radius)<=1){q.hit.push(e.id);q.back.n[e.id]??=0;hits.push({target:e,by:q.by,damage:g.damage,volley:q.back.volley,plate:q.back.n});}
   for(const w of s.safes)if(w.team!==q.team&&!q.hit.includes('safe')&&segRect(q.x,q.y,nx,ny,w,.1)<=1){q.hit.push('safe');chip(s,w,p,g.damage,0,q.back.volley);}
   q.x=nx;q.y=ny;return d-len>.05;
  });
@@ -349,7 +354,7 @@ function stepHazards(s,hits){
   const foes=s.players.filter(p=>p.alive&&p.team!==h.team),by=s.players.find(p=>p.id===h.by);
   if(h.type==='lob'){
    for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage,volley:h.volley,...(by.char==='nagoya'&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
-   if(h.smash)ignite(s,h.by,h.x,h.y,h.r+.3);
+   if(h.smash){ignite(s,h.by,h.x,h.y,h.r+.3);mow(s,b=>circleHitsRect(h.x,h.y,h.r,b));}
    for(const w of h.smash?breakables(s):s.safes)if(w.team!==h.team&&circleHitsRect(h.x,h.y,h.r,w))chip(s,w,by,h.damage,1,h.volley);
    puddle(s,s.players.find(p=>p.id===h.by),h);emit(s,'boom',{x:h.x,y:h.y,r:h.r});return false;
   }
@@ -357,6 +362,7 @@ function stepHazards(s,hits){
    const v=triangle(h.x,h.y,h.r),edge=CHARS.chiba.super.edge+RADIUS;
    for(const p of foes)if(v.some((a,i)=>distToSegment(p,a,v[(i+1)%3])<=edge))hits.push({target:p,by:h.by,damage:h.damage});
    for(const w of s.safes)if(circleHitsRect(h.x,h.y,h.r,w))chip(s,w,by,h.damage);
+   raze(s,by,b=>{const c={x:b.x+b.w/2,y:b.y+b.h/2},side=v.map((a,i)=>{const e=v[(i+1)%3];return (e.x-a.x)*(c.y-a.y)-(e.y-a.y)*(c.x-a.x)>0;});return side[0]===side[1]&&side[1]===side[2]||v.some((a,i)=>distToSegment(c,a,v[(i+1)%3])<=.6);});
    emit(s,'tri',{x:h.x,y:h.y,r:h.r});return false;
   }
   if(h.type==='rail'){
@@ -364,10 +370,12 @@ function stepHazards(s,hits){
    if(!by.alive)return false;const X=h.x+h.dx*h.left,Y=h.y+h.dy*h.left,hit=foes.filter(p=>!isAway(s,p)&&segCircle(h.x,h.y,X,Y,p.x,p.y,h.r+RADIUS)<=1);
    for(const p of hit)hits.push({target:p,by:h.by,damage:h.damage});if(hit.length)by.ammo=Math.min(AMMO,by.ammo+CHARS[by.char].super.refund);
    for(const w of breakables(s))if(w.team!==h.team&&segRect(h.x,h.y,X,Y,w,h.r)<=1)chip(s,w,by,h.damage,1);
+   mow(s,b=>segRect(h.x,h.y,X,Y,b,h.r)<=1);
    emit(s,'rail',{x:h.x,y:h.y,dx:r3(h.dx),dy:r3(h.dy),l:h.left,id:h.by,n:hit.length});return false;
   }
   const u=CHARS.ishihara.super,len=Math.min(h.left,u.speed*DT),nx=h.x+h.dx*len,ny=h.y+h.dy*len;
   for(const w of breakables(s))if(w.team!==h.team&&circleHitsRect(nx,ny,h.r,w)){chip(s,w,by,h.damage,1);if(w.safe)return false;}
+  mow(s,b=>circleHitsRect(nx,ny,h.r,b));
   if(stoneOf(s).some(r=>circleHitsRect(nx,ny,RADIUS,r))||nx<0||ny<0||nx>map.w||ny>map.h)return false;
   for(const p of foes)if(!h.hit.includes(p.id)&&segCircle(h.x,h.y,nx,ny,p.x,p.y,h.r+RADIUS)<=1){h.hit.push(p.id);hits.push({target:p,by:h.by,damage:h.damage,push:{x:h.dx,y:h.dy,distance:u.push}});}
   h.x=nx;h.y=ny;h.left-=len;return h.left>EPS;
@@ -442,7 +450,7 @@ function judgeBall(s){
  if(s.phase==='overtime'){if(played>=s.overtimeAt+ticks(BALL.overtime))finish(s,null,'draw');return;}
  if(played<matchTicks(s))return;const [a,b]=s.score;
  if(a!==b){finish(s,a>b?0:1,'time');return;}
- s.phase='overtime';s.overtimeAt=played;for(const w of s.wood)w.hp=0;s.log.push({t:played,type:'overtime'});emit(s,'overtime');kickoff(s,BALL.pause);
+ s.phase='overtime';s.overtimeAt=played;for(const w of s.wood)w.hp=0;s.cut=turf(MAPS[s.mapId]).map((_,i)=>i);s.log.push({t:played,type:'overtime'});emit(s,'overtime');kickoff(s,BALL.pause);
 }
 /** inputs: {[playerId]: input}。events はこの1回分だけを保持する。 */
 export function step(s,inputs={}){
@@ -479,7 +487,7 @@ export function step(s,inputs={}){
 const r2=v=>Math.round(v*100)/100,r3=v=>Math.round(v*1000)/1000;
 /** 1チームに見せてよい情報だけの写し。隠れた敵の座標・HP・残弾は含めない。 */
 export function viewFor(s,team,me=null){
- return {k:s.tick,h:s.hold,st:s.stopped,...(s.ball&&{ball:{x:r2(s.ball.x),y:r2(s.ball.y),vx:r2(s.ball.vx),vy:r2(s.ball.vy),o:s.ball.owner,team:s.ball.team}}),ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,safes:s.safes.map(w=>w.hp),wood:s.wood.map(w=>Math.max(0,w.hp)),walls:s.walls.map(w=>({id:w.id,x:w.x,y:w.y,w:w.w,h:w.h,hp:w.hp,t:w.team,u:w.until})),zones:s.zones.map(z=>({id:z.id,x:r2(z.x),y:r2(z.y),r:r2(z.r),t:z.team,u:z.until})),
+ return {k:s.tick,h:s.hold,st:s.stopped,...(s.ball&&{ball:{x:r2(s.ball.x),y:r2(s.ball.y),vx:r2(s.ball.vx),vy:r2(s.ball.vy),o:s.ball.owner,team:s.ball.team}}),ph:s.phase,sc:s.score,w:s.winner,ot:s.overtimeAt,safes:s.safes.map(w=>w.hp),wood:s.wood.map(w=>Math.max(0,w.hp)),...(s.cut.length&&{cut:packCut(s.cut,turf(MAPS[s.mapId]).length)}),walls:s.walls.map(w=>({id:w.id,x:w.x,y:w.y,w:w.w,h:w.h,hp:w.hp,t:w.team,u:w.until})),zones:s.zones.map(z=>({id:z.id,x:r2(z.x),y:r2(z.y),r:r2(z.r),t:z.team,u:z.until})),
   players:s.players.map(p=>{
    const base={id:p.id,alive:p.alive};if(!p.alive)return {...base,back:p.respawnAt};
    if(p.team!==team&&isHidden(s,p))return {...base,hidden:true};
