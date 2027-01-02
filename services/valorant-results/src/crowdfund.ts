@@ -211,6 +211,16 @@ export async function dodgeable(env:KpEnv,guild:string,user:string,key:string){
  const tasks=DODGE_TASKS[key]??[];
  return (await env.DB.prepare("SELECT id,task,issuer,at FROM kp_directives WHERE guild=? AND target=? AND status='active' ORDER BY at,id LIMIT 5").bind(guild,user).all<{id:string;task:string;issuer:string;at:number}>()).results.filter(d=>tasks.includes(d.task));
 }
+/** One of 1,000 equally likely tickets. Small goals stay common even with a million-KP ceiling. */
+export function weekendGoal(ticket:number){
+ if(!Number.isInteger(ticket)||ticket<0||ticket>=1000)throw RangeError('Invalid weekend ticket');
+ const units=ticket<500?1+ticket%10:
+  ticket<800?11+ticket%20:
+  ticket<950?31+(ticket-800)%30:
+  61+(ticket-950);
+ return units*10_000;
+}
+
 /** Friday 18:00 JST through Monday 18:00. Catch up after downtime, never extend the deadline. */
 export async function openWeekendFund(env:KpEnv,guild:string,now=Date.now()){
  const first=Date.UTC(2027,0,1,9);
@@ -219,8 +229,8 @@ export async function openWeekendFund(env:KpEnv,guild:string,now=Date.now()){
  await ensureFund(env);
  const date=new Date(start).toISOString().slice(0,10);
  await env.DB.prepare(`INSERT INTO kp_fund_projects(id,guild,owner,title,goal,month,created_at,ends_at)
-  VALUES(?,?,?,?,10000,?,?,?) ON CONFLICT DO NOTHING`)
-  .bind('w'+BigInt(guild).toString(36)+start.toString(36),guild,official,'週末ケソ祭 '+date,date,now,start+3*DAY).run();
+  VALUES(?,?,?,?,?,?,?,?) ON CONFLICT DO NOTHING`)
+  .bind('w'+BigInt(guild).toString(36)+start.toString(36),guild,official,'週末ケソ祭 '+date,weekendGoal(Math.floor(Math.random()*1000)),date,now,start+3*DAY).run();
 }
 
 /** Every minute: end what is over (pay the owner or refund everyone) and queue the 稼ぎch posts. */
