@@ -13,16 +13,18 @@ export function soloLink({name,fresh=false,pace=1,setup=[]},on){
  if(!room||!me){room=new Room('',o);me=room.join(send,{name}).member;for(const m of setup)room.receive(me,m);room.receive(me,{t:'cpu',level:'normal'});}
  return {solo:true,say:m=>room?.receive(me,JSON.parse(JSON.stringify(m))),pace:p=>{room.pace=p;},close(){const r=room;room=null;r?.close();}};
 }
+/** いま遊んでいる試合。取れない時は空。 */
+export const liveGames=async()=>{if(AWAY)return [];try{const r=await fetch('/deck-live',{signal:AbortSignal.timeout(8000)});return r.ok?(await r.json()).games??[]:[];}catch{return [];}};
 /** ソースの置き場や Discord の枠の中には対戦サーバーがない。その時は遊べる場所を返す。 */
 export const AWAY=/\.(github\.io|discordsays\.com)$/.test(location.hostname)?'https://keso-arena-lab.keso-arena.workers.dev/deck/':null;
 /** solo: KPつきで、CPUとだけ遊ぶ部屋。勝ち負けをサーバーが確かめるため、端末の中では進めない。 */
-export function roomLink({name,code=null,session=null,solo=false,fast=false,setup=[]},on){
+export function roomLink({name,code=null,session=null,solo=false,watch=false,fast=false,setup=[]},on){
  let ws=null,tries=0,stop=false,timer=null,beat=null,heard=0,ready=false;const seats=read(SEATS,{});
  const open=()=>{
   ready=false;ws=new WebSocket(`${location.origin.replace(/^http/,'ws')}/deck-ws?${code?'room='+code:'new=1'}`);const w=ws;
-  w.onopen=()=>{heard=Date.now();w.send(JSON.stringify({t:'join',name,token:seats[code],...(session&&{session})}));clearInterval(beat);beat=setInterval(()=>{if(Date.now()-heard>25000){w.close();lost(w);}else if(w.readyState===1)w.send('ping');},10000);};
+  w.onopen=()=>{heard=Date.now();w.send(JSON.stringify({t:'join',...(watch&&{watch}),name,token:seats[code],...(session&&{session})}));clearInterval(beat);beat=setInterval(()=>{if(Date.now()-heard>25000){w.close();lost(w);}else if(w.readyState===1)w.send('ping');},10000);};
   w.onmessage=e=>{if(w!==ws)return;heard=Date.now();if(e.data==='pong')return;const m=JSON.parse(e.data);
-   if(m.t==='hello'){if(!code)setup.forEach(say);if(solo){write(KPSOLO,m.code);say({t:'pace',fast});if(!code)say({t:'cpu',level:'normal'});}ready=true;tries=0;code=m.code;const s={...read(SEATS,{}),[code]:m.token};seats[code]=m.token;write(SEATS,Object.fromEntries(Object.entries(s).slice(-8)));on({t:'up'});}
+   if(m.t==='hello'&&m.watch){watch=ready=true;tries=0;on({t:'up'});}else if(m.t==='hello'){if(!code)setup.forEach(say);if(solo){write(KPSOLO,m.code);say({t:'shut'});say({t:'pace',fast});if(!code)say({t:'cpu',level:'normal'});}ready=true;tries=0;code=m.code;const s={...read(SEATS,{}),[code]:m.token};seats[code]=m.token;write(SEATS,Object.fromEntries(Object.entries(s).slice(-8)));on({t:'up'});}
    if(m.t==='bye'){if(solo&&!ready)write(KPSOLO,null);stop=true;clearInterval(beat);}on(m);};
   w.onclose=()=>lost(w);
  };
@@ -32,5 +34,5 @@ export function roomLink({name,code=null,session=null,solo=false,fast=false,setu
  const wake=()=>{if(!stop&&document.visibilityState==='visible'&&!ws){clearTimeout(timer);open();}};document.addEventListener('visibilitychange',wake);
  const say=m=>{if(ws?.readyState===1)ws.send(JSON.stringify(m));};
  open();
- return {solo,kp:!!session,say,pace:p=>say({t:'pace',fast:p<1}),close(){stop=true;clearTimeout(timer);clearInterval(beat);document.removeEventListener('visibilitychange',wake);ws?.close();}};
+ return {solo,get kp(){return !!session&&!watch;},get watch(){return watch;},say,pace:p=>say({t:'pace',fast:p<1}),close(){stop=true;clearTimeout(timer);clearInterval(beat);document.removeEventListener('visibilitychange',wake);ws?.close();}};
 }

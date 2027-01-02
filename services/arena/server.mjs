@@ -19,6 +19,7 @@ export function createArena({origins=[],own=false,maxSockets=120,page=null,guard
   const path=new URL(req.url,'http://x').pathname;
   if(page&&await page(req,res))return;
   if(path==='/health'){res.writeHead(200,{'content-type':'application/json'}).end(JSON.stringify({ok:true,rooms:rooms.size}));return;}
+  if(path==='/deck-live'){res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'}).end(JSON.stringify({games:deck.live()}));return;}
   if(req.method!=='GET'){res.writeHead(405).end();return;}
   try{
    if(path==='/'){res.writeHead(302,{location:'/arena/'}).end();return;}

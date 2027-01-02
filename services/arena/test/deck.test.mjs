@@ -39,7 +39,10 @@ test('切れても同じ席へ戻れる。ない部屋・壊れた通信は断�
   const a=client(port,'new=1',{name:'甲'}),{code}=await a.wait(t('hello')),b=client(port,'room='+code,{name:'乙'}),seat=await b.wait(t('hello'));
   a.say({t:'start'});const before=await b.wait(m=>m.view);b.ws.terminate();await a.wait(m=>m.members?.[1]?.online===false);
   const c=client(port,'room='+code,{name:'乙',token:seat.token}),back=await c.wait(m=>m.view);assert.deepEqual(back.view.hand,before.view.hand);
-  assert.match((await client(port,'room=ZZZZZ',{}).wait(t('bye'))).why,/見つかりません/);assert.match((await client(port,'room='+code,{name:'丙'}).wait(t('bye'))).why,/試合中/);
+  assert.match((await client(port,'room=ZZZZZ',{}).wait(t('bye'))).why,/見つかりません/);
+  // 途中から来た人は観戦。一覧に出て、切れれば人数から消える。
+  const live=async()=>(await (await fetch(`http://localhost:${port}/deck-live`)).json()).games;assert.deepEqual((await live()).map(g=>[g.code,g.players.map(p=>p.name),g.watching]),[[code,['甲','乙'],0]]);
+  const w=client(port,'room='+code,{name:'丙'});assert.equal((await w.wait(t('hello'))).watch,true);assert.deepEqual((await w.wait(m=>m.view)).view.hand,[]);await a.wait(m=>m.watching===1);w.ws.terminate();for(let i=0;i<40&&(await live())[0].watching;i++)await new Promise(r=>setTimeout(r,50));assert.equal((await live())[0].watching,0);
   const d=client(port,'new=1');await new Promise(r=>d.ws.on('open',r));d.ws.send('{');assert.match((await d.wait(t('bye'))).why,/形/);
  }finally{await arena.close();}
 });

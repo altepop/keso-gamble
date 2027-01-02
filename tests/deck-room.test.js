@@ -59,7 +59,7 @@ test('CPUは間を置いて動き、人の番で止まる',()=>{
 test('切れた人の席は残り、45秒後からCPUが代わり、戻れば本人が続ける',()=>{
  const {room,guest,run}=lab(),a=guest(),b=guest();a.say({t:'start'});while(room.game.ask.seat!==1)act(a);
  const n=room.game.moves.length;room.drop(b.m,b.send);run(LIMITS.away-1);assert.equal(room.game.moves.length,n);run(5000);assert.ok(room.game.moves.length>n);
- const c=guest(room,{token:b.m.token});assert.equal(c.m,b.m);assert.ok(c.view.hand);assert.match(guest().error,/試合中/);
+ const c=guest(room,{token:b.m.token});assert.equal(c.m,b.m);assert.ok(c.view.hand);const late=guest();assert.ok(late.view);assert.equal(late.view.seat,null);assert.equal(room.members.length,2);
 });
 test('だれも見ていない間は進まない。自分から出たらCPUが引き継ぐ',()=>{
  const {room,guest,clock,run}=lab(),a=guest(),b=guest();a.say({t:'start'});room.drop(a.m,a.send);room.drop(b.m,b.send);assert.equal(clock.jobs.size,0);
@@ -96,4 +96,19 @@ test('募集：部屋主が、KPにつながっている時だけ。3分に1回�
  const n=calls.length;await a.say({t:'call'});assert.equal(calls.length,n);assert.match(a.last('no').text,/あと3分/);l.run(LIMITS.call);await a.say({t:'call'});assert.equal(calls.length,n+1);
  l.run(LIMITS.call);a.say({t:'cpu',level:'easy'});a.say({t:'cpu',level:'easy'});await a.say({t:'call'});assert.equal(calls.length,n+1);assert.match(a.last('no').text,/席がいっぱい/);
  const c=l.guest();await c.say({t:'call'});assert.match(c.last('no').text,/KESO PLAY/);
+});
+test('観戦：だれの手札も見えず、手も出せない。席・KP・CPUの時計には関わらない',()=>{
+ const l=lab(),told=[];l.o.tell=s=>told.push(s);l.o.pay=()=>{};const room=new Room('ABCDE',l.o),a=l.guest(room,{session:S(1)}),b=l.guest(room);a.say({t:'start'});assert.equal(told.at(-1).players.length,2);
+ const jobs=()=>JSON.stringify([...l.clock.jobs]),before=jobs(),w=l.guest(room,{watch:true,session:S(2)});assert.equal(jobs(),before);assert.equal(told.at(-1).watching,1);
+ assert.equal(w.view.seat,null);assert.deepEqual([w.view.hand,w.view.mine,w.view.score],[[],{},null]);assert.ok(!w.view.ask.plays);const moves=room.game.moves.length;w.say({t:'act',n:moves,a:{next:true}});w.say({t:'start'});assert.equal(room.game.moves.length,moves);
+ for(let i=0;i<60&&room.playing;i++){act([a,b][room.game.ask.seat]);assert.ok(w.view.log.every(e=>!e.own));assert.ok(!w.box.at(-1).view?.ask?.cards);}
+ assert.ok(!JSON.stringify(w.box).includes(a.m.token));assert.equal(room.dump().members.length,2);
+ room.drop(w.m,w.send);assert.equal(room.watchers.length,0);assert.equal(a.last('room').watching,0);
+ // 遊んでいる人がいなくなったら、一覧から消す。
+ room.drop(a.m,a.send);room.drop(b.m,b.send);assert.equal(told.at(-1),null);
+});
+test('観戦：ひとり用の部屋は、終わった後も席に座れず、部屋コードも渡さない。人数には上限がある',()=>{
+ const l=lab(),room=new Room('ABCDE',l.o),a=l.guest(room);a.say({t:'shut'});a.say({t:'cpu',level:'easy'});assert.match(l.guest(room).error,/ひとり/);a.say({t:'start'});
+ const w=l.guest(room);assert.equal(w.last('room').code,null);assert.equal(w.last('room').shut,true);assert.ok(Room.load(JSON.parse(JSON.stringify(room.dump())),l.o).shut);
+ for(let i=1;i<LIMITS.watch;i++)l.guest(room);assert.match(l.guest(room).error,/いっぱい/);assert.ok(!l.guest(room,{token:a.m.token}).m.watch);
 });
