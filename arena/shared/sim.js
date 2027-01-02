@@ -5,7 +5,7 @@ import {clamp,dist,inRect,circleHitsRect,resolveCircle,segCircle,segRect,distToS
 
 const EPS=1e-9;
 /** 倒れたときとキックオフで消える、技の途中の状態。 */
-const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,grit:0,gritUntil:0,tile:0,kind:null,mark:null,stunUntil:0,stunFree:0,mockUntil:0,mock:1,dive:null,taunt:null});
+const FRESH=()=>({alt:0,movedAt:-999,level:0,levelUntil:0,rootUntil:0,hitBy:{},diamondUntil:0,slumpUntil:0,awayUntil:0,home:null,cloakUntil:0,guardUntil:0,mealUntil:0,grit:0,gritUntil:0,tile:0,kind:null,mark:null,stunUntil:0,stunFree:0,warmUntil:0,mockUntil:0,mock:1,dive:null,taunt:null});
 export const NO_INPUT=Object.freeze({mx:0,my:0,ax:0,ay:0,fire:0,sup:0,gad:0});
 const finite=(v,m)=>Number.isFinite(v)?clamp(v,-m,m):0;
 /** 端末から来た値を安全な範囲に揃える。fire/sup は 0=なし 1=照準あり 2=自動照準。 */
@@ -188,6 +188,7 @@ function pace(s,p){
  const c=CHARS[p.char],t=c.trait,u=c.super;let up=1,down=1;
  if(s.tick<p.diamondUntil)up=u.haste;else if(s.tick<p.slumpUntil)down=u.slow;
  if(t.type==='escalate')up=1+t.speed*p.level;
+ if(s.tick<p.warmUntil)up=Math.max(up,t.bath.haste);
  if(s.tick<p.mealUntil)down=Math.min(down,c.gadget.slow);
  for(const e of s.players){const q=CHARS[e.char].trait;if(q.type==='scary'&&e.alive&&e.team!==p.team&&dist(e,p)<=q.radius&&!isHidden(s,e))down=Math.min(down,q.slow);}
  if(s.tick<p.mockUntil)down=Math.min(down,p.mock);
@@ -348,12 +349,13 @@ function puddle(s,p,at){const a=CHARS[p.char].attack;if(a.linger)s.zones.push({i
 function stepHazards(s,hits){
  const map=MAPS[s.mapId];
  // たまったお湯。入っている敵だけを一定間隔で傷つけ、必殺ゲージは増えない。
- for(const z of s.zones)if(s.tick>=z.next){z.next+=z.every;for(const p of s.players)if(p.alive&&p.team!==z.team&&dist(p,z)<=z.r)hits.push({target:p,by:z.by,damage:z.damage});}
+ for(const p of s.players){const b=p.alive&&CHARS[p.char].trait.bath;if(b&&s.zones.some(z=>z.team!==p.team&&dist(p,z)<=z.r))p.warmUntil=s.tick+ticks(b.last);}
+ for(const z of s.zones)if(s.tick>=z.next){z.next+=z.every;for(const p of s.players)if(p.alive&&p.team!==z.team&&!CHARS[p.char].trait.bath&&dist(p,z)<=z.r)hits.push({target:p,by:z.by,damage:z.damage});}
  s.hazards=s.hazards.filter(h=>{
   if(s.tick<h.at)return true;
   const foes=s.players.filter(p=>p.alive&&p.team!==h.team),by=s.players.find(p=>p.id===h.by);
   if(h.type==='lob'){
-   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage,volley:h.volley,...(by.char==='nagoya'&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
+   for(const p of foes)if(dist(p,h)<=h.r+EPS)hits.push({target:p,by:h.by,damage:h.damage*(by.char==='nagoya'&&CHARS[p.char].trait.bath?CHARS[p.char].trait.bath.hit:1),volley:h.volley,...(by.char==='nagoya'&&!CHARS[p.char].trait.bath&&s.zones.some(z=>z.by===h.by&&dist(p,z)<=z.r)&&{stun:CHARS.nagoya.trait})});
    if(h.smash){ignite(s,h.by,h.x,h.y,h.r+.3);mow(s,b=>circleHitsRect(h.x,h.y,h.r,b));}
    for(const w of h.smash?breakables(s):s.safes)if(w.team!==h.team&&circleHitsRect(h.x,h.y,h.r,w))chip(s,w,by,h.damage,1,h.volley);
    puddle(s,s.players.find(p=>p.id===h.by),h);emit(s,'boom',{x:h.x,y:h.y,r:h.r});return false;

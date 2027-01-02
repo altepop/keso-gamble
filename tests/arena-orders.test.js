@@ -10,9 +10,10 @@ import {readBook,applyMatch,career} from '../arena/shared/trophies.js';
 /** 同じ試合を指定だけ変えて1分ずつ進め、指定した2人の居場所の平均を測る。 */
 function roam(mode,order){
  const sum={x:0,y:0,near:0,n:0};
- for(const seed of [1,2,3,4]){
-  const s=createMatch({seats:['vdk','matsumoto','chiba','sasaki','kobe','fujimura'].map((char,i)=>({id:i,name:char,team:i<3?0:1,char,cpu:i>0})),size:3,mode,map:MODES[mode].maps[seed-1],seed}),meta=metaOf(s),orders={1:order,2:order},cpu=s.players.map(p=>createCpu(seed*31+p.id,'hard',p.team?{}:orders)),W=MAPS[s.mapId].w/2;
-  while(s.phase!=='end'&&s.tick<ticks(60)){step(s,Object.fromEntries(s.players.map(p=>[p.id,think(cpu[p.id],meta,viewFor(s,p.team,p.id),p.id)])));const a=s.players[0];
+ // 1試合ごとの振れが大きいので、8試合の平均で見る。
+ for(const seed of [1,2,3,4,5,6,7,8]){
+  const s=createMatch({seats:['vdk','matsumoto','chiba','sasaki','kobe','fujimura'].map((char,i)=>({id:i,name:char,team:i<3?0:1,char,cpu:i>0})),size:3,mode,map:MODES[mode].maps[(seed-1)%4],seed}),meta=metaOf(s),orders={1:order,2:order},cpu=s.players.map(p=>createCpu(seed*31+p.id,'hard',p.team?{}:orders)),W=MAPS[s.mapId].w/2;
+  while(s.phase!=='end'&&s.tick<ticks(45)){step(s,Object.fromEntries(s.players.map(p=>[p.id,think(cpu[p.id],meta,viewFor(s,p.team,p.id),p.id)])));const a=s.players[0];
    for(const p of s.players.slice(1,3))if(p.alive&&a.alive){sum.x+=Math.abs(p.x-W);sum.y+=p.y;sum.near+=Math.hypot(p.x-a.x,p.y-a.y);sum.n++;}}
  }
  return {wide:sum.x/sum.n,ahead:sum.y/sum.n,near:sum.near/sum.n};

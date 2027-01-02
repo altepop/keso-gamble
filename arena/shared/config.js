@@ -1,5 +1,5 @@
 // KESO ARENA の数値。企画書 v1.0 に値があるものはそのまま、無いものは「仮」と記す。
-export const RULE_VERSION='arena-0.38';
+export const RULE_VERSION='arena-0.39';
 export const TICK=30,DT=1/TICK;
 export const ticks=s=>Math.round(s*TICK);
 export const RADIUS=.35,SPEED=2.8, // SPEED は企画書の標準値（個別値がない場合に使う）
@@ -44,8 +44,8 @@ export const CHARS={
   gadget:{type:'retire',name:'引退します',cool:16,time:1.2,ammo:1,text:'1.2秒だけ引退する。姿が消えて攻撃も受けないが、何もできない。すぐ復帰して弾が1発戻る。'},
   trait:{type:'tiles',name:'白發中',bonus:.3,heal:.3,slow:.65,last:1.2,text:'投げる牌が、白・發・中の順に変わる。白は30%痛い。發は与えたダメージの30%を回復。中は敵を1.2秒遅くする。次の牌は頭の上に出る。'}},
  matsumoto:{color:'#9a5fd0',play:'声を敵と味方の間で跳ね返らせる',name:'松本等しい',kind:'回復',hard:2,weapon:'跳ね返る声',title:'しばかれない男',role:'回復役',hp:4800,speed:2.75,reload:1.4,charge:5,range:6,
-  attack:{type:'wave',name:'うおw',damage:850,mend:450,speed:9.5,radius:.32,bounce:2,leap:4.5,text:'声が、敵と味方の間を2回まで跳ね返る。敵にはダメージ、味方（自分も）にはHP450の回復。味方に先に当ててもいい。'},
-  super:{type:'share',name:'均等配分',radius:4.5,range:4.5,heal:950,text:'半径4.5マスの味方とHPを割合で等しく分け合い、そのうえで全員のHPを950回復する。瀕死の味方を救う。'},
+  attack:{type:'wave',name:'うおw',damage:750,mend:560,speed:9.5,radius:.32,bounce:2,leap:4.5,text:'声が、敵と味方の間を2回まで跳ね返る。敵にはダメージ、味方（自分も）にはHP560の回復。味方に先に当ててもいい。'},
+  super:{type:'share',name:'均等配分',radius:4.5,range:4.5,heal:1100,text:'半径4.5マスの味方とHPを割合で等しく分け合い、そのうえで全員のHPを1100回復する。瀕死の味方を救う。'},
   gadget:{type:'shove',name:'兄さん…あかーん！',cool:15,radius:2.4,keep:3.6,damage:200,text:'近すぎる敵を止めに入って、離れた所まで突き放す。ボールも落とす。'},
   trait:{type:'distance',name:'良かったこの距離で',far:4,cut:.25,radius:3,text:'4マス以上離れた敵からの攻撃は、離れているおかげで25%減る。3マス以内の味方にも同じように効く。'}},
  fujimura:{color:'#ff8fa0',play:'皿をならべて、一気に手元へ呼び戻す',name:'藤村',kind:'尖り',hard:3,weapon:'寿司皿',skill:'皿の置き場所。敵が、残した皿と自分の間に来た時に呼び戻す',title:'何事も偏る男',role:'遠くから一点狙い',hp:4600,speed:2.7,reload:1.6,charge:5,range:8.7,
@@ -72,7 +72,7 @@ export const CHARS={
   attack:{type:'slash',name:'ガチャ押し',damage:305,count:4,gap:.12,wobble:.3,arc:1.2,text:'目の前へ素早く4連打。ゲームが下手なのでボタンを適当に押していて、向きが毎回少しぶれる。'},
   super:{type:'dive',name:'西府の戦車',distance:5,time:.55,range:5,width:.85,damage:1300,push:1.8,text:'地元の戦車で5マス突き進む。触れた敵を突き飛ばし、ボールを前へ飛ばし、壁も踏みつぶして道を開く。'},
   gadget:{type:'guard',name:'青森に幽閉',cool:12,time:1.2,cut:.6,radius:2.8,damage:400,push:1.2,text:'1.2秒こもって、受けるダメージを60%減らす。出てくる時に、腹にためたダメージをまとめて、まわりの敵へ返す。'},
-  trait:{type:'grit',name:'まるでお寿司を食べていた',store:.5,max:2600,last:6,text:'殴られても、受けたダメージの半分を腹にためる（2600まで）。6秒殴られないと消える。「青森に幽閉」で返す。'}},
+  trait:{type:'grit',name:'まるでお寿司を食べていた',store:.5,max:2600,last:6,bath:{haste:1.2,last:1.5,hit:.8},text:'殴られても、受けたダメージの半分を腹にためる（2600まで）。6秒殴られないと消える。「青森に幽閉」で返す。寒い所の育ちなので、熱湯につかると逆に足が速くなり、湯桶も効きにくい。'}},
 };
 export const CHAR_IDS=Object.keys(CHARS);
 export const TEAMS=[{name:'朱組',mark:'▲'},{name:'藍組',mark:'●'}];

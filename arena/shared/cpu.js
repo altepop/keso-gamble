@@ -279,13 +279,13 @@ export function think(cpu,meta,view,meId){
  if(char.attack.type==='lob'&&threat&&threat.d<4&&view.ball?.o!==me.id){const d=threat.d||1,back=go({x:Math.min(map.w-1,Math.max(1,me.x+(me.x-threat.x)/d*3)),y:Math.min(map.h-1,Math.max(1,me.y+(me.y-threat.y)/d*3))});m={x:back.x,y:back.y,d:1};}
  // 落下・着弾の予告は見えてから避ける。
  for(const h of view.haz)if(h.t!==team&&now-h.s>=lag&&notices(cpu,h)){
-  if(h.type==='lob'&&dist(me,h)<h.r+.5){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
+  if(h.type==='lob'&&dist(me,h)<h.r+.5&&!(char.trait.bath&&info[h.by]?.char==='nagoya')){const d=dist(me,h)||1;m={x:(me.x-h.x)/d||1,y:(me.y-h.y)/d,d:1};}
   if(h.type==='triangle'&&dist(me,h)<h.r+.7){const d=dist(me,h)||1,inside=d<h.r*.45;m={x:(inside?h.x-me.x:me.x-h.x)/d,y:(inside?h.y-me.y:me.y-h.y)/d,d:1};}
   if(h.type==='horse'||h.type==='rail'){const along=(me.x-h.x)*h.dx+(me.y-h.y)*h.dy,side=(me.x-h.x)*-h.dy+(me.y-h.y)*h.dx;if(along>-1&&along<h.l+1&&Math.abs(side)<1.4){const k=side<0?-1:1;m={x:-h.dy*k,y:h.dx*k,d:1};}}
  }
  // 本気のCPUは、自分に当たる弾を横へよける。
  if(pro&&view.ball?.o!==me.id){let soon=.45;for(const b of view.shots)if(b.t!==team){const v=hypot(b.vx,b.vy)||1,x=b.vx/v,y=b.vy/v,t=((me.x-b.x)*x+(me.y-b.y)*y)/v,side=(me.x-b.x)*-y+(me.y-b.y)*x;if(t>.05&&t<soon&&Math.abs(side)<.75&&notices(cpu,b)){soon=t;const k=side<0?-1:1;m={x:-y*k,y:x*k,d:1};}}}
- const pool=view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
+ const pool=!char.trait.bath&&view.zones.find(z=>z.t!==team&&dist(me,z)<z.r+.2);if(pool&&notices(cpu,pool)){const d=dist(me,pool)||1;m={x:(me.x-pool.x)/d||1,y:(me.y-pool.y)/d,d:1};}
  // 狙撃役は、射線が通った離れた敵を見つけたら足を止めて構える。
  if(char.attack.type==='snipe'&&!plan.chase&&me.ammo>=1&&view.ball?.o!==me.id&&foes.some(f=>f.ready&&f.d>3.5&&f.d<char.range*.95&&lineClear(me,f,rects,.1)))m={x:0,y:0,d:0};
  const len=hypot(m.x,m.y);if(len>1){m.x/=len;m.y/=len;}
