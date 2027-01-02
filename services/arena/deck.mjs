@@ -20,7 +20,7 @@ export function createDeck({maxRooms=40,pace=1,kp=null,again=[1000,5000,30000,12
   /** ws: send(文字列) と close() を持つ相手。params: 部屋コード（room）か、新しく作る（new）。 */
   open(ws,params){
    let code=params.get('room'),bye=why=>{ws.send(JSON.stringify({t:'bye',why}));ws.close();return null;};const nothing={receive(){},closed(){}};
-   if(params.has('new')){if(rooms.size>=maxRooms){bye('部屋がいっぱいです。少し待ってください。');return nothing;}do code=newCode();while(rooms.has(code));rooms.set(code,new Room(code,{pace,pay}));}
+   if(params.has('new')){if(rooms.size>=maxRooms){bye('部屋がいっぱいです。少し待ってください。');return nothing;}do code=newCode();while(rooms.has(code));rooms.set(code,new Room(code,{pace,pay,call:kp?.deckcall??null}));}
    const room=isCode(code)?rooms.get(code):null;if(!room){bye('その部屋は見つかりません。コードを確かめてください。');return nothing;}
    clearTimeout(room.idle);let me=null;const send=m=>ws.send(typeof m==='string'?m:JSON.stringify(m));
    return {receive:raw=>{me=hand(room,me,send,raw,bye);},closed:()=>{if(me)room.drop(me,send);if(!room.online.length){clearTimeout(room.idle);room.idle=setTimeout(()=>{room.close();rooms.delete(code);},IDLE);room.idle.unref?.();}}};

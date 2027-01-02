@@ -2,18 +2,17 @@ import {readFileSync} from 'node:fs';
 import {spawn} from 'node:child_process';
 import {performance} from 'node:perf_hooks';
 
-// Keep the canonical npm scripts unchanged. Four runners with two sequential lanes each, balanced by the
-// durations measured in CI (2026-12-26: 62-74 s a lane, before 118-164 s on two runners).
+// Keep the canonical npm scripts unchanged. Five runners with two sequential lanes each, balanced by the
+// durations measured in CI (2027-01-02: 35-60 s a lane, before 63-79 s on four runners).
 // A script that runs twice (Chromium and WebKit) writes the same files, so it never runs in both lanes of one runner.
 const pkg=JSON.parse(readFileSync(new URL('../package.json',import.meta.url),'utf8'));
 const shards={
- '1':[['coach webkit'],['activity-live','music-layout webkit','steam webkit']],
- '2':[['coach','valo-mode webkit','private-casino','hoyo'],
-      ['discord-auth','community','race-live','music-layout','pachinko-physics','pachinko-physics webkit']],
- '3':[['pachinko-editor','pachinko-editor webkit','d1-ten-user','valo-mode','steam'],
-      ['desktop webkit','community webkit','sfx','relic-summon-stress','stock','trend']],
- '4':[['browser','casino','casino-more','kp','hoyo webkit'],
-      ['private-casino webkit','mobile-startup','fund','desktop','race-festival','race-festival webkit']],
+ '1':[['coach webkit'],['casino','casino-more','discord-auth','hoyo','race-festival']],
+ '2':[['coach'],['fund','desktop','valo-mode','relic-summon-stress','hoyo webkit']],
+ '3':[['pachinko-editor','pachinko-editor webkit'],['desktop webkit','valo-mode webkit','stock']],
+ '4':[['browser','d1-ten-user'],['mobile-startup','sfx','kp','race-festival webkit','trend']],
+ '5':[['community webkit','community','music-layout webkit','music-layout','steam','steam webkit','activity-live','pachinko-physics','pachinko-physics webkit'],
+      ['private-casino webkit','private-casino','race-live']],
 };
 function expand(name,seen=[]){
  if(seen.includes(name)||typeof pkg.scripts[name]!=='string')throw Error('invalid browser script '+name);

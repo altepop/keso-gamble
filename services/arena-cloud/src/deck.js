@@ -12,7 +12,9 @@ export class DeckRoom extends DurableObject{
    for(const ws of ctx.getWebSockets()){const m=this.room.members.find(m=>m.id===ws.deserializeAttachment()?.id&&!m.cpu);if(m){m.send=this.sender(ws);m.goneAt=null;}}
    this.room.advance();});
  }
- options(){return {keep:d=>{this.ctx.storage.put('room',d);},pay:body=>{this.ctx.waitUntil(this.settle(body));}};}
+ options(){return {keep:d=>{this.ctx.storage.put('room',d);},pay:body=>{this.ctx.waitUntil(this.settle(body));},call:body=>this.invite(body)};}
+ /** 募集は本番のKPにつながっている時だけ。眠って消えないよう、返事まで起きておく。 */
+ invite(body){const live=liveFrom(this.env),job=live?live.post('deckcall',{id:crypto.randomUUID(),...body}):Promise.resolve({posted:false});this.ctx.waitUntil(job.catch(()=>{}));return job;}
  /** 終わった試合を先に残してから伝える。届かなければ、目覚ましで送り直す。 */
  async settle(body){await this.ctx.storage.put('pay:'+body.id,{at:Date.now(),body});await this.ctx.storage.setAlarm(Date.now()+AGAIN);await this.tell(body);}
  async tell(body,at=Date.now()){

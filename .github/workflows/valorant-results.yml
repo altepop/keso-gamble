@@ -97,13 +97,6 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: services/valorant-results/package-lock.json
-      - name: Use the official Ubuntu archive with bounded download waits
-        working-directory: .
-        run: |
-          if [ -f /etc/apt/apt-mirrors.txt ]; then
-            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
-          fi
-          printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
       - name: Report proposed sanma release configuration without accessing Mahjong or D1
         env:
           SANMA_CONFIGURATION: ${{ vars.MAHJONG_SANMA_REVIEW_ENABLED == 'true' && 'enabled' || vars.MAHJONG_SANMA_REVIEW_ENABLED == 'false' && 'disabled' || vars.MAHJONG_SANMA_REVIEW_ENABLED == '' && 'enabled-release-default' || 'invalid' }}
@@ -129,9 +122,8 @@ jobs:
           python3 -m venv .venv-mahjong
           .venv-mahjong/bin/python -m pip install --disable-pip-version-check --no-deps --only-binary=:all: --require-hashes -r scripts/sanma-requirements.txt
           echo "SANMA_PYTHON=$PWD/.venv-mahjong/bin/python" >> "$GITHUB_ENV"
-      - name: Check Worker and prepare offline race video concurrently
-        working-directory: .
-        run: bash scripts/ci-check-overlap.sh
+      - name: Check Worker
+        run: npm run check:worker
       - name: Verify #824 read-only same-input D1 evidence (mocked Cloudflare only)
         working-directory: .
         run: node --test test/duel-p12-824-read-evidence.test.mjs
@@ -166,6 +158,32 @@ jobs:
         env:
           C3_ASSETS_ROOT: ${{ github.workspace }}/services/valorant-results/.cache/c3-model
         run: node scripts/mahjong-review-smoke.mjs
+  # The other two thirds of the checks, beside 'check' instead of after it. 'deploy' waits for all of them.
+  check-deploy:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/valorant-results
+    steps:
+      - uses: actions/checkout@v7
+        with: {fetch-depth: 2}
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: services/valorant-results/package-lock.json
+      - name: Use the official Ubuntu archive with bounded download waits
+        working-directory: .
+        run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\n' 'https://archive.ubuntu.com/ubuntu/' | sudo tee /etc/apt/apt-mirrors.txt >/dev/null
+          fi
+          printf '%s\n' 'Acquire::http::Timeout "20";' 'Acquire::https::Timeout "20";' 'Acquire::Retries "2";' | sudo tee /etc/apt/apt.conf.d/80-playwright-downloads >/dev/null
+      - run: npm ci
+      - run: node scripts/prepare-local.mjs
+      - name: Check deployment scripts and the daily D1 guard, and prepare offline race video concurrently
+        working-directory: .
+        run: bash scripts/ci-check-overlap.sh
       - run: npm run build
       - name: Test deploy smoke protocol (mocked endpoints)
         working-directory: .
@@ -176,7 +194,6 @@ jobs:
       - name: Render a fixture replay (no Discord delivery)
         working-directory: .
         run: node scripts/race-video/run.mjs --check
-  # The second half of the checks, beside 'check' instead of after it: the Worker's deployment scripts and the Activity's logic.
   check-activity:
     runs-on: ubuntu-latest
     defaults:
@@ -192,8 +209,6 @@ jobs:
           cache-dependency-path: services/valorant-results/package-lock.json
       - run: npm ci
       - run: node scripts/prepare-local.mjs
-      - name: Check deployment scripts and the daily D1 guard
-        run: npm run test:deploy && npm run test:budget
       - name: Check Activity logic
         run: |
           npm --prefix ../.. ci
@@ -207,7 +222,7 @@ jobs:
           npm --prefix ../.. test
   # Activity flows in a real browser against mocked Worker answers (demo, live wallet, racing, Discord login,
   # casino, stocks, Mリーグ/履歴/pulse). No secrets and no network beyond the runner.
-  # Keep every existing Chromium/WebKit browser case; run independent quarters on
+  # Keep every existing Chromium/WebKit browser case; run independent fifths on
   # separate runners. The 'browser' fan-in below keeps the required CI status stable.
   browser-shards:
     name: Browser (${{ matrix.suite }})
@@ -222,7 +237,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ['1', '2', '3', '4']
+        suite: ['1', '2', '3', '4', '5']
     steps:
       - uses: actions/checkout@v7
         with:
@@ -271,7 +286,7 @@ jobs:
         run: test "$SHARDS_RESULT" = "success"
   deploy:
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-    needs: [check, check-activity, browser]
+    needs: [check, check-deploy, check-activity, browser]
     runs-on: ubuntu-latest
     defaults:
       run:

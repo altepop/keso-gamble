@@ -17,7 +17,7 @@ const S=n=>String(n).repeat(48);
 test('KP：終わった時に1回だけ伝える。勝ち負けと相手の強さはサーバーが決め、つながっていない人は載せない',()=>{
  const {room,guest,bills,run,kept}=bank(),a=guest({session:S(1)}),b=guest(),c=guest({session:'x'});a.say({t:'cpu',level:'easy'});a.say({t:'start'});
  while(room.playing){const s=room.game.ask.seat;if(s===3)run(60000);else act([a,b,c][s]);}
- assert.equal(bills.length,1);assert.equal(bills[0].cpu,'easy');assert.deepEqual(bills[0].players,[{session:S(1),win:room.game.over.winners.includes(0)}]);
+ assert.equal(bills.length,1);assert.equal(bills[0].cpu,'easy');assert.deepEqual(bills[0].players,[{session:S(1),win:room.game.over.winners.includes(0),score:a.view.over.scores.find(x=>x.seat===0).total}]);
  const paid={amount:300,balance:300};room.deliver('other',{players:[paid]});assert.equal(a.last('paid'),undefined);
  // 眠って起きても、結果は本人に届く。
  const again=Room.load(JSON.parse(JSON.stringify(room.dump())),{...room,pay:()=>bills.push('again')}),d2=[];again.join(m=>d2.push(m),{token:a.m.token});
@@ -89,4 +89,11 @@ test('長さ：短い試合は保存しても残り、KPの知らせにも載る
  const {room,guest,bills}=bank(),a=guest({session:S(1)}),b=guest();b.say({t:'short',on:true});assert.equal(room.short,false);a.say({t:'short',on:true});a.say({t:'start'});
  const back=Room.load(JSON.parse(JSON.stringify(room.dump())),{later:()=>0,cancel(){}});assert.equal(back.short,true);assert.equal(back.game.supply.town,5);
  while(room.playing)act([a,b][room.game.ask.seat]);assert.equal(bills[0].short,true);
+});
+test('募集：部屋主が、KPにつながっている時だけ。3分に1回、席が空いている間だけ出せる',async()=>{
+ const l=lab(),calls=[];let ok=true;l.o.call=async b=>{calls.push(b);return {posted:ok};};l.o.pay=()=>{};const room=new Room('ABCDE',l.o),a=l.guest(room,{session:S(1)}),b=l.guest(room);
+ b.say({t:'call'});assert.match(b.last('no').text,/部屋を作った人/);ok=false;await a.say({t:'call'});assert.match(a.last('no').text,/出せません/);ok=true;await a.say({t:'call'});assert.ok(a.last('called'));assert.deepEqual(calls.at(-1),{code:'ABCDE',session:S(1),seats:2});
+ const n=calls.length;await a.say({t:'call'});assert.equal(calls.length,n);assert.match(a.last('no').text,/あと3分/);l.run(LIMITS.call);await a.say({t:'call'});assert.equal(calls.length,n+1);
+ l.run(LIMITS.call);a.say({t:'cpu',level:'easy'});a.say({t:'cpu',level:'easy'});await a.say({t:'call'});assert.equal(calls.length,n+1);assert.match(a.last('no').text,/席がいっぱい/);
+ const c=l.guest();await c.say({t:'call'});assert.match(c.last('no').text,/KESO PLAY/);
 });

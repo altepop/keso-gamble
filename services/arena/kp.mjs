@@ -1,5 +1,5 @@
 // KP側のWorkerへ、試合の開始と終了を署名つきで伝える。金額は送らず、返ってきた値を画面へ渡すだけ。
-import {createPrivateKey,sign} from 'node:crypto';
+import {createPrivateKey,randomUUID,sign} from 'node:crypto';
 /** url: Workerの場所、key: Ed25519秘密鍵（PKCS8をbase64にしたもの） */
 export function createKp({url,key,request=fetch,delays=[500,2000,5000,15000,60000,120000,240000],log=()=>{}}){
  const secret=createPrivateKey({key:Buffer.from(key,'base64'),format:'der',type:'pkcs8'});
@@ -11,6 +11,7 @@ export function createKp({url,key,request=fetch,delays=[500,2000,5000,15000,6000
  return {
   start:body=>post('start',body),
   deck:body=>post('deck',body),
+  deckcall:body=>post('deckcall',{id:randomUUID(),...body}),
   /** 倍率が始まった瞬間の速報。届かなくても試合と支払いには影響しない。 */
   boost:body=>post('boost',body),
   /** 届かなければ間をあけて送り直す。同じ試合IDなので二重には払われない。 */

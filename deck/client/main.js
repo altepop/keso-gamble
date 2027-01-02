@@ -66,7 +66,7 @@ function start(kind,code){const name=prefs.name;if(kind==='solo'||kind==='solo-n
 function hear(m){
  if(m.t==='bye'){link?.close();link=null;room=view=null;if(sheet.open)sheet.close();home(m.why);return;}
  if(m.t==='down'){down=true;if(room)draw();return;}if(m.t==='up'){down=false;return;}
- if(m.t==='no'){toast(m.text);play('bad');return;}
+ if(m.t==='no'){toast(m.text);play('bad');return;}if(m.t==='called'){toast('Discordで募集しました');play('buy');return;}
  if(m.t==='paid'){paid=m;if(!m.error)Object.assign(purse,{balance:m.balance,first:m.first,debut:m.debut});const at=document.getElementById('payout');if(at)at.innerHTML=payout();if(m.amount)play('coin');return;}
  if(m.t==='hello'){if(m.code&&!link.solo)history.replaceState(null,'',`${location.pathname}?room=${m.code}`);return;}
  if(m.t!=='room')return;const was=view;room=m;view=m.view;
@@ -108,7 +108,7 @@ function lobby(){
  const boss=room.host===room.you,mem=room.members,y=app.className==='lobby'?scrollY:0,slide=[...app.querySelectorAll('.chips')].map(x=>x.scrollLeft);app.className='lobby';
  app.innerHTML=`<header class="bar"><button type="button" data-a="leave">← やめる</button><h1>${link.solo?'ひとりで':'みんなで'}</h1><button type="button" data-a="howto">遊び方</button></header>
  ${room.note?`<p class="err">${esc(room.note)}</p>`:''}${down?'<p class="err">つなぎ直しています…</p>':''}
- ${link.solo?'':`<section class="code"><span>部屋コード</span><strong>${room.code}</strong><button type="button" class="sub" data-a="copy">招待リンクをコピー</button></section>`}
+ ${link.solo?'':`<section class="code"><span>部屋コード</span><strong>${room.code}</strong><button type="button" class="sub" data-a="copy">招待リンクをコピー</button>${boss&&link.kp&&mem.length<4?'<button type="button" class="sub" data-a="call">Discordで相手を募集する</button>':''}</section>`}
  <section><h2>席（${mem.length}/4）</h2><ul class="seats">${mem.map(m=>`<li>${m.who?face(m.who):''}<span class="who ${m.online?'':'off'}">${esc(m.name)}${m.cpu?power(m.cpu):''}${m.who?`<small>${esc(resident(m.who)?.style??'')}</small>`:''}${m.id===room.you?'（あなた）':''}${m.id===room.host&&!link.solo?'<em>部屋主</em>':''}</span>${m.cpu?boss?`<button type="button" data-a="swap" data-id="${m.id}" aria-label="${esc(m.name)}をほかの人にかえる">かえる</button><button type="button" data-a="drop" data-id="${m.id}" aria-label="${esc(m.name)}を外す">外す</button>`:'':boss&&m.id!==room.you?`<button type="button" data-a="kick" data-id="${m.id}">外す</button>`:m.online?'':'<span>接続待ち</span>'}</li>`).join('')}</ul>${boss&&mem.length<4?'<button type="button" class="sub" data-a="add">＋ CPUを入れる</button>':''}</section>
  ${boss?`<section><h2>長さ</h2><div class="seg two" role="group" aria-label="試合の長さ"><button type="button" data-a="long" data-id="" aria-pressed="${!room.short}"><b>ふつう</b><span>約20周</span></button><button type="button" data-a="long" data-id="1" aria-pressed="${room.short}"><b>短い</b><span>約12周。最初からお札2枚${link.kp?'。KPは半分':''}</span></button></div></section>`:`<section><h2>長さ<small>${room.short?'短い（約12周）':'ふつう（約20周）'}</small></h2></section>`}
  ${tenBox(boss)}
@@ -217,7 +217,7 @@ const ACTS={
  // 終わった試合から出る。「続きから」に、終わった試合を残さない。
  finish:()=>{if(link.solo){if(link.kp)dropKpSolo();else link.say({t:'lobby'});}else link.say({t:'leave'});setTimeout(leave,0);},'ask-leave':()=>openSheet(`<h2>部屋から出ますか？</h2><p>${view&&!view.over?'試合の途中なので、あなたの席はCPUが引き継ぎます。戻ることはできません。':'もう一度入る時は、部屋コードが必要です。'}</p><button type="button" class="go" data-a="leave">出る</button>`),
  copy:async()=>{const u=`${location.origin}${location.pathname}?room=${room.code}`;try{await navigator.clipboard.writeText(u);toast('コピーしました');}catch{openSheet(`<h2>招待リンク</h2><p class="url">${esc(u)}</p>`);}},
- add:()=>residents(),swap:b=>residents(Number(b.dataset.id)),
+ call:()=>link.say({t:'call'}),add:()=>residents(),swap:b=>residents(Number(b.dataset.id)),
  sit:b=>{const id=Number(b.dataset.id)||undefined,who=b.dataset.who||pickResident(room.members.filter(m=>m.who).map(m=>m.who));sheet.close();link.say({t:'cpu',...(id&&{id}),who});},drop:b=>link.say({t:'cpu',id:Number(b.dataset.id),level:null}),kick:b=>link.say({t:'kick',id:Number(b.dataset.id)}),
  mode:b=>{if(b.dataset.id==='random'){if(!room.packs)setTen({t:'random',packs:prefs.packs??['first','keso']});}else if(room.packs)setTen({t:'kingdom',cards:prefs.own??SETS[0].cards});},
  pack:b=>{const k=b.dataset.id,now=room.packs.includes(k)?room.packs.filter(x=>x!==k):[...room.packs,k];if(!now.length)return toast('どちらかは使います');prefs.packs=now;setTen({t:'random',packs:now});},redraw:()=>link.say({t:'random',packs:room.packs}),
