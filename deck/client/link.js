@@ -3,6 +3,7 @@ import {Room} from '../shared/room.js';
 const SAVE='keso-deck:solo',SEATS='keso-deck:seats',KPSOLO='keso-deck:kpsolo';
 const read=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d;}catch{return d;}},write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));}catch{}};
 export const kpSolo=()=>read(KPSOLO,null);
+export const dropKpSolo=()=>write(KPSOLO,null);
 export const hasSolo=()=>!!read(SAVE,null)?.game;
 /** ひとり。続きがあれば、そこから始まる。 */
 export function soloLink({name,fresh=false,pace=1},on){

@@ -113,3 +113,15 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:6px 14px}dt{color:var(--yama)
 /* 相手が2人以上の狭い画面では、絵だけで見分ける。 */
 .mini em{font-style:normal;margin-right:-4px}
 @media (max-width:899px){.foes:has(li:nth-child(2)) .mini em{display:none}}
+/* ほかの人の番と、そのまとめ */
+.now{display:flex;align-items:center;gap:10px;font-size:16px;line-height:1.35}.now .face{width:38px;height:38px}.what{font-size:13px;line-height:1.45;color:#dfe8ef;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.info:has(.now){flex-direction:column;gap:6px}.info:has(.now)>*{flex:none}
+.recap{display:grid;gap:3px;overflow-y:auto;min-height:0;align-content:start;scrollbar-width:none}.info:has(.recap)>.recap{flex:1 1 0}
+.recap li{display:flex;align-items:center;gap:8px;min-height:30px}.recap .face{width:26px;height:26px;box-shadow:0 0 0 1.5px var(--paper)}.face.word{display:grid;place-items:center;background:var(--ai3);font-size:13px;font-weight:800}
+.recap div{display:flex;align-items:center;gap:4px;min-width:0;overflow-x:auto;white-space:nowrap;font-size:12px;scrollbar-width:none}.recap div>*{flex:none}.recap span,.recap i{color:var(--dim);font-style:normal}.recap b{font-size:13px}.recap em{margin-left:4px;padding:1px 6px;border-radius:4px;background:#a8301f;font-style:normal}
+.bit{position:relative;width:22px;height:28px;padding:0;border:0;border-radius:3px;overflow:hidden;background:var(--paper)}.bit .art{position:absolute;inset:1px}.bit.got{width:24px;height:30px;box-shadow:inset 0 0 0 2px var(--yama);background:var(--yama)}.bit.got .art{inset:2px}
+#fly>.bought{box-shadow:0 0 0 3px var(--yama),0 10px 24px #000a}
+/* 結果 */
+.scores b{display:flex;align-items:center;gap:10px}.scores .face{width:34px;height:34px}.scores li>span{display:flex;flex-wrap:wrap;gap:4px 12px}.scores i{display:flex;align-items:center;gap:4px;font-style:normal;font-size:13px;color:#fff}.scores small{font-size:12px;color:var(--dim)}.scores li{padding:9px 2px}
+.endbar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 18px calc(10px + var(--sb));background:var(--ai2);border-top:1px solid var(--line);z-index:31}.endbar>*{flex:1}.endbar .go{flex:1.6}.more{display:flex;gap:8px}.more>*{flex:1;font-size:14px;padding-inline:6px}
+.what{-webkit-line-clamp:2}@media (max-width:899px){.foes:has(li:nth-child(3)){gap:5px}.foes:has(li:nth-child(3)) li{padding-inline:6px;gap:4px;font-size:12px}.foes:has(li:nth-child(3)) .mini{font-size:11px;gap:2px;flex:none}.foes:has(li:nth-child(3)) .pile{display:none}.foes:has(li:nth-child(3)) li{flex:1 1 0;min-width:0;justify-content:center}.foes:has(li:nth-child(3)) b{overflow:hidden;text-overflow:ellipsis;min-width:0}}

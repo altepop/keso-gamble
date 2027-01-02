@@ -3,7 +3,7 @@ import {CARDS,BASICS,KINGDOM,SETS,TYPE_NAMES,byCost,is,randomKingdom} from '../s
 import {LEVELS} from '../shared/cpu.js';
 import {RESIDENTS,resident,pickResident} from '../shared/residents.js';
 import {ASK,CHOOSE,line} from './words.js';
-import {soloLink,roomLink,hasSolo,kpSolo,AWAY} from './link.js';
+import {soloLink,roomLink,hasSolo,kpSolo,AWAY,dropKpSolo} from './link.js';
 import {purse,enter} from './purse.js';
 import {WIN,PLAY,FIRST,DEBUT,strongest} from '../shared/pay.js';
 import {spin} from './wheel.js';
@@ -29,7 +29,8 @@ function tag(n,{attr='',cls='',count=null,cost=true,label=''}={}){
 }
 const rules=n=>{const c=CARDS[n];return `<p class="types">${c.types.map(t=>TYPE_NAMES[t]).join('・')}・${c.cost}コイン${c.set==='keso'?'・新弾':''}</p><p class="text">${esc(c.text).replace(/\n――\n/g,'<hr>').replace(/\n/g,'<br>')}</p>`;};
 function toast(t){toastBox.textContent=t;toastBox.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>toastBox.classList.remove('on'),2200);}
-function openSheet(html,cls=''){sheet.className=cls;sheet.innerHTML=`<div class="sheet-in">${html}</div><button type="button" class="close" data-a="close">閉じる</button>`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0;}
+/** foot: 「閉じる」の代わりに下へ固定するボタン。 */
+function openSheet(html,cls='',foot=''){sheet.className=cls;sheet.innerHTML=`<div class="sheet-in">${html}</div>${foot?`<div class="endbar">${foot}</div>`:'<button type="button" class="close" data-a="close">閉じる</button>'}`;if(!sheet.open)sheet.showModal();sheet.scrollTop=0;}
 
 // ---- はじめの画面 ----
 function home(err=''){
@@ -69,7 +70,7 @@ function hear(m){
  for(const e of fresh){if(e.k==='spin')spin(e,who(e.s));else if(e.k==='block')toast(`${room.members[e.s].name}は正式に逃げ`);else if(e.k==='push'&&e.to===view.seat){toast(`${room.members[e.s].name}から「${CARDS[e.c[0]].name}」を押しつけられた`);play('bad');}}
  const last=fresh.at(-1);if(fresh.some(e=>e.k==='buy'))play('buy');else if(fresh.some(e=>e.k==='pay'))play('coin');else if(fresh.some(e=>e.k==='play'))play('card');
  const mine=view.ask?.seat===view.seat;if(mine&&view.ask.kind==='turn'&&was?.ask?.seat!==view.seat&&was)play('mine');
- if(view.over&&last&&last.k==='end'){play(view.over.winners.includes(view.seat)?'win':'bad');draw();result();return;}
+ if(view.over&&last&&last.k==='end'){play(view.over.winners.includes(view.seat)?'win':'bad');draw();const end=view;setTimeout(()=>{if(view===end&&!sheet.open)result();},was&&!was.over?1400:0);return;}
  draw();
 }
 const say=(a)=>{link.say({t:'act',n:view.move,a});};
@@ -117,21 +118,36 @@ function table(){
  <section class="mine"><button type="button" class="heap deck ${me.deck?'':'empty'}" data-a="deck" aria-label="山札${me.deck}枚。自分のデッキを見る" style="--h:${Math.min(5,Math.ceil(me.deck/4))}">${BACK}<small>山札<i>${me.deck}</i></small></button>
  <div class="hand" aria-label="手札" style="--n:${Math.max(2,v.hand.length)}">${v.hand.map((c,i)=>tag(c.n,{attr:`data-hand="${c.id}" data-c="${c.id}" style="--i:${i-(v.hand.length-1)/2}"${sel?` aria-pressed="${picked.includes(c.id)}"`:''}`,cls:[plays.has(c.id)?'can':sel||mine&&q.kind==='pile'?'dim':'',picked.includes(c.id)?'on':'',focus?.id===c.id?'focus':''].join(' ')})).join('')||'<p>手札はありません</p>'}</div>
  <div class="heap discard ${me.discard?'':'empty'}" aria-label="捨て札${me.discard}枚">${me.top?tag(me.top,{cost:false,attr:`data-info="${me.top}"`}):BACK}<small>捨て札<i>${me.discard}</i></small></div>${me.savings?`<p class="purse">へそくり<i>${me.savings}</i></p>`:''}</section>
- <footer class="act">${over?'<button type="button" class="go" data-a="result">結果を見る</button>':buttons(q,mine)}</footer>
+ <footer class="act">${over?'<button type="button" class="sub" data-a="finish">ホームへ</button><button type="button" class="go" data-a="result">結果を見る</button>':buttons(q,mine)}</footer>
  ${sel&&q.from!=='hand'?`<div class="look"><h2>${askOf(q)[0]}</h2><div class="ten">${q.cards.map(c=>tag(c.n,{attr:`data-hand="${c.id}" aria-pressed="${picked.includes(c.id)}"`,cls:'can '+(picked.includes(c.id)?'on':'')})).join('')}</div>${focus?`<div class="peek">${rules(focus.n)}</div>`:''}<div class="act">${buttons(q,mine)}</div></div>`:''}`;
  after(app,was,{fresh:moves,known,me:v.seat,ghost:n=>tag(n,{cost:false,attr:'tabindex="-1"'})});moves=[];for(const c of [...v.hand,...stage])known.add(c.id);
 }
 const askOf=q=>ASK[q.why](q,who);
+/** ほかの人の、いちばん新しい番のまとめ。自分の番の間、ずっと出しておく。 */
+function recap(skip=null){
+ const last={};let cur=null;for(const e of view.log){if(e.k==='turn'){cur=e.s;last[cur]={play:[],buy:[],pay:0,hit:[]};continue;}const r=last[cur];if(!r)continue;
+  if(e.k==='push'&&e.to===view.seat)r.hit.push(`${CARDS[e.c[0]].name}を押しつけた`);else if(e.s===cur){if(e.k==='play'&&!e.again)r.play.push(...e.c);if(e.k==='pay')r.pay+=e.c.length;if(e.k==='buy'||e.k==='gain')r.buy.push(...e.c);}
+  else if(e.s===view.seat&&cur!==view.seat){const t={gain:`${CARDS[e.c?.[0]]?.name}が来た`,discard:`${e.c?.length}枚捨てさせた`,trash:`${CARDS[e.c?.[0]]?.name}を廃棄させた`}[e.k];if(t)r.hit.push(t);}}
+ const mini=(n,cls='')=>`<button type="button" class="bit ${cls}" data-info="${n}" aria-label="${esc(CARDS[n].name)}"><span class="art" style="--x:${ALL.indexOf(n)%8};--y:${Math.floor(ALL.indexOf(n)/8)}"></span></button>`;
+ const rows=view.players.map((_,i)=>(view.seat+i)%view.players.length).slice(1).filter(s=>last[s]&&s!==skip).map(s=>{const r=last[s],m=room.members[s];
+  return `<li>${m.who?face(m.who):`<span class="face word">${esc(m.name[0]??'')}</span>`}<div>${r.play.map(n=>mini(n)).join('')}${r.pay?`<span>財宝${r.pay}</span>`:''}<i aria-label="買った">→</i>${r.buy.length?r.buy.map(n=>mini(n,'got')).join('')+`<b>${r.buy.length===1?esc(CARDS[r.buy[0]].name):r.buy.length+'枚'}</b>`:'<span>買わず</span>'}${r.hit.length?`<em>${esc(r.hit.join('、'))}</em>`:''}</div></li>`;}).join('');
+ return rows?`<ul class="recap" aria-label="ほかの人の前の番">${rows}</ul>`:null;
+}
+/** ほかの人が今したこと。大きな字で1つだけ出す。 */
+function nowDoing(s){
+ const e=view.log.findLast(e=>e.k==='turn'||e.s===s&&['play','pay','buy','gain','trash','reveal','spin','declare','push','save','cash','bust','mimic'].includes(e.k)),m=room.members[s];if(!e||e.k==='turn')return `<p class="now">${m.who?face(m.who):''}<b>${who(s)}の番</b></p>`;
+ const c=['play','buy','mimic'].includes(e.k)?CARDS[e.c[0]]:null;return `<p class="now">${m.who?face(m.who):''}<b>${line(e,who)}</b></p>${c&&!is(c.id,'treasure')?`<p class="what">${esc(c.text.split('\n――')[0].replace(/\n/g,'。'))}</p>`:''}`;
+}
 function info(q,mine){
  const v=view,log=v.log.slice(-3).map(e=>`<li>${line(e,who)}</li>`).join('');
  if(focus&&!(mine&&q.kind==='cards')){const d=deed(focus);return `<div class="detail"><h2>${esc(CARDS[focus.n].name)}</h2>${rules(focus.n)}</div>${d?`<button type="button" class="go" data-a="do">${d[0]}</button>`:''}`;}
  if(v.over)return `<ol class="log">${log}</ol>`;
- if(!mine){const m=room.members[q.seat];return `<p class="ask">${who(q.seat)}が${m.online?'考えています':'席を外しています。少し待つとCPUが代わります'}${q.src?`<small>「${CARDS[q.src].name}」</small>`:''}</p><ol class="log">${log}</ol>`;}
- let text;if(q.kind==='turn')text=q.phase==='action'?'アクションを使う。札を上へ引っぱるか、2回押すと使う':q.plays.length?'財宝を出してから、場のカードを買う':`${v.turn.coins}コインで買えるカードを選ぶ`;else if(q.kind==='option')text=CHOOSE[q.why](q);else text=askOf(q)[0];
+ if(!mine){const m=room.members[q.seat];if(m.online&&q.seat===v.turn.seat)return nowDoing(q.seat)+(recap(q.seat)??'');return `<p class="ask">${who(q.seat)}が${m.online?'考えています':'席を外しています。少し待つとCPUが代わります'}${q.src?`<small>「${CARDS[q.src].name}」</small>`:''}</p><ol class="log">${log}</ol>`;}
+ let text;if(q.kind==='turn')text=q.phase==='action'?'アクションを使う（上へ引っぱるか、2回押す）':q.plays.length?'財宝を出してから、場のカードを買う':`${v.turn.coins}コインで買えるカードを選ぶ`;else if(q.kind==='option')text=CHOOSE[q.why](q);else text=askOf(q)[0];
  const src=q.src?`<small>「${CARDS[q.src].name}」</small>`:'';
  if(mine&&q.kind==='cards'&&focus)return `<p class="ask">${text}${src}</p><div class="detail small"><h2>${esc(CARDS[focus.n].name)}</h2>${rules(focus.n)}</div>`;
  if(q.kind==='option'&&q.card)return `<p class="ask">${text}${src}</p><div class="detail small">${rules(q.card)}</div>`;
- return `<p class="ask">${text}${src}</p><ol class="log">${log}</ol>`;
+ const before=q.kind==='turn'?recap():null;return `<p class="ask">${text}${src}</p>${before??`<ol class="log">${log}</ol>`}`;
 }
 function buttons(q,mine){
  if(!mine)return '<p class="wait">　</p>';
@@ -155,8 +171,8 @@ function tapFocus(f){const same=focus&&focus.id===f.id&&focus.n===f.n,d=deed(f);
 
 // ---- 開く物 ----
 function result(){
- const o=view.over,rank=[...o.scores].sort((a,b)=>b.total-a.total||a.turns-b.turns),won=o.winners.includes(view.seat);
- openSheet(`<h2 class="big">${o.winners.length>1&&won?'引き分け':won?'集落はあなたのもの':`${o.winners.map(who).join('と')}の勝ち`}</h2><ol class="scores">${rank.map(x=>`<li class="${o.winners.includes(x.seat)?'top':''}"><b>${who(x.seat)}</b><strong>${x.total}点</strong><span>${Object.entries(x.rows).sort((a,b)=>b[1].vp-a[1].vp).map(([n,r])=>`${CARDS[n].name}×${r.count}（${r.vp}）`).join('　')}</span></li>`).join('')}</ol>${rank[0]&&rank[1]&&rank[0].total===rank[1].total&&o.winners.length===1?'<p>同点なので、番の少なかった人の勝ちです。</p>':''}<div id="payout">${payout()}</div>${room.host===room.you?'<button type="button" class="go" data-a="start">同じ10種でもう一度</button><button type="button" class="sub" data-a="lobby">10種や席を変える</button>':'<p>部屋主が次を決めるのを待っています。</p>'}`);
+ const boss=room.host===room.you,o=view.over,rank=[...o.scores].sort((a,b)=>b.total-a.total||a.turns-b.turns),won=o.winners.includes(view.seat);
+ openSheet(`<h2 class="big">${o.winners.length>1&&won?'引き分け':won?'集落はあなたのもの':`${o.winners.map(who).join('と')}の勝ち`}</h2><ol class="scores">${rank.map(x=>`<li class="${o.winners.includes(x.seat)?'top':''}"><b>${room.members[x.seat].who?face(room.members[x.seat].who):''}${who(x.seat)}</b><strong>${x.total}点</strong><span>${Object.entries(x.rows).sort((a,b)=>b[1].vp-a[1].vp).map(([n,r])=>`<i><span class="bit" role="img" aria-label="${esc(CARDS[n].name)}"><span class="art" style="--x:${ALL.indexOf(n)%8};--y:${Math.floor(ALL.indexOf(n)/8)}"></span></span>×${r.count}<small>${r.vp>0?'+':''}${r.vp}</small></i>`).join('')}</span></li>`).join('')}</ol>${rank[0]&&rank[1]&&rank[0].total===rank[1].total&&o.winners.length===1?'<p>同点なので、番の少なかった人の勝ちです。</p>':''}<div id="payout">${payout()}</div><div class="more"><button type="button" class="sub" data-a="close">場を見る</button>${boss?'<button type="button" class="sub" data-a="lobby">相手・10種を変える</button>':''}</div>${boss?'':'<p>部屋主が次を決めるのを待っています。</p>'}`,'',`<button type="button" class="sub" data-a="finish">ホームへ</button>${boss?'<button type="button" class="go" data-a="start">もう一度</button>':''}`);
 }
 const HOWTO=`<h2>遊び方</h2><p class="lead">小銭7枚と空き家3枚から始めて、場のカードを買い足し、自分のデッキを育てるゲームです。<b>終わった時に、デッキの点が一番高い人の勝ち</b>。</p>
 <ol class="steps"><li><b>アクション</b>手札のアクションを1枚使えます。「アクション +1」と書いてあれば、続けてもう1枚。</li><li><b>購入</b>財宝を出してコインにし、場のカードを1枚買います。買ったカードは捨て札へ。</li><li><b>片づけ</b>使った物も残った手札も全部捨てて、5枚引きます。山札が切れたら、捨て札を切り直します。買ったカードは、ここで回ってきます。</li></ol>
@@ -174,7 +190,9 @@ const ACTS={
  log:()=>openSheet(`<h2>これまでの記録</h2><ol class="log full">${[...view.log].reverse().map(e=>`<li>${line(e,who)}</li>`).join('')}</ol>`),
  sound:b=>{prefs.sound=sound.on=!prefs.sound;savePrefs();b.textContent='音 '+(prefs.sound?'入':'切');b.setAttribute('aria-pressed',prefs.sound);play('card');},
  fast:()=>{prefs.fast=!prefs.fast;savePrefs();link.pace(prefs.fast?.35:1);menu();},
- leave:()=>{if(!link.solo)link.say({t:'leave'});leave();},'ask-leave':()=>openSheet(`<h2>部屋から出ますか？</h2><p>${view&&!view.over?'試合の途中なので、あなたの席はCPUが引き継ぎます。戻ることはできません。':'もう一度入る時は、部屋コードが必要です。'}</p><button type="button" class="go" data-a="leave">出る</button>`),
+ leave:()=>{if(!link.solo)link.say({t:'leave'});leave();},
+ // 終わった試合から出る。「続きから」に、終わった試合を残さない。
+ finish:()=>{if(link.solo){if(link.kp)dropKpSolo();else link.say({t:'lobby'});}else link.say({t:'leave'});setTimeout(leave,0);},'ask-leave':()=>openSheet(`<h2>部屋から出ますか？</h2><p>${view&&!view.over?'試合の途中なので、あなたの席はCPUが引き継ぎます。戻ることはできません。':'もう一度入る時は、部屋コードが必要です。'}</p><button type="button" class="go" data-a="leave">出る</button>`),
  copy:async()=>{const u=`${location.origin}${location.pathname}?room=${room.code}`;try{await navigator.clipboard.writeText(u);toast('コピーしました');}catch{openSheet(`<h2>招待リンク</h2><p class="url">${esc(u)}</p>`);}},
  add:()=>residents(),swap:b=>residents(Number(b.dataset.id)),
  sit:b=>{const id=Number(b.dataset.id)||undefined,who=b.dataset.who||pickResident(room.members.filter(m=>m.who).map(m=>m.who));sheet.close();link.say({t:'cpu',...(id&&{id}),who});},drop:b=>link.say({t:'cpu',id:Number(b.dataset.id),level:null}),kick:b=>link.say({t:'kick',id:Number(b.dataset.id)}),

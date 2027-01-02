@@ -23,6 +23,12 @@ function flip(html,a,mid,b,i,n){
  Object.assign(e.style,{left:r.left+'px',top:r.top+'px',width:w+'px',height:h+'px'});e.classList.add('turned');fly.append(e);cover(e,ms,delay,.21);
  const P='perspective(700px) ';e.animate([{transform:from(a,r),easing:EASE},{transform:P+'rotateY(0deg) scale(1.08)',offset:.14},{transform:P+'rotateY(90deg) scale(1.16)',offset:.21},{transform:P+'rotateY(0deg) scale(1.1)',offset:.3},{transform:'none',offset:.36},{transform:'none',opacity:1,offset:.84,easing:'ease-in'},{transform:from(b,r),opacity:.2}],{duration:ms,delay,fill:'both'}).finished.then(end,end);
 }
+/** ほかの人が買った札を、場の真ん中に大きく見せてから、その人へ飛ばす。 */
+function showOff(html,a,mid,b,i,n){
+ const box=document.createElement('div');box.innerHTML=html;const e=box.firstElementChild,w=Math.min(104,mid.width/3),h=w*1.4,r={left:mid.left+mid.width/2-w/2+(i-(n-1)/2)*(w+10),top:mid.top+mid.height/2-h/2,width:w,height:h},end=()=>e.remove();
+ Object.assign(e.style,{left:r.left+'px',top:r.top+'px',width:w+'px',height:h+'px'});e.classList.add('bought');fly.append(e);
+ e.animate([{transform:from(a,r),easing:EASE},{transform:'scale(1.12)',offset:.2},{transform:'none',offset:.28},{transform:'none',opacity:1,offset:.8,easing:'ease-in'},{transform:from(b,r),opacity:.2}],{duration:1350,delay:i*120,fill:'both'}).finished.then(end,end);
+}
 /** 描き直した後に呼ぶ。fresh: 今回ふえた記録。 */
 export function after(app,was,{fresh,known,me,ghost:draw}){
  if(!was||!fresh.length)return;const deck=rect(app.querySelector('.heap.deck')),bin=rect(app.querySelector('.heap.discard .tag,.heap.discard .back')),seat=s=>s===me?bin:small(rect(app.querySelector(`[data-seat="${s}"]`))),now=new Set();let late=0,put=0;
@@ -42,7 +48,8 @@ export function after(app,was,{fresh,known,me,ghost:draw}){
   else if(!e.dataset.hand&&acting!==me){const a=seat(acting);if(a)lay(e,r,a);}
  }
  let i=0;for(const [id,c] of was.cards)if(!now.has(id)&&c.r)ghost(c.cls,c.html,c.r,c.mine&&pushed?seat(pushed.to):c.mine?bin:seat(acting),{delay:i++*28,gone:trashed&&c.mine});
- for(const e of fresh)if((e.k==='buy'||e.k==='gain')&&e.c?.[0]){const a=rect(app.querySelector(`[data-pile="${e.c[0]}"]`)),box=document.createElement('div');box.innerHTML=draw(e.c[0]);const t=box.firstElementChild;ghost(t.className,t.innerHTML,a,e.s===me&&e.to==='deck'?deck:seat(e.s),{ms:460});}
+ const theirs=fresh.filter(e=>e.k==='buy'&&e.s!==me&&e.c?.[0]);if(field)theirs.forEach((e,k)=>{const a=rect(app.querySelector(`[data-pile="${e.c[0]}"]`)),b=seat(e.s);if(a&&b)showOff(draw(e.c[0]),a,field,b,k,theirs.length);});
+ for(const e of fresh)if((e.k==='buy'&&e.s===me||e.k==='gain')&&e.c?.[0]){const a=rect(app.querySelector(`[data-pile="${e.c[0]}"]`)),box=document.createElement('div');box.innerHTML=draw(e.c[0]);const t=box.firstElementChild;ghost(t.className,t.innerHTML,a,e.s===me&&e.to==='deck'?deck:seat(e.s),{ms:460});}
  const mid=field;if(mid)for(const e of fresh)if(e.k==='reveal'){const a=e.s===me?deck:seat(e.s),b=seat(e.s);if(a&&b)e.c.forEach((n,k)=>flip(draw(n),a,mid,b,k,e.c.length));}
  // 自分だけが見る札も、開いた時に裏からめくる。捨て札を広げた時のような多い枚数では、めくらない。
  const look=was.look?[]:[...app.querySelectorAll('.look .ten .tag')];if(look.length<3)look.forEach((e,k)=>{cover(e,420,k*120,.5);e.animate([{transform:'perspective(700px) rotateY(0deg)'},{transform:'perspective(700px) rotateY(90deg) scale(1.08)',offset:.5},{transform:'none'}],{duration:420,delay:k*120,fill:'backwards'});});
